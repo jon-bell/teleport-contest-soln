@@ -659,7 +659,7 @@ async function monkilled_dies(mtmp, fltxt, nocorpse) {
          * double-flagging rather than fabricating C's message-log side
          * effect. */
     } else {
-        mtmp.mstate = (mtmp.mstate | 0) | MON_DETACH;
+        mtmp.mstate = (mtmp.mstate & ~TERRAIN_FALLOUT_MASK) | MON_DETACH; /* C mon.c:2801 */
         game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1; /* C mon.c:2796 m_detach */
     }
     /* C mon.c:2712-2715 deliberately preserves the death coordinates.
@@ -6393,6 +6393,7 @@ import { TRAPNUM } from './const.js'; // relocate-fns
 import { Hallucination } from './makemon.js'; // relocate-fns
 import { rn2_on_display_rng } from './rnd.js'; // relocate-fns
 import { XKILL_NOMSG } from './const.js'; // relocate-fns
+import { TERRAIN_FALLOUT_MASK } from './const.js';
 import { mon_to_stone, monstone, vamp_stone } from './mon.js'; // relocate-fns
 import { resists_ston as resists_ston_real } from './mklev.js'; // relocate-fns
 import { xkilled } from './mon.js'; // relocate-fns
