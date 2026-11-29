@@ -118,6 +118,8 @@ import { mwelded, setuqwep, setuswapwep, setuwep, welded, wield_tool } from './w
 import { mon_adjust_speed, setnotworn } from './worn.js'; // relocate-fns
 import { dowrite } from './write.js'; // relocate-fns
 import { BlindedTimeout, HBlinded, _bhitm_wand_epilogue, _mon_reflects_zap as _um_mon_reflects, bhitm, bhito, bhitpile, get_obj_location, incr_HBlinded, make_blinded, obj_resists, release_hold, set_HBlinded, zappable, zapsetup, zapwrapup, zapyourself } from './zap.js'; // relocate-fns
+import { mon_offmap } from './const.js';
+import { run_pending_terrain_effects } from './mon.js';
 
 // C ref: apply.c:3895-3905 maybe_dunk_boulders(x,y) — while x,y has lava or
 // water, dunk any boulder sitting there into it.  RNG-free (obj_extract_self
@@ -3163,6 +3165,7 @@ export async function doapply() {
                  * runs after the dig below.  Running the full block here made
                  * the dig turn a second world block. */
                 u.umovement = ((u.umovement || 0) - 12) | 0;
+                await run_pending_terrain_effects(); /* C allmain.c:208-211 */
                 await ff_movemon_phase();
             } else {
             g.moves = (g.moves || 1) + 1;
