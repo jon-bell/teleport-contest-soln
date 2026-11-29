@@ -11909,7 +11909,7 @@ function _sortloot_classify_core(obj, discovered) {
     case _SL_TOOL_CLASS:
         if (seen && discovered && (otyp === 220 /*BAG_OF_TRICKS*/ || otyp === 252 /*HORN_OF_PLENTY*/))
             k = 2; /* known pseudo-container */
-        else if (otyp >= 214 && otyp <= 220) /* Is_container */
+        else if (Is_container(obj))
             k = 1; /* regular container or unknown bag of tricks */
         else
             k = _SL_INSTRUMENTS.has(otyp) ? 3 : 4;

@@ -1,4 +1,4 @@
-import { ext_obj, Is_box } from './ext_host.js';
+import { ext_obj, Is_box, Is_container as isContainer } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { set_cursor } from './read.js';
 import { body_part } from './polyself.js';
@@ -187,11 +187,6 @@ export { _COIN_CLASS, _is_cleric }; // relocate-fns
 const LARGE_BOX = 214;
 const BAG_OF_HOLDING = 219;
 const BAG_OF_TRICKS = 220;
-function isContainer(obj) {
-    if (!obj) return false;
-    const otyp = (obj.otyp | 0);
-    return otyp >= LARGE_BOX && otyp <= BAG_OF_TRICKS;
-}
 
 /* Is there a container at x,y. Optional: return count of containers at x,y.
  * C ref: pickup.c:2017-2032 container_at(coordxy x, coordxy y, boolean countem)
@@ -593,7 +588,7 @@ async function doloot_core() {
                 const containers = [];
                 for (let cobj = g.level?.levelObjects?.[cc.x]?.[cc.y];
                      cobj; cobj = cobj.nexthere) {
-                    if (_isContainerObj(cobj))
+                    if (isContainer(cobj))
                         containers.push(cobj);
                 }
                 const menuItems = [];
@@ -634,7 +629,7 @@ async function doloot_core() {
                 let cobj = lvlObjs?.[cc.x]?.[cc.y] ?? null;
                 while (cobj) {
                     const nobj = cobj.nexthere;
-                    if (_isContainerObj(cobj)) {
+                    if (isContainer(cobj)) {
                         anyfound = true;
                         const ref = { obj: cobj };
                         timepassed |= await do_loot_cont(ref, 1, 1);
@@ -768,11 +763,6 @@ function _loot_nohands() {
     return !!(d && ((d.mflags1 >>> 0) & _M1_NOHANDS_PU) !== 0);
 }
 
-function _isContainerObj(obj) {
-    if (!obj) return false;
-    const otyp = obj.otyp | 0;
-    return otyp >= 214 && otyp <= 220;
-}
 
 /* C ref: pickup.c:2959 use_container() — the take-out / put-in menu.
  * Ported separately below (or stubbed); imported lazily to avoid a cycle. */
