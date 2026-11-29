@@ -15,6 +15,10 @@ import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell } from './display.js';
 import { cmap_to_glyph } from './region.js';
 import { align_shift_cache } from './makemon.js';
+import { regcomp } from './posixregex.js';
+import { key2txt, bind_key, parseautocomplete } from './cmd.js';
+import { txt2key } from './options.js';
+import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
 import { cleave_clockwise } from './uhitm.js';
@@ -186,6 +190,7 @@ const PUNISHMENT = [
     ['displayOrder', 'u.bc_order', { enc: order => BC_ORDERS[order | 0], dec: w => BC_ORDERS.findIndex(names => names[0] === w[0]) }],
     ['ballUnderlyingGlyph', 'u.bglyph', underGlyph], ['chainUnderlyingGlyph', 'u.cglyph', underGlyph],
 ];
+const members = (head, next = 'next') => { const list = []; for (let at = head; at; at = at[next]) list.push(at); return list; };
 /** Codecs defined further down that the hero rows above need. */
 const lazy = {};
 
@@ -353,6 +358,28 @@ const directionKeyLayout = {
 /** options.c:3021: pray, trap and swim are confirmed unless the rc says otherwise. */
 const PARANOID_DEFAULT = 0xc20;
 
+/** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
+const AUTOPICKUP_EXCEPTION = [['pattern', 'pattern', text], ['action', 'grab', choice(['never pick up', 'always pick up'], [false, true])]];
+const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
+const MESSAGE_ACTIONS = choice(['show', 'hide', 'stop for acknowledgement', 'suppress repeats'], ['show', 'hide', 'stop', 'norep']);
+const messageRule = {
+    enc: rule => ({ pattern: rule.pattern, action: MESSAGE_ACTIONS.enc(rule.type) }),
+    dec: w => ({ type: MESSAGE_ACTIONS.dec(w.action), regex: regcomp(w.pattern), pattern: w.pattern }),
+};
+/** BIND lines: the user's nodes of the key-binding chain (cmd.js cmdbind_add), by key. */
+const commandBindings = {
+    enc: g => members(g.Cmd.cmdbinds).filter(bind => bind.userbind && bind.cmd).sort((a, b) => a.key - b.key)
+        .map(bind => ({ key: key2txt(bind.key), command: bind.cmd.name + (bind.param == null ? '' : `(${bind.param})`) })),
+    dec: w => { for (const { key, command } of w) bind_key(txt2key(key), command, true); },
+};
+/** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
+const AUTOCOMPLETE = 0x0002, AUTOCOMP_ADJ = 0x2000;
+const commandAutocompletions = {
+    enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
+        .map(command => ({ command: command.name, enabled: !!(command.flags & AUTOCOMPLETE) })),
+    dec: w => { for (const { command, enabled } of w) parseautocomplete(command, enabled); },
+};
+
 export const GAMEPLAY_FLAGS = [
     ...BOOLEAN_OPTIONS,
     ['beginner', 'flags.beginner', bool],
@@ -393,6 +420,9 @@ export const GAMEPLAY_FLAGS = [
         'skip protected rows when selecting', 'never toggle protected rows']), 0)],
     ['previousMessageDisplay', 'iflags.prevmsg_window', withDefault(choice(['single message',
         'combination', 'full history', 'reversed history'], [...'scfr']), 's')],
+    ['autopickupExceptions', 'apelist', emptyAsNull(listOf(record(AUTOPICKUP_EXCEPTION, Object)))],
+    ['messageRules', 'msgtypes', listOf(messageRule)],
+    ['commandBindings', '', commandBindings], ['commandAutocompletions', '', commandAutocompletions],
 ];
 
 // ── 3.1 LevelAddress ───────────────────────────────────────────────────────
