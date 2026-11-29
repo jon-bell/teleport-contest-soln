@@ -981,6 +981,7 @@ import { MAGICAL_BREATHING, SWIMMING, WWALKING } from './const.js'; // relocate-
 import { is_lava } from './dbridge.js'; // relocate-fns
 import { accessible as accessible_mv, closed_door as closed_door_mv } from './monmove.js'; // relocate-fns
 import { _GP_M1_AMORPHOUS, _GP_M1_AMPHIBIOUS, _GP_M1_SWIM, _GP_M2_ROCKTHROW, _gp_Fire_resistance, _gp_Flying, _gp_Is_waterlevel, _gp_Levitation, _gp_Upolyd, _gp_is_pool, _gp_is_waterwall, _gp_is_youmonst, _gp_m_at, _gp_m_in_air, _gp_passes_walls, _gp_uprop_he } from './trap.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 export { mnexto } from './mon.js'; // relocate-fns
 export { MIGR_RANDOM_MTT, S_ELEMENTAL_MTT, amorphous, is_rider_tp, ledger_no_tp }; // relocate-fns
 
@@ -1994,7 +1995,7 @@ export async function tele_to_rnd_pet() {
     if (noteleport_level(game.youmonst)) return;
     let pet = null, count = 0;
     for (let mon = game.fmon; mon; mon = mon.nmon) {
-        if ((mon.mhp | 0) <= 0 || !mon.mtame || (mon.mstate | 0) !== MON_FLOOR)
+        if ((mon.mhp | 0) <= 0 || !mon.mtame || mon_offmap(mon))
             continue;
         ++count;
         if (rn2(count) === 0) pet = mon;

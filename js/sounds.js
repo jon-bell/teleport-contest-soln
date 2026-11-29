@@ -1284,6 +1284,7 @@ import { noisy_shop, tended_shop } from './shk.js'; // relocate-fns
 import { gd_sound, vault_occupied } from './vault.js'; // relocate-fns
 import { priest_talk } from './priest.js'; // relocate-fns
 import { price_quote } from './shk.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 
 
 
@@ -1393,7 +1394,7 @@ function _ushops_has(roomch) {
 async function get_iter_mons_aw(bfunc) {
     for (let mtmp = game.fmon, next; mtmp; mtmp = next) {
         next = mtmp.nmon;
-        if ((mtmp.mhp | 0) < 1 || (mtmp.mstate | 0) !== 0)
+        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp))
             continue;
         if (await bfunc(mtmp))
             return mtmp;

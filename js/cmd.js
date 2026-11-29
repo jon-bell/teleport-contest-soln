@@ -9834,12 +9834,13 @@ function _mapseen_feat(dnum, dlevel) {
              * drawbridge (raised: DBWALL; lowered: DRAWBRIDGE_DOWN or its open
              * portcullis DOOR) has been seen. */
             case DOOR:
-                /* C dungeon.c:3044-3061: recognize the Fort's entrance from
-                 * a remembered door; the throne itself need not be seen. */
+                /* C dungeon.c:3085-3108: recognize the Fort's entrance from
+                 * a remembered door; the throne itself need not be seen, and
+                 * is four columns to either side (the level may be flipped). */
                 if (Is_knox_level({ dnum: dnum | 0, dlevel: dlevel | 0 })) {
-                    const tx = x - 4;
+                    const throne = (tx, ty) => isok(tx, ty) && IS_THRONE(map.at(tx, ty).typ);
                     for (let ty = y - 1; ty <= y + 1; ++ty) {
-                        if (isok(tx, ty) && IS_THRONE(map.at(tx, ty).typ)) {
+                        if (throne(x - 4, ty) || throne(x + 4, ty)) {
                             (g._level_ludios ||= {})[`${dnum | 0}:${dlevel | 0}`] = 1;
                             break;
                         }

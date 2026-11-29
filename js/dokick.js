@@ -249,6 +249,7 @@ import { near_capacity } from './hack.js'; // relocate-fns
 import { getdir } from './cmd.js'; // relocate-fns
 import { You_cant, Your } from './pline.js'; // relocate-fns
 import { christen_orc } from './do_name.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 export { christen_orc } from './do_name.js'; // relocate-fns
 export { _KO_BOULDER_OTYP, _KO_COIN_CLASS, _KO_EGG_OTYP, _KO_GLASS_MATERIAL, _dk_Maybe_Half_Phys, _km_bigmonst }; // relocate-fns
 export { breaks } from './dothrow.js'; // relocate-fns
@@ -862,7 +863,7 @@ async function kick_door(x, y, avrg_attrib) {
             /* C mon.c:4544 get_iter_mons, awaiting the shouting callback. */
             for (let mon = g.fmon, next; mon; mon = next) {
                 next = mon.nmon;
-                if (mon.mhp < 1 || (mon.mstate | 0) !== MON_FLOOR) continue;
+                if (mon.mhp < 1 || mon_offmap(mon)) continue;
                 if (await watchman_thief_arrest(mon)) break;
             }
         }
@@ -877,7 +878,7 @@ async function kick_door(x, y, avrg_attrib) {
             /* C mon.c:4562 get_iter_mons_xy, with the same async boundary. */
             for (let mon = g.fmon, next; mon; mon = next) {
                 next = mon.nmon;
-                if (mon.mhp < 1 || (mon.mstate | 0) !== MON_FLOOR) continue;
+                if (mon.mhp < 1 || mon_offmap(mon)) continue;
                 if (await watchman_door_damage(mon, x, y)) break;
             }
         }
