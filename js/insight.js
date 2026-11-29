@@ -1501,7 +1501,8 @@ export function record_achievement(achidx) {
         return;
     }
     const am = _ACHIEVE_MSG[absidx];
-    livelog_printf(am[0], '%s', am[1]);
+    /* a module's branch is named by its own title (extensions/API.md, "Branch name in game text") */
+    livelog_printf(am[0], '%s', am[1].replace('Sokoban', game.dungeons[game.sokoban_dnum]?.dname));
 }
 
 /* C insight.c:58-93 achieve_msg[] (llflag, msg), indexed by achievement. */

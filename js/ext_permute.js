@@ -5,10 +5,11 @@
 // Moved with a rectangle: its squares (terrain, lighting and the hero's memory
 // of them), object piles, buried objects, monsters, the hero, traps and their
 // launch or destination squares, stairs, doors, rooms, arrival regions,
-// engravings and map descriptions.  Refused: a move that would split a room,
+// engravings, map descriptions and exclusion zones.  The terrain the hero last
+// saw on a square (lastseentyp) stays with the place.  Refused: a move that would split a room,
 // an arrival region, or a trap from its launch or destination square.
-// Not yet handled: worms, joined pits, drawbridges (their three refusals),
-// exclusion zones and ice-melt timers.
+// Not yet handled: worms, joined pits, drawbridges (their three refusals)
+// and ice-melt timers.
 import { game } from './gstate.js';
 import { COLNO, ROWNO, STONE, isok } from './const.js';
 import { show_glyph_cell, flush_screen, flush_pending_messages, docrt, set_wall_state, GLYPHCLS_CMAP, S_STONE_C,
@@ -60,7 +61,7 @@ function frame_offsets(moves, { animationStep, animationWeights }) {
 function* structures() {
     const { level } = game;
     for (const room of level.rooms ?? [])
-        if (room.hx >= 0) yield ['split_room', [[room.lx, room.ly], [room.hx, room.hy]]];
+        if (room?.hx >= 0) yield ['split_room', [[room.lx, room.ly], [room.hx, room.hy]]];
     for (const region of [game.updest, game.dndest])
         if (region?.lx) yield ['split_arrival', [[region.lx, region.ly], [region.hx, region.hy]]];
     for (const trap of level.traps ?? []) {
@@ -130,6 +131,18 @@ async function animate(rectangles, moves, offsets) {
     game.level.mapdesc = descriptions;
 }
 
+// The squares of a moved exclusion zone as rectangles one row high: each
+// row's runs of adjacent squares, rows top to bottom.
+function row_runs(squares) {
+    const runs = [];
+    for (const [x, y] of squares.sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
+        const last = runs.at(-1);
+        if (last?.ly === y && last.hx === x - 1) last.hx = x;
+        else runs.push({ lx: x, ly: y, hx: x, hy: y });
+    }
+    return runs;
+}
+
 export async function permute_rectangles(rectangles, order, options = { animationStep: 1 }) {
     check_arguments(rectangles, order, options);
     const { level, u } = game;
@@ -147,19 +160,23 @@ export async function permute_rectangles(rectangles, order, options = { animatio
     // Commit: everything that has a square moves through `shift`.
     const moved = [...index.keys()].map((key) => key.split(',').map(Number));
     const lift = (grid) => moved.map(([x, y]) => grid[x]?.[y]);
+    const lastSeen = moved.map(([x, y]) => level.locations[x][y].lastseentyp);
     const land = (grid, lifted) => moved.forEach((square, k) => { const [x, y] = shift(square); (grid[x] ??= [])[y] = lifted[k]; });
     for (const grid of [level.locations, level.levelObjects]) land(grid, lift(grid));
+    moved.forEach(([x, y], k) => { level.locations[x][y].lastseentyp = lastSeen[k]; });
     const relocate = (things, xKey, yKey) => {
         for (const thing of things) [thing[xKey], thing[yKey]] = shift([thing[xKey], thing[yKey]]);
     };
     relocate([...chain(game.fobj, 'nobj'), ...chain(level.buriedobjlist, 'nobj')], 'ox', 'oy');
     relocate(chain(game.fmon, 'nmon'), 'mx', 'my');
+    const hero_moved = index.has(`${u.ux},${u.uy}`);
     relocate([u], 'ux', 'uy');
+    if (hero_moved) [u.ux0, u.uy0] = [u.ux, u.uy];      // carried, not walked: no square behind
     relocate(level.traps ?? [], 'tx', 'ty');
     relocate(new Set((level.traps ?? []).flatMap((trap) => [trap.launch, trap.launch2, trap.teledest]).filter((end) => end?.x > 0)), 'x', 'y');
     relocate(chain(game.stairs, 'next'), 'sx', 'sy');
     relocate(level.doors ?? [], 'x', 'y');
-    for (const area of [...(level.rooms ?? []).filter((room) => room.hx >= 0), game.updest, game.dndest]) {
+    for (const area of [...(level.rooms ?? []).filter((room) => room?.hx >= 0), game.updest, game.dndest]) {
         if (!area?.lx) continue;
         [area.lx, area.ly] = shift([area.lx, area.ly]);
         [area.hx, area.hy] = shift([area.hx, area.hy]);
@@ -169,6 +186,9 @@ export async function permute_rectangles(rectangles, order, options = { animatio
     if (level.mapdesc)
         level.mapdesc = Object.fromEntries(Object.entries(level.mapdesc)
             .map(([key, description]) => [String(shift(key.split(',').map(Number))), description]));
+    game.exclusion_zones = (game.exclusion_zones ?? []).flatMap((zone) => row_runs(
+        cells({ x: zone.lx, y: zone.ly, width: zone.hx - zone.lx + 1, height: zone.hy - zone.ly + 1 }).map(shift),
+    ).map((run) => ({ ...zone, ...run })));
     fix_wall_spines(1, 0, COLNO - 1, ROWNO - 1);
     set_wall_state();
     vision_reset();

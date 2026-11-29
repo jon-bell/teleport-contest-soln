@@ -5,10 +5,11 @@
 // numbers refer to FIELDS.md.
 import {
     encode, decode, int, flag, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
-    enumOf, choice, bitNames, monsterKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
-    levelId, historic, ref, chain, roomId, roomString, registry,
+    enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
+    levelId, dungeonName, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
+import { ext_types, ext_obj } from './ext_host.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell } from './display.js';
@@ -388,7 +389,7 @@ export const GAMEPLAY_FLAGS = [
 /** A d_level as {levelId, dungeon, depth, ledger}; null when it was never set. */
 export const levelAddress = {
     enc: (v, ctx) => v?.dlevel ? {
-        levelId: levelId.enc(v), dungeon: ctx.game.dungeons[v.dnum].dname, depth: depth(v), ledger: ledger_no(v),
+        levelId: levelId.enc(v), dungeon: dungeonName(v.dnum), depth: depth(v), ledger: ledger_no(v),
     } : null,
     dec: w => levelId.dec(w?.levelId ?? null),
 };
@@ -710,14 +711,24 @@ const STATE_KINDS = {
     'light origin': [['transformedFromSpecialLight', 'spe', { enc: spe => spe !== 1, dec: w => w ? 0 : 1 }]],
     'stack variant': [['stackVariant', 'spe', int]],
 };
-const objectType = key => registry.enums.object.find(entry => entry.key === key);
+/** The registry entry of an object's otyp (a module type's is its `like` type's). */
+const objectType = obj => registry.enums.object.find(entry => entry.cIndex === obj.otyp);
+/** An object's type: its otyp, or the module type it names in mod_id (4.1.1). */
+const objectTypeKey = {
+    enc: obj => moduleKey(ext_obj(obj)) ?? objectKey.enc(obj.otyp),
+    dec: (w, ctx, obj) => {
+        const type = Object.values(ext_types.objects).find(candidate => moduleKey(candidate) === w);
+        obj.otyp = type ? type.like : objectKey.dec(w);
+        if (type) obj.mod_id = type.id;
+    },
+};
 const typeState = {
     enc: (obj, ctx) => {
-        const { stateKind } = objectType(objectKey.enc(obj.otyp));
+        const { stateKind } = objectType(obj);
         return stateKind === 'tin' ? tin.enc(obj) : encode(STATE_KINDS[stateKind], obj, ctx);
     },
     dec: (w, ctx, obj) => {
-        const { stateKind } = objectType(w.type);
+        const { stateKind } = objectType(obj);
         obj.corpsenm = -1;
         if (stateKind === 'tin') tin.dec(w, ctx, obj);
         else decode(STATE_KINDS[stateKind], obj, w, ctx);
@@ -728,9 +739,9 @@ const UNMODELED = ['spe', 'usecount', 'corpsenm'];
 const unmodeled = {
     enc: (obj, ctx) => {
         if (obj.where === OBJ_MIGRATING && obj.owornmask & MIGR_TO_SPECIES) return {};
-        const wire = { type: objectKey.enc(obj.otyp), ...typeState.enc(obj, ctx) }, back = { usecount: 0 };
+        const wire = typeState.enc(obj, ctx), back = { otyp: obj.otyp, usecount: 0 };
         typeState.dec(wire, ctx, back);
-        const meaning = objectType(wire.type).conditionSemantics;
+        const meaning = objectType(obj).conditionSemantics;
         return {
             ...Object.fromEntries(UNMODELED.filter(field => field !== 'corpsenm' || wire.fromSink !== undefined)
                 .filter(field => (obj[field] | 0) !== (back[field] | 0)).map(field => [field, obj[field] | 0])),
@@ -745,7 +756,7 @@ const unmodeled = {
 /** Erosion, proofing and the lock/trap bits, named as the type's registry entry reads them. */
 const condition = {
     enc: obj => {
-        const meaning = objectType(objectKey.enc(obj.otyp)).conditionSemantics;
+        const meaning = objectType(obj).conditionSemantics;
         return {
             primaryDamage: obj.oeroded | 0, secondaryDamage: obj.oeroded2 | 0, damageProof: !!obj.oerodeproof,
             rechargeCount: obj.recharged | 0, onIce: meaning.recharge === 'on ice' && !!obj.recharged,
@@ -787,7 +798,7 @@ const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
 
 export const OBJECT = [
     ['id', '', { enc: obj => `object:${obj.o_id}`, dec: (w, ctx, obj) => { obj.o_id = Number(w.slice(7)); } }],
-    ['type', 'otyp', objectKey],
+    ['type', '', objectTypeKey],
     ['placement', '', placement],
     ['position', '', {
         enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null,
@@ -796,7 +807,7 @@ export const OBJECT = [
     ['quantity', 'quan', int64],
     ['weight', 'owt', int],
     ['inventoryLetter', 'invlet', { enc: v => v ? String.fromCharCode(v) : '', dec: w => w.charCodeAt(0) || 0 }],
-    ['artifact', 'oartifact', orNull(enumOf('artifact'))],
+    ['artifact', 'oartifact', orNull(artifactKey)],
     ['age', 'age', int64],
     ['wornMask', '', {
         enc: obj => int64.enc(obj.where === OBJ_MIGRATING ? 0 : obj.owornmask),
@@ -1031,12 +1042,12 @@ export const HERO_TRACK = [
 ];
 
 // ── 11.1 DungeonState ──────────────────────────────────────────────────────
-const dungeonKey = { enc: (dnum, ctx) => ctx.game.dungeons[dnum].dname, dec: (w, ctx) => ctx.game.dungeons.findIndex(dgn => dgn.dname === w) };
+const dungeonKey = { enc: dungeonName, dec: (w, ctx) => ctx.game.dungeons.findIndex((dungeon, dnum) => dungeonName(dnum) === w) };
 const bonesKey = { enc: code => code ? String.fromCharCode(code) : '', dec: w => w.charCodeAt(0) || 0 };
 const DUNGEON_FLAGS = [['hellish', 'flags.hellish', flag], ['mazeLike', 'flags.maze_like', flag],
     ['rogueLike', 'flags.rogue_like', flag], ['unconnected', 'flags.unconnected', flag]];
 export const DUNGEON = [
-    ['displayName', 'dname', text], ['prototype', 'proto', text], ['bonesKey', 'boneid', bonesKey],
+    ['displayName', '', { enc: (dungeon, ctx) => dungeonName(ctx.game.dungeons.indexOf(dungeon)), dec: () => {} }], ['prototype', 'proto', text], ['bonesKey', 'boneid', bonesKey],
     ['fillLevel', 'fill_lvl', text], ['themedRooms', 'themerms', text],
     ['entryLevelNumber', 'entry_lev', int], ['reachedLevelNumber', 'dunlev_ureached', int],
     ['levelCount', 'num_dunlevs', int], ['ledgerStart', 'ledger_start', int], ['depthStart', 'depth_start', int],

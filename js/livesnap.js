@@ -17,7 +17,8 @@ import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
 import { docrt, _show_remembered_glyph, show_glyph_cell } from './display.js';
 import {
-    encode, decode, registry, int64, orNull, ledgerLevel, point, chain, ref, entityId, objectSlot, objectKey, monsterKey, enumOf,
+    encode, decode, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
+    artifactKey, moduleKey, enumOf,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
@@ -29,6 +30,7 @@ import { light_chain, lights_rest_snapshot } from './light.js';
 import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
 import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
 import { topline_started } from './display.js';
+import { ext_types, ext_loaded, ext_restore } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import {
     HERO, IDENTITY, TIME, PLAYER, GAMEPLAY_FLAGS, MONSTER, object, levelAddress,
@@ -42,18 +44,27 @@ import {
 const SUBROOM_BASE = MAXNROFROOMS + 1;
 const RULESET = { name: 'NetHack', version: '5.0.0', variant: 'upstream' };
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
+/** The two Phase II extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
+const MODULES = 'ai.mazesofmenace.phase2.modules.v1', MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 
 // ── schema defaults ────────────────────────────────────────────────────────
 // The schema marks every defaultable property; canonical JSON leaves those
 // out.  withDefaults(value, node, false) removes them, (…, true) puts them back.
 const resolve = node => node?.$ref ? { ...resolve(schema.$defs[node.$ref.slice(8)]), ...node, $ref: undefined } : node;
 const typeOf = value => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+/** A module type has the record shape of the ruleset type it is `like` (4.1.1): its key -> that type's. */
+const likeTypes = new Map();
+function learnModuleTypes(bundle) {
+    const { objectTypes = [], monsterTypes = [] } = bundle.parts.global.extensions[MODULES] ?? {};
+    likeTypes.clear();
+    for (const { key, like } of [...objectTypes, ...monsterTypes]) likeTypes.set(key, like);
+}
 /** Whether `value` is in the union arm `node`, judged by its type and tags. */
 function inArm(value, node) {
-    const arm = resolve(node);
+    const arm = resolve(node), tag = likeTypes.get(value) ?? value;
     if (arm.type && ![arm.type].flat().some(type => type === typeOf(value) || type === 'integer' && typeOf(value) === 'number')) return false;
-    if ('const' in arm) return arm.const === value;
-    if (arm.enum) return arm.enum.includes(value);
+    if ('const' in arm) return arm.const === tag;
+    if (arm.enum) return arm.enum.includes(tag);
     if (typeOf(value) !== 'object') return true;
     return (arm.required ?? []).every(key => key in value)
         && Object.entries(arm.properties ?? {}).every(([key, property]) => !(key in value)
@@ -207,8 +218,27 @@ function levelDocument(ledger, view, base) {
         heroTrack: encode(HERO_TRACK, view.track, ctx),
         waterLevel: null,
         specialState: { kind: 'none', data: {} },
-        extensions: {},
+        extensions: mapDescriptions(level),
     };
+}
+
+/** level.mapdesc ("x,y" -> description) as the extension's row-major list. */
+function mapDescriptions(level) {
+    const descriptions = Object.entries(level.mapdesc ?? {})
+        .map(([at, description]) => ({ position: at.split(',').map(Number), ...description }))
+        .sort((a, b) => a.position[1] - b.position[1] || a.position[0] - b.position[0]);
+    return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
+}
+
+/** The enabled modules, what each stored with api.state, and the types they add. */
+function modulesExtension() {
+    const typeList = (types, like) => Object.values(types).map(type => ({ key: moduleKey(type), ...like && { like: like.enc(type.like) } }));
+    return ext_loaded().length ? { [MODULES]: {
+        modules: ext_loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null })),
+        moduleState: structuredClone(game.ext.state),
+        objectTypes: typeList(ext_types.objects, objectKey), monsterTypes: typeList(ext_types.monsters, monsterKey),
+        artifactTypes: typeList(ext_types.artifacts),
+    } } : {};
 }
 
 // ── 11 dungeon, knowledge, progress, overlays ──────────────────────────────
@@ -220,7 +250,7 @@ function dungeonState(views, ctx) {
         ...Object.keys(game.level_info ?? {}).filter(ledger => game.level_info[ledger].flags & VISITED).map(Number),
         ...(game._mapseen_entries ?? []).map(ledger_no)]);
     return {
-        dungeons: Object.fromEntries(game.dungeons.map((dungeon, dnum) => [dungeon.dname, {
+        dungeons: Object.fromEntries(game.dungeons.map((dungeon, dnum) => [dungeonName(dnum), {
             ...encode(DUNGEON, dungeon, ctx),
             // nhlib.lua's shuffled align[], once makerooms() has loaded this dungeon's themed rooms
             themedRoomsAlignmentOrder: game._luathemes_loaded?.[dnum] ? game._themedAlign.map(name => THEME_ALIGNMENTS[name]) : null,
@@ -247,14 +277,16 @@ function knowledgeState(ctx) {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
         objectDiscoveries: Object.keys(game._disco ?? {}).map(Number).sort((a, b) => a - b)
             .flatMap(oclass => game._disco[oclass].filter(Boolean).map(objectKey.enc)),
-        objectTypeKnowledge: Object.fromEntries(registry.enums.object.map(({ key, cIndex }) =>
-            [key, encode(OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)])),
+        objectTypeKnowledge: Object.fromEntries([
+            ...registry.enums.object.map(({ key, cIndex }) => [key, encode(OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
+            ...Object.values(ext_types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
+        ]),
         levelOverview: Object.fromEntries((game._mapseen_entries ?? []).map(seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, level = `level:${ledger_no(lev)}`;
             return [level, { ...encode(LEVEL_MEMORY, { ...seen, lev }, ctx), finalRestingPlaces: [] }];
         })),
-        eggKnowledge: Object.fromEntries(registry.enums.monster.filter(({ cIndex }) =>
-            game.mvitals?.[cIndex]?.mvflags & MV_KNOWS_EGG).map(({ key }) => [key, true])),
+        eggKnowledge: Object.fromEntries(monsterKey.all().filter(([, mndx]) =>
+            game.mvitals?.[mndx]?.mvflags & MV_KNOWS_EGG).map(([key]) => [key, true])),
         extensions: {},
     };
 }
@@ -263,11 +295,11 @@ function progressState(ctx) {
     const killer = game.svk?.killer;
     return {
         quest: encode(QUEST, game.quest_status, ctx),
-        artifacts: Object.fromEntries(registry.enums.artifact.map(({ key, cIndex }) =>
-            [key, encode(ARTIFACT, game._artiexist?.[cIndex] ?? {}, ctx)])),
-        artifactDiscoveryOrder: (game._artidisco ?? []).filter(Boolean).map(enumOf('artifact').enc),
-        monsterVitality: Object.fromEntries(registry.enums.monster.map(({ key, cIndex }) =>
-            [key, encode(MONSTER_VITALITY, game.mvitals?.[cIndex] ?? {}, ctx)])),
+        artifacts: Object.fromEntries(artifactKey.all().map(([key, index]) =>
+            [key, encode(ARTIFACT, game._artiexist?.[index] ?? {}, ctx)])),
+        artifactDiscoveryOrder: (game._artidisco ?? []).filter(Boolean).map(artifactKey.enc),
+        monsterVitality: Object.fromEntries(monsterKey.all().map(([key, mndx]) =>
+            [key, encode(MONSTER_VITALITY, game.mvitals?.[mndx] ?? {}, ctx)])),
         remainingOracles: (game.oracle_flg > 0 ? game.oracle_loc.slice(0, game.oracle_cnt) : [])
             .map(oracle => oracle.special ? 'scornful oracle' : `oracle ${oracle.index}`),
         castleTune: game._tune ?? '',
@@ -295,7 +327,15 @@ function objectDefinition({ cIndex, class: oclass }) {
 function staticOverlays() {
     return {
         fruits: members(game.ffruit, 'nextf').map(fruit => ({ id: `fruit:${fruit.fid}`, name: fruit.fname })).reverse(),
-        objectDefinitions: Object.fromEntries(registry.enums.object.map(entry => [entry.key, objectDefinition(entry)])),
+        objectDefinitions: Object.fromEntries([
+            ...registry.enums.object.map(entry => [entry.key, objectDefinition(entry)]),
+            // 4.1.1: a module type is its `like` type's slot with its own material, never generated
+            ...Object.values(ext_types.objects).map(type => [moduleKey(type), {
+                ...objectDefinition(registry.enums.object.find(entry => entry.cIndex === type.like)),
+                unidentifiedDescription: null, generationProbability: 0,
+                ...type.material !== undefined && { material: enumOf('material').enc(type.material) },
+            }]),
+        ]),
         appearanceDefinitions: Object.fromEntries(registry.enums.objectAppearance.map(entry => {
             const { generationProbability, directionBehavior, ...overlay } = objectDefinition(entry);
             return [entry.key, overlay];
@@ -363,7 +403,7 @@ function globalDocument(ctx) {
             lightSources: ctx.lights.map(light => ({ $ref: `${light.part === 'global' ? '' : light.part}#/entities/lightSources/${light.record.id}` })),
         },
         scheduler: { timerQueue: ids(ctx.timers), extensions: {} },
-        extensions: {},
+        extensions: modulesExtension(),
     };
 }
 
@@ -440,15 +480,22 @@ export function exportRecord(config, topline) {
         global: { partId: 'global', format: parts.global.format },
         presentation: { partId: 'presentation', format: parts.presentation.format },
         levels,
-        requirements: [],
+        requirements: [
+            ...Object.values(parts).some(part => part.extensions[MAP_DESCRIPTIONS]) ? [MAP_DESCRIPTIONS] : [],
+            ...Object.keys(parts.global.extensions),
+        ],
         extensions: {},
     };
     const record = {
         format: 'mazes-phase2-session-3',
-        config: { tzOffset: 0, ...Object.fromEntries(CONFIG_KEYS.filter(key => key in config).map(key => [key, config[key]])) },
+        config: {
+            tzOffset: 0, ...Object.fromEntries(CONFIG_KEYS.filter(key => key in config).map(key => [key, config[key]])),
+            ...ext_loaded().length && { jsModules: config.jsModules.filter(module => game.ext.enabled.includes(module.id)) },
+        },
         settings: { historyEnabled: game.flags.undo !== false },
         game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
     };
+    learnModuleTypes(record.game);
     record.game = withDefaults(record.game, schema.$defs.bundle, false);
     return record;
 }
@@ -474,9 +521,14 @@ export function checkRecord(record, config) {
     const launch = { tzOffset: 0, ...config };
     for (const key of CONFIG_KEYS)
         if (record.config[key] !== launch[key]) refuse(`launch setting ${key} differs from the record`);
-    const installed = new Map((config.jsModules ?? []).map(module => [module.id, JSON.stringify(module)]));
-    for (const module of record.config.jsModules ?? [])
-        if (installed.get(module.id) !== JSON.stringify(module)) refuse(`module ${module.id} differs from the record`);
+    // the record's modules must be configured, in the same order, with the same bytes
+    const bytes = ({ id, entry, files }) => JSON.stringify([id, entry, Object.entries(files).sort()]);
+    const configured = (config.jsModules ?? []).map(bytes);
+    let after = 0;
+    for (const module of record.config.jsModules ?? []) {
+        after = configured.indexOf(bytes(module), after) + 1;
+        if (!after) refuse(`module ${module.id} is not configured as the record has it`);
+    }
 }
 
 /** Make newgame() build the record's character without asking anything. */
@@ -485,6 +537,7 @@ export function prepareImport(record) {
     decode(PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
     game.flags.initalign = registry.enums.alignment.findIndex(entry => entry.key === player.alignment);
     game.tutorial_set_in_config = true;
+    game.ext.enabled = (record.config.jsModules ?? []).map(module => module.id);
 }
 
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
@@ -499,10 +552,9 @@ function importContext() {
 }
 
 function importDungeon(dungeon, knowledge, ctx) {
-    for (const record of game.dungeons) decode(DUNGEON, record, dungeon.dungeons[record.dname], ctx);
-    const themed = dungeon.dungeons[game.dungeons[0].dname].themedRoomsAlignmentOrder;
-    game._luathemes_loaded = Object.fromEntries(game.dungeons.flatMap((record, dnum) =>
-        dungeon.dungeons[record.dname].themedRoomsAlignmentOrder ? [[dnum, true]] : []));
+    const records = game.dungeons.map((record, dnum) => decode(DUNGEON, record, dungeon.dungeons[dungeonName(dnum)], ctx) && dungeon.dungeons[dungeonName(dnum)]);
+    const themed = records[0].themedRoomsAlignmentOrder;
+    game._luathemes_loaded = Object.fromEntries(records.flatMap((record, dnum) => record.themedRoomsAlignmentOrder ? [[dnum, true]] : []));
     if (themed) game._themedAlign = themed.map(name => Object.keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === name));
     game._dungeon_branches = dungeon.branchOrder.map(id => decode(BRANCH, {}, dungeon.branches[id], ctx));
     game._sp_levchn = dungeon.specialLevelOrder.map(id => decode(SPECIAL_LEVEL, { flags: {} }, dungeon.specialLevels[id], ctx));
@@ -549,8 +601,10 @@ function importLevel(part, base) {
     level.rooms = [...rooms.slice(0, level.nroom), { hx: -1 }];
     level._subrooms = [...rooms.slice(level.nroom), { hx: -1 }];
     level._nsubroom = rooms.length - level.nroom;
-    level._subrooms.forEach((room, i) => { level.rooms[SUBROOM_BASE + i] = room; });
+    if (level._nsubroom) level._subrooms.forEach((room, i) => { level.rooms[SUBROOM_BASE + i] = room; });
     for (const room of rooms) room.nsubrooms = room.sbrooms.length;
+    const described = part.extensions[MAP_DESCRIPTIONS]?.descriptions;
+    if (described) level.mapdesc = Object.fromEntries(described.map(({ position, ...description }) => [String(position), description]));
     level.doors = part.doors.map(point.dec);
     level.doorindex = level.doors.length;
     decode(LEVEL_FLAGS, level.flags, part.flags, ctx);
@@ -611,6 +665,7 @@ function importSchedules(parts, views, currentPart, ctx) {
 
 /** Overwrite the newly built game with the record's, leaving it ready for the game loop. */
 export async function importRecord(record) {
+    learnModuleTypes(record.game);
     const { manifest, parts } = withDefaults(record.game, schema.$defs.bundle, true);
     const { global } = parts, ctx = importContext();
     Object.assign(ctx, { global, billObjects: global.ordering.billObjects });
@@ -636,6 +691,7 @@ export async function importRecord(record) {
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
     if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
+    if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
         .reduce((nextf, fruit) => Object.assign(fruit, { nextf }), null);
@@ -683,15 +739,15 @@ function importKnowledge(global, ctx) {
     game.quest_status = decode(QUEST, game.quest_status, progress.quest, ctx);
     game._tune = progress.castleTune;
     game.mvitals = {};
-    for (const { key, cIndex } of registry.enums.monster) {
+    for (const [key, mndx] of monsterKey.all()) {
         const vital = decode(MONSTER_VITALITY, {}, progress.monsterVitality[key], ctx);
         if (knowledge.eggKnowledge[key]) vital.mvflags |= MV_KNOWS_EGG;
-        if (vital.born || vital.died || vital.mvflags || vital.seen_close || vital.photographed) game.mvitals[cIndex] = vital;
+        if (vital.born || vital.died || vital.mvflags || vital.seen_close || vital.photographed) game.mvitals[mndx] = vital;
     }
     game._artiexist = {};
-    for (const { key, cIndex } of registry.enums.artifact) {
+    for (const [key, index] of artifactKey.all()) {
         const state = decode(ARTIFACT, {}, progress.artifacts[key], ctx);
-        if (Object.values(state).some(Boolean)) game._artiexist[cIndex] = state;
+        if (Object.values(state).some(Boolean)) game._artiexist[index] = state;
     }
 }
 

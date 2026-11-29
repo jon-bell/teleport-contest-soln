@@ -8,6 +8,7 @@
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no } from './dungeon.js';
+import { ext_types, ext_branch } from './ext_host.js';
 
 export { registry };
 
@@ -105,7 +106,23 @@ export function choice(keys, values = keys.map((_, i) => i)) {
         dec: w => values[keys.indexOf(w)],
     };
 }
-export const monsterKey = enumOf('monster');
+/**
+ * A ruleset enum that the game's modules extend (FIELDS.md 4.1.1): an added
+ * type is written "mod:<its content id>".  `added()` lists [port value, type].
+ */
+function extended(base, added) {
+    return {
+        ...base,
+        enc: v => base.toKey.get(v) ?? moduleKey(added().find(([value]) => value === v)?.[1]),
+        dec: w => base.toValue.get(w) ?? added().find(([, type]) => moduleKey(type) === w)[0],
+        /** Every [key, port value] of the game: the ruleset's, then the modules'. */
+        all: () => [...base.toValue, ...added().map(([value, type]) => [moduleKey(type), value])],
+    };
+}
+export const moduleKey = type => type && `mod:${type.id}`;
+/** A module species has the index ext_types gave it, after NetHack's own. */
+export const monsterKey = extended(enumOf('monster'), () => Object.entries(ext_types.monsters).map(([mndx, type]) => [Number(mndx), type]));
+export const artifactKey = extended(enumOf('artifact'), () => Object.values(ext_types.artifacts).map(type => [type.index, type]));
 export const species = orNull(monsterKey, -1);
 export const terrain = enumOf('terrain');
 export const mapSymbol = enumOf('mapSymbol');
@@ -133,6 +150,8 @@ export const bitNames = name => {
 };
 
 // ── identities ───────────────────────────────────────────────────────────
+/** A dungeon's name in a record: a branch a module replaces keeps Sokoban's (FIELDS.md 4.1.1). */
+export const dungeonName = dnum => ext_branch() && dnum === game.sokoban_dnum ? 'Sokoban' : game.dungeons[dnum].dname;
 /** A d_level; a level that was never set (dlevel 0) is null. */
 export const levelId = {
     enc: v => v?.dlevel ? `level:${ledger_no(v)}` : null,

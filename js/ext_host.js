@@ -207,6 +207,9 @@ function check_definition(mod) {
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
 }
 
+// The modules this game plays with, as loaded: listing fields and exports.
+export const ext_loaded = () => loaded;
+
 // The loaded module that replaces Sokoban, or undefined.
 export const ext_branch = () => loaded.find((mod) => mod.definition);
 

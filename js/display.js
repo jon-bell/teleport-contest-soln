@@ -14850,6 +14850,7 @@ export function tty_getlin_history(line) {
         game._prevmsg_cycleEmpty = false;
         game._prevmsg_emptyTopl = false;
     }
+    topline_started(null);
     h.push(line);
     game._toplEmptyAfterSuppress = false;
 }
