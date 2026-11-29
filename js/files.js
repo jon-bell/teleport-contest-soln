@@ -39,7 +39,7 @@ export function paniclog(type, reason) {
             const date = pad(now.getFullYear(), 4) + pad(now.getMonth() + 1, 2) + pad(now.getDate(), 2);
             const time = pad(now.getHours(), 2) + pad(now.getMinutes(), 2) + pad(now.getSeconds(), 2);
             const playmode = game.flags?.debug ? 'D' : game.flags?.explore ? 'X' : '-';
-            const line = `5.0.0 ${date} ${time} 0 ${playmode}: ${type} ${reason}\n`;
+            const line = `${mdlib_version_string} ${date} ${time} 0 ${playmode}: ${type} ${reason}\n`;
             // A failed open/write is nonfatal in C too.
             vfsWriteFile(PANICLOG, (vfsReadFile(PANICLOG) || '') + line);
         } finally {

@@ -2,6 +2,7 @@
 // JavaScript port of nethack-c/src/mdlib.c
 
 import { DEV_RANDOM } from './platform_identity.js';
+import { EDITLEVEL, PATCHLEVEL, VERSION_MAJOR, VERSION_MINOR } from './const.js';
 
 // SFCTOOL_BIT is defined in nethack-c/include/global.h:578
 const SFCTOOL_BIT = 1n << 30n;
@@ -30,19 +31,22 @@ const MAXOPT = 60;
  * on the reference build (macOS arm64/x86_64: 2/4/8/8/8). */
 const DATAMODEL = "I32LP64";
 
+const VERSION_NUMBER = `${VERSION_MAJOR}.${VERSION_MINOR}.${PATCHLEVEL}`;
+
+/* mdlib.c:306-315 mdlib_version_string(outbuf, "."): NH_DEVEL_STATUS is not
+ * NH_STATUS_RELEASED (patchlevel.h:35), so "-EDITLEVEL" follows the number. */
+export const mdlib_version_string = `${VERSION_NUMBER}-${EDITLEVEL}`;
+
 /* mdlib.c:597 save_bones_compat_buf, as built by build_savebones_compat_string()
- * (mdlib.c:392-415).  On 5.0 the VERSION_COMPATIBILITY define is commented out
- * (patchlevel.h:62), so the whole #ifdef arm is compiled out and the else
- * branch is unconditional:
- *     "save and bones files accepted from version" + " %d.%d.%d only"
- * with VERSION_MAJOR/VERSION_MINOR/PATCHLEVEL = 5/0/0 (patchlevel.h:10-15). */
+ * (mdlib.c:392-415): VERSION_COMPATIBILITY is 0x05000000L (patchlevel.h:72),
+ * which differs from this version, so the "s %lu.%lu.%lu through %d.%d.%d"
+ * arm runs. */
 const save_bones_compat_buf =
-    "save and bones files accepted from version 5.0.0 only";
+    `save and bones files accepted from versions 5.0.0 through ${VERSION_NUMBER}`;
 
 /* mdlib.c:417-599 build_opts[], the entries this build's #ifdefs keep. */
 const build_opts = [
     "color",                                                /* :424 */
-    "data file compression",                                /* :434 COMPRESS */
     "deferred handling of hangup signal",                   /* :457 SAFERHANGUP */
     "insurance files for recovering from crashes",          /* :463 INSURANCE */
     "live logging support",                                 /* :466 LIVELOG */
@@ -161,9 +165,9 @@ function build_options() {
     /* build_savebones_compat_string() — already folded into
      * save_bones_compat_buf above (it is build-constant). */
     STOREOPTTEXT(optbuf);
-    /* NH_DEVEL_STATUS == NH_STATUS_RELEASED on 5.0.0 ⇒ STATUS_ARG is "";
+    /* NH_DEVEL_STATUS == NH_STATUS_WIP ⇒ STATUS_ARG is " [work-in-progress]";
      * the trailing "\n" is C's, and doextversion() skips prolog anyway. */
-    optbuf = `${opt_indent}NetHack version 5.0.0\n`;
+    optbuf = `${opt_indent}NetHack version ${VERSION_NUMBER} [work-in-progress]\n`;
     STOREOPTTEXT(optbuf);
     optbuf = "Options compiled into this edition:";
     STOREOPTTEXT(optbuf);

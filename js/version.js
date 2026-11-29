@@ -1,5 +1,5 @@
 import { strip_newline, tabexpand } from './hacklib.js'; // relocate-fns
-import { do_runtime_info } from './mdlib.js'; // relocate-fns
+import { do_runtime_info, mdlib_version_string } from './mdlib.js'; // relocate-fns
 import { get_lua_version, nhl_lua_copyright, nhl_lua_ver } from './nhlua.js'; // relocate-fns
 import { PORT_ID } from './platform_identity.js'; // relocate-fns
 // version.js — Build version info
@@ -41,15 +41,16 @@ export function get_feature_notice_ver(str) {
 }
 
 export function get_current_feature_ver() {
-    return 5n << 24n; // pinned NetHack 5.0.0_Release, patchlevel.h
+    return (5n << 24n) | (1n << 8n); // FEATURE_NOTICE_VER(5, 0, 1), patchlevel.h
 }
 
 /* global.h COLNO */
 const COLNO = 80;
 
+/* mdlib.c:322-349 version_id_string() on a work-in-progress build. */
 const VERSION_STRING =
-    PORT_ID + " NetHack Version 5.0.0"
-    + " - last build May  2 2026 12:00:00.";
+    PORT_ID + " NetHack Version " + mdlib_version_string
+    + " Work-in-progress - last build May  2 2026 12:00:00.";
 
 /* version.c:314-330 rt_opts[].  regex_id comes from
  * sys/share/posixregex.c on this build. */

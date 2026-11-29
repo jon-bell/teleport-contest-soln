@@ -73,6 +73,7 @@ import { getnow } from './calendar.js';
 import { nextmbuf } from './do_name.js';
 import { TER_DETECT, TER_MAP } from './const.js';
 import { nh_basename } from './files.js';
+import { mdlib_version_string } from './mdlib.js';
 import { pmatch, nh_sprintf } from './strutil.js';
 export { nh_sprintf };
 import { status_fieldname, COND_NAMES, map_menu_cmd } from './options.js';
@@ -6885,7 +6886,7 @@ function _equipView() {
 }
 /* C version.c:89 status_version() without its indent: VI_NAME adds the game
  * name (nh_basename(hname) = "nethack"), VI_BRANCH adds nomakedefs.git_branch
- * (none in this build, so it drops out), and VI_NUMBER adds "5.0.0" -- which
+ * (none in this build, so it drops out), and VI_NUMBER adds "5.0.1-0" -- which
  * is also forced when neither name nor branch survives (version.c:128-132). */
 function status_version_text() {
     const vi = game.flags?.versinfo ?? 1;
@@ -6893,7 +6894,7 @@ function status_version_text() {
     const name = showname ? nh_basename(game.hname || 'nethack', false) : '';
     if (!name) showname = false;
     const shownum = !!(vi & 1) || !showname;
-    return [showname ? name : '', shownum ? '5.0.0' : ''].filter(Boolean).join(' ');
+    return [showname ? name : '', shownum ? mdlib_version_string : ''].filter(Boolean).join(' ');
 }
 function _painted_version_text() {
     const frozen = game._inMovemonMore ? game._paintedSnapshot?.botl
@@ -8950,8 +8951,7 @@ export async function tty_restore_menu() {
     const { saved_state_for } = await import('./save.js');
     const { roles, races, genders, aligns } = await import('./roles.js');
     const { TtyMenu, ATR_NONE } = await import('./tty_menu.js');
-    const { COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B, COPYRIGHT_BANNER_D } = await import('./const.js');
-    const { PORT_ID } = await import('./platform_identity.js');
+    const { COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B, COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D } = await import('./const.js');
     const saves = [];
     for (const path of vfsListFiles('save/')) {
         const state = saved_state_for(vfsReadFile(path));
@@ -8969,7 +8969,7 @@ export async function tty_restore_menu() {
     const allNormal = saves.every(save => save.mode === '-');
     const menu = new TtyMenu({ overlay: true, baseWindow: true });
     for (const line of [COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B,
-        `         Version 5.0.0 ${PORT_ID}, built May  2 2026 12:00:00.`,
+        COPYRIGHT_BANNER_C,
         COPYRIGHT_BANNER_D, '', 'Select one of your saved games']) menu.add_menu_str(line);
     // Only the saved descriptions carry MENU_ITEMFLAGS_SKIPMENUCOLORS
     // (restore.c:1581-1582); the banner lines above and the new/quit entries
@@ -8995,12 +8995,11 @@ export async function tty_restore_menu() {
  * the base window, which still shows tty's copyright banner (rows 4-7) unless
  * restore_menu() erased it.  Same channel and read hook as js/chargen_ui.js. */
 export async function tty_restore_base_topline(bannerShown) {
-    const { COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B, COPYRIGHT_BANNER_D } = await import('./const.js');
-    const { PORT_ID } = await import('./platform_identity.js');
+    const { COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B, COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D } = await import('./const.js');
     const background = Array(13).fill('');
     if (bannerShown)
         [COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B,
-         `         Version 5.0.0 ${PORT_ID}, built May  2 2026 12:00:00.`, COPYRIGHT_BANNER_D]
+         COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D]
             .forEach((line, i) => { background[4 + i] = line; });
     const read = async (screen, cursor) => {
         game._screen_output = screen;
