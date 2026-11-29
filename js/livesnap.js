@@ -34,7 +34,7 @@ import {
     mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
     QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
-    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS,
+    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
 } from './livesnap_fields.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
@@ -90,7 +90,7 @@ const seedBytes = seed => Array.from({ length: 8 }, (_, i) => Number((BigInt(see
 
 // A level, in play or stored, as the bundle savelev() files: the current
 // level's pieces are fields of `game`, a stored level's are in game.levelStore.
-const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dndest', 'exclusion_zones'];
+const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dndest', 'exclusion_zones', 'billobjs'];
 function levelViews() {
     const current = Object.fromEntries(LEVEL_PIECES.map(piece => [piece, game[piece]]));
     const views = new Map(game.levelStore ?? []);
@@ -201,7 +201,7 @@ function levelDocument(ledger, view, base) {
             piles, traps: ids(traps), engravings: ids(engravings), stairs: ids(stairs), regions: ids(regions),
             lightSources: ids(lights), worms: ids(worms),
         },
-        exclusions: [],
+        exclusions: (view.exclusion_zones ?? []).map(zone => encode(EXCLUSION_ZONE, zone, ctx)),
         heroTrack: encode(HERO_TRACK, view.track, ctx),
         waterLevel: null,
         specialState: { kind: 'none', data: {} },
@@ -357,7 +357,7 @@ function globalDocument(ctx) {
         ordering: {
             migratingMonsters: chain('monster', 'nmon').enc(game.migrating_mons),
             migratingObjects: chain('object', 'nobj').enc(game.migrating_objs),
-            billObjects: [], followersInTransit: chain('monster', 'nmon').enc(game.mydogs),
+            billObjects: ctx.billObjects, followersInTransit: chain('monster', 'nmon').enc(game.mydogs),
             lightSources: ctx.lights.map(light => ({ $ref: `${light.part === 'global' ? '' : light.part}#/entities/lightSources/${light.record.id}` })),
         },
         scheduler: { timerQueue: ids(ctx.timers), extensions: {} },
@@ -404,12 +404,16 @@ export function exportRecord(config, topline) {
         ownMonsters(ctx, `level:${ledger}`, view.fmon);
         ownObjects(ctx, `level:${ledger}`, view.fobj);
         ownObjects(ctx, `level:${ledger}`, view.level.buriedobjlist);
+        ownObjects(ctx, 'global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
     // 10.2, 10.3: the batch in play first, then each stored level's in ledger order
     const current = ledger_no(game.u.uz);
     const batches = [[current, views.get(current)], ...[...views].filter(([ledger]) => ledger !== current).sort((a, b) => a[0] - b[0])];
     const monsters = new Map([...ctx.partOf.keys()].filter(entity => 'm_id' in entity).map(mon => [mon.m_id, mon]));
     ctx.monsterById = mid => monsters.get(mid);
+    const shopkeepers = [...monsters.values()].filter(mon => mon.mextra?.eshk);
+    ctx.billOwner = obj => shopkeepers.find(shk => shk.mextra.eshk.bill?.some(entry => entry.bo_id === obj.o_id));
+    ctx.billObjects = batches.flatMap(([, view]) => chain('object', 'nobj').enc(view.billobjs));
     const timerLevels = new Map(batches.flatMap(([ledger, view]) => (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
     ctx.levelOfTimer = timer => timerLevels.get(timer);
     ctx.timers = [...timerLevels.keys()].map(timer => encode(TIMER, timer, ctx));
@@ -505,7 +509,6 @@ function importDungeon(dungeon, knowledge, ctx) {
     bubbles_up(dungeon.planeBubbleTraversal === 'forward');
     game.level_info = Object.fromEntries(Object.values(dungeon.generatedLevels)
         .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
-    game.level_info[ledger_no(game.u.uz)].flags &= ~LFILE_EXISTS;   // do.c:1651: the level in play is filed when left
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, memory, ctx);
         return Object.assign(seen, seen.lev, { custom: dungeon.generatedLevels[memory.level]?.annotation ?? undefined });
@@ -559,10 +562,13 @@ function importLevel(part, base) {
         level, omoves: Number(part.lastActiveMove), stairs: stairs[0] ?? null,
         fmon: chain('monster', 'nmon').dec(part.ordering.monsters, ctx),
         fobj: chain('object', 'nobj').dec(part.ordering.floorObjects, ctx),
-        ftrap: traps[0] ?? null, exclusion_zones: [],
+        ftrap: traps[0] ?? null, exclusion_zones: part.exclusions.map(zone => decode(EXCLUSION_ZONE, {}, zone, ctx)),
         engravings: new Map(part.ordering.engravings.map(id => decode(ENGRAVING, { off: 0, remembered_off: 0 }, part.entities.engravings[id], ctx))
             .reverse().map(engr => [`${engr.engr_x},${engr.engr_y}`, engr])),
         worms: importWorms(part), timers: [], light_sources: [],
+        // the bill objects whose shopkeeper lives here, in the global order (10.2)
+        billobjs: chain('object', 'nobj').dec(ctx.billObjects.filter(id =>
+            ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(part.partId)), ctx),
         updest: arrivalDestination.dec(part.arrival.upDestination, ctx, {}),
         dndest: arrivalDestination.dec(part.arrival.downDestination, ctx, {}),
         track: decode(HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
@@ -602,6 +608,7 @@ function importSchedules(parts, views, currentPart, ctx) {
 export async function importRecord(record) {
     const { manifest, parts } = withDefaults(record.game, schema.$defs.bundle, true);
     const { global } = parts, ctx = importContext();
+    Object.assign(ctx, { global, billObjects: global.ordering.billObjects });
     importDungeon(global.dungeon, global.knowledge, ctx);
     for (const table of [[IDENTITY, global.identity], [TIME, global.time], [PLAYER, global.player],
         [GAMEPLAY_FLAGS, global.gameplayFlags], [HERO, global.hero], [COMMAND_CONTEXT, global.commandContext]])
@@ -612,6 +619,7 @@ export async function importRecord(record) {
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
     game.levelStore.delete(current);
+    game.level_info[current].flags &= ~LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
     clear_level_structures();
     Object.assign(game, Object.fromEntries(LEVEL_PIECES.map(piece => [piece, view[piece]])));
     Object.assign(game._track, view.track);

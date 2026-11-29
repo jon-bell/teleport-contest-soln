@@ -520,13 +520,31 @@ const BONES = [
     ['experienceLevelAtDeath', 'deathlevel', int], ['luck', 'luck', int], ['species', 'mnum', monsterKey],
     ['female', 'female', flag], ['demigod', 'demigod', flag], ['crowned', 'crowned', flag],
 ];
+/** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
+const fakeCorridorCell = {
+    enc: cell => ({ position: [cell.fx, cell.fy], state: withoutDefaults(lazy.terrainFlags.enc(cell.ftyp, cell.flags)) }),
+    dec: w => ({ fx: w.position[0], fy: w.position[1], ftyp: terrain.dec(w.state.terrain), flags: lazy.terrainFlags.dec(w.state) }),
+};
+const withoutDefaults = state => Object.fromEntries(Object.entries(state).filter(([, value]) => value !== null && value !== false));
+/** mextra.h FCSIZ: ROWNO + COLNO fake-corridor slots. */
+const FCSIZ = 101;
+const VAULT_GUARD = [
+    parent, ['restoreCursor', 'fcbeg', int], ['constructedLength', 'fcend', int], ['vaultRoom', 'vroom', roomId(0)],
+    ['goal', '', coord('gdx', 'gdy')], ['previousPosition', '', coord('ogx', 'ogy')], ['homeLevel', 'gdlevel', levelId],
+    ['warningCount', 'warncnt', int], ['dropGoldDemandCount', 'dropgoldcnt', int], ['released', 'gddone', flag],
+    ['witnessFlags', 'witness', int64],
+    ['fakeCorridor', '', {
+        enc: egd => (egd.fakecorr ?? []).slice(0, egd.fcend | 0).map(fakeCorridorCell.enc),
+        dec: (w, ctx, egd) => { egd.fakecorr = Array.from({ length: FCSIZ }, (_, i) => w[i] ? fakeCorridorCell.dec(w[i]) : { fx: 0, fy: 0, ftyp: 0, flags: 0 }); },
+    }],
+];
 const optional = table => ({
     enc: (extra, ctx) => extra ? encode(table, extra, ctx) : null,
     dec: (w, ctx) => w ? decode(table, {}, w, ctx) : undefined,
 });
 const EXTRA = [
     ['givenName', 'mextra.mgivenname', orAbsent(text)],
-    ['vaultGuard', 'mextra.egd', optional([])],
+    ['vaultGuard', 'mextra.egd', optional(VAULT_GUARD)],
     ['priest', 'mextra.epri', optional(PRIEST)],
     ['shopkeeper', 'mextra.eshk', optional(SHOPKEEPER)],
     ['minion', 'mextra.emin', optional(MINION)],
@@ -858,6 +876,7 @@ export const terrainFlags = {
         return flags | (value === true ? bits : value & bits);
     }, w.terrainTransitionResidue ?? 0),
 };
+lazy.terrainFlags = terrainFlags;
 /** The terrains whose `horizontal` bit is an orientation, and its two other meanings. */
 const ORIENTED = key => key in TERRAIN_FLAGS && (TERRAIN_FLAGS[key] === WALL_FLAGS || /door|bars|drawbridge/.test(key));
 const SHARED_ROOMS = masked(['diagonal neighbors', 'all neighbors'], [1, 2]);
@@ -1376,3 +1395,7 @@ export const MAP_WINDOW = Object.entries({
     highlightPets: 'hilite_pet', highlightObjectPiles: 'hilite_pile', useLocationMenus: 'whatis_menu',
     skipSimilarTerrain: 'whatis_moveskip',
 }).map(([wire, name]) => [wire, '', option(name)]);
+
+/** 3.5 ExclusionZone: lregion types LR_DOWNSTAIR.. in C's order. */
+const ZONE_TYPES = choice(['down stair', 'up stair', 'portal', 'branch', 'teleport', 'up teleport', 'down teleport', 'monster generation']);
+export const EXCLUSION_ZONE = [['type', 'zonetype', ZONE_TYPES], ['rectangle', '', rectangle('lx', 'hx', 'ly', 'hy')]];
