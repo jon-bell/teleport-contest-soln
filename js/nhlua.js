@@ -27,6 +27,8 @@ import { setnotworn, setworn } from './worn.js'; // relocate-fns
 
 // C nhlua.c get_lua_version(): the bundled Lua's version, without starting an interpreter.
 let lua_ver = '', lua_copyright = '';
+/* Whether get_lua_version() has run in this game, for a Livesnap record. */
+export const lua_version_known = () => !!lua_ver;
 export function get_lua_version() {
     if (!lua_ver) {
         lua_ver = '5.5.1';

@@ -14,6 +14,13 @@ import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell } from './display.js';
 import { cmap_to_glyph } from './region.js';
+import { align_shift_cache } from './makemon.js';
+import { cannibal_check_move } from './eat.js';
+import { mtoss_annoy_move } from './mthrowu.js';
+import { cleave_clockwise } from './uhitm.js';
+import { wish_history_list } from './zap.js';
+import { lua_version_known, get_lua_version } from './nhlua.js';
+import { msgmv, set_msgmv } from './mon.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
 /** The port keeps the six in status-line order; the wire names them. */
@@ -1182,6 +1189,7 @@ export const objectDirection = {
 };
 
 // ── 12.1 CommandContextState ───────────────────────────────────────────────
+const alignmentCache = g => align_shift_cache()[0] === g.moves ? align_shift_cache() : [0, null];
 const absoluteMove = { enc: (v, ctx) => int64.enc(v), dec: w => Number(w) };
 const DIGGING = [
     ['effort', 'effort', int], ['level', 'level', { enc: lev => lev?.dlevel > 0 ? levelId.enc(lev) : null, dec: levelId.dec }],
@@ -1296,7 +1304,9 @@ export const COMMAND_CONTEXT = [
     ['savedMealHungerCategory', 'gs.save_hs', orAbsent(HUNGER)],
     ['lastShopkeeperPickComplaintMove', 'pickmovetime', int64],
     ['deferredDecorPending', 'gd.decor_fumble_override', flag],
-    ['monsterAlignmentCacheMove', '', constant('0')], ['monsterAlignmentCacheSpecialLevel', '', constant(null)],
+    // makemon.c align_shift()'s cache is read only on the move it was made: on any other it is written neutral
+    ['monsterAlignmentCacheMove', '', { enc: g => int64.enc(alignmentCache(g)[0]), dec: () => {} }],
+    ['monsterAlignmentCacheSpecialLevel', '', { enc: g => levelId.enc(alignmentCache(g)[1]?.dlevel), dec: () => {} }],
     ['lastReportedBurden', 'u._oldcap', enumOf('burden')],
     ['inventoryLetterCursor', '_lastinvnr', int],
     ['rememberedTravelTarget', 'iflags.travelcc', { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: w => w ? point.dec(w) : { x: 0, y: 0 } }],
@@ -1305,6 +1315,29 @@ export const COMMAND_CONTEXT = [
 ];
 
 // ── 12.2 HistoryState ──────────────────────────────────────────────────────
+/** A C function-static the port keeps in a module, through that module's accessor. */
+const held = (accessor, codec) => ({ enc: (g, ctx) => codec.enc(accessor(), ctx), dec: (w, ctx) => { accessor(codec.dec(w, ctx)); } });
+const absoluteMoveNumber = { enc: int64.enc, dec: Number };
+/** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
+export const HISTORY = [
+    ['lastMessageKind', 'iflags.last_msg', choice(['none', 'one item here', 'tower of flame', 'caught in explosion',
+        'enveloped in gas', 'object glows', 'object name only', 'okay do not die', 'back on ground', 'growl', 'hide under',
+        'monster removes item', 'not a specific message'])],
+    ['lastHidingMonster', 'l.last_hider', historic('monster')],
+    ['whatDoesIntroShown', '_whatdoes_once', bool],
+    ['versionInformationInitialized', '', { enc: lua_version_known, dec: w => { if (w) get_lua_version(); } }],
+    ['simpleOptionsHelpEnabled', 'simple_options_help', bool],
+    ['warningArtifactVisibleMonsterCount', 'warn_obj_cnt', int],
+    ['autoSelectHintWithoutConfirmationCount', 'ga.A_first_hint', int],
+    ['autoSelectHintWithConfirmationCount', 'ga.A_second_hint', int],
+    ['returningWeaponMessageCooldownMove', '', held(mtoss_annoy_move, absoluteMoveNumber)],
+    ['elementalSiegeMessageCooldownMove', '', { enc: () => int64.enc(msgmv), dec: w => set_msgmv(Number(w)) }],
+    ['nextCleaverSweepDirection', '', held(cleave_clockwise, choice(['counterclockwise', 'clockwise'], [false, true]))],
+    ['pendingDelayedShapeChange', 'mvl_change', choice(['none', 'polymorph', 'lycanthropy'])],
+    ['lastCannibalismCheckMove', '', held(cannibal_check_move, absoluteMoveNumber)],
+    ['lastMentionedDecor', 'iflags.prev_decor', terrain],
+    ['wishHistory', '', held(wish_history_list, same)],
+];
 export const GAME_LOG_ENTRY = [['move', 'turn', int64], ['text', 'text', text], ['attributes', 'flags', bitNames('gameLogAttribute')]];
 
 // ── 9 Remaining level entities ─────────────────────────────────────────────

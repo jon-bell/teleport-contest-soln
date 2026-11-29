@@ -1500,6 +1500,8 @@ export function Popeye(threat) {
     }
 }
 let _ate_brains = 0;
+/* The static above, for a Livesnap record; given a value, that becomes the static. */
+export const cannibal_check_move = (saved = _ate_brains) => (_ate_brains = saved);
 registerStaticReset('eat.c:maybe_cannibal:ate_brains', () => { _ate_brains = 0; });
 /* C eat.c CANNIBAL_ALLOWED(): Caveman role or Orc race. */
 function _cannibal_allowed() {

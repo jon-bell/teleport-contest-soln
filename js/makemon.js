@@ -471,6 +471,11 @@ registerStaticReset('makemon.js: mongen_order / mclass_maxf / align_shift', () =
     alignShiftOldmoves = 0;
     alignShiftLev = null;
 });
+/* align_shift()'s cache as [oldmoves, lev], for a Livesnap record; given such a pair, it becomes the cache. */
+export function align_shift_cache(saved) {
+    if (saved) [alignShiftOldmoves, alignShiftLev] = saved;
+    return [alignShiftOldmoves, alignShiftLev];
+}
 /** @param {MonRow} row */
 function alignShift(row) {
     const moves = game.moves ?? 0;

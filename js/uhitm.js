@@ -1092,6 +1092,8 @@ export function hmon_hitmon_knockback(mon) {
 /* hitum_cleave's `static boolean clockwise` (uhitm.c:660) — BSS, so FALSE
  * at every process start (each restored segment), never saved. */
 let _cleave_clockwise = false;
+/* The static above, for a Livesnap record; given a value, that becomes the static. */
+export const cleave_clockwise = (saved = _cleave_clockwise) => (_cleave_clockwise = saved);
 export function hitum_cleave_reset_process_state() {
     _cleave_clockwise = false;
 }

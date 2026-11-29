@@ -12,7 +12,7 @@ import { isaac64_init } from './isaac64.js';
 import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
 import { GameMap } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
-import { permonstTemplate } from './makemon.js';
+import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
 import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym } from './display.js';
@@ -39,7 +39,7 @@ import {
     mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
     QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
-    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
+    HISTORY, TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
 } from './livesnap_fields.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
@@ -369,11 +369,16 @@ function historyState(ctx) {
     topline_started();
     const filed = (game._msg_history ?? []).map((text, i) => ({ text, move: orNull(int64, null).enc(game._msg_moves[i]) }));
     const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
+    const capacity = game.iflags.msg_history, messages = filed.slice(-capacity);
+    // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
+    // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
+    const copied = !!standing && game._ckptToplSlot === standing.text;
+    if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, standing);
     return {
-        messages: filed.slice(-game.iflags.msg_history), pendingMessage: standing,
+        messages, pendingMessage: standing, oldestAtNextWrite: copied || messages.length === capacity,
         repeatSuppressionMessage: game._prevmsg ?? '',
         gameLog: (game.gamelog ?? []).map(entry => encode(GAME_LOG_ENTRY, entry, ctx)),
-        wishHistory: [],
+        ...encode(HISTORY, game, ctx),
     };
 }
 
@@ -680,6 +685,8 @@ export async function importRecord(record) {
     for (const table of [[IDENTITY, global.identity], [TIME, global.time], [PLAYER, global.player],
         [GAMEPLAY_FLAGS, global.gameplayFlags], [HERO, global.hero], [COMMAND_CONTEXT, global.commandContext]])
         decode(table[0], game, table[1], ctx);
+    const { monsterAlignmentCacheMove: cachedOn, monsterAlignmentCacheSpecialLevel: special } = global.commandContext;
+    align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) importEntities(part, ctx);
     importKnowledge(global, ctx);
     game.levelStore = new Map(manifest.levels.map(({ levelId: id }) => [Number(id.slice(6)), importLevel(parts[id], ctx)]));
@@ -826,7 +833,10 @@ function importHistory(history, messageWindow) {
     const shown = messageWindow?.currentMessages.join('\n') ?? '', standing = history.pendingMessage;
     const answered = !!standing && !!shown && standing.text !== shown && standing.text.startsWith(shown);
     const filedAtNextKey = standing?.text === shown || answered;
-    const lines = [...history.messages, ...standing && !filedAtNextKey ? [standing] : []];
+    // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
+    const copied = history.oldestAtNextWrite && history.messages.length < game.iflags.msg_history;
+    game._ckptToplSlot = copied ? standing.text : null;
+    const lines = [...history.messages.slice(copied ? 1 : 0), ...standing && !filedAtNextKey ? [standing] : []];
     game._msg_history = lines.map(line => line.text);
     game._msg_moves = lines.map(line => orNull(int64, null).dec(line.move));
     game._topl_move = orNull(int64, null).dec(standing?.move ?? null);
@@ -837,4 +847,5 @@ function importHistory(history, messageWindow) {
     game._topl_history_recall = shown && standing && !filedAtNextKey ? shown : null;
     game._prevmsg = history.repeatSuppressionMessage;
     game.gamelog = history.gameLog.map(entry => decode(GAME_LOG_ENTRY, {}, entry, {}));
+    decode(HISTORY, game, history, {});
 }
