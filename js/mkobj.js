@@ -1137,7 +1137,7 @@ export async function obj_sanity_check() {
     if (game.kickedobj) await insane_object(game.kickedobj, ofmt3, 'kickedobj sanity', null);
     // C:3021 intentionally passes kickedobj, even for returning_missile.
     if (game.iflags.returning_missile) await insane_object(game.kickedobj, ofmt3, 'returning_missile sanity', null);
-    if (game.current_wand) await insane_object(game.current_wand, ofmt3, 'current_wand sanity', null);
+    if (game.gc_current_wand) await insane_object(game.gc_current_wand, ofmt3, 'current_wand sanity', null);
 }
 
 const _HOP_POT_BOOZE = 317, _HOP_POT_SICKNESS = 318, _HOP_POT_OIL = 321,
