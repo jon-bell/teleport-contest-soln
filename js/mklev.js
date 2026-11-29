@@ -149,6 +149,7 @@ import { reset_xystart_size } from './sp_lev.js';
 /* themerms.lua's 'Pillars' contents callback — lives with the other des.*
  * primitives it uses (sel_set_ter / get_location_coord). */
 import { themerooms_contents_pillars, themerooms_contents_random_dungeon_feature, find_montype, get_location_coord, create_des_coder } from './sp_lev.js';
+import { lspo_object, lspo_monster } from './sp_lev.js';
 import { mkportal } from './mkmaze.js';
 import { find_level, induced_align } from './dungeon.js';
 import { selection_new, selection_setpoint, selection_getpoint, selection_getbounds, selection_do_grow } from './selvar.js';
@@ -1134,11 +1135,20 @@ export function clear_level_structures() {
 /* ============================ end extralev.c ============================ */
 
 // C ref: mklev.c makelevel()
+/* C decl.c level_status_init(): making/loading state of the current level; not saved. */
+export function level_status_init() {
+    game.level_status = { making: 0, loading: 0, shkready: 0, ready: 0 };
+}
+
 async function makelevel() {
+    level_status_init();
+    game.level_status.making = 1;
     await makelevel_generate();
+    game.level_status.shkready = 1;
     await makelevel_postprocess();
     // C mklev.c:1422: applies to special, maze and ordinary levels alike.
     await nh_callback_run(NHCB_LVL_ENTER);
+    game.level_status.making = 0, game.level_status.ready = 1;
 }
 
 async function makelevel_generate() {
@@ -1555,6 +1565,7 @@ const THEMEROOM_FILL_META = [
     { name: 'Ghost of an Adventurer' },
     { name: 'Storeroom' },
     { name: 'Teleportation hub' },
+    { name: 'Meat' },
 ];
 // Themed room metadata — must match C's themerms.lua frequency table exactly.
 // Generated from themeroom_meta.js (31 rooms).
@@ -2121,20 +2132,19 @@ const MASSACRE_MONNAMES = [
     'cavewoman', 'caveman', 'barbarian',
     'archeologist',
 ];
-/* C sp_lev.c:3692-3699 — the montype name scan, exactly as lspo_object runs it. */
-function massacre_montype_index(name) {
+/* C sp_lev.c lspo_object — the montype name scan: the monster index and the
+ * CORPSTAT gender flag of a gender-specific name. */
+function massacre_montype(name) {
     for (let i = 0; i < MONS_PMNAMES_ROWS.length; i++) {
-        const row = MONS_PMNAMES_ROWS[i];
-        if (!row)
-            continue;
-        /* C tests pmnames[NEUTRAL], then [MALE], then [FEMALE]; all three are
-         * tested for the same row before moving on, so which slot matches does
-         * not change WHICH row wins. */
-        for (const nm of row)
-            if (nm && nm.toLowerCase() === name)
-                return i;
+        const [male, female, neutral] = MONS_PMNAMES_ROWS[i] ?? [];
+        if (neutral?.toLowerCase() === name)
+            return [i, 0];
+        else if (male?.toLowerCase() === name)
+            return [i, CORPSTAT_MALE];
+        else if (female?.toLowerCase() === name)
+            return [i, CORPSTAT_FEMALE];
     }
-    return NON_PM;
+    return [NON_PM, 0];
 }
 async function themeroom_fill_massacre(croom) {
     /* nhlib.lua:9-10 math.random(n) is 1 + nh.rn2(n). */
@@ -2146,7 +2156,7 @@ async function themeroom_fill_massacre(croom) {
     for (let i = 0; i < ncorpses; i++) {
         if (nhlib_percent(10))
             idx = nhlib_math_random_two_arg(1, MASSACRE_MONNAMES.length);
-        const mnum = massacre_montype_index(MASSACRE_MONNAMES[idx - 1]);
+        const [mnum, lflags] = massacre_montype(MASSACRE_MONNAMES[idx - 1]);
         /* C sp_lev.c create_object:2202 — get_location_coord(DRY, croom,
          * random), i.e. one somexy(croom). */
         const pos = { x: 0, y: 0 };
@@ -2160,11 +2170,10 @@ async function themeroom_fill_massacre(croom) {
          * set_corpsenm stops the one mksobj just started and starts another. */
         if (otmp && mnum !== NON_PM)
             set_corpsenm(otmp, mnum);
-        /* lspo_object:3706-3714 — for a CORPSE with no historic/male/female
-         * field, spe is the empty CORPSTAT flag word; create_object:2231 then
-         * assigns it because spe != -127. */
+        /* lspo_object — spe is 0 for a neutral name, else the name's gender
+         * flag; create_object assigns it because spe != -127. */
         if (otmp)
-            otmp.spe = 0;
+            otmp.spe = lflags;
         /* create_object:2422-2423 — `if (!(o->containment & SP_OBJ_CONTENT))
          * stackobj(otmp);`.  Two massacre corpses of the same species landing on
          * one square merge into one stack in C, so the pet's dog_goal() scan
@@ -2185,20 +2194,10 @@ async function themeroom_fill_statuary(croom) {
         const pos = { x: 0, y: 0 };
         if (!somexy(croom, pos))
             continue;
-        /* create_object:2213 — mksobj_at(o->id, x, y, TRUE, !named); the spec
-         * carries no name= field, so named is FALSE and artif is TRUE.
-         * create_object:2229-2230 — `if (o->spe != -127) otmp->spe = o->spe;`.
-         * lspo_object's STATUE arm (sp_lev.c:3706-3713) sets tmpobj.spe =
-         * lflags for this spec, and the bare { id = "statue" } of
-         * themerms.lua:195 carries no historic/male/female, so lflags is 0
-         * and the assignment DISCARDS the gender mksobj just rolled
-         * (mkobj.c:1222).  spe 0 = CORPSTAT_RANDOM: on a stone-to-flesh
-         * revive, trap.c:766-771 passes no MM_MALE/MM_FEMALE, so
-         * makemon.c:1279 draws the rn2(2) gender roll for genderless
-         * corpsenm.  Without this the rolled CORPSTAT_FEMALE/MALE survived
-         * and animate_statue skipped that draw. */
-        const stat = await mksobj_at(STATUE, pos.x, pos.y, true, true);
-        stat.spe = 0;
+        /* create_object — mksobj_at(o->id, x, y, TRUE, !named).  A bare
+         * { id = "statue" } leaves tmpobj.spe at -127 (lspo_object only
+         * assigns given flags), so the gender mksobj rolled is kept. */
+        await mksobj_at(STATUE, pos.x, pos.y, true, true);
     }
     /* themerms.lua:196 — d(3) is the ONE-argument form, nhlib.lua:33
      * `return math.random(1, dice)`, so a single rn2(3). */
@@ -2228,6 +2227,26 @@ async function themeroom_fill_spider_nest(croom, difficulty) {
         const spider_on_web = spooders && nhlib_percent(80);
         await themeroom_des_trap(WEB, c.x, c.y, spider_on_web);
     }
+}
+/* themerms.lua "Meat" fill; des.object / des.monster place into coder->croom. */
+async function themeroom_fill_meat(croom, difficulty) {
+    const meats = ['meatball', 'meatball', 'meat ring', 'meat stick', 'enormous meatball'];
+    create_des_coder();
+    const coder = game.gc.coder, outer_croom = coder.croom;
+    coder.croom = croom;
+    let i = 0;
+    for (let dice = 0; dice < 5; dice++)
+        i += nhlib_math_random_two_arg(1, 5);
+    while (i > 0) {
+        const meatidx = 1 + rn2(meats.length);
+        await lspo_object(meats[meatidx - 1]);
+        i -= meatidx;
+    }
+    if (difficulty > 8 && nhlib_percent(75)) {
+        const spec = { id: 'flesh golem', waiting: true };
+        await lspo_monster({ type: 'table', get: key => spec[key] ?? null });
+    }
+    coder.croom = outer_croom;
 }
 // C ref: themerms.lua themeroom_fill() lines 1009-1048
 // Reservoir-samples one fill from THEMEROOM_FILL_META using rn2().
@@ -2683,6 +2702,9 @@ async function themeroom_fill_rng(aroom, difficulty) {
                 // postprocess entry in insertion order.
                 _pendingPostprocess.push({ kind: 'teleport_trap', src: coord });
             }
+        }
+        else if (pick.name === 'Meat') {
+            await themeroom_fill_meat(aroom, difficulty);
         }
     }
 }

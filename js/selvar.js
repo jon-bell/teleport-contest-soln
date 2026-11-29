@@ -96,7 +96,7 @@ export function selection_setpoint(x, y, sel, c) {
     if (x < 0 || y < 0 || x >= sel.wid || y >= sel.hei)
         return;
 
-    if (c && !sel.bounds_dirty) {
+    if (c) {
         if (sel.bounds.lx > x)
             sel.bounds.lx = x;
         if (sel.bounds.ly > y)
@@ -105,7 +105,7 @@ export function selection_setpoint(x, y, sel, c) {
             sel.bounds.hx = x;
         if (sel.bounds.hy < y)
             sel.bounds.hy = y;
-    } else if (sel.map[sel.wid * y + x] != 0) {
+    } else if (selection_getpoint(x, y, sel)) {
         sel.bounds_dirty = true;
     }
 
