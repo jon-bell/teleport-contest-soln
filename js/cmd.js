@@ -12709,7 +12709,7 @@ async function doborn_cmd() {
 
 async function doperminv_cmd() {
     const g = game;
-    if (!g.windowprocs || !(g.windowprocs.wincap & WC_PERM_INVENT)) {
+    if (g.windowprocs && !(g.windowprocs.wincap & WC_PERM_INVENT)) {
         await pline("Persistent inventory display is not supported by '%s'.",
                     g.windowprocs?.name || 'tty');
     } else if (!g.iflags.perm_invent) {
@@ -12913,6 +12913,12 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     case "donull": {
         outcome.value = _rhack_cmd_move(await donull());
     }
+        return true;
+    case "doundo":
+    case "doredo":
+        /* cmd.c doundo()/doredo() (recorder patch 007): the reference build
+         * keeps no history, so the bare commands do nothing. */
+        outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
     case "dobugreport": {
         /* C ref: report.c:461-470 dobugreport() — submit_web_report() returns
@@ -17523,6 +17529,7 @@ const COMMAND_CONTROL_FUNCTIONS = Object.fromEntries([
     do_fight, do_repeat, dotoggleoption, adjust_split, dip_into, ia_dotakeoff,
     remarm_swapwep, dotakeoff, doremring, ...move_funcs.slice(0, 8).flat(),
 ].map(fn => [fn.name, fn]));
+COMMAND_CONTROL_FUNCTIONS.ia_buy = async () => (await import('./shk.js')).ia_buy();
 async function _ynq_cmd(query) {
     const g = game;
     // C cmd.c:5496-5510: queued replies bypass the tty prompt entirely.
@@ -17629,6 +17636,10 @@ async function _ynq_cmd(query) {
     return ch;
 }
 
+/* C cmd.c:4852-4877 act_on_act(): the menu choices that queue one command. */
+const MCMD_EXTCMD = { PRAY: 'dopray', ENGRAVE: 'doengrave',
+    ATTRIBUTES: 'doattributes', JUMP: 'dojump' };
+
 async function doherecmdmenu() {
     const g = game;
     const u = g.u || {};
@@ -17678,6 +17689,10 @@ async function doherecmdmenu() {
     items.push({ act: 'REST', txt: 'Rest one turn' });
     items.push({ act: 'SEARCH', txt: 'Search around you' });
     items.push({ act: 'LOOK_HERE', txt: 'Look at what is here' });
+    items.push({ act: 'PRAY', txt: 'Pray here' });
+    items.push({ act: 'ENGRAVE', txt: 'Engrave here' });
+    items.push({ act: 'ATTRIBUTES', txt: 'View attributes' });
+    items.push({ act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
 
     if (num_spells() > 0)
         items.push({ act: 'CAST_SPELL', txt: 'Cast a spell' });
@@ -17688,6 +17703,11 @@ async function doherecmdmenu() {
         const ttmp = t_at(x, y);
         if (ttmp && ttmp.tseen && (ttmp.ttyp | 0) !== VIBRATING_SQUARE)
             items.push({ act: 'UNTRAP_HERE', txt: 'Attempt to disarm trap' });
+    }
+    {
+        const jumping = u.uprops?.[JUMPING]; /* youprop.h Jumping */
+        if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
+            items.push({ act: 'JUMP', txt: 'Jump' });
     }
 
     /* C cmd.c:4650: test the buffered glyph itself.  Mapping can leave a
@@ -17773,8 +17793,8 @@ async function doherecmdmenu() {
         // C cmd.c:4810-4812 act_on_act(MCMD_INVENTORY).
         cmdq_add_ec(CQ_CANNED, 'ddoinv');
     } else if (pick >= 0 && items[pick].act === 'DROP') {
-        // C cmd.c:4807-4809 act_on_act(MCMD_DROP).
-        cmdq_add_ec(CQ_CANNED, 'dodrop');
+        // C cmd.c:4835-4837 act_on_act(MCMD_DROP).
+        cmdq_add_ec(CQ_CANNED, 'doddrop');
     } else if (pick >= 0 && items[pick].act === 'LOOK_HERE') {
         // C cmd.c:4814-4815 act_on_act(MCMD_LOOK_HERE).
         cmdq_add_ec(CQ_CANNED, 'dolook');
@@ -17811,6 +17831,10 @@ async function doherecmdmenu() {
     } else if (pick >= 0 && items[pick].act === 'PICKUP') {
         // C cmd.c act_on_act(MCMD_PICKUP).
         cmdq_add_ec(CQ_CANNED, 'dopickup');
+    } else if (pick >= 0 && MCMD_EXTCMD[items[pick].act]) {
+        cmdq_add_ec(CQ_CANNED, MCMD_EXTCMD[items[pick].act]);
+    } else if (pick >= 0 && items[pick].act === 'PREVIOUS_MESSAGES') {
+        cmdq_add_key(CQ_CANNED, 16); // C('p')
     } else if (pick >= 0)
         game._uncomputable_herecmdmenu = `act_on_act ${items[pick].act}`;
 
@@ -18074,9 +18098,6 @@ async function dotherecmdmenu() {
     const u = g.u || {};
     const x0 = g.clicklook_cc ? (g.clicklook_cc.x | 0) : -1;
     const y0 = g.clicklook_cc ? (g.clicklook_cc.y | 0) : -1;
-    /* C cmd.c:4350,4363-4364: getdir_click = CLICK_1|CLICK_2 allows a 'far'
-     * simulated click; getdir leaves the click modality in it ('_' pick). */
-    g.iflags.getdir_click = CLICK_1 | CLICK_2;
     if (isok(x0, y0)) {
         let res;
         if (x0 === (u.ux | 0) && y0 === (u.uy | 0)) {
@@ -18092,6 +18113,9 @@ async function dotherecmdmenu() {
         g.iflags.getdir_click = 0;
         return res;
     }
+    /* C cmd.c:4377-4379: getdir_click = CLICK_1|CLICK_2 allows a 'far'
+     * simulated click; getdir leaves the click modality in it ('_' pick). */
+    g.iflags.getdir_click = CLICK_1 | CLICK_2;
     const dir = await getdir(null);
     const click = g.iflags.getdir_click | 0;
     g.iflags.getdir_click = 0;
@@ -20053,7 +20077,7 @@ async function handler_rebind_keys_add(keyfirst) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) {
         const i = picks[0];
-        let ec = null, cmdstr, cmdstrFormatted = false;
+        let ec = null, cmdstr;
         if (i === -1) {
             cmdstr = 'nothing';
         } else {
@@ -20061,7 +20085,6 @@ async function handler_rebind_keys_add(keyfirst) {
             if (ec.flags & 0x4000 /* CMD_PARAM */) {
                 const parambuf = mungspaces(await getlin(`Command ${ec.name} requires a parameter:`));
                 cmdstr = nh_snprintf(null, BUFSZ - 1, '%s(%s)', ec.name, parambuf);
-                cmdstrFormatted = true;
             } else {
                 cmdstr = ec.name;
             }
@@ -20082,12 +20105,14 @@ async function handler_rebind_keys_add(keyfirst) {
             key = (await pgetchar()) & 0xff;
             if (!key || key === 27) return true;
         }
-        const prevcmd = cmdbind_get(key);
-        const uninitFails = !cmdstrFormatted;
-        if (!uninitFails && bind_key(key, cmdstr, true)) {
-            if (prevcmd && prevcmd.cmd !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.cmd.name}" to "${cmdstr}".`);
-            else if (!prevcmd)
+        /* remember the command, not the binding; bind_key() either
+           overwrites the binding in place or frees it */
+        const prevbind = cmdbind_get(key);
+        const prevcmd = prevbind?.cmd;
+        if (bind_key(key, cmdstr, true)) {
+            if (prevbind && prevcmd !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.name}" to "${cmdstr}".`);
+            else if (!prevbind)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');
@@ -21007,7 +21032,7 @@ async function _getdir_read(g, u, s, noPrompt, cmdq) {
         if (cmdq.typ === CMDQ_DIR) {
             // v5 movementdirs puts DOWN at 8 and UP at 9. The frozen JS
             // constants have those names reversed; use the C enum here.
-            const dir = !cmdq.dirz ? xytodir(cmdq.dirx, cmdq.diry)
+            const dir = !cmdq.dirz ? xytodir(Math.sign(cmdq.dirx), Math.sign(cmdq.diry))
                 : cmdq.dirz > 0 ? 8 : 9;
             keyCode = (g.Cmd?.dirchars || 'hykulnjb><').charCodeAt(dir);
         } else if (cmdq.typ === CMDQ_KEY) {
