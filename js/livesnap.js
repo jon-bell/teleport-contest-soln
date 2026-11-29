@@ -15,10 +15,12 @@ import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt, _show_remembered_glyph, show_glyph_cell } from './display.js';
+import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym } from './display.js';
+import { bot } from './botl.js';
+import { nhl_callback, nhcb_name } from './nhlua.js';
 import {
     encode, decode, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
-    artifactKey, moduleKey, enumOf,
+    artifactKey, moduleKey, mapSymbol, enumOf,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
@@ -30,7 +32,7 @@ import { light_chain, lights_rest_snapshot } from './light.js';
 import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
 import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
 import { topline_started } from './display.js';
-import { ext_types, ext_loaded, ext_restore } from './ext_host.js';
+import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import {
     HERO, IDENTITY, TIME, PLAYER, GAMEPLAY_FLAGS, MONSTER, object, levelAddress,
@@ -242,6 +244,8 @@ function modulesExtension() {
 }
 
 // ── 11 dungeon, knowledge, progress, overlays ──────────────────────────────
+/** The port keeps a level's #annotate text in game._level_custom["dnum:dlevel"] (dungeon.js). */
+const annotationKey = ledger => Object.values(ledgerLevel(ledger)).join(':');
 const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' };
 function dungeonState(views, ctx) {
     const branches = game._dungeon_branches.map(branch => encode(BRANCH, branch, ctx));
@@ -261,7 +265,7 @@ function dungeonState(views, ctx) {
         generatedLevels: Object.fromEntries([...generated].map(ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: levelAddress.enc(ledgerLevel(ledger), ctx),
             visited: !!(game.level_info?.[ledger]?.flags & VISITED), partExists: views.has(ledger),
-            annotation: game._mapseen_entries?.find(seen => ledger_no(seen) === ledger)?.custom ?? null,
+            annotation: game._level_custom?.[annotationKey(ledger)] ?? null,
         }])),
         ...encode(DUNGEON_NUMBERS, game, ctx),
         levelAnchors: encode(LEVEL_ANCHORS, game, ctx),
@@ -347,6 +351,7 @@ function staticOverlays() {
 /** 11.5: which of the four Lua callback tables hold their one tutorial handler. */
 const CALLBACKS = ['commandBefore', 'levelEnter', 'levelLeave', 'endTurn'];
 const HANDLER_ENUMS = ['commandBeforeHandler', 'levelEnterHandler', 'levelLeaveHandler', 'endTurnHandler'];
+const TUTORIAL_FUNCTIONS = ['tutorial_cmd_before', 'tutorial_enter', 'tutorial_leave', 'tutorial_turn'];
 function scriptState() {
     return {
         kind: 'upstream-5.0.0',
@@ -566,8 +571,10 @@ function importDungeon(dungeon, knowledge, ctx) {
         .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, memory, ctx);
-        return Object.assign(seen, seen.lev, { custom: dungeon.generatedLevels[memory.level]?.annotation ?? undefined });
+        return Object.assign(seen, seen.lev);
     });
+    game._level_custom = Object.fromEntries(Object.values(dungeon.generatedLevels).filter(level => level.annotation)
+        .map(level => [annotationKey(level.address.ledger), level.annotation]));
 }
 
 function importEntities(part, ctx) {
@@ -612,7 +619,7 @@ function importLevel(part, base) {
     level.buriedobjlist = chain('object', 'nobj').dec(part.ordering.buriedObjects, ctx);
     const traps = part.ordering.traps.map(id => decode(TRAP, TRAP_SHELL(), part.entities.traps[id], ctx));
     traps.forEach((trap, i) => { trap.ntrap = traps[i + 1] ?? null; });
-    level.traps = [...traps];
+    level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
     const stairs = part.ordering.stairs.map(id => decode(STAIRWAY, { tolev: {} }, part.entities.stairs[id], ctx));
     stairs.forEach((stair, i) => { stair.next = stairs[i + 1] ?? null; });
     return {
@@ -691,6 +698,11 @@ export async function importRecord(record) {
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
     if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
+    // derivations.json monster-template-from-species, for the hero's current form
+    Object.assign(game.youmonst, { mnum: game.u.umonnum, data_mndx: game.u.umonnum, data: permonstTemplate(game.u.umonnum) });
+    // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
+    for (const [i, name] of CALLBACKS.entries())
+        if (global.scriptState.data.callbacks[name].length) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i]);
     if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
@@ -700,9 +712,12 @@ export async function importRecord(record) {
         decode(MAP_WINDOW, game, presentation.mapWindow, ctx);
         decode(DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
     }
+    // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
+    for (const key of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(key)) delete game[key];
     vision_reset();
     await docrt();
-    restoreMemory(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs ?? [], ctx);
+    restoreMap(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
+    if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     importHistory(global.history, presentation?.messageWindow);
     return () => {
         game.coreCtx = rngContext(global.rng.core);
@@ -711,19 +726,46 @@ export async function importRecord(record) {
 }
 
 // docrt() looks again at every square in view, which rewrites what the hero
-// remembers there.  The record's memory is the exporter's: put it back, and
-// show it wherever the exporter's screen did not draw something else.
-function restoreMemory(memory, drawnGlyphs, ctx) {
-    const drawn = new Set(drawnGlyphs.map(({ x, y }) => y * COLNO + x));
+// remembers there and draws what a fresh look shows.  The record's memory is
+// the exporter's: put it back.  With the exporter's drawnGlyphs the map
+// window becomes the exporter's too: each square shows its entry, or else
+// its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
+// list keeps the redraw.
+function restoreMap(memory, drawnGlyphs, ctx) {
+    const drawn = new Map(drawnGlyphs?.map(entry => [entry.y * COLNO + entry.x, entry.glyph]));
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
             const at = y * COLNO + x, loc = game.level.locations[x][y];
             loc.remembered_glyph = glyph.dec(memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' }, ctx);
-            if (drawn.has(at)) continue;
-            if (loc.remembered_glyph) _show_remembered_glyph(x, y, loc.remembered_glyph);
-            else show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+            if (!drawnGlyphs) continue;
+            if (drawn.has(at)) drawGlyph(x, y, loc, drawn.get(at), ctx);
+            else showGlyph(x, y, loc.remembered_glyph);
         }
     }
+}
+const showGlyph = (x, y, descriptor) => descriptor ? _show_remembered_glyph(x, y, descriptor)
+    : show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+/** Draw one drawnGlyphs entry, unless the redraw has drawn just that already. */
+function drawGlyph(x, y, loc, wire, ctx) {
+    if (JSON.stringify(wire) === JSON.stringify(drawnGlyph(loc, { ...ctx, loc }))) return;
+    const mndx = wire.species && monsterKey.dec(wire.species);
+    if (wire.kind === 'warning') show_warning_glyph(x, y, wire.level);
+    else if (wire.kind === 'swallow') _show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
+    else if (wire.kind !== 'monster') showGlyph(x, y, glyph.dec(wire, ctx));
+    // a module species has no glyph of its own: the redraw drew it as its module declares
+    else if (!ext_mon(mndx)) {
+        const { gender, presentation } = wire;
+        show_detected_monster_glyph(x, y, mndx, { female: gender === 'female', mtame: presentation === 'pet' }, presentation === 'detected');
+        loc.disp_mon_kind = presentation;
+    }
+}
+
+/** What timebot() does with `moves` equal to the turn the exporter's status line showed (FIELDS.md, "Status time shown"). */
+async function showStatusTime(shown) {
+    const { moves } = game;
+    game.moves = shown;
+    await bot();
+    game.moves = moves;
 }
 
 function importKnowledge(global, ctx) {
@@ -775,18 +817,23 @@ function importObjectTable({ objectDefinitions, appearanceDefinitions }) {
     });
 }
 
-// A line still on screen goes back as the port's shown-but-unfiled message:
-// the next key read files it into the ^P history, as it did for the exporter.
+// The port files the line standing on row 0 (gt.toplines) into its ^P history at the next key read, as it
+// did for the exporter, so that line is put back as shown-but-unfiled: a message as itself, an answered
+// prompt as the prompt with its answer to come.  Any other standing line is filed already, and what the
+// screen shows instead (a recalled line, or a prompt that was never gt.toplines) is not to be filed.
 function importHistory(history, messageWindow) {
     const shown = messageWindow?.currentMessages.join('\n') ?? '', standing = history.pendingMessage;
-    const lines = [...history.messages, ...standing && standing.text !== shown ? [standing] : []];
+    const answered = !!standing && !!shown && standing.text !== shown && standing.text.startsWith(shown);
+    const filedAtNextKey = standing?.text === shown || answered;
+    const lines = [...history.messages, ...standing && !filedAtNextKey ? [standing] : []];
     game._msg_history = lines.map(line => line.text);
     game._msg_moves = lines.map(line => orNull(int64, null).dec(line.move));
     game._topl_move = orNull(int64, null).dec(standing?.move ?? null);
-    game._toplEmptyAfterSuppress = !history.pendingMessage;
+    game._toplEmptyAfterSuppress = !standing;
+    game._pending_message = shown;
+    game._topl_answered = answered ? standing.text : null;
+    game._topl_suppress_once = !!shown && !standing;
+    game._topl_history_recall = shown && standing && !filedAtNextKey ? shown : null;
     game._prevmsg = history.repeatSuppressionMessage;
     game.gamelog = history.gameLog.map(entry => decode(GAME_LOG_ENTRY, {}, entry, {}));
-    game._pending_message = shown;
-    // a prompt left showing is on screen but was never gt.toplines: the key read must not file it
-    game._topl_suppress_once = !!shown && shown !== standing?.text;
 }

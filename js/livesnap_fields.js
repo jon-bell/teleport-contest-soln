@@ -35,11 +35,14 @@ const attributeSet = {
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
 const PROPERTY = [['intrinsic', 'intrinsic', int64], ['extrinsic', 'extrinsic', int64], ['blocked', 'blocked', int64]];
+/** C's one HDeaf is two words in the port: u.uprops[DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
+const DEAF = 16;
 const properties = {
-    enc: (uprops, ctx) => Object.fromEntries(registry.enums.property.map(({ key, cIndex }) =>
-        [key, record(PROPERTY).enc(uprops[cIndex], ctx)])),
-    dec: (w, ctx, g, uprops) => {
-        for (const { key, cIndex } of registry.enums.property) uprops[cIndex] = record(PROPERTY, Object).dec(w[key], ctx);
+    enc: (u, ctx) => Object.fromEntries(registry.enums.property.map(({ key, cIndex }) => [key, record(PROPERTY).enc(
+        cIndex === DEAF ? { ...u.uprops[DEAF], intrinsic: u.uprops[DEAF]?.intrinsic | u.HDeaf } : u.uprops[cIndex], ctx)])),
+    dec: (w, ctx, g, u) => {
+        for (const { key, cIndex } of registry.enums.property) u.uprops[cIndex] = record(PROPERTY, Object).dec(w[key], ctx);
+        u.HDeaf = u.uprops[DEAF].intrinsic;
     },
 };
 
@@ -204,7 +207,7 @@ export const HERO = [
     ['energy', 'u', record(ENERGY)],
     ['polymorph', '', record(POLYMORPH)],
     ['attributes', 'u', attributes],
-    ['properties', 'u.uprops', properties],
+    ['properties', 'u', properties],
     ['visionRanges', 'u', record([['night', 'nv_range', int], ['xray', 'xray_range', int],
         ['unblindTelepathy', 'unblind_telepat_range', int]])],
     ['hunger', 'u', record([['nutrition', 'uhunger', int], ['category', 'uhs', HUNGER]])],
@@ -939,7 +942,7 @@ const sex = female => female ? 'female' : 'male';
 const objectDetail = glyph => glyph.otyp === STATUE
     ? { kind: 'statue', species: monsterKey.enc(glyph.corpsenm), gender: sex(glyph.female) }
     : glyph.otyp === CORPSE ? { kind: 'corpse', species: monsterKey.enc(glyph.corpsenm) }
-    : glyph.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(objectKey.enc(glyph.otyp)).class }
+    : glyph.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(glyph).class }
     : objectKey.toKey.has(glyph.otyp) ? { kind: 'object', object: objectKey.enc(glyph.otyp) }
     : { kind: 'appearance', appearance: objectSlot.enc(glyph.otyp) };
 export const glyph = {
@@ -990,8 +993,10 @@ export const glyph = {
 const WALL_NAMES = [, 'vwall', 'hwall', 'tlcorn', 'trcorn', 'blcorn', 'brcorn', 'crwall', 'tuwall', 'tdwall', 'tlwall', 'trwall'];
 lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
-export const drawnGlyph = (loc, ctx) => glyph.enc({
-    cls: loc.disp_cls, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
+export const drawnGlyph = (loc, ctx) => loc.disp_cls === 'swallow'
+    ? { kind: 'swallow', species: monsterKey.enc(loc.disp_mon_pm), symbol: mapSymbol.enc(loc.disp_cmap) }
+    : glyph.enc({
+    cls: loc.disp_is_warning ? 'warning' : loc.disp_cls, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
     corpsenm: loc.disp_obj_corpsenm, female: loc.disp_cls === 'mon' ? loc.disp_mon_female : loc.disp_obj_female,
     objpile: loc.disp_obj_pile, pm: loc.disp_mon_pm, kind: loc.disp_mon_kind, level: loc.disp_warning_level,
 }, ctx);
@@ -1122,12 +1127,17 @@ export const LEVEL_MEMORY = [
         dec: w => w.reduce((rooms, { room, seen, untended }) => { rooms[Number(room.slice(5))] = { seen, untended }; return rooms; }, []),
     }],
 ];
-const priceBound = field => ({ enc: v => v === undefined ? null : int64.enc(v), dec: w => w === null ? undefined : Number(w) });
+/** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
+const UNQUOTED = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
+const priceBound = (side, end) => ({
+    enc: quoted => quoted?.[`oc_${side}_minseen`] <= quoted?.[`oc_${side}_maxseen`] ? int64.enc(quoted[`oc_${side}_${end}seen`]) : null,
+    dec: (w, ctx, row, quoted) => ({ ...UNQUOTED, ...quoted, ...w !== null && { [`oc_${side}_${end}seen`]: Number(w) } }),
+});
 export const OBJECT_KNOWLEDGE = [
     ['nameKnown', '_oc_name_known', flag], ['encountered', '_oc_encountered', flag],
     ['userName', '_oc_uname', orAbsent(text)],
-    ['sellPriceMinimumSeen', '_oc_sell_minseen', priceBound()], ['sellPriceMaximumSeen', '_oc_sell_maxseen', priceBound()],
-    ['buyPriceMinimumSeen', '_oc_buy_minseen', priceBound()], ['buyPriceMaximumSeen', '_oc_buy_maxseen', priceBound()],
+    ['sellPriceMinimumSeen', '_oc_price_seen', priceBound('sell', 'min')], ['sellPriceMaximumSeen', '_oc_price_seen', priceBound('sell', 'max')],
+    ['buyPriceMinimumSeen', '_oc_price_seen', priceBound('buy', 'min')], ['buyPriceMaximumSeen', '_oc_price_seen', priceBound('buy', 'max')],
 ];
 
 // ── 11.3 ProgressState ─────────────────────────────────────────────────────
