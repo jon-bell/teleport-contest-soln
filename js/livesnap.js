@@ -9,7 +9,7 @@ import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
 import { GameMap } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate } from './makemon.js';
@@ -504,7 +504,8 @@ function importDungeon(dungeon, knowledge, ctx) {
     decode(DUNGEON_NUMBERS, game, dungeon, ctx);
     bubbles_up(dungeon.planeBubbleTraversal === 'forward');
     game.level_info = Object.fromEntries(Object.values(dungeon.generatedLevels)
-        .map(level => [level.address.ledger, { flags: level.visited ? VISITED : 0 }]));
+        .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
+    game.level_info[ledger_no(game.u.uz)].flags &= ~LFILE_EXISTS;   // do.c:1651: the level in play is filed when left
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, memory, ctx);
         return Object.assign(seen, seen.lev, { custom: dungeon.generatedLevels[memory.level]?.annotation ?? undefined });
@@ -618,6 +619,7 @@ export async function importRecord(record) {
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
     worms_rest_snapshot(view.worms);
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
+    if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     vision_reset();

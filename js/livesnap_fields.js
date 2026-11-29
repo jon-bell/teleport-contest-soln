@@ -1312,7 +1312,8 @@ export const TIMER = [
         enc: (timer, ctx) => timer.kind === TIMER_OBJECT ? objectRef.enc(timer.arg.a_obj, ctx)
             : { level: ctx.levelOfTimer(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
         dec: (w, ctx, timer) => {
-            timer.arg = w.$ref ? { a_obj: objectRef.dec(w, ctx) } : { a_long: w.position[0] << 16 | w.position[1] };
+            const target = w.$ref && objectRef.dec(w, ctx);   // C's `anything` is a union: the port mirrors both views
+            timer.arg = target ? { a_obj: target, a_monst: target, a_long: null } : { a_long: w.position[0] << 16 | w.position[1] };
         },
     }],
     ['extensions', '', constant({})],
