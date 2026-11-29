@@ -2677,7 +2677,7 @@ function place_object_core(otmp, xi, yi, otmp2) {
     return noChargeCheck;
 }
 
-async function clear_no_charge_outside_shop(obj, x, y) {
+export async function clear_no_charge_outside_shop(obj, x, y) {
     if (!costly_adjacent(await find_objowner(obj, x, y), x, y))
         obj.no_charge = 0;
 }

@@ -70,7 +70,7 @@ import { roles, races } from './roles.js';
 import { dismount_steed } from './steed.js';
 import { update_mlstmv } from './dog.js';
 import { restpriest } from './priest.js';
-import { DISMOUNT_BONES } from './const.js';
+import { DISMOUNT_BONES, Has_contents } from './const.js';
 import { clear_bypasses } from './worn.js';
 import { yyyymmddhhmmss } from './calendar.js';
 import { age_is_relative } from './timeout.js';
@@ -173,6 +173,10 @@ async function resetobjs(ochain, restore) {
         if (otmp.cobj)
             await resetobjs(otmp.cobj, restore);
         if (otmp.in_use) {
+            /* a bag of holding that was blowing up when the hero died
+               takes what it still holds with it */
+            if (Has_contents(otmp))
+                await delete_contents(otmp);
             obj_extract_self(otmp);
             await dealloc_obj(otmp);
             continue;
@@ -292,7 +296,7 @@ async function resetobjs(ochain, restore) {
  * OTHER caller — bones.c:257's own comment names both).  C's definition site is
  * bones.c:258; importing rather than re-deriving keeps one body, per the
  * two-real-bodies rule. */
-import { fix_shop_damage, goodfruit_fp as goodfruit, inside_shop, tended_shop } from './shk.js';
+import { delete_contents, fix_shop_damage, goodfruit_fp as goodfruit, inside_shop, tended_shop } from './shk.js';
 import { unleash_all } from './apply.js';
 import { create_bonesfile, delete_bonesfile, open_bonesfile } from './files.js'; // relocate-fns
 import { is_mines_prize, is_soko_prize } from './cmd.js';
@@ -683,9 +687,6 @@ async function getbones_load(f) {
         g._id_map = idmap; /* C restore.c:1068..1304 gi.id_map for lookup_id_mapping */
         const { getlev } = await import('./restore.js');
         await getlev(ledger, async () => {
-            // buried/bill IDs follow it. Nested objects can consult shop tiles.
-            const { find_lev_obj_no_longer_held } = await import('./restore.js');
-            await find_lev_obj_no_longer_held(f.snap.fobj);
             renumber_objchn(f.snap.level?.buriedobjlist, f.snap.fruits, f.snap.omoves, idmap);
             renumber_objchn(f.snap.billobjs, f.snap.fruits, f.snap.omoves, idmap);
         });
