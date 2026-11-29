@@ -1,4 +1,5 @@
 // dothrow.js — C ref: dothrow.c.
+import { ext_float_at } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { stop_occupation } from './allmain.js';
 import { nomul } from './hack.js';
@@ -2156,7 +2157,7 @@ async function hurtle_step(arg, x, y, via_jumping) {
 
     /* dothrow.c:934-943 — pool/lava Norep messages.  is_pool_or_lava covers
      * both; a jump that lands short (stopping_short) stays silent. */
-    if (flooreffects_is_pool(x, y) && !u.uinwater) {
+    if (flooreffects_is_pool(x, y) && !u.uinwater && !ext_float_at(x, y)) {
         /* dothrow.c:924-935.  C's hurtle_jump sets EWwalking |= I_SPECIAL
            (dothrow.c:748); this port passes that bit as via_jumping instead,
            so Wwalking = ((HWwalking || EWwalking) && !Is_waterlevel) is

@@ -1,5 +1,5 @@
 // hack.js — C ref: hack.c.
-import { ext_hook, ext_level_id } from './ext_host.js';
+import { ext_hook, ext_level_id, ext_float_at } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import './allmain.js';
 import { pooleffects_is_flyer } from './cmd.js';
@@ -4693,7 +4693,7 @@ async function domove_core(dx, dy) {
         return;
     }
     if (u.ux !== from.x || u.uy !== from.y) return;
-    if (await swim_move_danger(newx, newy)) {
+    if (!ext_float_at(newx, newy) && await swim_move_danger(newx, newy)) {
         game.context.move = 0;
         nomul(0);
         return;
@@ -5474,6 +5474,11 @@ export async function pooleffects(newspot) {
     const g = game;
     const u = g.u || (g.u = {});
 
+    /* water an extension's floatState supports carries the hero dry */
+    if (pooleffects_is_pool(u.ux, u.uy) && ext_float_at(u.ux, u.uy)) {
+        await set_uinwater(0);
+        return false;
+    }
     /* check for leaving water */
     if (u.uinwater) {
         let still_inwater = false; /* assume we're getting out */
