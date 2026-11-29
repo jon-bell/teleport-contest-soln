@@ -9598,6 +9598,14 @@ export function anim_frame_screen() {
  * the topline this port is still accumulating.  C emits such a frame only
  * after those pages are dismissed, so it belongs `owed` input boundaries
  * later, and its row 0 holds only the text left after the last page. */
+/* The message this port has yet to paint on row 0, and its value when a
+ * flush last left the tty cursor on the map. */
+const unpainted_topline = () => String(game._pending_message
+    || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
+    || (game.occupation && game._occ_committed_topl?.text)
+    || game._topl_sticky || '');
+let _topline_at_map_cursor = '';
+
 export function anim_frame_info() {
     const screen = game._screen_output;
     if (typeof screen !== 'string' || game._topl_prompt_echo || game._topl_show_only)
@@ -9609,12 +9617,14 @@ export function anim_frame_info() {
      * drew (C's physical topline, e.g. "This yeti corpse is stringy.") in
      * _occ_committed_topl rather than in the pending/result channels; with
      * nothing newer pending it is what the terminal shows at a delay. */
-    let text = String(game._pending_message
-        || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
-        || (game.occupation && game._occ_committed_topl?.text)
-        || game._topl_sticky || '');
+    let text = unpainted_topline();
     if (!text || text.endsWith('--More--'))
         return { screen, owed: 0 };
+    /* A pline since the last print on the map left the tty cursor at the end
+     * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
+     * does not move it (display.c:2343). */
+    const cursor = text !== _topline_at_map_cursor && _topl_visualLen(text) < TOPL_CO
+        ? [_topl_visualLen(text), 0, 1] : undefined;
     const rows = screen.split('\n');
     if (rows.length < 2)
         return { screen, owed: 0 };
@@ -9706,7 +9716,7 @@ export function anim_frame_info() {
             escScreens.push({ screen: withTopl(forced ? '' : owner), more: 0 });
         if (!text) break;
     }
-    return { screen: withTopl(text), owed, escScreens };
+    return { screen: withTopl(text), owed, escScreens, cursor: owed ? undefined : cursor };
 }
 /* The cells a one-row --More-- page left on row 0 when it was dismissed by
  * anything but ESC (more(), topl.c:237-246 neither clears nor docorners it;
@@ -14574,6 +14584,7 @@ function _flush_screen_repaint(mode) {
             disp.cursorRow = _forcedCurs[1];
         }
     }
+    if (_forcedCurs || mode) _topline_at_map_cursor = unpainted_topline();
 }
 /* C ref: display.c:2074-2087 clear_glyph_buffer() — "force gbuf[][].glyph to
  * unexplored".  This port's glyph buffer is the per-cell disp_* fields

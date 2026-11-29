@@ -54,7 +54,7 @@ export function anim_frames_take() {
 export function nh_delay_output() {
     if (typeof game?._screen_output !== 'string')
         return;
-    const { screen, owed, escScreens } = anim_frame_info();
+    const { screen, owed, escScreens, cursor } = anim_frame_info();
     if (typeof screen !== 'string')
         return;
     const disp = game.nhDisplay;
@@ -64,7 +64,7 @@ export function nh_delay_output() {
         escScreens: escScreens || [],
         frame: {
             screen,
-            cursor: disp ? [disp.cursorCol ?? 0, disp.cursorRow ?? 0, 1] : [0, 0, 1],
+            cursor: cursor ?? (disp ? [disp.cursorCol ?? 0, disp.cursorRow ?? 0, 1] : [0, 0, 1]),
         },
     });
 }
