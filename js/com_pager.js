@@ -267,22 +267,6 @@ function render_map_row_clipped(y, clipX) {
             x += run - 1;
             continue;
         }
-        /* Same as js/display.js render_map_row: the recorded screen collapses a
-         * run of five or more ATR_INVERSE blanks into \e[7m\e[<n>C\e[0m, which
-         * the decoder leaves unpainted. */
-        if (ch === ' ' && inverse) {
-            let irun = 1;
-            while (x + irun <= lastCol && (cellAt(x + irun)?.disp_ch ?? ' ') === ' '
-                   && ((cellAt(x + irun)?.disp_attr | 0) & 1))
-                irun++;
-            if (irun > 4) {
-                if (activeDec) { output += '\x0f'; activeDec = false; }
-                output += `\x1b[7m\x1b[${irun}C\x1b[0m`;
-                activeInverse = false; activeColor = ANSI_DEFAULT;
-                x += irun - 1;
-                continue;
-            }
-        }
         if (!inverse && activeInverse) {
             output += '\x1b[0m';
             activeInverse = false; activeColor = ANSI_DEFAULT;

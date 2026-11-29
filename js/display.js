@@ -6093,23 +6093,6 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             x += run - 1;
             continue;
         }
-        /* The recorded screen collapses a run of five or more blank cells into
-         * one cursor-forward even when they carry ATR_INVERSE (ghosts shown by
-         * monster detection): \e[7m\e[15C\e[0m.  The decoder leaves those cells
-         * unpainted, so spelling them out as \e[7m \e[0m over-paints. */
-        if (ch === ' ' && inverse) {
-            let irun = 1;
-            while (x + irun <= lastCol && (cells[x + irun].ch ?? ' ') === ' '
-                   && (cells[x + irun].attr & 1))
-                irun++;
-            if (irun > 4) {
-                if (activeDec) { output += '\x0f'; activeDec = false; }
-                output += `\x1b[7m\x1b[${irun}C\x1b[0m`;
-                activeInverse = false; activeColor = ANSI_DEFAULT;
-                x += irun - 1;
-                continue;
-            }
-        }
         /* C ref: tty term_start_attr(ATR_INVERSE) → \e[7m ; term_end → \e[0m.
          * A hilite_pet pet glyph is wrapped \e[7m<ch>\e[0m, and the trailing
          * \e[0m resets color+dec state (so they must be re-emitted next cell). */
