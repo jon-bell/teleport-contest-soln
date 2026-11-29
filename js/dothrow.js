@@ -1,6 +1,6 @@
 import { object_material } from './mkobj_erosion_meta.js';
 // dothrow.js — C ref: dothrow.c.
-import { ext_float_at } from './ext_host.js';
+import { ext_float_at, ext_obj } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { ext_attack_refused } from './ext_host.js';
 import { stop_occupation } from './allmain.js';
@@ -3407,11 +3407,13 @@ const SLING = 87, RUBBER_HOSE = 78, SACK = 217, OILSKIN_SACK = 218, BAG_OF_HOLDI
 /* C dothrow.c:1220-1250 harmless_missile() */
 export function harmless_missile(obj) {
     const t = obj.otyp | 0;
-    if ([SLING, EUCALYPTUS_LEAF, KELP_FROND, SPRIG_OF_WOLFSBANE,
-         FORTUNE_COOKIE, PANCAKE].includes(t)) return true;
-    if (t === RUBBER_HOSE || t === BAG_OF_TRICKS) return (obj.spe | 0) < 1;
-    if (t === SACK || t === OILSKIN_SACK || t === BAG_OF_HOLDING) return !Has_contents(obj);
-    return (obj.oclass | 0) === SCROLL_CLASS || (MKOBJ_OC_MATERIAL[t] | 0) === CLOTH;
+    if (!ext_obj(obj)) {
+        if ([SLING, EUCALYPTUS_LEAF, KELP_FROND, SPRIG_OF_WOLFSBANE,
+             FORTUNE_COOKIE, PANCAKE].includes(t)) return true;
+        if (t === RUBBER_HOSE || t === BAG_OF_TRICKS) return (obj.spe | 0) < 1;
+        if (t === SACK || t === OILSKIN_SACK || t === BAG_OF_HOLDING) return !Has_contents(obj);
+    }
+    return (obj.oclass | 0) === SCROLL_CLASS || object_material(obj) === CLOTH;
 }
 
 async function petrify(obj) {

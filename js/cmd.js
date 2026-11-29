@@ -18766,7 +18766,7 @@ async function hit_bars_hero(obj, objx, objy, barsx, barsy, str, breakflags = 0x
         return true;
     }
     const flimsy = is_flimsy(obj), harmless = harmless_missile(obj);
-    const mat = MKOBJ_OC_MATERIAL[t] | 0;
+    const mat = object_material(obj);
     let noise = 0;
     const se = [se_zero_invalid, se_bars_whang, se_bars_whap, se_bars_flapp, se_bars_clink, se_bars_clonk];
     const barsounds = ['', 'Whang', 'Whap', 'Flapp', 'Clink', 'Clonk'];
