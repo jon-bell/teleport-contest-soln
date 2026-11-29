@@ -9602,6 +9602,8 @@ const unpainted_topline = () => String(game._pending_message
 /* Whether the tty cursor still stands where the last pline left it: no flush
  * since has printed on the map or parked the cursor on the hero. */
 let _cursor_after_pline = false;
+/* Whether the top line held a message when a flush last moved the cursor. */
+let _topline_up_at_map_cursor = false;
 
 export function anim_frame_info() {
     const screen = game._screen_output;
@@ -9615,6 +9617,10 @@ export function anim_frame_info() {
      * _occ_committed_topl rather than in the pending/result channels; with
      * nothing newer pending it is what the terminal shows at a delay. */
     let text = unpainted_topline();
+    /* Clearing a message off the top line homes the cursor
+     * (wintty.c tty_clear_nhwindow), where it stands likewise. */
+    if (!text && (_cursor_after_pline || _topline_up_at_map_cursor) && screen.startsWith('\n'))
+        return { screen, owed: 0, cursor: [0, 0, 1] };
     if (!text || text.endsWith('--More--'))
         return { screen, owed: 0 };
     const rows = screen.split('\n');
@@ -14581,7 +14587,10 @@ function _flush_screen_repaint(mode) {
             disp.cursorRow = _forcedCurs[1];
         }
     }
-    if (_forcedCurs || mode) _cursor_after_pline = false;
+    if (_forcedCurs || mode) {
+        _cursor_after_pline = false;
+        _topline_up_at_map_cursor = !String(game._screen_output).startsWith('\n');
+    }
 }
 /* C ref: display.c:2074-2087 clear_glyph_buffer() — "force gbuf[][].glyph to
  * unexplored".  This port's glyph buffer is the per-cell disp_* fields
