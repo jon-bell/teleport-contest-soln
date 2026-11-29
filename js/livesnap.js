@@ -8,14 +8,16 @@
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { GameMap } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
 import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym } from './display.js';
-import { bot } from './botl.js';
+import { bot, check_gold_symbol } from './botl.js';
+import { assign_graphics } from './symbols.js';
+import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name } from './nhlua.js';
 import {
     encode, decode, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
@@ -300,11 +302,10 @@ function progressState(ctx) {
         quest: encode(QUEST, game.quest_status, ctx),
         artifacts: Object.fromEntries(artifactKey.all().map(([key, index]) =>
             [key, encode(ARTIFACT, game._artiexist?.[index] ?? {}, ctx)])),
-        artifactDiscoveryOrder: (game._artidisco ?? []).filter(Boolean).map(artifactKey.enc),
+        artifactDiscoveryOrder: (game.artidisco ?? []).filter(Boolean).map(artifactKey.enc),
         monsterVitality: Object.fromEntries(monsterKey.all().map(([key, mndx]) =>
             [key, encode(MONSTER_VITALITY, game.mvitals?.[mndx] ?? {}, ctx)])),
-        remainingOracles: (game.oracle_flg > 0 ? game.oracle_loc.slice(0, game.oracle_cnt) : [])
-            .map(oracle => oracle.special ? 'scornful oracle' : `oracle ${oracle.index}`),
+        remainingOracles: oracle_keys(),
         castleTune: game._tune ?? '',
         immediateKiller: killer?.name ? encode(KILLER, killer, ctx) : null,
         delayedKillers: members(killer?.next, 'next').map(delayed => encode(DELAYED_KILLER, delayed, ctx)),
@@ -373,7 +374,11 @@ function historyState(ctx) {
     // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
     const copied = !!standing && game._ckptToplSlot === standing.text;
     if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, standing);
+    const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
+    const offset = !recalling ? 0 : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
+        : game._msg_history.length - Number(!!standing) - game._prevmsg_next;
     return {
+        messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),
         messages, pendingMessage: standing, oldestAtNextWrite: copied || messages.length === capacity,
         repeatSuppressionMessage: game._prevmsg ?? '',
         gameLog: (game.gamelog ?? []).map(entry => encode(GAME_LOG_ENTRY, entry, ctx)),
@@ -434,7 +439,7 @@ function presentationDocument(level, topline, ctx) {
             stagedMessages: standing ? [standing] : [],
         },
         mapWindow: encode(MAP_WINDOW, game, ctx),
-        displayOptions: { ...encode(DISPLAY_OPTIONS, game, ctx), primarySymbolSet: game.gs.symset[0].name ?? null },
+        displayOptions: encode(DISPLAY_OPTIONS, game, ctx),
         drawnGlyphs,
         statusTimeShown: game.flags.time && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
         extensions: {},
@@ -690,6 +695,12 @@ export async function importRecord(record) {
     const { monsterAlignmentCacheMove: cachedOn, monsterAlignmentCacheSpecialLevel: special } = global.commandContext;
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) importEntities(part, ctx);
+    game.migrating_mons = chain('monster', 'nmon').dec(global.ordering.migratingMonsters, ctx);
+    game.mydogs = chain('monster', 'nmon').dec(global.ordering.followersInTransit, ctx);
+    game.migrating_objs = chain('object', 'nobj').dec(global.ordering.migratingObjects, ctx);
+    // The port reads punishment through both the global and hero worn-slot views.
+    game.uball = game.u.uball;
+    game.uchain = game.u.uchain;
     importKnowledge(global, ctx);
     game.levelStore = new Map(manifest.levels.map(({ levelId: id }) => [Number(id.slice(6)), importLevel(parts[id], ctx)]));
     // the current level leaves the store and becomes the level in play
@@ -725,12 +736,32 @@ export async function importRecord(record) {
     }
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const key of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(key)) delete game[key];
+    // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
+    const spotted = members(game.fmon, 'nmon').map(mon => [mon, mon.mspotted]);
+    const felt = game.u.bc_felt;
+    // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
+    assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
+    check_gold_symbol();
     vision_reset();
     await docrt();
+    for (const [mon, wasSpotted] of spotted) mon.mspotted = wasSpotted;
+    game.u.bc_felt = felt;
     restoreMap(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     importHistory(global.history, presentation?.messageWindow);
     return () => {
+        // nhgetch has parked after filing the visible line. Restore the semantic recall distance.
+        const { history } = global, pending = history.pendingMessage;
+        const length = game._msg_history.length, offset = history.messageRecallOffset;
+        if (offset) {
+            game._prevmsg_next = length - Number(!!pending) - offset;
+            game._prevmsg_history_length = length;
+            game._prevmsg_combo = offset;
+            game._prevmsg_emptyTopl = game._prevmsg_cycleEmpty = !pending;
+            game._prevmsg_emptyLen = length;
+        }
+        if (pending?.move != null && game._msg_history.at(-1) === pending.text)
+            game._msg_moves[length - 1] = Number(pending.move);
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
     };
@@ -752,11 +783,18 @@ function restoreMap(memory, drawnGlyphs, ctx) {
             if (!drawnGlyphs) continue;
             if (drawn.has(at)) drawGlyph(x, y, loc, drawn.get(at), ctx);
             else showGlyph(x, y, loc.remembered_glyph);
+
         }
     }
 }
-const showGlyph = (x, y, descriptor) => descriptor ? _show_remembered_glyph(x, y, descriptor)
-    : show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+function showGlyph(x, y, descriptor) {
+    if (descriptor?.cls === 'mon') {
+        const { pm, female, kind } = descriptor;
+        show_detected_monster_glyph(x, y, pm, { female, mtame: kind === 'pet' }, kind === 'detected');
+    } else if (descriptor?.cls === 'warning') show_warning_glyph(x, y, descriptor.level);
+    else if (descriptor) _show_remembered_glyph(x, y, descriptor);
+    else show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+}
 /** Draw one drawnGlyphs entry, unless the redraw has drawn just that already. */
 function drawGlyph(x, y, loc, wire, ctx) {
     if (JSON.stringify(wire) === JSON.stringify(drawnGlyph(loc, { ...ctx, loc }))) return;
@@ -792,6 +830,14 @@ function importKnowledge(global, ctx) {
     for (const otyp of knowledge.objectDiscoveries.map(objectKey.dec)) (game._disco[MKOBJ_OC_CLASS[otyp]] ??= []).push(otyp);
     game.quest_status = decode(QUEST, game.quest_status, progress.quest, ctx);
     game._tune = progress.castleTune;
+    game.artidisco = progress.artifactDiscoveryOrder.map(artifactKey.dec);
+    oracle_keys(progress.remainingOracles);
+    // end.c save_killers: immediate attribution and the ordered delayed chain are independent.
+    (game.svk ??= {}).killer = { id: 0, format: 0, name: '', ...progress.immediateKiller
+        && decode(KILLER, {}, progress.immediateKiller, ctx),
+        next: progress.delayedKillers.map(killer => decode(DELAYED_KILLER, {}, killer, ctx))
+            .reduceRight((next, killer) => Object.assign(killer, { next }), null),
+    };
     game.mvitals = {};
     for (const [key, mndx] of monsterKey.all()) {
         const vital = decode(MONSTER_VITALITY, {}, progress.monsterVitality[key], ctx);

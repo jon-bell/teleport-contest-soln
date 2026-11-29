@@ -110,8 +110,10 @@ export function enumOf(name, values = null) {
 }
 /** An enum this file spells out itself: keys in order of the port's values. */
 export function choice(keys, values = keys.map((_, i) => i)) {
+    const comparable = v => typeof v === 'boolean' ? Number(v) : v;
+    const numbers = values.map(comparable);
     return {
-        enc: v => keys[values.indexOf(typeof v === 'boolean' ? Number(v) : v ?? values[0])],
+        enc: v => keys[numbers.indexOf(comparable(v ?? values[0]))],
         dec: w => values[keys.indexOf(w)],
     };
 }

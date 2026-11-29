@@ -5640,7 +5640,7 @@ async function moveloop_core_impl() {
      * the countdown already ran this check for the invocation whose rhack
      * this pass performs (_resumeWishChecked). */
     if (g._resumeWishChecked) g._resumeWishChecked = false;
-    else if (g.context?.resume_wish) {
+    else if (g.context?.resume_wish && !g.program_state.resumed_at_prompt) {
         /* The meal's last line ("You're finally finished.") is still the
          * painted, unacknowledged topline (eat_occupation_turn keeps it in
          * _occ_committed_topl for the next turn's first pline): the wish's

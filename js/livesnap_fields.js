@@ -19,7 +19,9 @@ import { align_shift_cache } from './makemon.js';
 import { regcomp } from './posixregex.js';
 import { bubbles_state } from './mkmaze.js';
 import { key2txt, bind_key, parseautocomplete } from './cmd.js';
-import { txt2key } from './options.js';
+import { txt2key, store_status_hilite, CONDTESTS, cond_enabled_arr } from './options.js';
+import { status_hilite_linestr_gather } from './botl.js';
+import { load_symset, clear_symsetentry, init_primary_symbols, init_rogue_symbols } from './symbols.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
@@ -191,7 +193,7 @@ const underGlyph = {
 };
 const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 const PUNISHMENT = [
-    ['ball', 'uball', objectRef], ['chain', 'uchain', objectRef], ['feltMask', 'u.bc_felt', int],
+    ['ball', 'u.uball', objectRef], ['chain', 'u.uchain', objectRef], ['feltMask', 'u.bc_felt', int],
     ['displayOrder', 'u.bc_order', { enc: order => BC_ORDERS[order | 0], dec: w => BC_ORDERS.findIndex(names => names[0] === w[0]) }],
     ['ballUnderlyingGlyph', 'u.bglyph', underGlyph], ['chainUnderlyingGlyph', 'u.cglyph', underGlyph],
 ];
@@ -1486,7 +1488,7 @@ export const lightSource = {
     dec: (w, ctx) => {
         const isObject = w.target?.$ref.includes('/objects/');
         const target = w.heroAttached ? ctx.game.youmonst : (isObject ? objectRef : monsterRef).dec(w.target, ctx);
-        return { type: isObject ? LS_OBJECT : LS_MONSTER, id: isObject ? { a_obj: target } : { a_monst: target },
+        return { type: isObject ? LS_OBJECT : LS_MONSTER, id: { a_obj: target, a_monst: target },
             range: w.radius, flags: 0, x: 0, y: 0, next: null };
     },
 };
@@ -1508,7 +1510,7 @@ export const region = {
         enterMessage: reg.enter_msg ?? null, leaveMessage: reg.leave_msg ?? null,
         expirationMove: reg.ttl === -1 ? null : int64.enc(ctx.lastActive + reg.ttl),
         heroInside: !!(reg.player_flags & REG_HERO_INSIDE), blamedOnHero: !(reg.player_flags & REG_NOT_HEROS),
-        monstersInside: reg.monsters.slice(0, reg.n_monst).map(mid => `monster:${mid}`),
+        monstersInside: (reg.monsters ?? []).slice(0, reg.n_monst).map(mid => `monster:${mid}`),
         visible: !!reg.visible, displaySymbol: reg.arg.a_int > 0 ? 'poison cloud' : 'cloud', damage: reg.arg.a_int,
         monsterRosterCapacity: ctx.current ? reg.max_monst : reg.n_monst, extensions: {},
     }),
@@ -1532,14 +1534,51 @@ export const region = {
 };
 
 // ── 14 Presentation ────────────────────────────────────────────────────────
-export const DISPLAY_OPTIONS = Object.entries({
+const symbolSet = slot => ({
+    enc: g => g.gs.symset[slot].name ?? null,
+    dec: (name, ctx, g) => {
+        if ((g.gs.symset[slot].name ?? null) === name) return;
+        if (name) load_symset(name, slot);
+        else { clear_symsetentry(slot, true); (slot ? init_rogue_symbols : init_primary_symbols)(); }
+    },
+});
+const presentationChoice = (field, values) => schemaChoice('displayOptionsPresentation', field, values);
+const attribute = field => presentationChoice(field, [0, 1, 2, 3, 4, 5, 7]);
+export const DISPLAY_OPTIONS = [
+    ['primarySymbolSet', '', symbolSet(0)], ['rogueSymbolSet', '', symbolSet(1)],
+    ['persistentInventoryMode', 'iflags.perminv_mode', presentationChoice('persistentInventoryMode', [0, 1, 2, 5, 6, 8])],
+    ['menuHeadingColor', 'iflags.menu_headings.color', withDefault(presentationChoice('menuHeadingColor', [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8)],
+    ['menuHeadingAttribute', 'iflags.menu_headings.attr', withDefault(attribute('menuHeadingAttribute'), 7)],
+    ['menuObjectSymbols', 'iflags.menuobjsyms', withDefault(presentationChoice('menuObjectSymbols'), 4)],
+    ['statusConditionSort', 'condmenu_sortorder', presentationChoice('statusConditionSort')],
+    ['statusConditions', '', {
+        enc: () => CONDTESTS.filter((row, i) => cond_enabled_arr()[i]).map(row => row[0]),
+        dec: (keys, ctx, g) => { g._condEnabled = CONDTESTS.map(row => keys.includes(row[0])); },
+    }],
+    ['statusLines', 'iflags.wc2_statuslines', withDefault(schemaChoice('displayOptionsPresentation', 'statusLines', [2, 3]), 2)],
+    ['statusHighlightTurns', 'iflags.hilite_delta', int],
+    ['statusHighlightRules', '', {
+        enc: () => status_hilite_linestr_gather().map(line => line.str),
+        dec: (rules, ctx, game) => {
+            game.status_field_hilites = [];
+            game.status_condition_hilites = [];
+            for (const rule of rules) store_status_hilite(rule);
+        },
+    }],
+    ...Object.entries({
     useColor: 'color', useInverse: 'use_inverse', customColors: 'customcolors', customSymbols: 'customsymbols',
-    hitPointBar: 'hitpointbar', menuOverlay: 'menu_overlay', useMenuColor: 'menucolors', topScoresWindow: 'toptenwin',
-}).map(([wire, name]) => [wire, '', option(name)]);
-export const MAP_WINDOW = Object.entries({
+    persistentInventory: 'perm_invent', hitPointBar: 'hitpointbar', menuOverlay: 'menu_overlay', useMenuColor: 'menucolors', topScoresWindow: 'toptenwin',
+    }).map(([wire, name]) => [wire, '', option(name)]),
+];
+export const MAP_WINDOW = [
+    ['coordinateDisplay', 'iflags.getpos_coords', withDefault(schemaChoice('mapWindowPresentation', 'coordinateDisplay', [...'nmcfs']), 'n')],
+    ['locationFilter', 'iflags.getloc_filter', schemaChoice('mapWindowPresentation', 'locationFilter')],
+    ['petHighlightAttribute', 'iflags.wc2_petattr', withDefault(schemaChoice('mapWindowPresentation', 'petHighlightAttribute', [0, 1, 2, 3, 4, 5, 7]), 7)],
+    ...Object.entries({
     highlightPets: 'hilite_pet', highlightObjectPiles: 'hilite_pile', useLocationMenus: 'whatis_menu',
     skipSimilarTerrain: 'whatis_moveskip',
-}).map(([wire, name]) => [wire, '', option(name)]);
+    }).map(([wire, name]) => [wire, '', option(name)]),
+];
 
 /** 3.5 ExclusionZone: lregion types LR_DOWNSTAIR.. in C's order. */
 const ZONE_TYPES = schemaChoice('exclusionZone', 'type');
