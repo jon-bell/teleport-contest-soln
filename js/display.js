@@ -8204,8 +8204,14 @@ function _status_sgr_fields(raw) {
         }
         const gap = gaps.get(c);
         if (gap) {
-            out += gap.code;
-            c += gap.length - 1;
+            /* a highlight ending inside the gap (a title's "%-30s" padding
+             * before the separator blank) ends the skipped run there too */
+            let run = 1;
+            while (run < gap.length && hl.get(c + run) === h) run++;
+            if (run < gap.length) gaps.set(c + run, { length: gap.length - run });
+            out += run === gap.length && gap.code ? gap.code
+                : run < 5 ? ' '.repeat(run) : `\x1b[${run}C`;
+            c += run - 1;
         } else out += row[c];
     }
     return cur ? out + _close(cur) : out;
