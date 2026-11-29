@@ -15,7 +15,7 @@ import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt } from './display.js';
+import { docrt, _show_remembered_glyph, show_glyph_cell } from './display.js';
 import {
     encode, decode, registry, int64, orNull, ledgerLevel, point, chain, ref, entityId, objectSlot, objectKey, monsterKey, enumOf,
 } from './livesnap_codecs.js';
@@ -622,13 +622,37 @@ export async function importRecord(record) {
     if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
+    game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
+        .reduce((nextf, fruit) => Object.assign(fruit, { nextf }), null);
+    const { presentation } = parts;
+    if (presentation) {
+        decode(MAP_WINDOW, game, presentation.mapWindow, ctx);
+        decode(DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
+    }
     vision_reset();
     await docrt();
-    importHistory(global.history, parts.presentation?.messageWindow);
+    restoreMemory(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs ?? [], ctx);
+    importHistory(global.history, presentation?.messageWindow);
     return () => {
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
     };
+}
+
+// docrt() looks again at every square in view, which rewrites what the hero
+// remembers there.  The record's memory is the exporter's: put it back, and
+// show it wherever the exporter's screen did not draw something else.
+function restoreMemory(memory, drawnGlyphs, ctx) {
+    const drawn = new Set(drawnGlyphs.map(({ x, y }) => y * COLNO + x));
+    for (let y = 0; y < ROWNO; y++) {
+        for (let x = 1; x < COLNO; x++) {
+            const at = y * COLNO + x, loc = game.level.locations[x][y];
+            loc.remembered_glyph = glyph.dec(memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' }, ctx);
+            if (drawn.has(at)) continue;
+            if (loc.remembered_glyph) _show_remembered_glyph(x, y, loc.remembered_glyph);
+            else show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+        }
+    }
 }
 
 function importKnowledge(global, ctx) {

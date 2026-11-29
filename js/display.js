@@ -232,7 +232,7 @@ export { DEF_MONSYM_CHARS, MON_MLET, random_monster }; // relocate-fns
 export { bot, check_gold_symbol, max_rank_sz, rank_of, rank_to_xlev, timebot, xlev_to_rank } from './botl.js'; // relocate-fns
 export { COIN_CLASS_DISP, _ROLE_NAME_TO_IDX, _ROLE_RANKS, _capture_botl, _equipView, _hallucinating_dsp, _live_flying, _live_lev, _mon_mlevel, _statusLine1, _statusLine1Raw, _statusLine2, _statusLine2Parts }; // relocate-fns
 export { Norep, There, You, You_cant, You_feel, You_hear, You_see, Your, gamelog_add, livelog_printf, pline, pline_The, pline_mon, urgent_pline, verbalize } from './pline.js'; // relocate-fns
-export { _You, _disp_Blind, _live_deaf, _pline_body }; // relocate-fns
+export { _You, _disp_Blind, _live_deaf, _pline_body, _show_remembered_glyph }; // relocate-fns
 
 
 

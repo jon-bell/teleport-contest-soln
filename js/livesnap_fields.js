@@ -315,9 +315,13 @@ const BOOLEAN_OPTIONS = Object.entries({
 const objectClass = enumOf('objectClass');
 const DISCLOSE = choice(['never', 'always', 'prompt yes', 'prompt no', 'always choose order', 'prompt choose order'],
     ['-', '+', 'y', 'n', '#', '?']);
-/** flags.end_disclose is indexed like C's disclosure_options "iavgco". */
-const DISCLOSURE = ['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview']
-    .map((wire, i) => [wire, `${i}`, { enc: v => DISCLOSE.enc(v ?? 'n'), dec: DISCLOSE.dec }]);
+/** flags.end_disclose: one character each for C's disclosure_options "iavgco"; 'none' is all '-'. */
+const DISCLOSURES = ['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview'];
+const disclosurePolicy = {
+    enc: policy => Object.fromEntries(DISCLOSURES.map((wire, i) =>
+        [wire, DISCLOSE.enc(policy === 'none' ? '-' : policy?.[i] ?? 'n')])),
+    dec: w => DISCLOSURES.map(wire => DISCLOSE.dec(w[wire])).join(''),
+};
 /** flags.suppress_alert packs (major << 24) | (minor << 16) | (patch << 8). */
 const suppressAlert = {
     enc: v => v ? `${v >>> 24}.${(v >> 16) & 0xff}.${(v >> 8) & 0xff}` : '',
@@ -371,7 +375,7 @@ export const GAMEPLAY_FLAGS = [
     ['lootLetterStyle', '', { enc: g => option('lootabc').enc(g) ? 'a/b/c' : 'object/inventory/both',
         dec: (w, ctx, g) => option('lootabc').dec(w === 'a/b/c', ctx, g) }],
     ['runDisplayMode', 'flags.runmode', enumOf('runDisplayMode')],
-    ['disclosurePolicy', 'flags.end_disclose', record(DISCLOSURE, Array)],
+    ['disclosurePolicy', 'flags.end_disclose', disclosurePolicy],
     ['directionKeyLayout', 'iflags', directionKeyLayout],
     ['menuInvertBehavior', 'iflags.menuinvertmode', withDefault(choice(['toggle every row',
         'skip protected rows when selecting', 'never toggle protected rows']), 0)],
@@ -983,8 +987,9 @@ export const ROOM = [
     ['bounds', '', rectangle('lx', 'hx', 'ly', 'hy')],
     ['type', 'rtype', roomType], ['originalType', 'orig_rtype', roomType],
     ['lit', 'rlit', flag],
+    // mkroom.h needfill: FILL_NONE 0, FILL_NORMAL 1, FILL_LVFLAGS 2
     ['needsFilling', 'needfill', flag],
-    ['fillingMode', 'needfill', { enc: v => v === 2 ? 'level flags only' : undefined, dec: () => undefined }],
+    ['fillingMode', 'needfill', { enc: v => v === 2 ? 'level flags only' : undefined, dec: (w, ctx, room) => w ? 2 : Number(room.needfill) }],
     ['needsJoining', 'needjoining', flag],
     ['firstDoorIndex', 'fdoor', int], ['doorCount', 'doorct', int],
     ['irregular', 'irregular', flag],
