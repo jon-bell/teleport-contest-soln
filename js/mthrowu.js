@@ -497,6 +497,8 @@ import { BlindedTimeout as BlindedTimeout_mu, dobuzz, exclam as exclam_mu, hit a
  * throttles the "returns to <its> hand!" message to once per 500 moves.  It is
  * process lifetime in C, so it is module state here. */
 let _mtoss_do_not_annoy = 0;
+/* The static above, for a Livesnap record; given a value, that becomes the static. */
+export const mtoss_annoy_move = (saved = _mtoss_do_not_annoy) => (_mtoss_do_not_annoy = saved);
 /* Each recorded segment is a fresh C process (statics.js), so the static
  * starts again at its initialiser of 0. */
 stateRoot(() => _mtoss_do_not_annoy, saved => { _mtoss_do_not_annoy = saved; });

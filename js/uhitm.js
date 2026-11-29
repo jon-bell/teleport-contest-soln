@@ -1094,6 +1094,11 @@ export function hmon_hitmon_knockback(mon) {
  * at every process start (each restored segment), never saved. */
 let _cleave_clockwise = false;
 stateRoot(() => _cleave_clockwise, saved => { _cleave_clockwise = saved; });
+/* The static above, for a Livesnap record; given a value, that becomes the static. */
+export const cleave_clockwise = (saved = _cleave_clockwise) => (_cleave_clockwise = saved);
+export function hitum_cleave_reset_process_state() {
+    _cleave_clockwise = false;
+}
 
 /* C uhitm.c:431-443 force_attack — temporarily override 'safepet' (fake the
  * 'F' prefix) for hostiles/peacefuls, and for pets only when pets_too. */

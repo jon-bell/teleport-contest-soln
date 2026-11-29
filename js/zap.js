@@ -6344,6 +6344,14 @@ const wish_history = new Array(MAX_WISH_HISTORY).fill(null);
 let wish_history_idx = 0;
 stateRoot(() => [wish_history.slice(), wish_history_idx],
     saved => { wish_history.splice(0, MAX_WISH_HISTORY, ...saved[0]); wish_history_idx = saved[1]; });
+/* The ring oldest first, for a Livesnap record; given such a list, the ring holds it. */
+export function wish_history_list(saved) {
+    if (saved) {
+        wish_history.fill(null).splice(0, saved.length, ...saved);
+        wish_history_idx = saved.length % MAX_WISH_HISTORY;
+    }
+    return wish_history.map((unused, i) => wish_history[(wish_history_idx + i) % MAX_WISH_HISTORY]).filter((wish) => wish !== null);
+}
 
 /* C zap.c:6226-6256 wish_history_add (DEBUG is defined in patchlevel.h:36). */
 export function wish_history_add(buf) {

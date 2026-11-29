@@ -4232,9 +4232,7 @@ function native_newsym(x, y, waitForDiagnostic) {
              * && !worm_tail) display_warning(mon);`  Warning floats a level
              * digit over a hostile the hero cannot otherwise make out. */
             if (!worm_tail && mon_warning(mon)) {
-                const wl = _display_warning_level(mon);
-                const sym = DEF_WARNSYMS[wl] || DEF_WARNSYMS[0];
-                show_mon_or_warn(x, y, sym.ch, _warn_color(sym), false, 0, GLYPHCLS_MON, true, wl);
+                show_warning_glyph(x, y, _display_warning_level(mon));
                 return;
             }
             /* otherwise fall through to C's glyph_is_invisible / _map_location
@@ -4399,10 +4397,13 @@ function _oos_warning_monster(x, y) {
     const worm_tail = (x !== (mon.mx | 0)) || (y !== (mon.my | 0));
     if (worm_tail) return false;
     if (!mon_warning(mon)) return false;
-    const wl = _display_warning_level(mon);
+    show_warning_glyph(x, y, _display_warning_level(mon));
+    return true;
+}
+/* The show_glyph(warning_to_glyph(wl)) of display_warning() (display.c:638-656). */
+export function show_warning_glyph(x, y, wl) {
     const sym = DEF_WARNSYMS[wl] || DEF_WARNSYMS[0];
     show_mon_or_warn(x, y, sym.ch, _warn_color(sym), false, 0, GLYPHCLS_MON, true, wl);
-    return true;
 }
 
 /* see_wsegs' real body is js/worm.js (C home worm.c:213), where wtails/wheads
@@ -14871,6 +14872,7 @@ export function tty_getlin_history(line) {
         game._prevmsg_cycleEmpty = false;
         game._prevmsg_emptyTopl = false;
     }
+    topline_started(null);
     h.push(line);
     game._toplEmptyAfterSuppress = false;
 }
@@ -17665,12 +17667,11 @@ export function redraw_map(cursor_on_u) {
 /* C defsym.h:221-228 PCHAR2(88..95, S_sw_tl..S_sw_br) */
 const S_sw_tl = 88, S_sw_tc = 89, S_sw_tr = 90, S_sw_ml = 91, S_sw_mr = 92,
     S_sw_bl = 93, S_sw_bc = 94, S_sw_br = 95;
-function _show_swallow_sym(x, y, sym, mndx) {
+/* `shown` is the species whose glyph is drawn; a Livesnap import names the one its record holds. */
+export function _show_swallow_sym(x, y, sym, mndx,
+    shown = _hallucinating_dsp() ? rn2_on_display_rng(MON_MCOLOR.length) : mndx) {
     if (!isok(x, y))
         return;
-    const shown = _hallucinating_dsp()
-        ? rn2_on_display_rng(MON_MCOLOR.length)
-        : mndx;
     /* display.c:2866-2869: has_rogue_color -> NO_COLOR, else mon_color(offset >> 3) */
     const color = rogue_ibm_color() ? NO_COLOR
         : (shown >= 0 && shown < MON_MCOLOR.length) ? MON_MCOLOR[shown] : CLR_GRAY;
@@ -17678,6 +17679,7 @@ function _show_swallow_sym(x, y, sym, mndx) {
      * resolves S_sw_tl..S_sw_br through the active primary symbols. */
     show_glyph_cell(x, y, defsym_char(sym), color, false, 0, GLYPHCLS_SWALLOW,
                     false, null, null, null, sym);
+    Object.assign(game.level.at(x, y), { disp_mon_pm: shown, disp_swallow_sym: sym });   /* C's gbuf glyph names both */
 }
 /* C youprop.h:120 Hallucination = (HHallucination && !Halluc_resistance),
  * Halluc_resistance = (HHalluc_resistance || EHalluc_resistance).  Same
