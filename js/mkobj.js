@@ -1805,7 +1805,15 @@ export async function shrink_glob(arg, expire_time) {
             obj.owt = 0;
             await shrinking_glob_gone(obj);
         } else {
+            const old_owt = obj.owt;
             obj.owt -= delta;
+            if (old_owt && obj.oeaten) {
+                /* reduce remaining nutrition by same percentage */
+                const percent_reduction = 100 - Math.trunc((obj.owt * 100) / old_owt);
+                const oeaten_reduction = Math.trunc((percent_reduction * obj.oeaten + 50) / 100);
+                if (oeaten_reduction <= obj.oeaten)
+                    obj.oeaten -= oeaten_reduction;
+            }
             if (contnr) container_weight(contnr);
             start_glob_timeout(obj, moddelta);
         }
@@ -2626,7 +2634,7 @@ function place_object_valid(otmp, xi, yi) {
     // C mkobj.c:2328 — otmp2 = svl.level.objects[x][y]
     let otmp2 = (game.level?.levelObjects?.[xi]?.[yi]) ?? null;
     // C mkobj.c:2330, after reading the pile and before linking the object.
-    const pending = obj_no_longer_held(otmp);
+    const pending = game.program_state?.in_getlev ? null : obj_no_longer_held(otmp);
     if (pending)
         return pending.then(() => place_object_core(otmp, xi, yi, otmp2));
     return place_object_core(otmp, xi, yi, otmp2);
@@ -2657,7 +2665,7 @@ function place_object_core(otmp, xi, yi, otmp2) {
     // C mkobj.c:2356-2359: no_charge only applies in or beside a shop.
     // Owner lookup is async in the port; finish the ordinary placement below
     // synchronously, then let callers await the shop bookkeeping when needed.
-    const noChargeCheck = otmp.no_charge && !costly_spot(xi, yi)
+    const noChargeCheck = game.level_status?.shkready && otmp.no_charge && !costly_spot(xi, yi)
         ? clear_no_charge_outside_shop(otmp, xi, yi) : null;
     otmp.nobj = game.fobj;
     game.fobj = otmp;
@@ -2732,6 +2740,8 @@ export async function dealloc_obj(obj) {
         game.thrownobj = null;
     if (obj === game.kickedobj)
         game.kickedobj = null;
+    if (obj === game.gc_current_wand)
+        game.gc_current_wand = 0;
     if (obj === game.context?.tin?.tin) {
         game.context.tin.tin = null;
         game.context.tin.o_id = 0;

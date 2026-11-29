@@ -10,7 +10,6 @@ import { dat_content } from './dat_source.js';
 import { impossible } from './pline.js';
 import { TtyMenu, PICK_NONE } from './tty_menu.js';
 import { l_obj_gc } from './nhlobj.js';
-import { nhlib_load_toplevel_rng } from './nhlib.js';
 import { registerStaticReset } from './statics.js';
 import { AIR, BLCORNER, BRCORNER, CLOUD, CORR, CROSSWALL, DBWALL, DOOR, FOUNTAIN, HWALL, ICE, INVALID_TYPE, IRONBARS, LAVAPOOL, LAVAWALL, MATCH_WALL, MAX_TYPE, MOAT, POOL, ROOM, SCORR, SDOOR, SINK, STONE, TDWALL, THRONE, TLCORNER, TLWALL, TRCORNER, TREE, TRWALL, TUWALL, VWALL, WATER } from './const.js'; // relocate-fns
 import { get_coord } from './sp_lev.js'; // relocate-fns
@@ -26,14 +25,12 @@ import { obfree } from './shk.js'; // relocate-fns
 import { MAXSPELL } from './spell.js'; // relocate-fns
 import { setnotworn, setworn } from './worn.js'; // relocate-fns
 
-// Existing version-query boundary; its throwaway version-only Lua state is
-// still represented by nhlib's top-level RNG helper, independently of core.
+// C nhlua.c get_lua_version(): the bundled Lua's version, without starting an interpreter.
 let lua_ver = '', lua_copyright = '';
 export function get_lua_version() {
     if (!lua_ver) {
-        nhlib_load_toplevel_rng();
-        lua_ver = '5.4.8';
-        lua_copyright = 'Lua 5.4.8  Copyright (C) 1994-2025 Lua.org, PUC-Rio';
+        lua_ver = '5.5.1';
+        lua_copyright = 'Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio';
     }
     return lua_ver;
 }

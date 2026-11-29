@@ -2828,6 +2828,7 @@ export async function lspo_object(...args) {
         let pm = null;
         let nonpmobj = false;
         const montype = (args && args.type === 'table') ? get_table_str_opt(args, 'montype', null) : null;
+        let lflags = 0;
         if (montype) {
             if ((tmpobj.id === TIN && (!strcmpi(montype, 'spinach')
                 /* id="tin",montype="empty" produces an empty tin */
@@ -2852,9 +2853,16 @@ export async function lspo_object(...args) {
                     if (!row)
                         continue;
                     const [male, female, neutral] = row;
-                    if ((neutral != null && !strcmpi(neutral, montype))
-                        || (male != null && !strcmpi(male, montype))
-                        || (female != null && !strcmpi(female, montype))) {
+                    if (neutral != null && !strcmpi(neutral, montype)) {
+                        pm = i;
+                        tmpobj.spe = 0;
+                        break;
+                    } else if (male != null && !strcmpi(male, montype)) {
+                        lflags |= CORPSTAT_MALE;
+                        pm = i;
+                        break;
+                    } else if (female != null && !strcmpi(female, montype)) {
+                        lflags |= CORPSTAT_FEMALE;
                         pm = i;
                         break;
                     }
@@ -2867,15 +2875,15 @@ export async function lspo_object(...args) {
         }
 
         /* C ref: sp_lev.c:3706-3721 */
-        if (tmpobj.id === STATUE || tmpobj.id === CORPSE) {
-            let lflags = 0;
+        if (tmpobj.id === STATUE || tmpobj.id === FIGURINE || tmpobj.id === CORPSE) {
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'historic', 0))
                 lflags |= CORPSTAT_HISTORIC;
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'male', 0))
                 lflags |= CORPSTAT_MALE;
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'female', 0))
                 lflags |= CORPSTAT_FEMALE;
-            tmpobj.spe = lflags;
+            if (lflags !== 0)
+                tmpobj.spe = lflags;
         } else if (tmpobj.id === EGG) {
             tmpobj.spe = (args && args.type === 'table'
                 && get_table_boolean_opt(args, 'laid_by_you', 0)) ? 1 : 0;
