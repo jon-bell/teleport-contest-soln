@@ -1661,13 +1661,13 @@ export async function place_lregion(lx, ly, hx, hy, nlx, nly, nhx, nhy, rtype, l
         const x = rn1((hx - lx) + 1, lx);
         const y = rn1((hy - ly) + 1, ly);
         if (await put_lregion_here(x, y, nlx, nly, nhx, nhy, rtype, oneshot, lev))
-            return;
+            return true;
     }
     // Deterministic fallback
     for (let x = lx; x <= hx; x++)
         for (let y = ly; y <= hy; y++)
             if (await put_lregion_here(x, y, nlx, nly, nhx, nhy, rtype, true, lev))
-                return;
+                return true;
     // C mkmaze.c:409
     await lifecycle_impossible("Couldn't place lregion type %d!", rtype);
 }

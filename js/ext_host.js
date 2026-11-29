@@ -61,6 +61,13 @@ export const ext_types = { objects: {}, monsters: {}, artifacts: {} };
 // NetHack's own.
 export const ext_obj = (obj) => ext_types.objects[obj?.mod_id];
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
+// The module artifact an object is, if it is one.
+export const ext_artifact = (obj) => Object.values(ext_types.artifacts).find((artifact) => artifact.index === obj?.oartifact);
+// obj.h Is_box() and Is_container() for any object: one of a module type is a
+// box, and a container, only when its type is like a box.
+const LARGE_BOX = 214, CHEST = 215, BAG_OF_TRICKS = 220;
+export const Is_box = (obj) => ext_obj(obj)?.box ?? (obj.otyp === LARGE_BOX || obj.otyp === CHEST);
+export const Is_container = (obj) => ext_obj(obj)?.box ?? (obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS);
 let typesBuilt = false;
 
 // A refusal of a module, at launch or when it is loaded; it names the module.

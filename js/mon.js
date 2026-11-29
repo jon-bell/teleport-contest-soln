@@ -1,6 +1,6 @@
 import { discard_minvent, obj_nexto } from './mkobj.js';
 // mon.js — C ref: mon.c.
-import { ext_monster_hook } from './ext_host.js';
+import { ext_monster_hook, ext_obj } from './ext_host.js';
 import { obj_resists } from './zap.js';
 import { adjalign } from './attrib.js';
 import { SetVoice, flooreffects_obj_meld, flooreffects_obj_nexto_xy, flooreffects_pudding_merge_message, is_mines_prize, is_soko_prize } from './cmd.js';
@@ -1569,7 +1569,7 @@ export async function meatobj(mtmp) {
         otmp2 = otmp.nexthere;
 
         /* avoid special items */
-        if (is_mines_prize(otmp) || is_soko_prize(otmp))
+        if (is_mines_prize(otmp) || is_soko_prize(otmp) || ext_obj(otmp)?.fixed)
             continue;
 
         /* touch sensitive items */
@@ -5096,7 +5096,7 @@ export function can_carry(mtmp, otmp) {
     const newload = obj_weight(otmp);
 
     /* C: notake(mdat) → can't carry anything */
-    if (mflags1 & M1_NOTAKE)
+    if ((mflags1 & M1_NOTAKE) || ext_obj(otmp)?.fixed)
         return 0;
 
     if (otyp === CORPSE_OTYP) {

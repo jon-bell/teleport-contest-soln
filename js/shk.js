@@ -2,6 +2,7 @@
 // shk.js — Shopkeeper AI and commerce.
 // C ref: nethack-c/src/shk.c
 
+import { ext_obj } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { nh_delay_output } from './animframes.js';
 import { verbalize } from './pline.js';
@@ -4601,7 +4602,7 @@ function corpsenm_price_adj(obj) {
  * multipliers.  oc_cost is js/oc_cost_data.js, generated from objects.h. */
 export function getprice(obj, shk_buying) {
     const otyp = obj.otyp | 0;
-    let tmp = OC_COST[otyp] | 0;
+    let tmp = ext_obj(obj)?.cost ?? (OC_COST[otyp] | 0);
 
     if (obj.oartifact) {
         // This table price is bounded by the compiled artifact/object costs;

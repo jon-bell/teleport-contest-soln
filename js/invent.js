@@ -3466,7 +3466,7 @@ export function set_cknown_lknown(obj) {
  * no display updating. */
 export function fully_identify_obj(otmp) {
     const EGG = 266;
-    makeknown(otmp.otyp);
+    if (!otmp.mod_id) makeknown(otmp.otyp);
     if (otmp.oartifact)
         discover_artifact(otmp.oartifact | 0);
     observe_object(otmp);

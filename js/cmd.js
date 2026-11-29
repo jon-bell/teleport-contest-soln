@@ -1,5 +1,5 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
-import { ext_hook } from './ext_host.js';
+import { ext_hook, ext_obj, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -1672,11 +1672,11 @@ export function _restrict_name(otmp, name) {
     }
     for (let m = 0; m < ARTILIST.length; m++) {
         const a = ARTILIST[m];
-        if (!sametype.has(a.otyp | 0))
+        if (!sametype.has(a.otyp | 0) || a.mod_id !== otmp.mod_id)
             continue;
         const aname = /^the /i.test(a.name) ? a.name.slice(4) : a.name;
         if (aname === name)
-            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */
+            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */ || !!a.mod_id
                    || (otmp.quan | 0) > 1;
     }
     return false;
@@ -3112,7 +3112,7 @@ export function _drop_doname(obj) {
     if (obj.cknown
         && ((otyp === _DD_BAG_OF_TRICKS || otyp === _DD_HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : (((otyp >= 214 && otyp <= 220) || otyp === _DD_STATUE) && !obj.cobj)))
+            : ((Is_container(obj) || otyp === _DD_STATUE) && !obj.cobj && ext_obj(obj)?.holds !== false)))
         emptyWord = 'empty ';
     let buc = '';
     if (obj.bknown && oclass !== OCLASS_COIN
@@ -9472,7 +9472,7 @@ async function _mk_artifact_by_align(alignment, max_giftvalue, otmp = null, adju
     let n = 0, altn = 0;
     const hatemask = (game.urace?.hatemask ?? 0) | 0;
     for (let m = 1; m <= ARTILIST.length; m++) {
-        const [, a_role, a_race, gift_value] = _ARTI_GIFT_INFO[m];
+        const [, a_role, a_race, gift_value] = _ARTI_GIFT_INFO[m] ?? [];
         /* C artifact.c:91-94 hack_artifacts() rewrote artilist[].alignment of
            the hero's role gifts (and quest artifact) to the initial alignment */
         const a_align = artifact_alignment(m);
@@ -18612,10 +18612,6 @@ export function cmd_from_dir(dir, mode) {
  * STATUE is otyp 476 in this build (js/oc_weight.generated.js OTYP_STATUE,
  * js/mklev.js/js/display.js STATUE) — 310 is the enlightenment spellbook. */
 const LARGE_BOX = 214, BAG_OF_TRICKS = 220, TIN = 296, STATUE = 476;
-function Is_container(obj) {
-    const otyp = obj.otyp | 0;
-    return otyp >= LARGE_BOX && otyp <= BAG_OF_TRICKS;
-}
 
 
 

@@ -1,5 +1,5 @@
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';
-import { ext_obj } from './ext_host.js';
+import { ext_obj, ext_types, ext_artifact, Is_box, Is_container } from './ext_host.js';
 import { is_unpaid, unpaid_cost, get_cost_of_shop_item, record_price_quote, append_price_quote, currency, obfree, delete_contents } from './shk.js';
 import { alter_cost, shk_your } from './shk.js'; // C do_name.c:410
 import { lookup_novel, mon_pmname } from './do_name.js';
@@ -1254,6 +1254,13 @@ export function rnd_otyp_by_namedesc_js(name, oclass, xtra_prob) {
             maxprob += (MKOBJ_OC_PROB[i] | 0) + xtra_prob;
         }
     }
+    /* The search runs on to the extension modules' types (oc_prob 0); one of
+     * them is returned as its type record. */
+    if (!oclass) for (const type of Object.values(ext_types.objects)) {
+        if (!wishymatch(name, type.name, true)) continue;
+        validobjs.push(type);
+        maxprob += xtra_prob;
+    }
 
     if (validobjs.length > 0 && maxprob > 0) {
         let prob = rn2(maxprob); /* C: prob = rn2(maxprob) @ objnam.c:3520 */
@@ -2231,12 +2238,16 @@ function readobjnam_postparse3(d) {
         }
         if (strcmpi(d.actualn, 'tin') === 0) { d.typ = TIN; return 2; }
     }
-    if ((d.typ = rnd_otyp_by_namedesc_js(d.actualn, d.oclass, 1)) !== STRANGE_OBJECT
-        || (d.dn !== d.actualn
-            && (d.typ = rnd_otyp_by_namedesc_js(d.dn, d.oclass, 1)) !== STRANGE_OBJECT)
-        || (d.typ = rnd_otyp_by_namedesc_js(d.un, d.oclass, 1)) !== STRANGE_OBJECT
-        || (d.origbp !== d.actualn
-            && (d.typ = rnd_otyp_by_namedesc_js(d.origbp, d.oclass, 1)) !== STRANGE_OBJECT))
+    /* a module type is made as the type it is like, named for its own (d.mod_id) */
+    const named = (name) => {
+        const found = rnd_otyp_by_namedesc_js(name, d.oclass, 1);
+        d.mod_id = found.id;
+        return (d.typ = found.like ?? found);
+    };
+    if (named(d.actualn) !== STRANGE_OBJECT
+        || (d.dn !== d.actualn && named(d.dn) !== STRANGE_OBJECT)
+        || named(d.un) !== STRANGE_OBJECT
+        || (d.origbp !== d.actualn && named(d.origbp) !== STRANGE_OBJECT))
         return 2;
     d.typ = 0;
     if (d.actualn) {
@@ -2284,7 +2295,7 @@ function readobjnam_postparse3(d) {
     if (!d.oclass && d.actualn) {
         const arti = artifact_name(d.actualn, true);
         d.name = arti ? arti.name : undefined;
-        if (arti) { d.typ = arti.otyp; return 2; }
+        if (arti) { d.typ = arti.otyp; d.mod_id = arti.mod_id; return 2; }
     }
     if (d.oclass && !d.typ) {
         for (const [sp, canonical] of WISH_SPELLINGS) {
@@ -2352,7 +2363,9 @@ export async function readobjnam(bp, no_wish) {
         d.typ = _otypByName('glob of gray ooze') + d.mntmp - PM_GRAY_OOZE;
         d.mntmp = NON_PM;
     }
+    if (d.mod_id) game.ext.making = d.mod_id;
     const otmp = d.typ ? await mksobj(d.typ, true, false) : await mkobj(d.oclass, false);
+    delete game.ext?.making;
     return _finalize_wish(otmp, d.blessed, d.iscursed, d.uncursed, d.spe, d.spesgn,
                           d.cnt, d.rechrg, d.islit, d.erodeproof, d);
 }
@@ -2656,7 +2669,7 @@ async function _finalize_wish(otmp, blessed, iscursed, uncursed, spe, spesgn, cn
     // C objnam.c:5346-5381: named wishes use oname, including artifact checks.
     if (dx.name !== undefined) {
         const arti = artifact_name(dx.name, true);
-        const wisharti = arti && arti.otyp === otmp.otyp;
+        const wisharti = arti && arti.otyp === otmp.otyp && arti.mod_id === otmp.mod_id;
         if (wisharti) dx.name = arti.name;
         if (otmp.otyp === SPE_NOVEL) {
             const idx = { value: otmp.novelidx };
@@ -3779,7 +3792,9 @@ export function obj_is_pname(obj) {
     if (!obj.oartifact || !has_oname(obj))
         return false;
     if (!game.program_state.gameover && !game.iflags.override_ID) {
-        if (not_fully_identified(obj))
+        /* an extension's `identified` artifact needs neither its curse status nor its lock known */
+        if (not_fully_identified(!ext_artifact(obj)?.identified ? obj
+            : { ...obj, bknown: 1, lknown: Is_box(obj) ? 1 : obj.lknown }))
             return false;
     }
     return true;
@@ -4030,13 +4045,13 @@ export function not_fully_identified(otmp) {
     if ((otmp.oclass | 0) === COIN_CLASS)
         return false;
     const otyp = otmp.otyp | 0;
-    const nn = !!(game._oc_name_known && game._oc_name_known[otyp]);
+    const nn = !!(game._oc_name_known && game._oc_name_known[otyp]) || !!otmp.mod_id;
     /* check fundamental ID hallmarks first (C objnam.c:1795 MAIL_STRUCTURES: SCR_MAIL does not require bknown) */
     if (!otmp.known || !otmp.dknown || (!otmp.bknown && otyp !== SCR_MAIL_OTYP) || !nn)
         return true;
     /* C: (!cknown && (Is_container || STATUE)) || (!lknown && Is_box) */
-    if ((!otmp.cknown && (Is_container_otyp(otyp) || otyp === STATUE))
-        || (!otmp.lknown && Is_box_otyp(otyp)))
+    if ((!otmp.cknown && (Is_container(otmp) || otyp === STATUE))
+        || (!otmp.lknown && Is_box(otmp)))
         return true;
     /* C invent.c: oartifact && undiscovered_artifact(oartifact) (artifact.c:1131);
      * game.artidisco is the discovery list (js/cmd.js discover_artifact). */
@@ -4065,9 +4080,6 @@ export function not_fully_identified(otmp) {
  *
  * LARGE_BOX / CHEST / BAG_OF_TRICKS_OTYP are already declared at the top of
  * this file with the right values, so both bodies read them by name. */
-function Is_container_otyp(otyp) {
-    return (otyp >= LARGE_BOX && otyp <= BAG_OF_TRICKS_OTYP);
-}
 function Is_box_otyp(otyp) {
     return (otyp === LARGE_BOX || otyp === CHEST);
 }
@@ -4830,7 +4842,7 @@ async function doname_base(obj, doname_flags) {
     if (cknown
         && ((otyp === BAG_OF_TRICKS || otyp === HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : ((Is_container_otyp(otyp) || otyp === STATUE) && !has_contents)))
+            : ((Is_container(obj) || otyp === STATUE) && !has_contents && ext_obj(obj)?.holds !== false)))
         prefix += 'empty ';
 
     /* C:1321-1348 — the BUC word. */

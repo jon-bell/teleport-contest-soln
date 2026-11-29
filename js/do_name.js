@@ -1,6 +1,8 @@
 // js/do_name.js — port of nethack-c/src/do_name.c
 //
 
+import { ext_artifact } from './ext_host.js';
+import { fully_identify_obj } from './invent.js';
 import { monPmname, permonstTemplate } from './makemon.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { get_rnd_line_from_section } from './mklev.js';
@@ -927,6 +929,12 @@ export async function oname(obj, name, oflgs) {
 
     if (lth)
         artifact_exists(obj, nm, true, oflgs);
+    /* An extension's artifact declared `identified` is, all but its curse status. */
+    if (ext_artifact(obj)?.identified) {
+        const { bknown } = obj;
+        fully_identify_obj(obj);
+        obj.bknown = bknown;
+    }
     if (obj.oartifact | 0) {
         /* C do_name.c:402-404: can't dual-wield with an artifact secondary. */
         if (obj === game.u.uswapwep)

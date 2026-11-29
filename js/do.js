@@ -1,5 +1,5 @@
 import { Soundeffect } from './mon.js';
-import { ext_hook, ext_level_id } from './ext_host.js';
+import { ext_hook, ext_level_id, ext_float_at } from './ext_host.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106
@@ -3273,6 +3273,7 @@ export async function deferred_goto() {
                 newsym(u.ux, u.uy);
             }
         }
+        if (g.ext?.transfer?.at) await transfer_landing(...g.ext.transfer.at);
         // C do.c:2096 — if (dfr_post_msg && !on_level(uz, oldlev)) pline it
         if (g._dfr_post_msg) {
             const newuz = g.u?.uz;
@@ -3284,9 +3285,25 @@ export async function deferred_goto() {
     }
     // C do.c:2099 — u.utotype = UTOTYPE_NONE
     u.utotype = UTOTYPE_NONE;
+    if (g.ext) delete g.ext.transfer;
     // Clear any leftover messages
     if (g._dfr_pre_msg)  { g._dfr_pre_msg  = null; }
     if (g._dfr_post_msg) { g._dfr_post_msg = null; }
+}
+
+/* The landing an extension's api.transfer named: the hero is put there if he
+ * can stand on it, and else on the nearest square where he can (enexto). */
+async function transfer_landing(x, y) {
+    const u = game.u, from = [u.ux, u.uy];
+    if (m_at(x, y) || !(game.level.at(x, y).typ >= DOOR || ext_float_at(x, y))) {
+        const near = enexto_out(x, y, null);
+        if (!near) return lifecycle_impossible('extension hero transfer could not use its requested landing');
+        ({ x, y } = near);
+    }
+    await u_on_newpos(x, y);
+    newsym(...from);
+    vision_recalc(0);
+    newsym(x, y);
 }
 
 // C hack.h:1310 TOOKPLUNGE — "used '>' to enter pit below you"; dodown's own
