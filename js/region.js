@@ -595,6 +595,7 @@ export function regions_rest_snapshot(saved, elapsed = 0, continuous = false) {
     gr.regions = saved ? saved.regions : null;
     svn.n_regions = saved ? (saved.n_regions | 0) : 0;
     gm.max_regions = continuous ? saved.max_regions : svn.n_regions;
+    if (continuous) return; // a live handoff retains ttl=0 until its next scheduled expiration
     // C rest_regions ages finite lifetimes by the time spent off-level, then
     // removes expired regions without invoking their expiration callbacks.
     for (let i = 0; i < svn.n_regions; i++) {

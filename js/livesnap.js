@@ -441,7 +441,7 @@ function presentationDocument(level, topline, ctx) {
         mapWindow: encode(MAP_WINDOW, game, ctx),
         displayOptions: encode(DISPLAY_OPTIONS, game, ctx),
         drawnGlyphs,
-        statusTimeShown: game.flags.time && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
+        statusTimeShown: game.flags.time && game._botlPaintedMoves != null && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
         extensions: {},
     };
 }
