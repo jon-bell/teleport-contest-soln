@@ -364,7 +364,7 @@ const OPERATIONS = {
         if (!found) return false;
         const { obj, within } = found, artifact = ext_artifact(obj);
         if (within.length) {
-            if (obj.quan > 1) obj.quan--;
+            if (obj.quan > 1) obj.owt = weight(Object.assign(obj, { quan: obj.quan - 1 }));
             else obj_extract_self(obj);
             for (const box of [...within].reverse()) box.owt = weight(box);
             if (obj.where === OBJ_FREE) await obfree(obj, null);
