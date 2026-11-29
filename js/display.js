@@ -14851,6 +14851,7 @@ export function putmsghistory(msg, _restoring) {
     if (game._toplEmptyAfterSuppress
         && game._prevmsg_next != null && game._prevmsg_history_length === _h.length)
         game._prevmsg_history_length++;
+    topline_started(null);
     _h.push(text);
     /* C topl.c:539,706: writing gt.toplines ends any SUPPRESS_HISTORY-empty
      * state, so the next ^P recall starts at this line instead of a blank. */
@@ -14916,7 +14917,28 @@ export async function debugpline(filename, fmt, ...args) {
 }
 
 
+/* topl.c:283: the move on which update_topl() started each ^P history line,
+ * kept beside game._msg_history for a Livesnap's MessageEntry.move.  Lines are
+ * filed after the fact, so this first tags those filed since the last call
+ * with the move of the line that stood until now, then notes the new line's:
+ * null for a prompt or a history-only line, which belong to no move. */
+export function topline_started(move = game._topl_move) {
+    const moves = (game._msg_moves ??= []);
+    while (moves.length < _msg_history_arr().length) moves.push(game._topl_move ?? null);
+    game._topl_move = move;
+}
+
 async function _pline_body(msg, alreadyFlushed, putmesg = null, ...args) {
+    const filed = _msg_history_arr().length, fresh = !game._pending_message, move = game.moves;
+    try {
+        return await _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args);
+    } finally {
+        /* a pline that joined the standing line leaves that line's move alone */
+        topline_started(fresh || _msg_history_arr().length > filed ? move : undefined);
+    }
+}
+
+async function _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args) {
     if (game._blockingPline) await game._blockingPline;
     if (game._mentionMapPending) {
         /* pline.c:315-322: URGENT_MESSAGE belongs to THIS vpline; the queued

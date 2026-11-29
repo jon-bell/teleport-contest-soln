@@ -28,7 +28,8 @@ export function encode(table, owner, ctx) {
 
 export function decode(table, owner, wire, ctx) {
     for (const [name, path, codec] of table) {
-        const value = codec.dec(wire[name], ctx, owner);
+        // a codec gets the table's owner and what is at the row's path now
+        const value = codec.dec(wire[name], ctx, owner, path ? read(owner, path) : owner);
         if (path && value !== undefined) write(owner, path, value);
     }
     return owner;
@@ -58,12 +59,12 @@ export const listOf = codec => ({
 /** A nested record whose fields are `table` rows read from the same owner. */
 export const record = (table, make = null) => ({
     enc: (owner, ctx) => encode(table, owner ?? {}, ctx),
-    dec: (w, ctx, owner) => decode(table, make ? make() : owner, w, ctx),
+    dec: (w, ctx, owner, at) => decode(table, make ? make() : at ?? {}, w, ctx),
 });
 /** A [x, y] pair kept in two fields of the owner. */
 export const coord = (xField = 'x', yField = 'y') => ({
     enc: owner => [owner?.[xField] | 0, owner?.[yField] | 0],
-    dec: (w, ctx, owner) => { owner[xField] = w[0]; owner[yField] = w[1]; },
+    dec: (w, ctx, owner, at) => { at[xField] = w[0]; at[yField] = w[1]; },
 });
 /** A {x, y} object of its own. */
 export const point = {

@@ -10,7 +10,7 @@ import { moveloop_core } from './js/allmain.js';
 import { game } from './js/gstate.js';
 import { getRngLog } from './js/rng.js';
 import { frameTextUtf8 } from './js/frame_utf8.js';
-import { exportRecord } from './js/livesnap.js';
+import { exportRecord, checkRecord, prepareImport, importRecord } from './js/livesnap.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -61,13 +61,17 @@ function decodeScreen(text, cursor) {
 // The message the port's replay path uses, and tolerates, when its keys run out.
 const END_OF_INPUT = 'Input queue empty';
 
-const notImplemented = what => new Error(`phase2-adapter: ${what} is not implemented`);
+const ESC = 0x1b;
 
 let liveSession = null;
 
 class Session {
-    constructor(config, storage) {
+    // With a Livesnap `record`, the game is first built as a new game of the
+    // record's character, answering its own startup questions with ESC, and
+    // then overwritten from the record (js/livesnap.js importRecord).
+    constructor(config, storage, record = null) {
         this.config = config;
+        this.record = record;
         this.nhGame = new NethackGame({
             seed: config.seed,
             datetime: config.datetime,
@@ -75,13 +79,15 @@ class Session {
             env: { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 },
             configfile: config.configfile_path ?? '/home/rodney/.nethackrc',
             storage: storage ?? null,
-            playChargen: true,
+            playChargen: !record,
+            beforeChargen: record && (() => prepareImport(record)),
         });
         this.display = new GameDisplay(null);
         // The game asks for every key here.  A closed session answers as a replay
         // that ran out of keys does, which unwinds the game's call chain.
         this.display.readKey = () => new Promise((resolve, reject) => {
             if (this.closed) return reject(new Error(END_OF_INPUT));
+            if (this.building) return resolve(ESC);
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
@@ -102,7 +108,9 @@ class Session {
 
     async play() {
         try {
+            this.building = !!this.record;
             await this.nhGame.start();
+            if (this.record) await this.resume();
             for (;;) await moveloop_core();
         } catch (error) {
             // NetHack leaves through nh_terminate(); anything else is a defect in the
@@ -112,7 +120,21 @@ class Session {
         }
     }
 
+    // Replace the game just built with the record's.  What the build drew and
+    // printed is forgotten; the PRNG states go in once the game loop has
+    // reached the command prompt, so nothing it does on the way can move them.
+    async resume() {
+        this.installRng = await importRecord(this.record);
+        this.building = false;
+        for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep']) this.nhGame[captured].length = 0;
+    }
+
     observe() {
+        if (this.installRng) {
+            this.installRng();
+            this.installRng = null;
+            this.rngSeen = getRngLog().length;
+        }
         const { _screens, _cursors, _blankFrames, _animByStep } = this.nhGame;
         // A capture of an empty terminal is filed in _blankFrames, not in _screens.
         const blank = _blankFrames.at(-1);
@@ -155,6 +177,9 @@ export async function createSession(config, context = {}) {
     return { session, observation: await session.settle() };
 }
 
-export async function importLivesnap(_record, _config, _context = {}) {
-    throw notImplemented('importLivesnap');
+export async function importLivesnap(record, config = record?.config, context = {}) {
+    checkRecord(record, config);
+    await liveSession?.close();
+    const session = liveSession = new Session(config, context.storage, record);
+    return { session, observation: await session.settle() };
 }

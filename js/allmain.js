@@ -1,5 +1,5 @@
 import { reroll_menu } from './invent.js';
-import { tty_cliparound } from './display.js';
+import { tty_cliparound, topline_started } from './display.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
 // @ts-nocheck
@@ -689,6 +689,10 @@ export async function newgame() {
         g._preambleAfterLook = preambleAfterLook ? preambleMsgs : null;
         /* C pline.c:247-262 vpline: a MSGTYPE=hide message returns before
          * flush_screen and putmesg, so it neither shows nor pages. */
+        /* pline.c:282, topl.c:283: the last startup pline is gp.prevmsg, and the
+         * top line it stands on was started on this move. */
+        g._prevmsg = [welcomeMsg, ...preambleMsgs].at(-1);
+        topline_started(g.moves);
         const startupMsgs = ((noticeBeforePreamble || tutorialNoticeBeforePreamble || preambleAfterLook) ? [welcomeMsg] : [welcomeMsg, ...preambleMsgs])
             .filter(m => msgtype_type(m) !== 'hide');
         if (tutorialNoticeBeforePreamble)

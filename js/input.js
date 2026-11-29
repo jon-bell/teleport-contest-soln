@@ -6,7 +6,7 @@ import { randomkey } from './cmd.js';
 import { KEY_BINDINGS } from './terminal.js';
 import { pushRngLogEntry } from './rng.js';
 import { ENV } from './hostenv.js';
-import { hold_unfiled_toplines } from './display.js';
+import { hold_unfiled_toplines, topline_started } from './display.js';
 const _inputQueue = [];
 export function pushKey(key) {
     _inputQueue.push(typeof key === 'number' ? key : key.charCodeAt(0));
@@ -133,8 +133,10 @@ export async function nhgetch() {
         if (text.endsWith('--More--'))
             text = text.slice(0, -8);
         /* C topl.c:538-539 tty_yn_function rewrites gt.toplines as prompt + answer. */
-        if (game._topl_answered && game._topl_answered.startsWith(text))
+        if (game._topl_answered && game._topl_answered.startsWith(text)) {
             text = game._topl_answered;
+            topline_started(null);
+        }
         if (text.length > 0 && text !== game._topl_history_recall && text !== game._topl_prompt_filed?.trimEnd()) {
             if (!game._msg_history)
                 game._msg_history = [];

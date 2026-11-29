@@ -10,6 +10,7 @@ import {
 } from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
 import { depth, ledger_no } from './dungeon.js';
+import { remembered_glyph_cell } from './display.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
 /** The port keeps the six in status-line order; the wire names them. */
@@ -19,7 +20,7 @@ const ATTRIBUTE_PARTS = [['current', 'acurr'], ['maximum', 'amax'], ['bonus', 'a
 const attributes = {
     enc: u => Object.fromEntries(ATTRIBUTE_NAMES.map((name, i) =>
         [name, Object.fromEntries(ATTRIBUTE_PARTS.map(([part, field]) => [part, u[field]?.a[i] ?? 0]))])),
-    dec: (w, ctx, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
+    dec: (w, ctx, g, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
         u[field] = { a: ATTRIBUTE_NAMES.map(name => w[name][part]) };
     }),
 };
@@ -34,10 +35,8 @@ const PROPERTY = [['intrinsic', 'intrinsic', int64], ['extrinsic', 'extrinsic', 
 const properties = {
     enc: (uprops, ctx) => Object.fromEntries(registry.enums.property.map(({ key, cIndex }) =>
         [key, record(PROPERTY).enc(uprops[cIndex], ctx)])),
-    dec: (w, ctx, u) => {
-        u.uprops ??= [];
-        for (const { key, cIndex } of registry.enums.property)
-            u.uprops[cIndex] = record(PROPERTY, Object).dec(w[key], ctx);
+    dec: (w, ctx, g, uprops) => {
+        for (const { key, cIndex } of registry.enums.property) uprops[cIndex] = record(PROPERTY, Object).dec(w[key], ctx);
     },
 };
 
@@ -56,7 +55,7 @@ const levelTransition = {
 const TRAP_KINDS = ['bear trap', 'pit', 'web', 'lava', 'embedded in floor', 'buried ball'];
 const heroTrap = {
     enc: u => ({ kind: u.utrap ? TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap | 0 }),
-    dec: (w, ctx, u) => { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
+    dec: (w, ctx, g, u) => { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
 };
 const SICK_KINDS = [['food poisoning', 1], ['illness', 2]];
 const sicknessKinds = {
@@ -328,7 +327,7 @@ const KEY_LAYOUTS = ['vi', 'vi with y-z swap', 'numeric keypad', 'numeric keypad
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
     enc: iflags => KEY_LAYOUTS[iflags.num_pad ? 2 + (iflags.num_pad_mode | 0) : (iflags.num_pad_mode | 0)],
-    dec: (w, ctx, iflags) => {
+    dec: (w, ctx, g, iflags) => {
         const at = KEY_LAYOUTS.indexOf(w);
         iflags.num_pad = at >= 2;
         iflags.num_pad_mode = at >= 2 ? at - 2 : at;
@@ -403,7 +402,7 @@ const inTransit = mon => !!(mon.mstate & MON_MIGRATING);
 /** Fields a migrating monster keeps in mux/muy and mtrack[] (dog.c:921-935). */
 const whenInTransit = (codec, elseCodec = null) => ({
     enc: (mon, ctx) => inTransit(mon) ? codec.enc(mon, ctx) : elseCodec?.enc(mon, ctx),
-    dec: (w, ctx, mon) => w === undefined ? undefined : (inTransit(mon) ? codec : elseCodec)?.dec(w, ctx, mon),
+    dec: (w, ctx, mon) => w === undefined ? undefined : (inTransit(mon) ? codec : elseCodec)?.dec(w, ctx, mon, mon),
 });
 const arrival = enumOf('migrationArrival');
 const track = listOf(point);
@@ -412,8 +411,12 @@ const MIGRATION = [
         enc: mon => levelId.enc({ dnum: mon.mux, dlevel: mon.muy }),
         dec: (w, ctx, mon) => { ({ dnum: mon.mux, dlevel: mon.muy } = levelId.dec(w)); },
     })],
-    ['arrivalMode', 'mtrack.0.x', whenInTransit({ enc: mon => arrival.enc(mon.mtrack[0].x), dec: arrival.dec })],
-    ['preferredPosition', 'mtrack.1', whenInTransit({ enc: mon => point.enc(mon.mtrack[1]), dec: point.dec })],
+    ['arrivalMode', '', whenInTransit({
+        enc: mon => arrival.enc(mon.mtrack[0].x), dec: (w, ctx, mon) => { mon.mtrack[0].x = arrival.dec(w); },
+    })],
+    ['preferredPosition', '', whenInTransit({
+        enc: mon => point.enc(mon.mtrack[1]), dec: (w, ctx, mon) => { mon.mtrack[1] = point.dec(w); },
+    })],
     ['originLevel', '', whenInTransit({
         enc: (mon, ctx) => levelAddress.enc({ dnum: mon.mtrack[2].x, dlevel: mon.mtrack[2].y }, ctx),
         dec: (w, ctx, mon) => { ({ dnum: mon.mtrack[2].x, dlevel: mon.mtrack[2].y } = levelAddress.dec(w)); },
@@ -865,7 +868,7 @@ export const mapCell = {
             roomEdge: !!loc.edge,
         };
     },
-    terrainKey: typ => terrain.enc(typ),
+    terrainKey: typ => terrain.enc(typ), terrainCode: key => terrain.dec(key),
     dec: (w, ctx, loc) => Object.assign(loc, {
         typ: terrain.dec(w.terrain), flags: terrainFlags.dec(w),
         horizontal: w.orientation === 'horizontal' || !!w.fountainBlessed || !!w.graveDisturbed,
@@ -905,7 +908,7 @@ export const glyph = {
                 wallSet: desc.cmap >= FIRST_WALL && desc.cmap <= LAST_WALL ? ctx.wallSet : null,
                 altarAlignment: desc.cmap === S_ALTAR ? desc.altarAlignment ?? null : null,
             };
-        case 'trap': return { kind: 'trap', trap: trapKey.enc(desc.trap) };
+        case 'trap': return { kind: 'trap', trap: trapKey.enc(desc.ttyp) };
         case 'obj': return { kind: 'object', detail: objectDetail(desc), pileTop: !!desc.objpile };
         case 'mon': return { kind: 'monster', species: monsterKey.enc(desc.pm), gender: sex(desc.female), presentation: desc.kind ?? 'normal' };
         case 'invis': return { kind: 'invisible monster' };
@@ -914,11 +917,35 @@ export const glyph = {
         default: return { kind: 'unexplored' };
         }
     },
+    /** The port descriptor; the display fills in its character and colour when it draws it. */
+    dec: (w) => {
+        switch (w.kind) {
+        case 'terrain': {
+            const cmap = mapSymbol.dec(w.symbol);
+            return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
+                ...w.altarAlignment && { altarAlignment: w.altarAlignment } });
+        }
+        case 'trap': return remembered_glyph_cell({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
+        case 'object': {
+            const { detail } = w, otyp = detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
+                : detail.kind === 'object class' ? registry.enums.object.find(entry => entry.class === detail.objectClass && entry.cIndex < FIRST_OBJECT).cIndex
+                : objectSlot.dec(detail.object ?? detail.appearance);
+            return remembered_glyph_cell({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
+                ...detail.species && { corpsenm: monsterKey.dec(detail.species) } });
+        }
+        case 'monster': return { cls: 'mon', pm: monsterKey.dec(w.species), female: w.gender === 'female', kind: w.presentation };
+        case 'invisible monster': return remembered_glyph_cell({ cls: 'invis' });
+        case 'warning': return { cls: 'warning', level: w.level };
+        case 'nothing': return { cls: 'nothing', nothing: true, ch: ' ', color: 8, decgfx: false };
+        default: return undefined;
+        }
+    },
 };
+const WALL_NAMES = [, 'vwall', 'hwall', 'tlcorn', 'trcorn', 'blcorn', 'brcorn', 'crwall', 'tuwall', 'tdwall', 'tlwall', 'trwall'];
 lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
 export const drawnGlyph = (loc, ctx) => glyph.enc({
-    cls: loc.disp_cls, cmap: loc.disp_cmap, trap: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
+    cls: loc.disp_cls, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
     corpsenm: loc.disp_obj_corpsenm, female: loc.disp_cls === 'mon' ? loc.disp_mon_female : loc.disp_obj_female,
     objpile: loc.disp_obj_pile, pm: loc.disp_mon_pm, kind: loc.disp_mon_kind, level: loc.disp_warning_level,
 }, ctx);
@@ -937,7 +964,7 @@ export const LEVEL_FLAGS = [
     }).map(([wire, field]) => [wire, field, flag]),
     ['temperature', 'temperature', int], ['stasisUntilMove', 'stasis_until', int64],
 ];
-const rectangle = (lx, hx, ly, hy) => record([['lowX', lx, int], ['highX', hx, int], ['lowY', ly, int], ['highY', hy, int]], Object);
+const rectangle = (lx, hx, ly, hy) => record([['lowX', lx, int], ['highX', hx, int], ['lowY', ly, int], ['highY', hy, int]]);
 /** dest_area: where arrivals land (lx..hy) and the area they avoid (nlx..nhy). */
 export const arrivalDestination = record([['area', '', rectangle('lx', 'hx', 'ly', 'hy')],
     ['exclusionArea', '', rectangle('nlx', 'nhx', 'nly', 'nhy')]]);
