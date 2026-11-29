@@ -31,11 +31,9 @@ import { CLR_BLACK, CLR_BLUE, CLR_BRIGHT_BLUE, CLR_BRIGHT_CYAN, CLR_BRIGHT_GREEN
 export function SIZE(arr) { return arr.length; }
 
 // Version (patchlevel.h)
-export const VERSION_MAJOR = 3;
-export const VERSION_MINOR = 7;
-export const PATCHLEVEL = 0;
-export const VERSION_STRING = `NetHack ${VERSION_MAJOR}.${VERSION_MINOR}.${PATCHLEVEL} Teleport #${COMMIT_NUMBER}`;
-export const TELEPORT_BANNER_C = `         Version ${VERSION_MAJOR}.${VERSION_MINOR}.${PATCHLEVEL}-134 Teleport JS (experiment ${COMMIT_NUMBER}) ${TELEPORT_BUILD_DATE}.`;
+export const VERSION_MAJOR = 5;
+export const VERSION_MINOR = 0;
+export const PATCHLEVEL = 1;
 
 // AUTO-IMPORT-BEGIN: CONST_GLOBAL_RM
 // Auto-imported global/rm constants from C headers
@@ -472,16 +470,13 @@ export const DUNGEON_ALIGN_BY_DNUM = {
 // These come from date.h and change every C rebuild, so the generator skips them.
 export const BUILD_DATE = "Sun Mar 29 16:29:46 2026";
 export const BUILD_TIME = (1774816186);
-// nomakedefs.copyright_banner_c — build-specific version string.
+// nomakedefs.copyright_banner_c, as mdlib.c bannerc_string() builds it for
+// PORT_ID "Teleport" (recorder patch 009) and the pinned build date (patch 001).
 //
-// DEAD AND WRONG — nothing imports this, and it is a 3.7 migration leftover.
-// The live chargen banner is js/chargen_ui.js's own COPYRIGHT_BANNER_C, which
-// takes its PORT_ID from js/platform_identity.js.  Likewise the auto-imported
-// PORT_ID/PORT_SUB_ID further down this file ("Amiga"/"djgpp") are artefacts of
-// the header scanner taking the FIRST #define in global.h's PORT_ID cascade;
-// they are not this build's values and must not be used.  The one switch for
-// platform identity is js/platform_identity.js.
-export const COPYRIGHT_BANNER_C = "         Version 3.7.0-134 MacOS Work-in-progress, built Mar 31 2026 04:36:25.";
+// The auto-imported PORT_ID/PORT_SUB_ID further down this file ("Amiga"/"djgpp")
+// are artefacts of the header scanner taking the FIRST #define in global.h's
+// PORT_ID cascade; they are not this build's values and must not be used.
+export const COPYRIGHT_BANNER_C = "         Version 5.0.1-0 Teleport Work-in-progress, built May  2 2026 12:00:00.";
 
 // AUTO-IMPORT-BEGIN: CONST_ALL_HEADERS
 // Auto-imported header constants (pre-symbol pass)
@@ -661,7 +656,7 @@ export const NH_BASIC_COLOR = 0x1000000;
 export const NH_ALTPALETTE = 0x2000000;
 
 // ===== patchlevel.h =====
-export const EDITLEVEL = 134;
+export const EDITLEVEL = 0;
 export const NH_STATUS_RELEASED = 0;
 export const NH_STATUS_WIP = 1;
 export const NH_STATUS_BETA = 2;
@@ -1337,6 +1332,16 @@ export const MON_BUBBLEMOVE = 0x10;
 export const MON_ENDGAME_FREE = 0x20;
 export const MON_ENDGAME_MIGR = 0x40;
 export const MON_OBLITERATE = 0x80;
+export const MON_STILL_ARRIVING = 0x100;
+export const MON_PARKED = 0x200;
+export const TERRAIN_FALLOUT_MASK = 0x70000000;
+export const MON_OFF_MAP_BITS = MON_OFFMAP | MON_DETACH | MON_LIMBO | MON_MIGRATING
+    | MON_ENDGAME_FREE | MON_ENDGAME_MIGR | MON_BUBBLEMOVE | MON_PARKED;
+export const mon_offmap = (mon) => (mon.mstate & MON_OFF_MAP_BITS) !== 0;
+export const PARKEDMONSTER = (mon) => !!mon.isgd && mon.mx === 0;
+// hack.h enum mon_terrain_effects: set on mon.mstate, beyond the MON_ range
+export const nonflyer_vs_liquid = 0x10000000;
+export const candrown_vs_liquid = 0x20000000;
 export const M_AP_TYPMASK = 0x7;
 export const M_AP_F_DKNOWN = 0x8;
 export const MAX_NUM_WORMS = 32;
@@ -1527,6 +1532,7 @@ export const CXN_NO_PFX = 2;
 export const CXN_PFX_THE = 4;
 export const CXN_ARTICLE = 8;
 export const CXN_NOCORPSE = 16;
+export const CXN_ADDGNDR = 32;
 export const SELL_NORMAL = (0);
 export const SELL_DELIBERATE = (1);
 export const SELL_DONTSELL = (2);
@@ -2026,7 +2032,8 @@ export const TIMER_FUNC = Object.freeze({
 
 // Corpse taint/revival age window (src/mkobj.c)
 // Runtime fields: rot/revive scheduling bound for corpse timers.
-export const TAINT_AGE = 50;
+export const INEDIBLE_AGE = 50;
+export const TAINT_AGE = 100;
 
 // Artifact naming/origin flags (src/artifact.c)
 // Runtime fields: oname()/artifact_origin() provenance bits.
