@@ -293,8 +293,8 @@ class Session {
         const key = String.fromCharCode(code);
         const digits = count.slice(numberPad ? 1 : 0);
         if (code === undoKey) return digits === '' ? 1 : Number(digits);
-        const extends_ = /\d/.test(key) ? !numberPad || count !== '' : numberPad && key === 'n' && count === '';
-        if (extends_) this.count = count + key;
+        const isCountKey = /\d/.test(key) ? !numberPad || count !== '' : numberPad && key === 'n' && count === '';
+        if (isCountKey) this.count = count + key;
         return 0;
     }
 
