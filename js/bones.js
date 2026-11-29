@@ -296,7 +296,8 @@ async function resetobjs(ochain, restore) {
  * OTHER caller — bones.c:257's own comment names both).  C's definition site is
  * bones.c:258; importing rather than re-deriving keeps one body, per the
  * two-real-bodies rule. */
-import { delete_contents, fix_shop_damage, goodfruit_fp as goodfruit, inside_shop, tended_shop } from './shk.js';
+import { fix_shop_damage, goodfruit_fp as goodfruit, inside_shop, tended_shop } from './shk.js';
+import { delete_contents } from './shk.js';
 import { unleash_all } from './apply.js';
 import { create_bonesfile, delete_bonesfile, open_bonesfile } from './files.js'; // relocate-fns
 import { is_mines_prize, is_soko_prize } from './cmd.js';

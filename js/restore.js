@@ -49,7 +49,8 @@ const _I_SPECIAL = 0x20000000, _SPFX_HALRES = 0x00000800;
 /* A save file left at mode 0000 by a restore that crashed (see dorecover):
  * open_savefile() cannot read it, so restore_saved_game() finds no game. */
 export const SAVE_MODE0 = 'NHSAVE MODE 0000\n';
-import { HALLUC, HALLUC_RES, W_BALL, W_CHAIN, MAGIC_PORTAL, BR_STAIR, BR_NO_END1, BR_NO_END2, BR_PORTAL, Is_rogue_level, REST_GSTATE, REST_LEVELS, REST_CURRENT_LEVEL, TERRAIN_FALLOUT_MASK } from './const.js';
+import { HALLUC, HALLUC_RES, OBJ_FREE, W_BALL, W_CHAIN, MAXNROFROOMS, MAGIC_PORTAL, BR_STAIR, BR_NO_END1, BR_NO_END2, BR_PORTAL, Is_rogue_level, REST_GSTATE, REST_LEVELS, REST_CURRENT_LEVEL } from './const.js';
+import { TERRAIN_FALLOUT_MASK } from './const.js';
 import { set_residency, restshk, costly_spot } from './shk.js';
 import { setworn } from './worn.js';
 import { PM_MONK } from './pm.generated.js';

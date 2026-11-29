@@ -148,7 +148,8 @@ import { registerSpLevSomexy } from './sp_lev_loc.js';
 import { reset_xystart_size } from './sp_lev.js';
 /* themerms.lua's 'Pillars' contents callback — lives with the other des.*
  * primitives it uses (sel_set_ter / get_location_coord). */
-import { themerooms_contents_pillars, themerooms_contents_random_dungeon_feature, find_montype, get_location_coord, create_des_coder, lspo_object, lspo_monster } from './sp_lev.js';
+import { themerooms_contents_pillars, themerooms_contents_random_dungeon_feature, find_montype, get_location_coord, create_des_coder } from './sp_lev.js';
+import { lspo_object, lspo_monster } from './sp_lev.js';
 import { mkportal } from './mkmaze.js';
 import { find_level, induced_align } from './dungeon.js';
 import { selection_new, selection_setpoint, selection_getpoint, selection_getbounds, selection_do_grow } from './selvar.js';
