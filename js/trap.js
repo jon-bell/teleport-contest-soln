@@ -1,3 +1,4 @@
+import { ext_branch_name } from './ext_host.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';
@@ -1210,7 +1211,7 @@ export function maybe_finish_sokoban() {
     const sokonum = (dgn?.entry_lev | 0) - (uz.dlevel | 0) + 1;
     flags.sokoban_rules = false;
     game.sokoban = false;
-    livelog_printf(LL_MINORAC | LL_DUMP, `completed ${sokonum}${ordin(sokonum)} Sokoban level`);
+    livelog_printf(LL_MINORAC | LL_DUMP, `completed ${sokonum}${ordin(sokonum)} ${ext_branch_name(true)} level`);
 }
 export function sokoban_guilt() {
     if (game.level?.flags?.sokoban_rules ?? game.sokoban) {

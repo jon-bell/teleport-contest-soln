@@ -1,5 +1,5 @@
 // hack.js — C ref: hack.c.
-import { ext_hook, ext_level_id, ext_float_at } from './ext_host.js';
+import { ext_hook, ext_level_id, ext_float_at, ext_branch_name } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import './allmain.js';
 import { pooleffects_is_flyer } from './cmd.js';
@@ -4579,7 +4579,7 @@ async function domove_core(dx, dy) {
                 } else if (_uprop_active('PASSES_WALLS') && !may_passwall(newx, newy)
                            && In_sokoban(u.uz)) {          /* hack.c:1052-1055 */
                     /* soko restriction stays even after puzzle is solved */
-                    await pline('The Sokoban walls resist your ability.');
+                    await pline(`The ${ext_branch_name(true)} walls resist your ability.`);
                 } else if (game.flags?.mention_walls) { /* hack.c:1056-1068 */
                     /* pline_dir(xytodir(dx, dy), ...): set_msg_dir = hero + dir */
                     set_msg_xy(newx, newy);

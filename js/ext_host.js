@@ -168,7 +168,10 @@ export async function ext_load() {
     loaded = [];
     for (const listed of ext_enabled()) {
         try {
-            const { ext_api } = await import('./ext_api.js');
+            const { ext_api, ext_provides } = await import('./ext_api.js');
+            // Every operation the module's source names must be one this host provides.
+            for (const [, name] of Object.values(listed.files).join('\n').matchAll(/\bapi\.((?:(?:des|map|monster|selection|state)\.)?\w+)/g))
+                if (!ext_provides(name)) throw new Error(`it uses api.${name}, which this host does not provide`);
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
@@ -234,13 +237,35 @@ export function ext_level_id() {
     return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
 }
 
+// The definition of the branch level the hero is on, and what the branch's
+// module has stored under `key`.
+const here = () => ext_branch()?.definition.levels.find((level) => level.id === ext_level_id());
+const branch_state = (key) => key && game.ext.state[ext_branch().id][key];
+
 // Whether (x, y) is the square the current branch level's floatState names:
 // water there carries the hero (API.md, level.floatState).
 export function ext_float_at(x, y) {
-    const mod = ext_branch();
-    const key = mod?.definition.levels.find((level) => level.id === ext_level_id())?.floatState;
-    const square = key && game.ext.state[mod.id][key];
+    const square = branch_state(here()?.floatState);
     return Array.isArray(square) && square.length === 2 && square[0] === x && square[1] === y;
+}
+
+// What the current branch level calls the deep water at (x, y) (level.waterNames).
+export const ext_water_name = (x, y) => here()?.waterNames
+    ?.find(({ area }) => !area || (x >= area[0] && y >= area[1] && x <= area[2] && y <= area[3]))?.name;
+
+// The replaced branch in the game's own text: its displayName, a leading
+// "The " lowered, or dropped before a noun; without a replacement, Sokoban.
+export const ext_branch_name = (beforeNoun) =>
+    (ext_branch()?.definition.displayName ?? 'Sokoban').replace(/^The /, beforeNoun ? '' : 'the ');
+// The conduct disclosure of the branch: the name of its boulder rules, and the
+// module's own conducts that are still kept.
+export const ext_rules_name = () => ext_branch()?.definition.rulesName;
+export const ext_conducts = () => (ext_branch()?.definition.conducts ?? [])
+    .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
+// Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
+export function ext_level_solved(dlevel) {
+    const levels = ext_branch()?.definition.levels;
+    return levels && branch_state(levels[levels.length - dlevel]?.completionState) === true;
 }
 
 // A special level's name in the wizard's level lists and the overview.
@@ -341,8 +366,7 @@ export function ext_restore(moduleState) {
             throw new TypeError(`extension ${mod.id}: saved under version ${saved.schema_version}, installed ${mod.version}`);
         game.ext.state[mod.id] = structuredClone(saved);
     }
-    const level = ext_branch()?.definition.levels.find((candidate) => candidate.id === ext_level_id());
-    const targets = level?.reflectionState && game.ext.state[ext_branch().id][level.reflectionState];
+    const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));
 }

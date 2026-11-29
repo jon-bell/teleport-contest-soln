@@ -395,7 +395,7 @@ const OPERATIONS = {
     markPrize: (mod, oid) => {
         const obj = locate_anywhere(oid)?.obj, prize = (game.context.achieveo ??= {});
         if (!obj || ext_branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(ACH_SOKO_PRIZE)) return false;
-        Object.assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp });
+        Object.assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
         obj.nomerge = 1;
         return true;
     },
@@ -630,6 +630,9 @@ const OPERATIONS = {
         game.level.mapdesc[key] = ext_description(text, color, glyph);
     },
 };
+
+// Whether `name` is an operation, or a group of operations (api.map).
+export const ext_provides = (name) => Object.keys(OPERATIONS).some((known) => known === name || known.startsWith(`${name}.`));
 
 export function ext_api(mod) {
     const api = {};

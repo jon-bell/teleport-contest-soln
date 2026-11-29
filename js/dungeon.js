@@ -1,6 +1,6 @@
 // dungeon.js — port of nethack-c/src/dungeon.c (scaffold: functions are added here
 
-import { ext_level_name } from './ext_host.js';
+import { ext_level_name, ext_level_solved } from './ext_host.js';
 import { tty_cliparound } from './display.js';
 import { game } from './gstate.js';
 import { In_quest, In_endgame, In_V_tower, Is_knox_level, SHOPBASE, VISITED } from './const.js';
@@ -1180,7 +1180,7 @@ export async function show_overview(why, reason) {
         const feat = lev.duplicate ? {} : _mapseen_feat(lev.dnum, lev.dlevel);
         const questSummons = game._level_quest_summons?.[levelKey];
         const sokoLevel = In_sokoban(lev);
-        const sokoSolved = !!game._level_soko_solved?.[levelKey];
+        const sokoSolved = ext_level_solved(lev.dlevel) ?? !!game._level_soko_solved?.[levelKey];
         const bigroomLevel = !!game._level_bigroom?.[levelKey];
         const rogueLevel = !!game._level_roguelevel?.[levelKey];
         /* C dungeon.c:3205-3208,3274: mapping the altar or entering the
