@@ -9596,6 +9596,8 @@ const unpainted_topline = () => String(game._pending_message
 let _cursor_after_pline = false;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
+stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor],
+    saved => { [_cursor_after_pline, _topline_up_at_map_cursor] = saved; });
 
 export function anim_frame_info() {
     const screen = game._screen_output;
