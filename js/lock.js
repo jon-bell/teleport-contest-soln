@@ -19,7 +19,7 @@ import { hliquid } from './do_name.js';
 import { touch_artifact } from './artifact.js';
 import { untrap_at, cmdq_add_ec, cmdq_add_dir, ysimple_name } from './cmd.js';
 import { set_msg_xy } from './pline.js';
-import { ext_door, ext_own_object_hook, ext_pick_lock } from './ext_host.js';
+import { ext_door, ext_obj, ext_own_object_hook, ext_pick_lock } from './ext_host.js';
 import { could_untrap } from './trap.js';
 import { yname } from './objnam.js';
 import { t_at } from './trap.js';
@@ -885,7 +885,8 @@ export async function forcelock() {
     exercise(x.picktyp ? A_DEX : A_STR, true);
     /* C lock.c:252 — breakchestlock(box, destroyit), destroyit = !picktyp && !rn2(3). */
     const destroyit = !x.picktyp && !rn2(3);
-    await breakchestlock(box, destroyit);
+    /* a module's artifact box is never destroyed: its lock breaks */
+    await breakchestlock(box, destroyit && !(ext_obj(box) && box.oartifact));
     reset_pick();
     return 0;
 }

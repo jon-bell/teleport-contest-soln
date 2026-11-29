@@ -1260,7 +1260,7 @@ export async function dig() {
         if (!does_block(dpx, dpy))
             unblock_point(dpx, dpy);
         feel_newsym(dpx, dpy);
-        if (digtxt && !d.quiet)
+        if (digtxt && !d.quiet) /* a door_message when the line tells of a door */
             await ext_door(/door/.test(digtxt) ? dpx : undefined, dpy, 'broken', 'dig', pline, digtxt);
         if (dmgtxt)
             await pay_for_damage(dmgtxt, false); /* C dig.c:526-527 */
