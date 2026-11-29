@@ -21,7 +21,7 @@ import { frameTextUtf8 } from './frame_utf8.js';
 import monsPack from './makemon_mons.json' with { type: 'json' };
 import { roleOptionToIndex, raceOptionToIndex, genderOptionToIndex, alignOptionToIndex, genlPlayerSetupRandomPicksForY, sessionNeedsRandomPlayerPicks, extractChargenPreInitRng, replayChargenPreInitRng, detectInteractiveChargenFromSession, } from './roles.js';
 import { GameDisplay } from './game_display.js';
-import { reglyph_darkroom, tty_restore_menu, tty_restore_base_topline, nomuxCapture, nomuxRawEmitApply, nomuxOverflowCursor } from './display.js';
+import { reglyph_darkroom, tty_restore_menu, tty_restore_base_topline, nomuxRawEmitApply } from './display.js';
 import { pline } from './pline.js';
 import { generateChargenFrames, chargenShallAnswer, playChargen } from './chargen_ui.js';
 import { rn2 } from './rnd.js';
@@ -505,14 +505,7 @@ export class NethackGame {
     }
     _installCaptureHook() {
         const nhGame = this;
-        game._nomuxRawEmitHook = (s) => { nhGame._nomuxSpill = nomuxRawEmitApply(nhGame._nomuxSpill, s); };
-        /* nomux_raw_emit() with nomux_raw_active smashed non-zero by an
-         * overflow writes at the smashed nomux_raw_row/col (patch 006,
-         * termcap.c nomux_raw_putch): [row, col], or null when inactive. */
-        game._nomuxRawPos = () => {
-            const c = nomuxOverflowCursor(nhGame._nomuxSpill);
-            return c ? [c[1], c[0]] : null;
-        };
+        game._nomuxRawEmitHook = nomuxRawEmitApply;
         game._preNhgetchHook = async () => {
             const keyIdx = nhGame._nhgetchCount++;
             // Keep diagnostics tied to the exact input boundary that produced
@@ -663,25 +656,10 @@ export class NethackGame {
             /* Supplemental animation frames (patch 006 KIND=anim markers)
              * fired while this step's key was processed. */
             const animFrames = anim_frames_take();
-            for (let f = 0; f < animFrames.length; f++) {
-                nhGame._nomuxAnim = (nhGame._nomuxAnim | 0) + 1;
-                const fr = animFrames[f];
-                const cap = nomuxCapture(nhGame._nomuxSpill, fr.screen, fr.cursor, 'anim', keyIdx, nhGame._nomuxAnim);
-                nhGame._nomuxSpill = cap.state;
-                if (cap.screen !== fr.screen || cap.cursor)
-                    animFrames[f] = { ...fr, screen: cap.screen, cursor: cap.cursor || fr.cursor };
-            }
             if (blankFrame) {
                 nhGame._blankFrames.push({ at: nhGame._screens.length,
                     cursor: game._rawCursorFrozen ? game._rawCursorFrozen.slice()
                         : disp ? [disp.cursorCol ?? 0, disp.cursorRow ?? 0, 1] : null });
-            } else {
-                const last = nhGame._screens.length - 1;
-                const cap = nomuxCapture(nhGame._nomuxSpill, nhGame._screens[last], nhGame._cursors[last],
-                    'input', keyIdx + 1, nhGame._nomuxAnim | 0);
-                nhGame._nomuxSpill = cap.state;
-                nhGame._screens[last] = cap.screen;
-                if (cap.cursor) nhGame._cursors[last] = cap.cursor;
             }
             nhGame._rngSlices.push(slice);
             nhGame._animByStep.push(animFrames);
