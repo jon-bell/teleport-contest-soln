@@ -1,3 +1,4 @@
+import { ext_level_name } from './ext_host.js';
 import { menuitem_invert_test } from './windows.js';
 import { MENU_ITEMFLAGS_SKIPINVERT } from './const.js';
 // @ts-nocheck
@@ -2567,7 +2568,7 @@ async function print_dungeon_text() {
         for (const slev of spLevchn) {
             if (slev.dlevel.dnum !== i) continue;
             print_branch(win, i, last_level, slev.dlevel.dlevel, false, null, branches, dungeonsFull, end1_dnum);
-            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${slev.proto}: `
+            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${ext_level_name(slev.proto)}: `
                 + `${_pd_depth(slev.dlevel, dungeonsFull)}`;
             if (Is_stronghold(slev.dlevel))
                 lbuf += ` (tune ${g._tune || ''})`;

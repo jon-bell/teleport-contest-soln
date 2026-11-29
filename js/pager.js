@@ -20,6 +20,7 @@ import { BEAR_TRAP, BOLT_LIM, BUFSZ, CMDQ_KEY, COLNO, CORR, CQ_CANNED, DEBUGHELP
 import { checkfile_entries, checkfile_lookup, dbase_entry_lines } from './data_base.js'; // relocate-fns
 import { is_lava, is_pool } from './dbridge.js'; // relocate-fns
 import { DEFSYM_EXPLANATION } from './defsym_data.js'; // relocate-fns
+import { ext_notices } from './ext_host.js';
 import { HELP, HISTORY, KEYHELP, LICENSE, OPTIONFILE, OPTMENUHELP, SHELP, USAGEHELP, dlb_file_lines } from './dispfile.js'; // relocate-fns
 import { GLYPHCLS_CMAP, _threeStatusLines, _topline_more_pending, await_menu_key, await_topl_more_dismiss, canspotself, collectScreenDescriptionClasses, dec_mode, docorner_blank_utf8_captures, docrt, flush_screen, force_more, glyph_is_warning_at, msgtype_suppressed, msgtype_is_stop, pager_boulder_symbol, pager_glyph_prefix, pager_mixed_text, pager_showsyms, pager_text_glyph, use_last_flush_snapshot } from './display.js'; // relocate-fns
 import { sticks } from './dog.js'; // relocate-fns
@@ -331,7 +332,11 @@ export async function dohelp() {
     helpLines.push(menu_heading_text('Select one item:')); /* wintty.c:2688 tty_menu_promptstyle */
     helpLines.push('');
     let nextLetter = 0x61;                /* 'a' */
-    for (const item of HELP_MENU_ITEMS) {
+    /* The enabled extension modules' license notices follow NetHack's own
+     * license, and are shown as it is (phase2/extensions/API.md, "notices"). */
+    const license = HELP_MENU_ITEMS.findIndex((item) => item.f === 'dispfile_license') + 1;
+    const items = [...HELP_MENU_ITEMS.slice(0, license), ...ext_notices(), ...HELP_MENU_ITEMS.slice(license)];
+    for (const item of items) {
         if (!wiz && item.f === 'dispfile_debughelp')
             continue;
         if (hideusage && item.f === 'dispfile_usagehelp')
@@ -480,7 +485,7 @@ export async function dohelp() {
             dispfile_debughelp: DEBUGHELP,
         };
         const dispfile = picked && DISPFILE_TOPICS[picked.f];
-        const filelines = dispfile ? dlb_file_lines(dispfile) : null;
+        const filelines = picked?.lines ?? (dispfile ? dlb_file_lines(dispfile) : null);
         if (picked && picked.f === 'hmenu_doextversion') {
             if (!fullScreen) g._pending_message = '';
             await display_text_window(doextversion());
