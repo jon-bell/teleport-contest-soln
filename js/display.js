@@ -4064,8 +4064,9 @@ export function mon_overrides_region(mon, mx, my) {
 function show_reflection(x, y, [sx, sy]) {
     const hero = sx === game.u.ux && sy === game.u.uy && game.level.at(sx, sy);
     const mon = !hero && _m_at(sx, sy), obj = game.level.levelObjects[sx]?.[sy];
-    const cell = hero ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
-        : mon ? mon_to_glyph(mon) : obj ? _obj_to_glyph(obj) : null;
+    /* a hallucinating hero sees a random monster for himself there too */
+    const cell = hero && !_hallucinating_dsp() ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
+        : hero || mon ? mon_to_glyph(mon || game.youmonst) : obj ? _obj_to_glyph(obj) : null;
     if (cell) show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls);
 }
 export function newsym(x, y, waitForDiagnostic = false) {
