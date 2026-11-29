@@ -975,6 +975,13 @@ export const MAP_DEFAULTS = {
 const CORR = terrain.dec('corridor'), S_ENGROOM = 21, S_ENGRCORR = 24;
 const FIRST_WALL = 1, LAST_WALL = 11, S_ALTAR = 33, FIRST_TRAP = 49, LAST_TRAP = 71, FIRST_OBJECT = 18;
 const trapKey = enumOf('trap');
+/**
+ * display.h altar_colors: the port remembers an altar glyph by its colour, red for an unaligned altar, bright
+ * magenta for a high altar (written null) and one gray for the three alignments, which the square itself tells apart.
+ */
+const CLR_RED = 1, CLR_GRAY = 7, CLR_BRIGHT_MAGENTA = 13, AM_MASK = 7;
+const altarGlyphAlignment = (color, loc) => color === CLR_RED ? 'unaligned' : color === CLR_BRIGHT_MAGENTA ? null
+    : alignMask.enc(loc?.flags & AM_MASK);
 const STATUE = objectKey.dec('statue'), CORPSE = objectKey.dec('corpse');
 const sex = female => female ? 'female' : 'male';
 const objectDetail = glyph => glyph.otyp === STATUE
@@ -992,7 +999,7 @@ export const glyph = {
             return {
                 kind: 'terrain', symbol: mapSymbol.enc(desc.cmap),
                 wallSet: desc.cmap >= FIRST_WALL && desc.cmap <= LAST_WALL ? ctx.wallSet : null,
-                altarAlignment: desc.cmap === S_ALTAR ? desc.altarAlignment ?? null : null,
+                altarAlignment: desc.cmap === S_ALTAR ? altarGlyphAlignment(desc.color, ctx.loc) : null,
             };
         case 'trap': return { kind: 'trap', trap: trapKey.enc(desc.ttyp) };
         case 'obj': return { kind: 'object', detail: objectDetail(desc), pileTop: !!desc.objpile };
@@ -1010,7 +1017,7 @@ export const glyph = {
             const cmap = mapSymbol.dec(w.symbol);
             if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: false });
             return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
-                ...w.altarAlignment && { altarAlignment: w.altarAlignment } });
+                ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA } });
         }
         case 'trap': return remembered_glyph_cell({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
         case 'object': {
@@ -1032,9 +1039,9 @@ const WALL_NAMES = [, 'vwall', 'hwall', 'tlcorn', 'trcorn', 'blcorn', 'brcorn', 
 lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
 export const drawnGlyph = (loc, ctx) => loc.disp_cls === 'swallow'
-    ? { kind: 'swallow', species: monsterKey.enc(loc.disp_mon_pm), symbol: mapSymbol.enc(loc.disp_cmap) }
+    ? { kind: 'swallow', species: monsterKey.enc(loc.disp_mon_pm), symbol: mapSymbol.enc(loc.disp_swallow_sym) }
     : glyph.enc({
-    cls: loc.disp_is_warning ? 'warning' : loc.disp_cls, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
+    cls: loc.disp_is_warning ? 'warning' : loc.disp_cls, color: loc.disp_color, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
     corpsenm: loc.disp_obj_corpsenm, female: loc.disp_cls === 'mon' ? loc.disp_mon_female : loc.disp_obj_female,
     objpile: loc.disp_obj_pile, pm: loc.disp_mon_pm, kind: loc.disp_mon_kind, level: loc.disp_warning_level,
 }, ctx);
@@ -1254,17 +1261,17 @@ const NOVEL = [
     ['object', 'id', historicObject], ['passageCount', 'count', int],
     ['passageIndices', '', { enc: novel => (novel.pasg ?? []).slice(0, novel.count | 0), dec: (w, ctx, novel) => { novel.pasg = w; } }],
 ];
-const LOCK_METHODS = [['forcing', 'blunt'], ['picking', 'lock pick'], ['picking', 'credit card'], ['picking', 'skeleton key'], ['forcing', 'blade']];
-/** lock.c xlock; picktyp 0 blunt force, 1 lock pick, 2 credit card, 3 key, 4 blade. */
+/** lock.c xlock; picktyp is the unlocking tool's object type, or for #force 0 (a blunt weapon) or 1 (a blade). */
 const lockAttempt = {
     enc: (xlock, ctx) => !xlock || !(xlock.box || xlock.door || xlock.usedtime) ? null : {
         usedTurns: xlock.usedtime | 0, successChance: xlock.chance | 0, magicKey: !!xlock.magic_key,
-        method: (([kind, tool]) => ({ kind, [kind === 'picking' ? 'tool' : 'weapon']: tool }))(LOCK_METHODS[xlock.picktyp | 0]),
+        method: xlock.picktyp > 1 ? { kind: 'picking', tool: objectKey.enc(xlock.picktyp) }
+            : { kind: 'forcing', weapon: xlock.picktyp ? 'blade' : 'blunt' },
         box: objectRef.enc(xlock.box, ctx), door: xlock.door ? point.enc(xlock.door) : null,
     },
     dec: (w, ctx) => w && {
         usedtime: w.usedTurns, chance: w.successChance, magic_key: w.magicKey,
-        picktyp: LOCK_METHODS.findIndex(([, tool]) => tool === (w.method.tool ?? w.method.weapon)),
+        picktyp: w.method.tool ? objectKey.dec(w.method.tool) : Number(w.method.weapon === 'blade'),
         box: objectRef.dec(w.box, ctx), door: w.door && point.dec(w.door),
     },
 };

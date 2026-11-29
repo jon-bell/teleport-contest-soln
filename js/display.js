@@ -17630,7 +17630,7 @@ export function _show_swallow_sym(x, y, sym, mndx,
      * resolves S_sw_tl..S_sw_br through the active primary symbols. */
     show_glyph_cell(x, y, defsym_char(sym), color, false, 0, GLYPHCLS_SWALLOW,
                     false, null, null, null, sym);
-    game.level.at(x, y).disp_mon_pm = shown;
+    Object.assign(game.level.at(x, y), { disp_mon_pm: shown, disp_swallow_sym: sym });   /* C's gbuf glyph names both */
 }
 /* C youprop.h:120 Hallucination = (HHallucination && !Halluc_resistance),
  * Halluc_resistance = (HHalluc_resistance || EHalluc_resistance).  Same
