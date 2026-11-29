@@ -175,6 +175,8 @@ export async function ext_load() {
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
+            for (const [name, build] of Object.entries(mod.levels ?? {}))
+                if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') throw new Error(`its levels export has a bad level "${name}"`);
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             mod.api = ext_api(mod);
