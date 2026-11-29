@@ -9,27 +9,32 @@ import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, VISITED, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
 import { GameMap } from './game.js';
+import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate } from './makemon.js';
-import { clear_level_structures } from './mklev.js';
+import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
 import { docrt } from './display.js';
 import {
-    encode, decode, registry, int64, orNull, ledgerLevel, point, chain, entityId, objectSlot, objectKey, monsterKey, enumOf,
+    encode, decode, registry, int64, orNull, ledgerLevel, point, chain, ref, entityId, objectSlot, objectKey, monsterKey, enumOf,
 } from './livesnap_codecs.js';
-import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR } from './mkobj_data.js';
+import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 import { OC_DESCR } from './oc_descr_data.js';
 import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
+import { light_chain, lights_rest_snapshot } from './light.js';
+import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
+import { regions_save_snapshot } from './region.js';
 import { topline_started } from './display.js';
-import { isWanNothingNodir, object_tough } from './o_init.js';
+import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import {
     HERO, IDENTITY, TIME, PLAYER, GAMEPLAY_FLAGS, MONSTER, object, levelAddress,
     mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
-    QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, COMMAND_CONTEXT, GAME_LOG_ENTRY,
+    QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
+    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region,
 } from './livesnap_fields.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
@@ -89,7 +94,11 @@ const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dnd
 function levelViews() {
     const current = Object.fromEntries(LEVEL_PIECES.map(piece => [piece, game[piece]]));
     const views = new Map(game.levelStore ?? []);
-    return views.set(ledger_no(game.u.uz), { ...current, omoves: game.moves, track: game._track });
+    return views.set(ledger_no(game.u.uz), {
+        ...current, omoves: game.moves, track: game._track, engravings: _engr_map,
+        worms: worms_save_snapshot(), regions: { ...regions_save_snapshot(), current: true },
+        timers: members(game.gt?.timer_base, 'next'), light_sources: members(light_chain(), 'next'),
+    });
 }
 
 const members = (head, next) => { const list = []; for (let at = head; at; at = at[next]) list.push(at); return list; };
@@ -120,7 +129,7 @@ function mapDocument(level, ctx) {
         for (let x = 0; x < COLNO; x++) {
             const loc = level.locations[x][y];
             cells.push(mapCell.enc(loc));
-            rememberedGlyph.push(glyph.enc(loc.remembered_glyph, ctx));
+            rememberedGlyph.push(glyph.enc(loc.remembered_glyph, { ...ctx, loc }));
             lastSeenTerrain.push(mapCell.terrainKey(loc.lastseentyp));
         }
     }
@@ -150,6 +159,17 @@ function levelDocument(ledger, view, base) {
     ctx.roomIds = new Map(rooms.map((room, i) => [room, `room:${i < level.nroom ? i : SUBROOM_BASE + i - level.nroom}`]));
     const roomRecords = rooms.map(room => ({ ...encode(ROOM, room, ctx), id: ctx.roomIds.get(room) }));
     const stairs = members(view.stairs, 'next').map(stair => encode(STAIRWAY, stair, ctx));
+    const traps = members(view.ftrap, 'ntrap').map(trap => encode(TRAP, trap, ctx));
+    // the port's engraving table is in creation order; C's chain has the newest first
+    const engravings = [...(view.engravings?.values() ?? [])].reverse().map(engr => encode(ENGRAVING, engr, ctx));
+    const lights = ctx.lights.filter(light => light.part === part).map(light => light.record);
+    const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
+        id: `worm:${n}`, monster: ref('monster').enc(members(view.fmon, 'nmon').find(mon => mon.wormno === n), ctx),
+        segments: wormSegments.enc(tail), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
+    }] : []);
+    const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
+    const regions = live.map((reg, i) => ({ id: `region:${i + 1}`,
+        ...region.enc(reg, { ...ctx, lastActive: view.omoves, current: !!view.regions.current }) }));
     const piles = [];
     for (let y = 0; y < ROWNO; y++)
         for (let x = 0; x < COLNO; x++)
@@ -158,7 +178,7 @@ function levelDocument(ledger, view, base) {
         format: 'nethack-livesnap-level-1', schemaVersion: 1, ruleset: RULESET, partId: part, levelId: part,
         identity: levelAddress.enc(uz, ctx),
         lastActiveMove: int64.enc(view.omoves),
-        regionAllocationCapacity: 0,
+        regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
         flags: encode(LEVEL_FLAGS, level.flags, ctx),
         arrival: { upDestination: arrivalDestination.enc(view.updest, ctx), downDestination: arrivalDestination.enc(view.dndest, ctx) },
         map: mapDocument(level, ctx),
@@ -167,14 +187,16 @@ function levelDocument(ledger, view, base) {
         entities: {
             monsters: entities(ctx, part, 'm_id', (mon) => encode(MONSTER, mon, ctx)),
             objects: entities(ctx, part, 'o_id', (obj) => object.enc(obj, ctx)),
-            traps: {}, engravings: {}, stairs: keyed(stairs), regions: {}, lightSources: {}, worms: {},
+            traps: keyed(traps), engravings: keyed(engravings), stairs: keyed(stairs), regions: keyed(regions),
+            lightSources: keyed(lights), worms: keyed(worms),
             cemetery: [], shopDamage: [],
         },
         ordering: {
             monsters: chain('monster', 'nmon').enc(view.fmon),
             floorObjects: chain('object', 'nobj').enc(view.fobj),
             buriedObjects: chain('object', 'nobj').enc(level.buriedobjlist),
-            piles, traps: [], engravings: [], stairs: ids(stairs), regions: [], lightSources: [], worms: [],
+            piles, traps: ids(traps), engravings: ids(engravings), stairs: ids(stairs), regions: ids(regions),
+            lightSources: ids(lights), worms: ids(worms),
         },
         exclusions: [],
         heroTrack: encode(HERO_TRACK, view.track, ctx),
@@ -327,14 +349,15 @@ function globalDocument(ctx) {
         entities: {
             monsters: entities(ctx, 'global', 'm_id', (mon) => encode(MONSTER, mon, ctx)),
             objects: entities(ctx, 'global', 'o_id', (obj) => object.enc(obj, ctx)),
-            timers: {}, lightSources: {},
+            timers: keyed(ctx.timers), lightSources: keyed(ctx.lights.filter(light => light.part === 'global').map(light => light.record)),
         },
         ordering: {
             migratingMonsters: chain('monster', 'nmon').enc(game.migrating_mons),
             migratingObjects: chain('object', 'nobj').enc(game.migrating_objs),
-            billObjects: [], followersInTransit: chain('monster', 'nmon').enc(game.mydogs), lightSources: [],
+            billObjects: [], followersInTransit: chain('monster', 'nmon').enc(game.mydogs),
+            lightSources: ctx.lights.map(light => ({ $ref: `${light.part === 'global' ? '' : light.part}#/entities/lightSources/${light.record.id}` })),
         },
-        scheduler: { timerQueue: [], extensions: {} },
+        scheduler: { timerQueue: ids(ctx.timers), extensions: {} },
         extensions: {},
     };
 }
@@ -354,6 +377,18 @@ export function exportRecord(config) {
         ownObjects(ctx, `level:${ledger}`, view.fobj);
         ownObjects(ctx, `level:${ledger}`, view.level.buriedobjlist);
     }
+    // 10.2, 10.3: the batch in play first, then each stored level's in ledger order
+    const current = ledger_no(game.u.uz);
+    const batches = [[current, views.get(current)], ...[...views].filter(([ledger]) => ledger !== current).sort((a, b) => a[0] - b[0])];
+    const monsters = new Map([...ctx.partOf.keys()].filter(entity => 'm_id' in entity).map(mon => [mon.m_id, mon]));
+    ctx.monsterById = mid => monsters.get(mid);
+    const timerLevels = new Map(batches.flatMap(([ledger, view]) => (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
+    ctx.levelOfTimer = timer => timerLevels.get(timer);
+    ctx.timers = [...timerLevels.keys()].map(timer => encode(TIMER, timer, ctx));
+    ctx.lights = batches.flatMap(([, view]) => view.light_sources ?? []).map(light => {
+        const part = ctx.partOf.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
+        return { part, record: lightSource.enc(light, { ...ctx, part }) };
+    });
     const parts = { global: globalDocument(ctx) };
     const levels = [];
     for (const [ledger, view] of views) {
@@ -421,15 +456,19 @@ const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrac
 function importContext() {
     const made = new Map(), rooms = new Map();
     return {
-        game, following: new Set(),
+        game, following: new Set(), partOfEntity: new Map(),
         entity: (kind, id) => made.get(id) ?? made.set(id, { ...(kind === 'object' ? OBJECT_SHELL : MONSTER_SHELL) }).get(id),
         room: id => rooms.get(id) ?? rooms.set(id, {}).get(id),
-        command: name => game.Cmd?.ext_func_tab?.find(entry => entry.name === name) ?? null,
+        command: name => EXTCMDLIST.find(entry => entry.name === name),
     };
 }
 
 function importDungeon(dungeon, knowledge, ctx) {
     for (const record of game.dungeons) decode(DUNGEON, record, dungeon.dungeons[record.dname], ctx);
+    const themed = dungeon.dungeons[game.dungeons[0].dname].themedRoomsAlignmentOrder;
+    game._luathemes_loaded = Object.fromEntries(game.dungeons.flatMap((record, dnum) =>
+        dungeon.dungeons[record.dname].themedRoomsAlignmentOrder ? [[dnum, true]] : []));
+    if (themed) game._themedAlign = themed.map(name => Object.keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === name));
     game._dungeon_branches = dungeon.branchOrder.map(id => decode(BRANCH, {}, dungeon.branches[id], ctx));
     game._sp_levchn = dungeon.specialLevelOrder.map(id => decode(SPECIAL_LEVEL, { flags: {} }, dungeon.specialLevels[id], ctx));
     decode(LEVEL_ANCHORS, game, dungeon.levelAnchors, ctx);
@@ -447,6 +486,7 @@ function importEntities(part, ctx) {
     for (const [id, record] of Object.entries(part.entities.objects)) {
         const obj = object.dec(record, ctx, ctx.entity('object', id));
         obj.oclass = MKOBJ_OC_CLASS[obj.otyp];
+        ctx.partOfEntity.set(obj, part.partId);
     }
     for (const [id, record] of Object.entries(part.entities.monsters ?? {})) {
         const mon = decode(MONSTER, ctx.entity('monster', id), record, ctx);
@@ -479,17 +519,52 @@ function importLevel(part, base) {
     decode(LEVEL_FLAGS, level.flags, part.flags, ctx);
     for (const { at: [x, y], objects } of part.ordering.piles) level.levelObjects[x][y] = chain('object', 'nexthere').dec(objects, ctx);
     level.buriedobjlist = chain('object', 'nobj').dec(part.ordering.buriedObjects, ctx);
+    const traps = part.ordering.traps.map(id => decode(TRAP, TRAP_SHELL(), part.entities.traps[id], ctx));
+    traps.forEach((trap, i) => { trap.ntrap = traps[i + 1] ?? null; });
+    level.traps = [...traps];
     const stairs = part.ordering.stairs.map(id => decode(STAIRWAY, { tolev: {} }, part.entities.stairs[id], ctx));
     stairs.forEach((stair, i) => { stair.next = stairs[i + 1] ?? null; });
     return {
         level, omoves: Number(part.lastActiveMove), stairs: stairs[0] ?? null,
         fmon: chain('monster', 'nmon').dec(part.ordering.monsters, ctx),
         fobj: chain('object', 'nobj').dec(part.ordering.floorObjects, ctx),
-        ftrap: null, exclusion_zones: [],
+        ftrap: traps[0] ?? null, exclusion_zones: [],
+        engravings: new Map(part.ordering.engravings.map(id => decode(ENGRAVING, { off: 0, remembered_off: 0 }, part.entities.engravings[id], ctx))
+            .reverse().map(engr => [`${engr.engr_x},${engr.engr_y}`, engr])),
+        worms: importWorms(part), timers: [], light_sources: [],
         updest: arrivalDestination.dec(part.arrival.upDestination, ctx, {}),
         dndest: arrivalDestination.dec(part.arrival.downDestination, ctx, {}),
         track: decode(HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
+}
+
+function importWorms(part) {
+    const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
+    for (const worm of Object.values(part.entities.worms)) {
+        const n = Number(worm.id.slice(5)), segments = wormSegments.dec(worm.segments);
+        worms.wtails[n] = segments[0];
+        worms.wheads[n] = segments.at(-1);
+        worms.wgrowtime[n] = Number(worm.nextGrowthMove);
+    }
+    return worms;
+}
+
+/** Timers and light sources go to the batch of the part that owns their target (10.2, 10.3). */
+function importSchedules(parts, views, currentPart, ctx) {
+    const batchOf = part => part === 'global' || part === currentPart ? null : views.get(Number(part.slice(6)));
+    const active = { timers: [], lights: [] }, { global } = parts;
+    for (const id of global.scheduler.timerQueue) {
+        const record = global.entities.timers[id], timer = decode(TIMER, { needs_fixup: 0, next: null }, record, ctx);
+        const owner = record.target.level ?? ctx.partOfEntity.get(timer.arg.a_obj);
+        (batchOf(owner)?.timers ?? active.timers).push(timer);
+    }
+    for (const { $ref } of global.ordering.lightSources) {
+        const [part, id] = [$ref.split('#')[0] || 'global', $ref.slice($ref.lastIndexOf('/') + 1)];
+        (batchOf(part)?.light_sources ?? active.lights).push(lightSource.dec(parts[part].entities.lightSources[id], ctx));
+    }
+    active.timers.forEach((timer, i) => { timer.next = active.timers[i + 1] ?? null; });
+    (game.gt ??= {}).timer_base = active.timers[0] ?? null;
+    lights_rest_snapshot({ global: active.lights.reverse(), local: [] });   // it prepends each in turn
 }
 
 /** Overwrite the newly built game with the record's, leaving it ready for the game loop. */
@@ -509,6 +584,11 @@ export async function importRecord(record) {
     clear_level_structures();
     Object.assign(game, Object.fromEntries(LEVEL_PIECES.map(piece => [piece, view[piece]])));
     Object.assign(game._track, view.track);
+    _engr_map.clear();
+    for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
+    worms_rest_snapshot(view.worms);
+    for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
+    importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     importHistory(global.history);
     vision_reset();
@@ -525,9 +605,8 @@ function importKnowledge(global, ctx) {
     for (const { key, cIndex } of registry.enums.object) {
         const row = decode(OBJECT_KNOWLEDGE, {}, knowledge.objectTypeKnowledge[key], ctx);
         for (const [column, value] of Object.entries(row)) if (value) game[column][cIndex] = value;
-        const definition = staticOverlays.objectDefinitions[key];
-        MKOBJ_OC_PROB[cIndex] = definition.generationProbability;
     }
+    importObjectTable(staticOverlays);
     game._disco = {};
     for (const otyp of knowledge.objectDiscoveries.map(objectKey.dec)) (game._disco[MKOBJ_OC_CLASS[otyp]] ??= []).push(otyp);
     game.quest_status = decode(QUEST, game.quest_status, progress.quest, ctx);
@@ -543,6 +622,30 @@ function importKnowledge(global, ctx) {
         const state = decode(ARTIFACT, {}, progress.artifacts[key], ctx);
         if (Object.values(state).some(Boolean)) game._artiexist[cIndex] = state;
     }
+}
+
+/** 11.4: the shuffled appearances, materials and probabilities of the object table. */
+function importObjectTable({ objectDefinitions, appearanceDefinitions }) {
+    for (const { key, cIndex } of [...registry.enums.object, ...registry.enums.objectAppearance]) {
+        const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
+        const shown = slot.descriptionSource ? objectSlot.dec(slot.descriptionSource) : cIndex;
+        MKOBJ_OC_MATERIAL[cIndex] = enumOf('material').dec(slot.material);
+        MKOBJ_OC_PROB[cIndex] = slot.generationProbability ?? 0;
+        // the port keeps appearance columns only for the ranges o_init.c shuffles
+        if (cIndex in game._objDescrIdx) {
+            game._objDescrIdx[cIndex] = shown;
+            game._objDescriptions[cIndex] = OC_DESCR[shown];
+            game._objColors[cIndex] = enumOf('color').dec(slot.color);
+        }
+        if (cIndex in game._objMaterials) game._objMaterials[cIndex] = MKOBJ_OC_MATERIAL[cIndex];
+        if (cIndex in game._objTough) game._objTough[cIndex] = slot.tough;
+    }
+    MKOBJ_OCLASS_PROB_TOTALS.fill(0);
+    MKOBJ_OC_PROB.forEach((probability, otyp) => { MKOBJ_OCLASS_PROB_TOTALS[MKOBJ_OC_CLASS[otyp]] += probability; });
+    object_runtime_rest_snapshot({
+        wandNothingDirection: ZAP_DIRECTIONS.indexOf(objectDefinitions['wand of nothing'].directionBehavior),
+        probabilities: MKOBJ_OC_PROB, classTotals: MKOBJ_OCLASS_PROB_TOTALS,
+    });
 }
 
 function importHistory(history) {

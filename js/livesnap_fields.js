@@ -844,8 +844,10 @@ export const terrainFlags = {
             ...Object.fromEntries(rows.map(([field, bits, codec]) => [field, codec.enc(flags & bits)])),
         };
     },
-    dec: w => (TERRAIN_FLAGS[w.terrain] ?? []).reduce((flags, [field, bits, codec]) =>
-        flags | (w[field] === undefined ? 0 : Number(codec.dec(w[field])) & bits), w.terrainTransitionResidue ?? 0),
+    dec: w => (TERRAIN_FLAGS[w.terrain] ?? []).reduce((flags, [field, bits, codec]) => {
+        const value = codec.dec(w[field] ?? null);
+        return flags | (value === true ? bits : value & bits);
+    }, w.terrainTransitionResidue ?? 0),
 };
 /** The terrains whose `horizontal` bit is an orientation, and its two other meanings. */
 const ORIENTED = key => key in TERRAIN_FLAGS && (TERRAIN_FLAGS[key] === WALL_FLAGS || /door|bars|drawbridge/.test(key));
@@ -888,6 +890,7 @@ export const MAP_DEFAULTS = {
 // ── remembered and drawn glyphs ────────────────────────────────────────────
 // The port keeps a glyph as a descriptor {cls, cmap | otyp, corpsenm, female,
 // objpile | pm, kind | trap | level}; the wire names the same facts.
+const CORR = terrain.dec('corridor'), S_ENGROOM = 21, S_ENGRCORR = 24;
 const FIRST_WALL = 1, LAST_WALL = 11, S_ALTAR = 33, FIRST_TRAP = 49, LAST_TRAP = 71, FIRST_OBJECT = 18;
 const trapKey = enumOf('trap');
 const STATUE = objectKey.dec('statue'), CORPSE = objectKey.dec('corpse');
@@ -901,7 +904,8 @@ const objectDetail = glyph => glyph.otyp === STATUE
 export const glyph = {
     enc: (desc, ctx) => {
         switch (desc?.cls) {
-        case 'cmap': case 'engr':
+        case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc(ctx.loc.typ === CORR ? S_ENGRCORR : S_ENGROOM) };
+        case 'cmap':
             if (desc.cmap >= FIRST_TRAP && desc.cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(desc.cmap - FIRST_TRAP + 1) };
             return {
                 kind: 'terrain', symbol: mapSymbol.enc(desc.cmap),
@@ -922,6 +926,7 @@ export const glyph = {
         switch (w.kind) {
         case 'terrain': {
             const cmap = mapSymbol.dec(w.symbol);
+            if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: false });
             return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
                 ...w.altarAlignment && { altarAlignment: w.altarAlignment } });
         }
@@ -1113,7 +1118,7 @@ export const DELAYED_KILLER = [['property', 'id', enumOf('property')], ...KILLER
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
 const PIERCE = 1, SLASH = 2, WHACK = 4, STRIKES = [[PIERCE, 'piercing'], [SLASH, 'slashing'], [WHACK, 'whacking']];
-const ZAP_DIRECTIONS = ['not applicable', 'non-directional', 'immediate', 'ray'];
+export const ZAP_DIRECTIONS = ['not applicable', 'non-directional', 'immediate', 'ray'];
 /** oc_dir: a zap direction for wands and spellbooks, a strike mask for everything else. */
 export const objectDirection = {
     enc: (dir, zaps) => {
@@ -1248,3 +1253,115 @@ export const COMMAND_CONTEXT = [
 
 // ── 12.2 HistoryState ──────────────────────────────────────────────────────
 export const GAME_LOG_ENTRY = [['move', 'turn', int64], ['text', 'text', text], ['attributes', 'flags', bitNames('gameLogAttribute')]];
+
+// ── 9 Remaining level entities ─────────────────────────────────────────────
+const typed = (types, codec) => ({
+    enc: (trap, ctx) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(trap, ctx) : undefined,
+    dec: (w, ctx, trap) => w === undefined ? undefined : codec.dec(w, ctx, trap, trap),
+});
+const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
+const field = (name, codec) => ({ enc: owner => codec.enc(owner[name]), dec: (w, ctx, owner) => { owner[name] = codec.dec(w); } });
+/** 9.1 — trap.launch and trap.vl are read according to the trap's type. */
+export const TRAP = [
+    ['id', '', { enc: trap => `trap:${trap.tx}:${trap.ty}`, dec: () => {} }],
+    ['type', 'ttyp', trapKey],
+    ['position', '', coord('tx', 'ty')],
+    ['destinationLevel', '', {
+        enc: trap => DESTINATIONS.includes(trapKey.enc(trap.ttyp)) && trap.dst?.dlevel > 0 ? levelId.enc(trap.dst) : null,
+        dec: (w, ctx, trap) => { trap.dst = w ? levelId.dec(w) : { dnum: -1, dlevel: -1 }; },
+    }],
+    ['seen', 'tseen', flag], ['triggeredOnce', 'once', flag], ['madeByHero', 'madeby_u', flag],
+    ['destinationPosition', '', typed(['teleportation trap'], {
+        enc: trap => trap.launch.x < 0 ? undefined : point.enc(trap.launch),
+        dec: (w, ctx, trap) => { trap.launch = trap.teledest = point.dec(w); },
+    })],
+    ['launchPosition', '', typed(['rolling boulder trap'], field('launch', point))],
+    ['secondaryLaunchPosition', '', typed(['rolling boulder trap'], field('launch2', point))],
+    ['adjacentPitMask', '', typed(PITS, field('conjoined', int))],
+    ['noteIndex', '', typed(['squeaky board'], field('tnote', int))],
+    ['extensions', '', constant({})],
+];
+export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
+    launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });
+
+/** 9.2 — text and remembered are the visible suffixes; `off` characters before them were wiped. */
+export const ENGRAVING = [
+    ['id', '', { enc: engr => `engraving:${engr.engr_x}:${engr.engr_y}`, dec: () => {} }],
+    ['position', '', coord('engr_x', 'engr_y')],
+    ['type', 'engr_type', choice(['none', 'dust', 'engraving', 'burn', 'mark', 'blood', 'headstone'])],
+    ['completionMove', 'engr_time', int64],
+    ['actualText', 'text', text], ['rememberedText', 'remembered', text], ['pristineText', 'pristine', text],
+    ['guardsObjects', 'guardobjects', flag], ['wipeproof', 'nowipeout', flag], ['read', 'eread', flag],
+    ['revealed', 'erevealed', flag],
+    ['extensions', '', constant({})],
+];
+
+/** 9.5 — a timer's target is an object, or a map square packed as (x << 16) | y. */
+const timerAction = enumOf('timerAction'), TIMER_OBJECT = 3;
+export const TIMER = [
+    ['id', 'tid', { enc: tid => `timer:${tid}`, dec: w => Number(w.slice(6)) }],
+    ['deadline', 'timeout', int64],
+    ['kind', 'kind', enumOf('timerKind')],
+    ['action', 'func_index', timerAction],
+    ['target', '', {
+        enc: (timer, ctx) => timer.kind === TIMER_OBJECT ? objectRef.enc(timer.arg.a_obj, ctx)
+            : { level: ctx.levelOfTimer(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
+        dec: (w, ctx, timer) => {
+            timer.arg = w.$ref ? { a_obj: objectRef.dec(w, ctx) } : { a_long: w.position[0] << 16 | w.position[1] };
+        },
+    }],
+    ['extensions', '', constant({})],
+];
+
+/** 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1. */
+const LS_OBJECT = 1, LS_MONSTER = 2;
+export const lightSource = {
+    enc: (light, ctx) => {
+        const hero = light.type === LS_MONSTER && light.id.a_monst === ctx.game.youmonst;
+        const target = light.type === LS_OBJECT ? light.id.a_obj : light.id.a_monst;
+        return {
+            id: hero ? 'light:hero' : `light:${light.type === LS_OBJECT ? `object:${target.o_id}` : `monster:${target.m_id}`}`,
+            target: hero ? null : (light.type === LS_OBJECT ? objectRef : monsterRef).enc(target, ctx),
+            radius: light.range, heroAttached: hero, extensions: {},
+        };
+    },
+    dec: (w, ctx) => {
+        const isObject = w.target?.$ref.includes('/objects/');
+        const target = w.heroAttached ? ctx.game.youmonst : (isObject ? objectRef : monsterRef).dec(w.target, ctx);
+        return { type: isObject ? LS_OBJECT : LS_MONSTER, id: isObject ? { a_obj: target } : { a_monst: target },
+            range: w.radius, flags: 0, x: 0, y: 0, next: null };
+    },
+};
+
+/** 9.6 — a worm's segments from its tail to the helper segment under its head. */
+export const wormSegments = {
+    enc: tail => { const cells = []; for (let seg = tail; seg; seg = seg.nseg) cells.push([seg.wx, seg.wy]); return cells; },
+    dec: w => w.map(([wx, wy]) => ({ wx, wy, nseg: null })).map((seg, i, all) => Object.assign(seg, { nseg: all[i + 1] ?? null })),
+};
+
+/** 9.7 — a gas cloud; C's remaining ttl is written as the move it expires on. */
+const REG_HERO_INSIDE = 1, REG_NOT_HEROS = 2;
+export const region = {
+    enc: (reg, ctx) => ({
+        kind: 'gas cloud',
+        rectangles: reg.rects.map(rect => ({ lowX: rect.lx, highX: rect.hx, lowY: rect.ly, highY: rect.hy })),
+        attachment: reg.attach_2_u ? { kind: 'hero' }
+            : reg.attach_2_m ? { kind: 'monster', monster: monsterRef.enc(ctx.monsterById(reg.attach_2_m), ctx) } : { kind: 'none' },
+        enterMessage: reg.enter_msg ?? null, leaveMessage: reg.leave_msg ?? null,
+        expirationMove: reg.ttl === -1 ? null : int64.enc(ctx.lastActive + reg.ttl),
+        heroInside: !!(reg.player_flags & REG_HERO_INSIDE), blamedOnHero: !(reg.player_flags & REG_NOT_HEROS),
+        monstersInside: reg.monsters.slice(0, reg.n_monst).map(mid => `monster:${mid}`),
+        visible: !!reg.visible, displaySymbol: reg.arg.a_int > 0 ? 'poison cloud' : 'cloud', damage: reg.arg.a_int,
+        monsterRosterCapacity: ctx.current ? reg.max_monst : reg.n_monst, extensions: {},
+    }),
+};
+
+// ── 14 Presentation ────────────────────────────────────────────────────────
+export const DISPLAY_OPTIONS = Object.entries({
+    useColor: 'color', useInverse: 'use_inverse', customColors: 'customcolors', customSymbols: 'customsymbols',
+    hitPointBar: 'hitpointbar', menuOverlay: 'menu_overlay', useMenuColor: 'menucolors', topScoresWindow: 'toptenwin',
+}).map(([wire, name]) => [wire, '', option(name)]);
+export const MAP_WINDOW = Object.entries({
+    highlightPets: 'hilite_pet', highlightObjectPiles: 'hilite_pile', useLocationMenus: 'whatis_menu',
+    skipSimilarTerrain: 'whatis_moveskip',
+}).map(([wire, name]) => [wire, '', option(name)]);

@@ -463,6 +463,9 @@ export async function save_light_sources(range) {
  * sources back onto the head of the list.  `saved` is the array
  * save_light_sources() returned; C's alloc + Sfi_ls_t read is a copy out of
  * the save file, which here is the stored object itself. */
+/** The light-source chain's head (gl.light_base), for a Livesnap export. */
+export function light_chain() { return light_base; }
+
 export function restore_light_sources(saved) {
     if (!saved)
         return;
