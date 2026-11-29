@@ -909,15 +909,10 @@ export function parseNethackrc(rc) {
     const compoundSeen = new Set();
     let lineIsDup = false;
     let lineDupDone = false; /* parseoptions() calls complain_about_duplicate() once per line */
-    /* C options.c:107,503,610 `using_alias` is a file static that every
-     * parseoptions() call clears on ENTRY, before it recurses on the rest of
-     * the line (options.c:514-520).  The elements of one OPTIONS= line are
-     * therefore matched right to left with no reset in between, and once any
-     * element to the right was matched through an alias, every later
-     * complain_about_duplicate() on that line prints " (via alias: %s)" with
-     * allopt[optidx].alias -- a NULL for an option that has none, which the
-     * Mac's libc prints as "(null)" (Intel Mac, requests2/uname u23:
-     * `name:Aaa,name:Bbb,...,align:lawful` -> "... name (via alias: (null))."). */
+    /* C options.c:107,521,612 `using_alias` is a file static that every
+     * parseoptions() call clears after it has recursed on the rest of the
+     * line, so complain_about_duplicate() prints " (via alias: %s)" only for
+     * an element that was itself matched through an alias. */
     let lineAliasSticky = false;
     const viaAlias = (opts) => {
         const allopt = option_state().allopt;
@@ -1075,8 +1070,8 @@ export function parseNethackrc(rc) {
         }
         // parseoptions() handles the suffix recursively before the first
         // entry. Across RC lines, the ordinary file order is retained.
-        lineAliasSticky = false;   /* a new top-level parseoptions() call */
         for (const optText of optMatch[1].split(',').reverse()) {
+            lineAliasSticky = false;   /* options.c:521: reset after the recursion */
             /* C cfgfiles.c read_config_file -> parseoptions(): the option text is
              * the FILE's bytes, so every handler below (and every config_error_add
              * quoting a value: "Unknown role 'caf\xc3\xa9'", a packorder class per
@@ -1490,16 +1485,14 @@ export function parseNethackrc(rc) {
                 if (menunegated && menuval) {
                     config_error_add('The perminv_mode option may not both have a value and be negated.');
                 } else if (menuval) {
-                    const modes = [['none', 'off'], ['all', 'on'], ['full', 'gold'],
-                        null, null, null, null, null, ['in-use', 'inuse-only']];
                     const op = menuval.toLowerCase();
-                    const mode = modes.findIndex((names, i) => names
-                        && (names.some(n => n.startsWith(op)) || op[0] === String(i)));
+                    const mode = perminv_modes.findIndex((names, i) => names
+                        && (names[0].startsWith(op) || names[1].startsWith(op) || op[0] === String(i)));
                     if (mode < 0)
                         config_error_add("Unknown %s parameter '%s'", 'perminv_mode', menuval);
                     result.iflags.perminv_mode = mode < 0 ? 0 : mode;
-                    // C sets perm_invent even for an explicit 'none'/'off'.
-                    result.iflags.perm_invent = mode >= 0;
+                    // "none" means perm_invent is off
+                    result.iflags.perm_invent = mode > 0;
                 } else if (menunegated) {
                     result.iflags.perminv_mode = 0;
                     result.iflags.perm_invent = false;
@@ -1509,7 +1502,6 @@ export function parseNethackrc(rc) {
                 continue;
             }
             if (menuname.length >= 4 && 'map_mode'.startsWith(menuname)) {
-                compoundDuplicate('map_mode');
                 const mop = menusep < 0 ? '' : menuopts.slice(menusep + 1);
                 if (menunegated)
                     config_error_add('The map_mode option may not both have a value and be negated.');
@@ -4474,6 +4466,61 @@ export async function handler_pickup_burden(preserveStatus = false) {
     if (count > 0) (game.flags ||= {}).pickup_burden = picks[0] - 1;
 }
 
+/* C options.c:225-240 perminv_modes[] without TTY_PERM_INVENT's "+grid" rows. */
+export const perminv_modes = [
+    ['none', 'off', 'no permanent inventory window'],
+    ['all', 'on', 'all inventory except for gold'],
+    ['full', 'gold', 'full inventory including gold'],
+    null, null, null, null, null,
+    ['in-use', 'inuse-only', 'subset: items currently in use'],
+];
+const InvOptNone = 0, InvOptInUse = 8;
+
+/* C options.c:3115-3133 optfn_perminv_mode(get_val); `op` is null when
+ * handler_perminv_mode() reports the mode it has just set. */
+export function perminv_mode_val(op) {
+    const iflags = game.iflags, mode = iflags.perminv_mode | 0;
+    let opts = perminv_modes[mode][2];
+    if (mode !== InvOptNone && !iflags.perm_invent && op) {
+        opts = mode === InvOptInUse ? opts.replace(' currently', '')
+            : opts.replace(' inventory', ' invent');
+        opts += " ('perm_invent' is Off)";
+    }
+    return opts;
+}
+
+/* C options.c:6033-6103 handler_perminv_mode. */
+export async function handler_perminv_mode(preserveStatus = false) {
+    const iflags = game.iflags;
+    const old_perm_invent = !!iflags.perm_invent, old_pi = iflags.perminv_mode | 0;
+    let new_pi = old_pi;
+    const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
+    perminv_modes.forEach((mode, i) => {
+        if (!mode) return;
+        m.add_menu(i + 1, mode[0][0], ATR_NONE, mode[0].padEnd(11) + mode[2], false,
+            i === old_pi, String(i));
+    });
+    m.end_menu('Choose permanent inventory mode:');
+    const { count, picks } = await m.select_menu(PICK_ONE);
+    if (count > 0) {
+        new_pi = picks[0] - 1;
+        if (count > 1 && new_pi === old_pi)
+            new_pi = picks[1] - 1;
+        iflags.perminv_mode = new_pi;
+    }
+    if (count >= 0) { /* not ESC */
+        await pline("'perminv_mode' %s '%s' (%s).",
+            new_pi !== old_pi ? 'changed to' : 'is still',
+            perminv_modes[new_pi][0], perminv_mode_val(null));
+        if (new_pi !== InvOptNone && !old_perm_invent)
+            iflags.perm_invent = can_set_perm_invent();
+        else if (new_pi === InvOptNone && old_perm_invent)
+            iflags.perm_invent = false;
+        if (new_pi !== old_pi || !!iflags.perm_invent !== old_perm_invent)
+            game.go.opt_need_redraw = true;
+    }
+}
+
 /* C options.c:6123 handler_runmode. */
 const runmodes = ['teleport', 'run', 'walk', 'crawl'];
 
@@ -4512,14 +4559,14 @@ export async function handler_whatis_coord(preserveStatus = false) {
 
 /* C options.c:6573 handler_versinfo: PICK_ANY over VI_NUMBER/VI_NAME/VI_BRANCH
  * (ids 1/2/4, selectors n/g/b), current bits preselected.  No git branch in
- * the scored build, so the third entry reads "(not applicable)" (released). */
+ * the scored build, so the third entry reads "(not available)" (not released). */
 export async function handler_versinfo(preserveStatus = false) {
     const flags = (game.flags ||= {});
     const vi = flags.versinfo ?? 1;
     const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
     m.add_menu(1, 'n', ATR_NONE, 'version number', false, !!(vi & 1));
     m.add_menu(2, 'g', ATR_NONE, 'game name', false, !!(vi & 2));
-    m.add_menu(4, 'b', ATR_NONE, '(not applicable)', false, !!(vi & 4));
+    m.add_menu(4, 'b', ATR_NONE, '(not available)', false, !!(vi & 4));
     m.end_menu('Select version information flags:');
     const { count, picks } = await m.select_menu(PICK_ANY);
     if (count > 0) {
@@ -4750,6 +4797,9 @@ export async function doset() {
                      * which lands in optfn_boolean and flips the storage. */
                     const box = boolBox(ent.row);
                     const negated = boolValue(ent.row);
+                    /* C options.c:5276-5279 optfn_boolean, before the change. */
+                    if (ent.row.name === 'perm_invent' && !negated && !can_set_perm_invent())
+                        continue;
                     box[ent.row.fld] = !negated;
                     /* C options.c:5353-5361 optfn_boolean: re-letter inventory under !fixinv. */
                     if (['fixinv', 'price_quotes', 'sortpack', 'implicit_uncursed', 'wizweight'].includes(ent.row.name)) {
@@ -4951,6 +5001,11 @@ export async function doset() {
                 } else if (ent.row.name === 'pickup_burden') {
                     await drainTopline();
                     await handler_pickup_burden(statusRefreshed);
+                    statusRefreshed = true;
+                } else if (ent.row.name === 'perminv_mode') {
+                    await drainTopline();
+                    await handler_perminv_mode(statusRefreshed);
+                    needVisuals = true;
                     statusRefreshed = true;
                 } else if (ent.row.name === 'symset' || ent.row.name === 'roguesymset') {
                     /* C options.c:6325 handler_symset(), 8939 do_handler. */
@@ -5244,7 +5299,6 @@ export async function parseoptions(opts, tinitial, tfrom_file) {
     let got_match = false, pfx_match = false, matchidx = -1, optresult = optn_err;
     let retval = true;
     state.duplicate = 0;
-    state.using_alias = false;
     go.opt_initial = !!tinitial;
     go.opt_from_file = !!tfrom_file;
     const comma = opts.indexOf(',');
@@ -5253,6 +5307,7 @@ export async function parseoptions(opts, tinitial, tfrom_file) {
         opts = opts.slice(0, comma);
         if (!await parseoptions(rest, go.opt_initial, go.opt_from_file)) retval = false;
     }
+    state.using_alias = false;
     if (new TextEncoder().encode(opts).length > 128) {
         await option_error('Option too long, max length is 128 characters');
         return false;
@@ -5450,7 +5505,7 @@ export async function optfn_boolean(optidx, req, negated, opts, op) {
 
 export function can_set_perm_invent() {
     // expose their actual capabilities, not an assumed successful operation.
-    if (!game.windowprocs || !(game.windowprocs.wincap & WC_PERM_INVENT)) return false;
+    if (game.windowprocs && !(game.windowprocs.wincap & WC_PERM_INVENT)) return false;
     if (!game.iflags.perminv_mode) game.iflags.perminv_mode = 1;
     return true;
 }
@@ -5566,6 +5621,7 @@ export function txt2key(txt) {
     if (txt === '<enter>') return 10;
     if (txt === '<space>') return 32;
     if (txt === '<esc>') return 27;
+    if (txt === '<del>') return 127; /* key2txt() writes it for #saveoptions */
     if (txt[0] === '\\') return at(escapes(txt.slice(0, 127)), 0); // QBUFSZ - 1
     if (highc(at(txt, 0)) === 77) {
         txt = txt.slice(1);
