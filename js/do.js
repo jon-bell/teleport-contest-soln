@@ -73,6 +73,7 @@ import { fumaroles, movebubbles } from './mkmaze.js';
 import { dmonsfree } from './mon.js';
 import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP, MKOBJ_OC_SKILL } from './mkobj_erosion_meta.js';
 import { healmon, iter_mons as iter_mons_real, kill_genocided_monsters, newcham, set_ustuck } from './mon.js';
+import { maybe_set_terrain_effects } from './mon.js';
 import { NHCB_LVL_LEAVE, nh_callback_run, tutorial } from './nhlua.js';
 import { oinit } from './o_init.js';
 import { an, doname, otense, vtense, yobjnam } from './objnam.js';
@@ -4722,6 +4723,7 @@ export async function revive_corpse(otmp, do_msgs = true) {
             else
                 await pline(`${The_rc(cname)} disappears${effect}!`);
         }
+        maybe_set_terrain_effects(mon, null);
     } else {
         /* C do.c:2235-2239: OBJ_BURIED without is_zomb falls through to the
          * default arm, as does any other location. */

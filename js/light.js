@@ -721,7 +721,7 @@ export async function transient_light_cleanup() {
         vision_recalc(0);
     let mtempcount = 0;
     for (let mon = game.fmon; mon; mon = mon.nmon) {
-        if (mon.mhp <= 0)
+        if (mon.mhp <= 0 || (mon.isgd && !mon.mx))
             continue;
         if (mon.mtemplit) {
             mon.mtemplit = 0;
