@@ -158,7 +158,10 @@ class Session {
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
         this.shown = screen;
-        return { phase, turn: Math.max(game.moves | 0, 0), screen, rng, animationFrames };
+        // A --More-- page the port shows after the turn went on still belongs to
+        // the turn it was raised in, which its frozen frame (_paintedSnapshot) kept.
+        const turn = game._paintedSnapshot?.moves ?? game.moves;
+        return { phase, turn: Math.max(turn | 0, 0), screen, rng, animationFrames };
     }
 
     async step(key) {
