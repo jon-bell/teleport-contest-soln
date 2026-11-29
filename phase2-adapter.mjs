@@ -35,6 +35,11 @@ function decodeScreen(text, cursor) {
         else if (code >= 90 && code <= 97) color = code - 90 + 8;
         else attr |= SGR_ATTR[code] ?? 0;
     };
+    // ESC[nC stands for n blanks drawn in the current colour and attributes.
+    const skipBlanks = count => {
+        for (const end = Math.min(col + count, COLS); row < ROWS && col < end; col++)
+            if (color !== 'default' || attr) cells[row][col] = { ch: ' ', color, attr };
+    };
     text = frameTextUtf8(text);
     for (let i = 0; i < text.length; i++) {
         const ch = String.fromCodePoint(text.codePointAt(i));
@@ -44,7 +49,7 @@ function decodeScreen(text, cursor) {
         else if (ch === '\x1b') {
             CSI.lastIndex = i;
             const [sequence, params, final] = CSI.exec(text) ?? [ch];
-            if (final === 'C') col += Number(params) || 1;
+            if (final === 'C') skipBlanks(Number(params) || 1);
             else if (final === 'm') (params || '0').split(';').forEach(code => selectGraphicRendition(Number(code)));
             i += sequence.length - 1;
         } else {
