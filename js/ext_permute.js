@@ -14,7 +14,7 @@ import { game } from './gstate.js';
 import { COLNO, ROWNO, STONE, isok, is_pit, IS_DRAWBRIDGE, DB_DIR, TIMER_LEVEL, MELT_ICE_AWAY,
     xdir, ydir } from './const.js';
 import { worm_tail_cells, shift_worm_segs } from './worm.js';
-import { show_glyph_cell, flush_screen, flush_pending_messages, docrt, set_wall_state, GLYPHCLS_CMAP, S_STONE_C,
+import { show_glyph_cell, flush_screen, flush_pending_messages, force_more_pages, docrt, set_wall_state, GLYPHCLS_CMAP, S_STONE_C,
     S_ROOM_C, S_DARKROOM_C, S_CORR_C, S_LITCORR_C } from './display.js';
 import { vision_recalc, vision_reset } from './vision.js';
 import { fix_wall_spines } from './mkmaze.js';
@@ -102,7 +102,10 @@ async function animate(rectangles, moves, offsets) {
         .filter(({ from, move }) => (move[0] || move[1]) && from.some(([x, y]) => game.level.at(x, y).typ !== STONE));
     if (!images.length) return;
     // As display_nhwindow(WIN_MESSAGE, FALSE): a message still unseen is acknowledged first.
-    if (game._pending_message) await flush_pending_messages();
+    if (game._pending_message || game._resultMessage) {
+        await flush_pending_messages();
+        if (game._pending_message) await force_more_pages(game._pending_message);
+    }
     for (const image of images) {
         image.shown = image.from.map(displayed);
         image.hero = image.shown.some((cell) => cell.hero);

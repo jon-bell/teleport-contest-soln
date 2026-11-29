@@ -4069,6 +4069,7 @@ function show_reflection(x, y, [sx, sy]) {
     const cell = hero && !_hallucinating_dsp() ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
         : hero || mon ? mon_to_glyph(mon || game.youmonst) : obj ? _obj_to_glyph(obj) : null;
     if (cell) show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls);
+    return !!cell;
 }
 export function newsym(x, y, waitForDiagnostic = false) {
     const result = native_newsym(x, y, waitForDiagnostic);
@@ -13857,8 +13858,6 @@ export function flush_screen_point(mode) {
     finally { _flush_screen_flushing--; }
 }
 export async function flush_screen(mode, repaint = true) {
-    /* Reflection overlays follow what their source squares hold now. */
-    for (const [target, source] of ext_reflections()) show_reflection(...target, source);
     // pline.c:283-284 blocks inside MSGTYP_STOP before its caller resumes.
     // Synchronous callers (e.g. adjattrib) can leave that pline in flight;
     // finish its more() and clear before flushing or reading the next command.
@@ -14420,6 +14419,9 @@ async function _flush_screen_body(mode, repaint = true) {
     if (repaint) _flush_screen_repaint(mode);
 }
 function _flush_screen_repaint(mode) {
+    /* Reflection overlays follow what their source squares hold now. */
+    for (const [target, source] of ext_reflections())
+        if (!show_reflection(...target, source)) native_newsym(...target);
     /* C display.c:2220-2221 returns before bot(), the gnew walk and curs()
      * during level creation or save/restore.  We still materialize the UI's
      * pending topline, but keep the physical cursor and pending glyph epoch.
