@@ -1192,7 +1192,7 @@ export function make_glib(xtime) {
     const pg = _uprop(GLIB);
     const glib = pg.intrinsic | 0;
 
-    if (((glib ? 0 : 1) ^ (xtime ? 1 : 0)) !== 0)
+    if (!!glib !== !!xtime)
         SET_BOTL();
     _set_prop_itimeout(pg, xtime);
     /* may change "(being worn)" to "(being worn; slippery)" or vice versa */

@@ -944,7 +944,7 @@ import { getrumor } from './rumors.js'; // relocate-fns
 import { sobj_at } from './invent.js'; // relocate-fns
 import { attach_fig_transform_timeout } from './timeout.js'; // relocate-fns
 import { mk_artifact } from './artifact.js';
-import { MM_ADJACENTOK } from './const.js'; // relocate-fns
+import { INEDIBLE_AGE, MM_ADJACENTOK } from './const.js'; // relocate-fns
 import { make_engr_at, make_grave, random_engraving, wipe_engr_at } from './engrave.js'; // relocate-fns
 import { makemon, set_mimic_sym } from './makemon.js'; // relocate-fns
 import { add_to_buried, add_to_container, dealloc_obj, is_flammable, is_rottable, mkcorpstat, mkgold, mkobj, mkobj_at, mksobj, mksobj_at, next_ident, obj_extract_self, place_object, set_corpsenm } from './mkobj.js'; // relocate-fns
@@ -4987,11 +4987,11 @@ async function mktrap_victim(trap) {
     if (victim_mnum === PM_HUMAN && rn2(25))
         victim_mnum = rn1(PM_WIZARD - PM_ARCHEOLOGIST, PM_ARCHEOLOGIST);
     const otmp = await mkcorpstat(CORPSE, null, victim_mnum, x, y, CORPSTAT_INIT);
-    // C mklev.c:1933 — otmp->age -= (TAINT_AGE + 1); died too long ago to safely eat.
+    // C mklev.c:1939 — otmp->age -= (INEDIBLE_AGE + 1); died too long ago to safely eat.
     // No RNG. Makes the trap-victim corpse "old" so dogfood()/eat classify it as
     // rotted (peek_at_iced_corpse_age(obj) + 50 <= moves is always true at age=-50).
     if (otmp)
-        otmp.age -= (TAINT_AGE + 1);
+        otmp.age -= (INEDIBLE_AGE + 1);
 }
 async function mktrap_room(croom) {
     const mktrapflags = MKTRAP_NOFLAGS;

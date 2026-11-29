@@ -7184,7 +7184,9 @@ function _status_field_hilites(row) {
             if (pm[3] && pc0.has(fname)) {
                 v = 0; /* botl.c:1542-1544: an expiry re-delivery passes pc 0 */
             } else if (pm[3]) {
-                if (fname === 'experience' || fname === 'experience-level') {
+                if (fname === 'experience-level') {
+                    v = _xl_percentage(cur);
+                } else if (fname === 'experience') {
                     v = /Xp:\d+\/\d+/.test(row) ? _status_exp_percentage(row)
                         : _exp_percentage(cur, game.u.uexp || 0);
                 } else {
@@ -7222,8 +7224,7 @@ function _status_field_hilites(row) {
         if (critRule) critLabels.add(critKey);
         else if (critLabels.has(critKey)) continue;
         const h = fname === 'experience-level'
-            ? _status_xp_rule(cur, /Xp:\d+\/\d+/.test(row)
-                ? _status_exp_percentage(row) : _exp_percentage(cur, game.u.uexp || 0))
+            ? _status_xp_rule(cur, _xl_percentage(cur))
             : critRule || hit || always;
         if (!h) continue;
         /* C botl.c:715-724: HP/Pw and their parenthesized maxima are
@@ -7350,6 +7351,8 @@ function _exp_percentage(level, uexp) {
     const pc = Number(100n * value / max);
     return pc === 0 && value !== 0n ? 1 : pc;
 }
+/* C botl.c:717,1535: BL_XP's percentage is of its own value (idxmax BL_XP). */
+const _xl_percentage = (level) => (level ? 100 : 0);
 /* C botl.c:2363-2550 get_hilite(BL_XP). Keep the selected threshold's
  * identity: two rules with the same color are still distinct C pointers. */
 function _status_xp_rule(level, pc, chg = 0) {
@@ -7482,7 +7485,7 @@ export function status_xp_bot_eval() {
     if (!(game.status_field_hilites || []).some(spec =>
         status_fieldname(_hlSpecText(spec).split('/')[0].trim()) === 'experience-level')) return;
     const hist = (game._blTemp ||= {});
-    const val = u.ulevel | 0, pc = _exp_percentage(val, u.uexp || 0);
+    const val = u.ulevel | 0, pc = _xl_percentage(val);
     let h = hist['experience-level'];
     if (!h || h.xpc == null) {
         if (!game._statusEverPainted || game._statusUpdateAll || game._statusHilitesResetNow) {

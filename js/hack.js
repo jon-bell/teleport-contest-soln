@@ -3855,6 +3855,7 @@ async function _domove_execute_pet_swap(mtmp, newx, newy) {
     if (refusal) {
         if (refusal !== true)
             await pline(refusal);
+        nomul(0);
         /* C hack.c:2922-2954 — every refusal reaches the common
          * reposition/reset tail and still consumes the move.  That tail is
          * the full hack.c:2934 u_on_newpos(u.ux, u.uy), whose same-level arm
@@ -5101,7 +5102,7 @@ export async function notice_mon(mtmp) {
             set_msg_xy(mtmp.mx, mtmp.my);
             const verb = canseemon(mtmp) ? 'see' : 'notice';
             const monname = x_monnam(mtmp,
-                     mtmp.mtame ? ARTICLE_YOUR
+                     (mtmp.mtame && !_cmd_Hallucination()) ? ARTICLE_YOUR
                      : (!has_mgivenname(mtmp)
                         && !type_is_pname(mtmp.data)) ? ARTICLE_A
                      : ARTICLE_NONE,

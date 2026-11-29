@@ -1328,6 +1328,7 @@ const T_SHIRT_MESSAGES = [
     'It is easier to curse the darkness than to light a candle',
     'rock--paper--scissors--lizard--Spock!',
     '/Valar morghulis/ -- /Valar dohaeris/',
+    'Asidonhopo once said: the namesake of my enemy is my enemy',
 ];
 const ALCHEMY_SMOCK_MESSAGES = [
     'Kiss the cook',

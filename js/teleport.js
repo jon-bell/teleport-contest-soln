@@ -10,6 +10,7 @@ import { db_under_typ } from './dbridge.js';
 /* C ref: dungeon.c on_level/In_tutorial — domagicportal's landed-from-another-
  * portal check and its tutorial-exit arm. */
 import { on_level, In_tutorial, assign_level } from './dungeon.js';
+import { find_level } from './dungeon.js';
 import { ledger_no } from './dungeon.js';
 /* C ref: potion.c:106 make_stunned — domagicportal's dizzy-on-arrival stun. */
 import { make_stunned } from './potion.js';
@@ -2980,6 +2981,16 @@ export async function level_tele() {
             if (buf === '\x1b') {
                 /* C level_tele() is void; the ^V handler's ECMD_OK maps to move=0 in rhack */
                 return;
+            }
+            // dungeon.c:312 find_level_substr(): a level's proto name ("medusa"),
+            // or a quest level's without its role prefix ("strt")
+            const protolev = wizard()
+                && (find_level(buf) || find_level(`${g.urole.filecode}-${buf}`));
+            if (protolev) {
+                menuNewlevel = { ...protolev.dlevel };
+                newlev = depth(u.uz);
+                force_dest = true;
+                break;
             }
             // C teleport.c:1221 — if (wizard && !strcmp(buf, "?")) → levTport_menu.
             // print_dungeon(TRUE, &destlev, &destdnum); if !newlev return.

@@ -619,14 +619,8 @@ const INITBLSTATS = [
     ['power-max', 'I'], ['experience-level', 'I', true], ['armor-class', 'I'],
     ['HD', 'I'], ['time', 'L'], ['hunger', 'I'], ['hitpoints', 'I', true],
     ['hitpoints-max', 'I'], ['dungeon-level', 'S'], ['experience', 'L', true],
-    ['condition', 'M'], ['version', 'S'], ['weapon', 'S'], ['armor', 'S'], ['terrain', 'S'],
+    ['condition', 'M'], ['weapon', 'S'], ['armor', 'S'], ['terrain', 'S'], ['version', 'S'],
 ];
-/* C botl.h:52-59 enum statusfields: initblstats[] (above) puts BL_VERS before
- * BL_WEAPON..BL_TERRAIN, the enum puts it last.  C keys rules and the
- * status_hilite_menu identifiers by the enum, then indexes initblstats[] by
- * it (botl.c:3627,3729,4423): picking "weapon" offers "version". Port that. */
-const bl_enum = (i) => (i < 23 ? i : i === 23 ? 26 : i - 1);
-const bl_index = (fld) => (fld < 23 ? fld : fld === 26 ? 23 : fld + 1);
 
 /* C botl.c:3707 status_hilite_menu_choose_behavior; returns the BL_TH_* value,
  * 0 (BL_TH_NONE) for no pick, -1 (BL_TH_NONE - 1) for a cancelled menu. */
@@ -710,7 +704,7 @@ function status_hilite2str_rules(spec) {
         // C botl.c:2228 resolves fields case-insensitively; HD retains its display case.
         const idx = INITBLSTATS.findIndex(([n]) => n.toLowerCase() === fldname);
         if (idx < 0 || fldname === 'condition' || fldname === 'characteristics') continue;
-        const fld = bl_enum(idx); /* botl.c:3666 initblstats[hl->fld].fldname */
+        const fld = idx;
         const at = INITBLSTATS[fld][1];
         for (let i = 1; i < s.length && s[i]; i += 2) {
             const t = s[i];
@@ -927,10 +921,10 @@ export async function status_hilite_menu(preserveStatus = false) {
             m.add_menu_str('');
         }
         INITBLSTATS.forEach(([name], i) => {
-            const count = lines.filter(l => l.fld === bl_enum(i)).length;
+            const count = lines.filter(l => l.fld === i).length;
             if (name === 'score' && !count) return; /* no SCORE_ON_BOTL */
-            m.add_menu(bl_enum(i) + 1, 0, ATR_NONE,
-                name.padEnd(18) + (count ? ` (${count} defined)` : ''), false, false);
+            m.add_menu(i + 1, 0, ATR_NONE,
+                name.padEnd(18) + ' ' + (count ? `(${count} defined)` : ''), false, false);
         });
         m.end_menu('Status hilites:');
         const { count, picks } = await m.select_menu(PICK_ONE);
@@ -1012,7 +1006,7 @@ export async function status_hilite_menu(preserveStatus = false) {
                 const rule = `${name}${how}`;
                 /* botl.c:4296 status_hilite_add_threshold(fld): the rule joins
                  * fld's own chain whatever initblstats[fld] is named */
-                (game.status_field_hilites ||= []).push(`${INITBLSTATS[bl_index(fld)][0]}${how}`);
+                (game.status_field_hilites ||= []).push(`${INITBLSTATS[fld][0]}${how}`);
                 game._statusRulesPending = true; // rule is live but colours stay as delivered until reset_status_hilites (botl.c:4300)
                 await pline('Added hilite %s', rule);
                 /* botl.c:4300: reset after our drainTopline() flush (see above). */
@@ -1114,7 +1108,7 @@ export async function status_hilite_menu(preserveStatus = false) {
                  * live painters parse (unchanged behaviour there). */
                 (game.status_field_hilites ||= []).push({
                     fld, str: `${name}${how}`,
-                    spec: `${INITBLSTATS[bl_index(fld)][0]}${how}` });
+                    spec: `${INITBLSTATS[fld][0]}${how}` });
                 game._statusRulesPending = true;
                 await pline('Added hilite %s', `${name}${how}`);
                 await drainTopline();

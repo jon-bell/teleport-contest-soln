@@ -9,6 +9,7 @@ import { drain_pending_death_in_place } from './fastforward.js';
 import { game } from './gstate.js';
 import { dist2, lowc } from './hacklib.js';
 import { is_demon, monPmname, nonliving, nonlivingMon } from './makemon.js';
+import { permonstTemplate } from './makemon.js';
 import { Monnam, cvt_adtyp_to_mseenres, monstseesu, monstunseesu } from './mcastu.js';
 import { is_youmonst, s_suffix, ugolemeffects } from './mhitm.js';
 import { seemimic } from './mon.js';
@@ -31,6 +32,7 @@ import { stop_occupation } from './allmain.js';
 import { nomul } from './hack.js'; // relocate-fns
 import { obj_extract_self_general } from './cmd.js'; // relocate-fns
 import { IS_SINK, LARGEST_INT, MAY_DESTROY, MAY_FRACTURE, MAY_HITMON, MAY_HITYOU, N_DIRS, SHOPBASE, STATUE_TRAP, STONE, ZAP_POS, xdir, ydir } from './const.js'; // relocate-fns
+import { NON_PM, ismnum } from './const.js';
 import { newsym } from './display.js'; // relocate-fns
 import { flooreffects } from './do.js'; // relocate-fns
 import { _KO_BOULDER_OTYP, _KO_COIN_CLASS, _KO_EGG_OTYP, _KO_GLASS_MATERIAL, _dk_Maybe_Half_Phys, _km_bigmonst } from './dokick.js'; // relocate-fns
@@ -38,13 +40,13 @@ import { breaks } from './dothrow.js'; // relocate-fns
 import { sobj_at } from './invent.js'; // relocate-fns
 import { splitobj } from './makemon.js'; // relocate-fns
 import { ohitmon } from './mthrowu.js'; // relocate-fns
-import { STATUE } from './mklev.js';
+import { STATUE, is_shapeshifter_nc } from './mklev.js';
 import { place_object } from './mkobj.js'; // relocate-fns
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js'; // relocate-fns
 import { hideunder, maybe_unhide_at } from './mon.js'; // relocate-fns
 import { closed_door } from './monmove.js'; // relocate-fns
 import { thitu } from './mthrowu.js'; // relocate-fns
-import { Tobjnam } from './objnam.js'; // relocate-fns
+import { Tobjnam, an } from './objnam.js'; // relocate-fns
 import { unpunish } from './read.js'; // relocate-fns
 import { rn2, rnd } from './rnd.js'; // relocate-fns
 import { addtobill as shk_addtobill, costly_spot as shk_costly_spot, shop_keeper } from './shk.js';
@@ -292,7 +294,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
     let starting = true;
     let visible = false, any_shield = false;
     let uhurt = 0; /* 0=unhurt, 1=items damaged, 2=you and items damaged */
-    let str = null;
+    let str = null, unmorphed_str;
     let mtmp, mdef = null;
     let adtyp;
     const explmask = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -368,10 +370,12 @@ export async function explode(x, y, type, dam, olet, expltype) {
        so keep a copy; do_hallu re-rolls the blamed species per target. */
     if (olet === MON_EXPLODE && !you_exploding) {
         str = String(game.svk?.killer?.name || '');
-        do_hallu = (_Halluc()
-                    && (str.indexOf("'s explosion") >= 0
-                        || str.indexOf("s' explosion") >= 0));
+        /* "explosion of a chameleon morphed into a gas spore" */
+        unmorphed_str = /morphed into an? (.*)/.exec(str)?.[1];
+        do_hallu = _Halluc() && /'s explosion|s' explosion|explosion of an? /.test(str);
     }
+    /* the blast as messages name it; a morphed shapeshifter's by its final form */
+    const blast = () => unmorphed_str ? `${s_suffix(unmorphed_str)} explosion` : str;
     if (type === PHYS_EXPL_TYPE) {
         adtyp = AD_PHYS; /* C explode.c:304-307 — currently only gas spores */
     } else {
@@ -552,7 +556,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
                         /* C explode.c:506-507 seemimic(mtmp) */
                         seemimic(mtmp);
                     }
-                    await pline(`${Monnam(mtmp)} is caught in the ${str}!`);
+                    await pline(`${Monnam(mtmp)} is caught in the ${blast()}!`);
                 }
 
                 itemdmg = (await destroy_items_mon(mtmp, adtyp, dam));
@@ -579,7 +583,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
 
                     if (await resist(mtmp, olet, 0, false)) {
                         if (cansee(xx, yy) || inside_engulfer)
-                            await pline(`${Monnam(mtmp)} resists the ${str}!`);
+                            await pline(`${Monnam(mtmp)} resists the ${blast()}!`);
                         mdam = Math.trunc((mdam + 1) / 2);
                     }
                     if (grabbed && mtmp === u.ustuck && dist2(x, y, u.ux | 0, u.uy | 0) <= 2)
@@ -634,7 +638,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
                 str = hallu_buf;
                 str_is_hallu_buf = true;
             }
-            await pline(`You are caught in the ${str}!`);
+            await pline(`You are caught in the ${blast()}!`);
             if (game.iflags) game.iflags.last_msg = PLNMSG_CAUGHT_IN_EXPLOSION;
             /* C topl.c update_topl() more() BLOCKS inside this pline when it does
              * not fit beside the unacknowledged topline; with no dismiss key left
@@ -692,7 +696,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
                        hallu_buf) Strcpy(svk.killer.name, str)`: str is the killr_buf
                        copy, never the killer.name buffer, so only the generic and
                        hallucinated-name cases skip the copy. */
-                    if (!generic && !str_is_hallu_buf && game.svk?.killer)
+                    if (generic ? str === 'explosion' : !str_is_hallu_buf)
                         game.svk.killer.name = str;
                     if (game.svk?.killer)
                         game.svk.killer.format = KILLED_BY_AN;
@@ -848,6 +852,8 @@ export async function mon_explodes(mon, mattk) {
     /* C explode.c:1046-1051 — kill it now so it won't appear to be caught in its
        own explosion.  Already dead when this arrives from an AT_BOOM attack upon
        death, which is corpse_chance()'s caller. */
+    const recent_altform = ismnum(mon.cham) && is_shapeshifter_nc(permonstTemplate(mon.cham))
+        ? mon.data.pmidx : NON_PM;
     if (!DEADMONSTER(mon))
         await mondead_zap(mon);
 
@@ -855,9 +861,11 @@ export async function mon_explodes(mon, mattk) {
     if (!game.svk) game.svk = {};
     if (!game.svk.killer)
         game.svk.killer = { id: 0, format: 0, name: '', next: null };
-    game.svk.killer.name =
-        s_suffix(monPmname((mon.mndx ?? mon.mnum) | 0, mon.female ? FEMALE : MALE))
-        + ' explosion';
+    const gender = mon.female ? FEMALE : MALE;
+    const name = monPmname((mon.mndx ?? mon.mnum) | 0, gender);
+    game.svk.killer.name = recent_altform !== NON_PM && is_shapeshifter_nc(mon.data)
+        ? `explosion of ${an(name)} morphed into ${an(monPmname(recent_altform, gender))}`
+        : `${s_suffix(name)} explosion`;
     game.svk.killer.format = KILLED_BY_AN;
 
     await explode(mon.mx | 0, mon.my | 0, type, dmg, MON_EXPLODE,
