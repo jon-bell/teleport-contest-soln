@@ -1,3 +1,4 @@
+import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
 import { requestHistory, takeHistoryRequest } from './undo.js';
@@ -420,7 +421,8 @@ import { Tobjnam, Tobjnam as _objnam_Tobjnam, The as _objnam_The } from './objna
 import { arti_light_radius, light_sources_list } from './light.js';
 import { maybe_adjust_light } from './mkobj.js';
 import { obj_is_burning } from './light.js';
-import { is_flammable } from './mkobj.js';
+import { is_flammable, is_rottable } from './mkobj.js';
+import { is_rustprone, is_crackable, is_corrodeable, is_damageable } from './mklev.js';
 import { MKOBJ_SVB_BASES } from './mkobj_data.js';
 import { the as _the_objnam } from './objnam.js';
 /* itemactions (iactions.c) formats its title with the(cxname(otmp)) and four of
@@ -5134,44 +5136,35 @@ function _oc_material(otyp) {
     return (otyp !== null && otyp >= 0 && otyp < MKOBJ_OC_MATERIAL.length)
         ? (MKOBJ_OC_MATERIAL[otyp] | 0) : 0;
 }
-function _is_rustprone(otyp) { return _oc_material(otyp) === _MAT_IRON; }
-function _is_corrodeable(otyp) { const m = _oc_material(otyp); return m === _MAT_COPPER || m === _MAT_IRON; }
-function _is_crackable(otyp, oclass) { return _oc_material(otyp) === _MAT_GLASS && (oclass | 0) === OCLASS_ARMOR; }
-function _is_flammable(otyp) { const m = _oc_material(otyp); return (m <= _MAT_WOOD && m !== _MAT_LIQUID) || m === _MAT_PLASTIC; }
-function _is_rottable(otyp) { const m = _oc_material(otyp); return (m <= _MAT_WOOD && m !== _MAT_LIQUID) || m === _MAT_DRAGON_HIDE; }
-function _is_damageable(otyp, oclass) {
-    return _is_rustprone(otyp) || _is_flammable(otyp) || _is_rottable(otyp)
-        || _is_corrodeable(otyp) || _is_crackable(otyp, oclass);
-}
 /* C ref: objnam.c:1143 add_erosion_words() — eroded/erodeproof prefix words.
  * Appended after greased/poisoned and BEFORE the "+N" enchant. */
 function _add_erosion_words(obj, otyp, oclass) {
     const iscrys = (otyp | 0) === 43; /* CRYSKNIFE */
-    if (!_is_damageable(otyp, oclass) && !iscrys) return '';
+    if (!is_damageable(obj) && !iscrys) return '';
     let s = '';
     const eroded = iscrys ? 0 : obj.oeroded | 0, eroded2 = iscrys ? 0 : obj.oeroded2 | 0;
     if (eroded) {
         if (eroded === 2) s += 'very ';
         else if (eroded === 3) s += 'thoroughly ';
-        s += _is_rustprone(otyp) ? 'rusty '
-           : _is_crackable(otyp, oclass) ? 'cracked '
+        s += is_rustprone(obj) ? 'rusty '
+           : is_crackable(obj) ? 'cracked '
            : 'burnt ';
     }
     if (eroded2) {
         if (eroded2 === 2) s += 'very ';
         else if (eroded2 === 3) s += 'thoroughly ';
-        s += _is_corrodeable(otyp) ? 'corroded ' : 'rotted ';
+        s += is_corrodeable(obj) ? 'corroded ' : 'rotted ';
     }
     /* C objnam.c:1148,1183 — wizard identification temporarily reveals
      * erosion-proofing without changing the object's rknown flag. */
     const rknown = game.iflags?.override_ID ? true : !!obj.rknown;
     if (rknown && obj.oerodeproof) {
         s += iscrys ? 'fixed '
-           : _is_rustprone(otyp) ? 'rustproof '
-           : _is_corrodeable(otyp) ? 'corrodeproof '
-           : _is_flammable(otyp) ? 'fireproof '
-           : _is_crackable(otyp, oclass) ? 'tempered '
-           : _is_rottable(otyp) ? 'rotproof '
+           : is_rustprone(obj) ? 'rustproof '
+           : is_corrodeable(obj) ? 'corrodeproof '
+           : is_flammable(obj) ? 'fireproof '
+           : is_crackable(obj) ? 'tempered '
+           : is_rottable(obj) ? 'rotproof '
            : '';
     }
     return s;
@@ -7097,7 +7090,7 @@ function _st_Wounded_legs() {
  * (_oc_material, cmd.js:6167); objclass.h orders IRON(11) METAL(12) COPPER(13)
  * SILVER(14) GOLD(15) PLATINUM(16) MITHRIL(17), so ">= IRON" is ">= 11". */
 function is_metallic_st(obj) {
-    const m = _oc_material(obj.otyp | 0);
+    const m = object_material(obj);
     return m >= _MAT_IRON && m <= 17; /* objclass.h:194 — ">= IRON && <= MITHRIL" */
 }
 /* C do_name.c:1152-1156: use the shared article and saddle-suppression wrapper. */
@@ -10491,7 +10484,7 @@ const _CB_TER_DETECT = 0x20; /* TER_DETECT, detect.c use_crystal_ball()/furnitur
  * (u.ulycn >= LOW_PM || hates_silver(youmonst.data)). */
 function _retouch_ag(obj) {
     const u = game.u || {};
-    return (MKOBJ_OC_MATERIAL[obj.otyp | 0] | 0) === 14 /* SILVER */
+    return (object_material(obj) | 0) === 14 /* SILVER */
         && (((u.ulycn | 0) >= LOW_PM && (u.ulycn | 0) !== 0)
             || hates_silver(game.youmonst?.data || {}));
 }
@@ -18712,7 +18705,7 @@ const _FLIMSY_RUBBER_HOSE = 78; /* objects.h RUBBER_HOSE (JS otyp) */
 function is_flimsy(obj) {
     if (!obj) return false;
     const t = obj.otyp | 0;
-    return (MKOBJ_OC_MATERIAL[t] | 0) <= _FLIMSY_LEATHER || t === _FLIMSY_RUBBER_HOSE;
+    return object_material(obj) <= _FLIMSY_LEATHER || t === _FLIMSY_RUBBER_HOSE;
 }
 
 
@@ -19280,7 +19273,7 @@ function pooleffects_lava_flag_inventory() {
             if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
-        const organic = (MKOBJ_OC_MATERIAL[obj.otyp | 0] | 0) <= 8;
+        const organic = (object_material(obj) | 0) <= 8;
         const fireproof = (MKOBJ_OC_OPROP[obj.otyp | 0] | 0) === FIRE_RES;
         const potion = (obj.oclass | 0) === 8;
         if ((organic || potion) && !obj.oerodeproof && !fireproof
@@ -19379,7 +19372,7 @@ export async function pooleffects_lava_effects() {
     /* C trap.c:6858-6869 — boots burn first, so that water walking is gone
        before the sink test below. */
     if (u.uarmf && (u.uarmf.in_use
-                    || ((MKOBJ_OC_MATERIAL[u.uarmf.otyp | 0] | 0) <= 8
+                    || ((object_material(u.uarmf) | 0) <= 8
                         && !u.uarmf.oerodeproof))) {
         const boots = u.uarmf;
         await pline(`${Yobjnam2(boots, 'burst')} into flame!`);
