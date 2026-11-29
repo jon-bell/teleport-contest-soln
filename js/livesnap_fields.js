@@ -1183,7 +1183,7 @@ export const LEVEL_MEMORY = [
     ['knownBranch', 'br.id', orAbsent(historic('branch'))],
     ['finalRestingPlaces', 'final_resting_place', cemetery],
     ['rooms', 'msrooms', {
-        enc: rooms => (rooms ?? []).flatMap((room, slot) => room?.seen || room?.untended
+        enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
         dec: w => w.reduce((rooms, { room, seen, untended }) => { rooms[Number(room.slice(5))] = { seen, untended }; return rooms; }, []),
     }],

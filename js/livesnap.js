@@ -277,6 +277,21 @@ function dungeonState(views, ctx) {
 
 /** The game's per-type columns (_oc_name_known[otyp], ...) read as one row for `otyp`. */
 const objectRow = otyp => new Proxy(game, { get: (g, column) => g[column]?.[otyp] });
+// The port keeps mapseen's fields in per-level tables, keyed by dungeon and depth.
+const OVERVIEW_FLAGS = {
+    unreachable: 'notreachable', sokosolved: 'soko_solved', bigroom: 'bigroom', castle: 'castle',
+    castletune: 'castletune', valley: 'valley', msanctum: 'msanctum', ludios: 'ludios',
+    roguelevel: 'roguelevel', quest_summons: 'quest_summons', vibrating_square: 'vibrating_square',
+};
+function overviewMemory(seen) {
+    const key = `${seen.dnum}:${seen.dlevel}`;
+    const feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
+    return {
+        ...seen, feat, custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
+        flags: { ...seen.flags, oracle: feat.oracle, ...Object.fromEntries(Object.entries(OVERVIEW_FLAGS)
+            .map(([flag, table]) => [flag, game[`_level_${table}`]?.[key]])) },
+    };
+}
 function knowledgeState(ctx) {
     return {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
@@ -288,7 +303,7 @@ function knowledgeState(ctx) {
         ]),
         levelOverview: Object.fromEntries((game._mapseen_entries ?? []).map(seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, level = `level:${ledger_no(lev)}`;
-            return [level, encode(LEVEL_MEMORY, { ...seen, lev }, ctx)];
+            return [level, encode(LEVEL_MEMORY, { ...overviewMemory(seen), lev }, ctx)];
         })),
         eggKnowledge: Object.fromEntries(monsterKey.all().filter(([, mndx]) =>
             game.mvitals?.[mndx]?.mvflags & MV_KNOWS_EGG).map(([key]) => [key, true])),
@@ -579,9 +594,16 @@ function importDungeon(dungeon, knowledge, ctx) {
     quest_text_loaded(ctx.global.scriptState.data.questTextLoaded);
     game.level_info = Object.fromEntries(Object.values(dungeon.generatedLevels)
         .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
+    game._mapseen_features = {};
+    game._level_msrooms = {};
+    for (const table of Object.values(OVERVIEW_FLAGS)) game[`_level_${table}`] = {};
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, memory, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(branch => branch.id === seen.br.id);
+        const key = `${seen.lev.dnum}:${seen.lev.dlevel}`;
+        game._mapseen_features[key] = { ...seen.feat, oracle: seen.flags.oracle };
+        game._level_msrooms[key] = seen.msrooms;
+        for (const [flag, table] of Object.entries(OVERVIEW_FLAGS)) game[`_level_${table}`][key] = seen.flags[flag];
         return Object.assign(seen, seen.lev);
     });
     game._level_custom = Object.fromEntries(Object.values(dungeon.generatedLevels).filter(level => level.annotation)
