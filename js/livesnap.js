@@ -446,7 +446,7 @@ export function exportRecord(config, topline) {
     const record = {
         format: 'mazes-phase2-session-3',
         config: { tzOffset: 0, ...Object.fromEntries(CONFIG_KEYS.filter(key => key in config).map(key => [key, config[key]])) },
-        settings: { historyEnabled: game.flags.undo !== false },
+        settings: { historyEnabled: game.iflags.undo !== false },
         game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
     };
     record.game = withDefaults(record.game, schema.$defs.bundle, false);
@@ -613,6 +613,7 @@ function importSchedules(parts, views, currentPart, ctx) {
 export async function importRecord(record) {
     const { manifest, parts } = withDefaults(record.game, schema.$defs.bundle, true);
     const { global } = parts, ctx = importContext();
+    game.iflags.undo = record.settings?.historyEnabled !== false;
     Object.assign(ctx, { global, billObjects: global.ordering.billObjects });
     importDungeon(global.dungeon, global.knowledge, ctx);
     for (const table of [[IDENTITY, global.identity], [TIME, global.time], [PLAYER, global.player],
