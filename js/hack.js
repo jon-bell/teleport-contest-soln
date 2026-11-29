@@ -1,5 +1,5 @@
 // hack.js — C ref: hack.c.
-import { ext_hook, ext_level_id } from './ext_host.js';
+import { ext_hook, ext_level_id, ext_float_at, ext_branch_name } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot } from './state.js';
 import './allmain.js';
@@ -4364,8 +4364,10 @@ async function domove_core(dx, dy) {
      * reaches the moverock() failure test at hack.c:2843-2848. */
     /* hack.c:2843: test_move(DO_MOVE) refused the step, and has said so; the
      * extension modules' hero_bump listeners hear of it. */
-    const bumped = () => ext_hook('hero_bump',
-        { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext_level_id() });
+    const bumped = async () => {
+        await ext_hook('hero_bump', { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext_level_id() });
+        if (u.utotype) game.context.move = 1; /* a listener's level change spends the turn */
+    };
     game.context.door_opened = false;
     const blocksLoc = game.level?.at(newx, newy);
     const isClosedDoor = blocksLoc && blocksLoc.typ === DOOR &&
@@ -4581,7 +4583,7 @@ async function domove_core(dx, dy) {
                 } else if (_uprop_active('PASSES_WALLS') && !may_passwall(newx, newy)
                            && In_sokoban(u.uz)) {          /* hack.c:1052-1055 */
                     /* soko restriction stays even after puzzle is solved */
-                    await pline('The Sokoban walls resist your ability.');
+                    await pline(`The ${ext_branch_name(true)} walls resist your ability.`);
                 } else if (game.flags?.mention_walls) { /* hack.c:1056-1068 */
                     /* pline_dir(xytodir(dx, dy), ...): set_msg_dir = hero + dir */
                     set_msg_xy(newx, newy);
@@ -4695,7 +4697,7 @@ async function domove_core(dx, dy) {
         return;
     }
     if (u.ux !== from.x || u.uy !== from.y) return;
-    if (await swim_move_danger(newx, newy)) {
+    if (!ext_float_at(newx, newy) && await swim_move_danger(newx, newy)) {
         game.context.move = 0;
         nomul(0);
         return;
@@ -5476,6 +5478,11 @@ export async function pooleffects(newspot) {
     const g = game;
     const u = g.u || (g.u = {});
 
+    /* water an extension's floatState supports carries the hero dry */
+    if (pooleffects_is_pool(u.ux, u.uy) && ext_float_at(u.ux, u.uy)) {
+        await set_uinwater(0);
+        return false;
+    }
     /* check for leaving water */
     if (u.uinwater) {
         let still_inwater = false; /* assume we're getting out */

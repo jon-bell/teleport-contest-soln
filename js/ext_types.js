@@ -32,6 +32,11 @@ import { MKOBJ_OC_CLASS } from './mkobj_data.js';
 import { colornames } from './coloratt.js';
 import { mstrength } from './mondata.js';
 import { ext_types } from './ext_host.js';
+import { find_objtype } from './sp_lev.js';
+import { ARTILIST, ARTI_NOGEN } from './objnam.js';
+import { OC_COST } from './oc_cost_data.js';
+
+const NROFARTIFACTS = ARTILIST.length;
 
 // The spec words of API.md, in the order of the C enums they name.
 const ordinals = (words, first = 0) => Object.fromEntries(words.split(' ').map((word, at) => [word, first + at]));
@@ -120,10 +125,9 @@ function monster_type(mod, spec) {
 // An object type is `like` one of NetHack's own, written as the game prints
 // it: its oc_name, or "<class word> of <oc_name>".
 function object_type(mod, spec) {
-    const like = OC_NAME.indexOf(spec.like.replace(/^\w+ of /, ''));
+    const like = find_objtype(spec.like, 0) || named({}, spec.like, 'object');
     const oclass = MKOBJ_OC_CLASS[like];
     const type = { ...spec, mod, like, name: spec.name ?? default_name(spec.id) };
-    if (like < 0) named({}, spec.like, 'object');
     if ((oclass === SPBOOK_CLASS && spec.like !== 'novel') || [COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
         throw new Error(`${spec.id} may not be like ${spec.like}`);
     type.box = ['large box', 'chest'].includes(spec.like);
@@ -135,10 +139,17 @@ function object_type(mod, spec) {
     return type;
 }
 
+// An artifact follows NetHack's own in artilist[]: never generated, never
+// made by naming (SPFX_NOGEN | SPFX_RESTR), with no powers.
 function artifact_type(mod, spec, objects) {
-    const type = { ...spec, mod, object: objects[spec.object] ?? named({}, spec.object, 'object type of the module') };
-    if (!/^[ -9;-~]{1,40}$/.test(spec.name) || !within(spec.cost, 0, 100000))
-        throw new Error(`${spec.id} has a field out of range`);
+    const object = objects[spec.object] ?? named({}, spec.object, 'object type of the module');
+    const type = { ...spec, mod, object, index: ARTILIST.length + 1 };
+    if (!/^[ -9;-~]{1,40}$/.test(spec.name) || !within(spec.cost, 0, 100000)
+        || ARTILIST.some((other) => other.name.toLowerCase() === spec.name.toLowerCase()))
+        throw new Error(`${spec.id} has a field out of range or a name in use`);
+    ARTILIST.push({ name: spec.name, otyp: object.like, mod_id: object.id,
+        cost: BigInt(spec.cost ?? object.cost ?? OC_COST[object.like]) });
+    ARTI_NOGEN.add(type.index);
     return type;
 }
 
@@ -166,5 +177,6 @@ export function ext_build_types(loaded) {
 // Back to NetHack's own species, for the next game of this process.
 export function ext_forget_types() {
     for (const [table] of MONSTER_COLUMNS) table.length = NUMMONS;
+    while (ARTILIST.length > NROFARTIFACTS) ARTI_NOGEN.delete(ARTILIST.length), ARTILIST.pop();
     Object.assign(ext_types, { objects: {}, monsters: {}, artifacts: {} });
 }

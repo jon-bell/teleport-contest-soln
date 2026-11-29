@@ -61,6 +61,13 @@ export const ext_types = { objects: {}, monsters: {}, artifacts: {} };
 // NetHack's own.
 export const ext_obj = (obj) => ext_types.objects[obj?.mod_id];
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
+// The module artifact an object is, if it is one.
+export const ext_artifact = (obj) => Object.values(ext_types.artifacts).find((artifact) => artifact.index === obj?.oartifact);
+// obj.h Is_box() and Is_container() for any object: one of a module type is a
+// box, and a container, only when its type is like a box.
+const LARGE_BOX = 214, CHEST = 215, BAG_OF_TRICKS = 220;
+export const Is_box = (obj) => ext_obj(obj)?.box ?? (obj.otyp === LARGE_BOX || obj.otyp === CHEST);
+export const Is_container = (obj) => ext_obj(obj)?.box ?? (obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS);
 let typesBuilt = false;
 
 // A refusal of a module, at launch or when it is loaded; it names the module.
@@ -161,7 +168,10 @@ export async function ext_load() {
     loaded = [];
     for (const listed of ext_enabled()) {
         try {
-            const { ext_api } = await import('./ext_api.js');
+            const { ext_api, ext_provides } = await import('./ext_api.js');
+            // Every operation the module's source names must be one this host provides.
+            for (const [, name] of Object.values(listed.files).join('\n').matchAll(/\bapi\.((?:(?:des|map|monster|selection|state)\.)?\w+)/g))
+                if (!ext_provides(name)) throw new Error(`it uses api.${name}, which this host does not provide`);
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
@@ -196,12 +206,20 @@ function check_definition(mod) {
     const only = (record, fields) => Object.keys(record).every((field) => fields.includes(field));
     const levels = definition.levels ?? [];
     const distinct = (values) => new Set(values).size === values.length;
+    const optional = (value, test) => value === undefined || test(value);
+    const title = (text) => TITLE.test(text), conducts = definition.conducts ?? [];
+    // each state key a level may name: a key, and no two levels the same one
+    const keyed = (field) => { const keys = levels.map((level) => level[field]).filter((key) => key !== undefined);
+        return distinct(keys) && keys.every((key) => STATE_KEY.test(key)); };
     const valid = only(definition, DEFINITION_FIELDS) && BRANCH_ID.test(definition.id)
-        && TITLE.test(definition.displayName) && definition.direction === 'up'
+        && title(definition.displayName) && optional(definition.rulesName, title) && definition.direction === 'up'
         && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
-        && distinct(levels.map((level) => level.completionState))
+        && ['completionState', 'floatState', 'stashState', 'reflectionState'].every(keyed)
+        && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
+        && conducts.every(({ state, text }) => STATE_KEY.test(state) && /^[ -~]{1,60}$/.test(text))
         && levels.every((level) => only(level, LEVEL_FIELDS) && BRANCH_ID.test(level.id)
-            && STATE_KEY.test(level.completionState) && typeof level.build === 'function');
+            && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
+            && optional(level.waterNames, (names) => names.length > 0 && names.every(({ name }) => /^[a-z][a-z ]{0,29}$/.test(name))));
     if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
     if (definition.nativeRole !== mod.replaces)
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
@@ -227,13 +245,38 @@ export function ext_level_id() {
     return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
 }
 
+// The definition of the branch level the hero is on, and what the branch's
+// module has stored under `key`.
+const here = () => ext_branch()?.definition.levels.find((level) => level.id === ext_level_id());
+const branch_state = (key) => key && game.ext.state[ext_branch().id][key];
+
 // Whether (x, y) is the square the current branch level's floatState names:
 // water there carries the hero (API.md, level.floatState).
 export function ext_float_at(x, y) {
-    const mod = ext_branch();
-    const key = mod?.definition.levels.find((level) => level.id === ext_level_id())?.floatState;
-    const square = key && game.ext.state[mod.id][key];
+    const square = branch_state(here()?.floatState);
     return Array.isArray(square) && square.length === 2 && square[0] === x && square[1] === y;
+}
+
+// What the current branch level calls the deep water at (x, y) (level.waterNames).
+export const ext_water_name = (x, y) => here()?.waterNames
+    ?.find(({ area }) => !area || (x >= area[0] && y >= area[1] && x <= area[2] && y <= area[3]))?.name;
+
+// The replaced branch in the game's own text: its displayName, a leading
+// "The " lowered, or dropped before a noun; without a replacement, Sokoban.
+export const ext_branch_name = (beforeNoun) =>
+    (ext_branch()?.definition.displayName ?? 'Sokoban').replace(/^The /, beforeNoun ? '' : 'the ');
+// The conduct disclosure of the branch: the name of its boulder rules, and the
+// module's own conducts that are still kept.
+export const ext_rules_name = () => ext_branch()?.definition.rulesName;
+export const ext_conducts = () => (ext_branch()?.definition.conducts ?? [])
+    .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
+// The objects a branch's levels name as their end-of-game stashes (level.stashState).
+export const ext_stash_oids = () => (ext_branch()?.definition.levels ?? [])
+    .map((level) => branch_state(level.stashState)).filter((oid) => Number.isSafeInteger(oid) && oid >= 1);
+// Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
+export function ext_level_solved(dlevel) {
+    const levels = ext_branch()?.definition.levels;
+    return levels && branch_state(levels[levels.length - dlevel]?.completionState) === true;
 }
 
 // A special level's name in the wizard's level lists and the overview.
@@ -298,6 +341,23 @@ export const ext_monster_hook = (event, mon, extra) =>
 export const ext_object_hook = (event, obj, extra) =>
     (loaded.length ? ext_hook(event, { ...ext_views.object(obj), ...extra }) : undefined);
 
+// The same hooks, asked only about a module's own monster or object.
+export const ext_own_monster_hook = (event, mon, extra) =>
+    (ext_mon(mon.mnum) ? ext_monster_hook(event, mon, extra) : undefined);
+export const ext_own_object_hook = (event, obj, extra) => (ext_obj(obj) ? ext_object_hook(event, obj, extra) : undefined);
+
+// Whether an attack of `kind` on `mon` is refused: by a module monster's own
+// attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
+export async function ext_attack_refused(mon, kind, hero = true) {
+    return await ext_own_monster_hook('attack_monster', mon, { kind }) === false
+        || (hero && await ext_monster_hook('hero_attack_monster', mon, { kind }) === false);
+}
+
+// pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
+// or on `box` there.
+export const ext_pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_hook('pick_lock', {
+    tool: tool && ext_views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: ext_views.object(box) }) }));
+
 export function ext_listen(mod, event, listener) {
     if (!HOOKS[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
     (mod.listeners[event] ??= []).push(listener);
@@ -314,6 +374,22 @@ export function ext_hook(event, payload) {
             if (HOOKS[event](answer, payload)) return answer;
         }
     })();
+}
+
+// door_message: `print(...args)` prints one of NetHack's door lines about
+// (x, y), or starts a booby trap's blast, whose first line is the door line.
+// pline() hands that line to ext_door_message(), which gives the listeners'
+// replacement for it.  A line about a box's lock (no x) is not a door line.
+let doorLine = null;
+export async function ext_door(x, y, action, command, print, ...args) {
+    doorLine = loaded.length && x !== undefined ? { x, y, level: ext_level_id(), action, command } : null;
+    try { return await print(...args); } finally { doorLine = null; }
+}
+export const ext_door_pending = () => doorLine !== null;
+export function ext_door_message(message) {
+    const event = { ...doorLine, message };
+    doorLine = null;
+    return ext_hook('door_message', event);
 }
 
 // ── Reflection overlays (api.map.reflect) ─────────────────────────────────
@@ -334,8 +410,7 @@ export function ext_restore(moduleState) {
             throw new TypeError(`extension ${mod.id}: saved under version ${saved.schema_version}, installed ${mod.version}`);
         game.ext.state[mod.id] = structuredClone(saved);
     }
-    const level = ext_branch()?.definition.levels.find((candidate) => candidate.id === ext_level_id());
-    const targets = level?.reflectionState && game.ext.state[ext_branch().id][level.reflectionState];
+    const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));
 }

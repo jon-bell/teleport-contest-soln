@@ -1,3 +1,4 @@
+import { ext_obj, Is_box } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { set_cursor } from './read.js';
 import { body_part } from './polyself.js';
@@ -23,6 +24,7 @@ import { regcomp } from './posixregex.js';
 import { impossible } from './pline.js';
 import { displayLookWindow } from './look-window.js';
 import { fix_ghostly_obj } from './bones.js';
+import { ext_object_hook, ext_own_object_hook } from './ext_host.js';
 import { _topl_stash_result, newsym, newsym_force, flush_screen, obj_to_glyph, mon_to_glyph, map_glyphinfo, menu_item_marker, force_more, topl_park_cursor, topl_force_break_now, capture_flushed_cells, putmsghistory, _topline_more_pending, _more_never_dismissed, flush_pending_messages } from './display.js';
 import { pline, Norep, You_see, You, Your, You_cant } from './pline.js';
 import { pline_with_more, build_window_screen, tty_window_offx, menu_search_case, menu_fullscreen_frame } from './com_pager.js';
@@ -998,7 +1000,7 @@ export async function autopick_testobj(otmp, calc_costly) {
     if (_autopick_costly && !otmp.no_charge)
         return false;
     /* or if it's in use, such as a bag of holding blowing up */
-    if (otmp.in_use)
+    if (otmp.in_use || ext_obj(otmp)?.fixed)
         return false;
 
     if ((g.flags?.pickup_thrown ?? true) /* default On, optlist.h:579 */ && (otmp.how_lost | 0) === LOST_THROWN)
@@ -1623,6 +1625,10 @@ export async function lift_object(obj, container, cnt, telekinesis) {
         await You("cannot get your %s around this %s.", _cmd_mod.body_part(HAND), xname(obj));
         return -1;
     }
+    if (ext_obj(obj)?.fixed) {
+        await pline(ext_obj(obj).fixed);
+        return -1;
+    }
     const throwsRocks = throws_rocks(g.youmonst?.data);
     if ((obj.otyp | 0) === _LOADSTONE_OTYP
         || ((obj.otyp | 0) === _BOULDER_OTYP && throwsRocks)) {
@@ -1861,6 +1867,7 @@ export async function pickup_object(obj, count, telekinesis) {
     if (g.u?.uwep && g.u.uwep === picked)
         (g.gm || (g.gm = {})).mrg_to_wielded = true; // C pickup.c:1882
     await pickup_prinv(picked, cnt.v, 'lifting');
+    await ext_object_hook('pickup', picked, { quantity: cnt.v });
     if (picked.ghostly)
         await fix_ghostly_obj(picked); // C pickup.c:1884-1885
     if (g.gm) g.gm.mrg_to_wielded = false; // C pickup.c:1886
@@ -2778,8 +2785,11 @@ export async function in_container(obj) {
     if (await fatal_corpse_mistake(obj, false)) return -1;
     /* C:2617-2622 — boxes, boulders and big statues do not fit. */
     const type = obj.otyp | 0;
-    if (type === ICE_BOX_OTYP || type === 214 /* LARGE_BOX */
-        || type === 215 /* CHEST */ || type === 475 /* BOULDER */
+    /* an extension's box that holds nothing takes nothing, and fits as any small object */
+    if (ext_obj(box)?.holds === false
+        || (ext_obj(obj) ? Is_box(obj) && ext_obj(obj).holds !== false
+            : type === ICE_BOX_OTYP || type === 214 /* LARGE_BOX */ || type === 215 /* CHEST */)
+        || type === 475 /* BOULDER */
         || (type === 476 /* STATUE */
             && (permonstTemplate(obj.corpsenm)?.msize ?? 0) >= 3 /* MZ_LARGE */)) {
         await pline(`You cannot fit ${the(xname(obj))} into ${the(xname(box))}.`);
@@ -3033,7 +3043,7 @@ function tip_target_candidate(box, otmp) {
     const typ = otmp.otyp | 0;
     /* bag of tricks passes the Is_container() test, only include it if it
        isn't known to be a bag of tricks */
-    return otmp !== box && typ >= 214 && typ <= 220
+    return otmp !== box && Is_container(otmp) && ext_obj(otmp)?.holds !== false
         && !(typ === 220 && otmp.dknown && game._oc_name_known?.[typ]);
 }
 
@@ -3247,6 +3257,9 @@ async function _tip_target_destination(box) {
     }
 }
 
+// object_used "loot": a module's box has been tipped (or found empty).
+const ext_tipped = (box) => ext_own_object_hook('object_used', box, { how: 'loot' });
+
 async function _tip_carried_contents(box, target) {
     const srcheld = box.where === 3; /* OBJ_INVENT */
     const dstheld = target.where === 3;
@@ -3302,6 +3315,7 @@ async function _tip_carried_contents(box, target) {
     if (target) target.owt = weight(target);
     if (srcheld || dstheld) await encumber_msg();
     if (srcheld || dstheld) update_inventory();
+    await ext_tipped(box);
     return true;
 }
 
@@ -3405,6 +3419,7 @@ async function tipcontainer(box) {
     if (!box.cobj) {
         box.cknown = 1; /* C pickup.c:4048: tipping reveals an empty container. */
         await pline(`${upstart(thesimpleoname(box))} is empty.`);
+        await ext_tipped(box);
         /* tipcontainer_gettarget() consumed the affirmative destination
          * selection, so C returns ECMD_TIME for this empty-source attempt. */
         return true;
@@ -3472,6 +3487,7 @@ async function tipcontainer(box) {
     box.owt = weight(box);
     if (box.where === 3) await encumber_msg();
     if (box.where === 3) update_inventory();
+    await ext_tipped(box);
     return true;
 }
 

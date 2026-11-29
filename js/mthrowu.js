@@ -1,6 +1,7 @@
 // mthrowu.js — C ref: mthrowu.c.
 import { nh_delay_output } from './animframes.js';
 import { stateRoot } from './state.js';
+import { ext_attack_refused } from './ext_host.js';
 import { exercise } from './attrib.js';
 import { ACID_RES, A_CON, A_STR, IS_OBSTRUCTED, KILLED_BY_AN, LAVAWALL, OBJ_DELETED, W_WEP, isok } from './const.js';
 import { losehp } from './hack.js';
@@ -1111,6 +1112,13 @@ export async function ohitmon(mtmp, otmp, range, verbose) {
     if (vis)
         observe_object_mu(otmp);
 
+    /* attack_monster "projectile": a refused missile drops here at the end of
+     * its flight, or flies on */
+    if (await ext_attack_refused(mtmp, 'projectile', false)) {
+        if (range) return 0;
+        await drop_throw(otmp, 0, mtmp.mx, mtmp.my);
+        return 1;
+    }
     /* C:340 */
     tmp = 5 + find_mac_mu(mtmp) + omon_adj_mu(mtmp, otmp, false);
     /* C:344-348 — high level archers hit more often, but only against the

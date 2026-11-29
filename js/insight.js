@@ -1,4 +1,5 @@
 // insight.js — C ref: insight.c.
+import { ext_branch_name, ext_rules_name, ext_conducts, ext_types } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { youhiding_enlightenment } from './cmd.js';
 import { ceiling, surface } from './dungeon.js';
@@ -732,8 +733,8 @@ async function show_achievements(final) {
         case ACH_TMPL:   you_have_X(final, 'entered a temple'); break;
         case ACH_ORCL:   you_have_X(final, 'consulted the Oracle of Delphi'); break;
         case ACH_NOVL:   you_have_X(final, 'read from a Discworld novel'); break;
-        case ACH_SOKO:   you_have_X(final, 'entered Sokoban'); break;
-        case ACH_SOKO_PRIZE: you_have_X(final, 'completed Sokoban'); break;
+        case ACH_SOKO:   you_have_X(final, `entered ${ext_branch_name()}`); break;
+        case ACH_SOKO_PRIZE: you_have_X(final, `completed ${ext_branch_name()}`); break;
         case ACH_MINE_PRIZE: you_have_X(final, 'completed the Gnomish Mines'); break;
         case ACH_BGRM:   you_have_X(final, 'entered the Big Room'); break;
         case ACH_MEDU:   you_have_X(final, 'defeated Medusa'); break;
@@ -1320,13 +1321,14 @@ export async function show_conduct(final) {
     /* only report Sokoban conduct if the Sokoban branch has been entered */
     if (sokoban_in_play()) {
         let presentverb = "have violated", pastverb = "violated";
-        let buf = " the special Sokoban rules ";
+        const rules = ext_rules_name();
+        let buf = rules ? ` the ${rules} rules ` : " the special Sokoban rules ";
         const sokocheat = uconduct.sokocheat | 0;
         switch (sokocheat) {
         case 0:
             presentverb = "have not violated";
             pastverb = "did not violate";
-            buf = " any of the special Sokoban rules";
+            buf = rules ? ` any ${rules} rules` : " any of the special Sokoban rules";
             break;
         case 1:
             buf += "once";
@@ -1342,6 +1344,7 @@ export async function show_conduct(final) {
             break;
         }
         enl_msg(final, _CONDUCT_You_, presentverb, pastverb, buf, "");
+        for (const conduct of ext_conducts()) you_have_been(final, conduct);
     }
 
     /* phase2/UNDO.md "Undo conduct": the last conduct line */
@@ -1500,12 +1503,13 @@ export function record_achievement(achidx) {
         const prizes = game.context?.achieveo;
         const otyp = achidx === ACH_SOKO_PRIZE
             ? prizes?.soko_prize_otyp : prizes?.mines_prize_otyp;
-        const am = _ACHIEVE_MSG[achidx];
-        livelog_printf(am[0], '%s %s', am[1], _objName_full(otyp));
+        const am = _ACHIEVE_MSG[achidx], modType = achidx === ACH_SOKO_PRIZE && ext_types.objects[prizes.soko_prize_mod];
+        if (modType) livelog_printf(am[0], `acquired the ${modType.name} of ${ext_branch_name()}`);
+        else livelog_printf(am[0], '%s %s', am[1], _objName_full(otyp));
         return;
     }
     const am = _ACHIEVE_MSG[absidx];
-    livelog_printf(am[0], '%s', am[1]);
+    livelog_printf(am[0], '%s', absidx === ACH_SOKO ? `entered ${ext_branch_name()}` : am[1]);
 }
 
 /* C insight.c:58-93 achieve_msg[] (llflag, msg), indexed by achievement. */

@@ -477,6 +477,15 @@ export function flip_worm_segs_horizontal(worm, minx, maxx) {
     }
 }
 
+/* Move a worm's segments by (dx, dy), as the flips above mirror them (an
+ * extension's api.map.permuteRectangles moves the squares under a worm). */
+export function shift_worm_segs(worm, dx, dy) {
+    const segments = worm_tail_cells(worm), head = wheads[worm.wormno];
+    for (const seg of segments) _seg_occ.delete(_seg_key(seg.wx, seg.wy));
+    for (const seg of [...segments, head]) [seg.wx, seg.wy] = [seg.wx + dx, seg.wy + dy];
+    for (const seg of segments) place_worm_seg(worm, seg.wx, seg.wy);
+}
+
 /* C worm.c:737-791 place_worm_tail_randomly(worm, x, y) — lay the tail out on
  * squares adjoining <x,y>, one rnd_nextto_goodpos() per segment, truncating
  * when there is nowhere left to put the rest.

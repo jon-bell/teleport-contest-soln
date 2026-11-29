@@ -1,5 +1,6 @@
 import { urgent_pline, pline_The, You, Your } from './pline.js';
 import { pline_mon } from './pline.js';
+import { ext_own_monster_hook } from './ext_host.js';
 import { Monnam as Monnam_real } from './uhitm.js';
 import { Mgender } from './do_name.js';
 import { reset_occupations } from './cmd.js';
@@ -4786,6 +4787,11 @@ export async function mattacku(mtmp) {
             || (game.s.skipdrin && mattk.aatyp === AT_TENT_
                 && mattk.adtyp === AD_DRIN_))
             continue;
+        if (mattk.aatyp !== AT_NONE_) { /* monster_attack_hero (mhitu.c:791) */
+            const refused = await ext_own_monster_hook('monster_attack_hero', mtmp, { slot: i + 1 }) === false;
+            if (DEADMONSTER(mtmp)) return 1;
+            if (refused) continue;
+        }
         /* C ref: mhitu.c hitmsg "again" tracking — record this attack's slot
          * index so hitmsg_je can test mattk == hitmsg_prev + 1. */
         mattk._ai = mattk._alt ? null : i;

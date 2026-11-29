@@ -4065,8 +4065,9 @@ export function mon_overrides_region(mon, mx, my) {
 function show_reflection(x, y, [sx, sy]) {
     const hero = sx === game.u.ux && sy === game.u.uy && game.level.at(sx, sy);
     const mon = !hero && _m_at(sx, sy), obj = game.level.levelObjects[sx]?.[sy];
-    const cell = hero ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
-        : mon ? mon_to_glyph(mon) : obj ? _obj_to_glyph(obj) : null;
+    /* a hallucinating hero sees a random monster for himself there too */
+    const cell = hero && !_hallucinating_dsp() ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
+        : hero || mon ? mon_to_glyph(mon || game.youmonst) : obj ? _obj_to_glyph(obj) : null;
     if (cell) show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls);
 }
 export function newsym(x, y, waitForDiagnostic = false) {
@@ -6059,8 +6060,10 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* A blank glyph carrying ATR_INVERSE (a sensed ghost/shade, S_ghost ' ',
          * with the detected-monster highlight) is a painted glyph in C, not a
          * gap: tty wraps it \e[7m \e[0m (display.c:3092 map_glyphinfo). */
-        if (ch === ' ' && !inverse) {
-            // Space runs. A blank map cell (S_stone / dark void) is always
+        /* A blank glyph with a colour (S_darkroom aliased to nothing, a dark
+         * part of a room) is a painted cell like any other glyph. */
+        if (ch === ' ' && !inverse && (ANSI_COLOR[color] ?? ANSI_DEFAULT) === ANSI_DEFAULT) {
+            // Space runs. An uncoloured blank map cell (S_stone / dark void) is
             // emitted at the terminal default color in C — close any open
             // color run before the gap so the preceding glyph's color does
             // not bleed onto the adjacent void cell (e.g. the cell right of
@@ -6075,7 +6078,8 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             }
             let run = 1;
             while (x + run <= lastCol && (cells[x + run].ch ?? ' ') === ' '
-                   && !(cells[x + run].attr & 1))
+                   && !(cells[x + run].attr & 1)
+                   && (ANSI_COLOR[cells[x + run].color] ?? ANSI_DEFAULT) === ANSI_DEFAULT)
                 run++;
             if (activeDec) {
                 output += '\x0f';
@@ -8204,8 +8208,14 @@ function _status_sgr_fields(raw) {
         }
         const gap = gaps.get(c);
         if (gap) {
-            out += gap.code;
-            c += gap.length - 1;
+            /* a highlight ending inside the gap (a title's "%-30s" padding
+             * before the separator blank) ends the skipped run there too */
+            let run = 1;
+            while (run < gap.length && hl.get(c + run) === h) run++;
+            if (run < gap.length) gaps.set(c + run, { length: gap.length - run });
+            out += run === gap.length && gap.code ? gap.code
+                : run < 5 ? ' '.repeat(run) : `\x1b[${run}C`;
+            c += run - 1;
         } else out += row[c];
     }
     return cur ? out + _close(cur) : out;
@@ -14543,6 +14553,10 @@ function _flush_screen_repaint(mode) {
         if (rows.length === 24 && _flush_had_botlx && _status_plain_len(last) > 0)
             _last_flush_status_end = [_status_plain_len(last), 23];
     }
+    if (mode || _forcedCurs || _last_flush_status_end) {
+        _cursor_moved_topl_seq = game._toplShownSeq | 0;
+        _cursor_homed = false;
+    }
     /* gnew cells printed (display.c:2256) — but not under delay_flushing,
      * where C's flush returned before the print loop (display.c:2225). */
     if (game && !delayHeld) game._docrtGnewPending = false;
@@ -15831,6 +15845,23 @@ export function last_flush_status_end() {
 }
 export function last_flush_forced_cursor() {
     return _last_flush_forced_cursor;
+}
+/* A flush moves the tty cursor only by printing a map cell or a status field
+ * or by curs_on_u(); otherwise it stays where the last write left it, which is
+ * after the message when one was plined since (zap.c:5012 "The bolt bounces!"
+ * before a tmp_at() over glyphs the beam already drew). */
+let _cursor_moved_topl_seq = 0; /* game._toplShownSeq when a flush last moved the cursor */
+let _cursor_homed = false;      /* parse() erased a shown top line since (wintty.c:1048-1056) */
+stateRoot(() => [_cursor_moved_topl_seq, _cursor_homed], saved => { [_cursor_moved_topl_seq, _cursor_homed] = saved; });
+export function topline_erased_by_parse() {
+    _cursor_moved_topl_seq = game._toplShownSeq | 0;
+    _cursor_homed = true;
+}
+/* Where the cursor stands at a delay_output(), given the frame's top line; null
+ * when the last flush placed it. */
+export function standing_cursor(topline) {
+    if ((game._toplShownSeq | 0) !== _cursor_moved_topl_seq) return [topline.length, 0, 1];
+    return _cursor_homed ? [0, 0, 1] : null;
 }
 
 /* C display.c:2240-2256: the row-major last cell whose buffered paint differs

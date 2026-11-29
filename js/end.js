@@ -26,6 +26,8 @@
 // command-read boundary (cmd.js rhack).  This preserves both the RNG order (the
 // prompt draws nothing) and the message order (the fatal hit is the last message-
 // keystrokes be consumed by the prompt instead of leaking to rhack.
+import { ext_mon, ext_stash_oids } from './ext_host.js';
+import { contained_gold } from './shk.js';
 import { upstart } from './hacklib.js';
 import { game, wizard, discover } from './gstate.js';
 import { clong, nowrap_add } from './integer.js';
@@ -481,8 +483,8 @@ export function done_in_by(mtmp, how) {
         if (has_mgivenname(mtmp))
             buf += ` ${has_ebones(mtmp) ? 'of' : 'called'} ${MGIVENNAME(mtmp)}`;
     }
-    /* C end.c:284 */
-    g.svk.killer.name = buf;
+    /* C end.c:284; an extension species' `killer` is the whole name */
+    g.svk.killer.name = ext_mon(mptr?.pmidx)?.killer ?? buf;
     /* C end.c:286-313 — multireasonbuf holds "m_id:reason" and multi_reason
      * points past the colon; when the killer caused the helplessness, cut the
      * reason at its first space ("paralyzed by a ghoul" -> "paralyzed"). */
@@ -1827,10 +1829,21 @@ function should_query_disclose_option(category) {
     }
 }
 
+/* The containers an extension branch names as its end-of-game stashes: not
+ * carried, on this level's floor or buried in it. */
+function stashes() {
+    const oids = ext_stash_oids();
+    return [game.fobj, game.level?.buriedobjlist].flatMap((first) => {
+        const found = [];
+        for (let obj = first; obj; obj = obj.nobj) if (oids.includes(obj.o_id) && Is_container(obj)) found.push(obj);
+        return found;
+    });
+}
+
 async function disclose(how, taken) {
     const g = game;
     let c = '\0';
-    if (g.invent && !done_stopprint()) {
+    if ((g.invent || stashes().some((box) => box.cobj)) && !done_stopprint()) {
         const qbuf = taken
             ? `Do you want to see what you had when you ${(how === QUIT) ? 'quit' : 'died'}?`
             : 'Do you want your possessions identified?';
@@ -1901,6 +1914,7 @@ async function disclose(how, taken) {
             g._statusClipFirstRowOnly = _threeStatusLines() && _dRows === 21;
             try {
             await container_contents(g.invent, true, true, false, _statusClip);
+            for (const box of stashes()) await container_contents({ ...box, nobj: null }, true, true, false, _statusClip);
             } finally { g._statusClipFirstRowOnly = false; if (_statusClip === -1) g._pickinv_window = _savedPW; }
         }
         if (c === 'q')
@@ -2263,6 +2277,15 @@ async function really_done(how) {
                 }
             }
         }
+        /* an extension branch's stash, and all it holds, is identified too */
+        const identify = async (obj) => {
+            if (!obj.mod_id) discover_object(obj.otyp | 0, true, true, false);
+            obj.known = obj.bknown = obj.dknown = obj.rknown = 1;
+            set_cknown_lknown(obj);
+            if (SchroedingersBox(obj)) await observe_quantum_cat(obj, false, false);
+            for (let held = obj.cobj; held; held = held.nobj) await identify(held);
+        };
+        if (how !== PANICKED) for (const box of stashes()) await identify(box);
         if (how !== PANICKED && _end_disclose() !== 'none')
             await disclose(how, taken);
         // C end.c:1285-1288: log before the late Amulet suffixes are added.
@@ -2303,7 +2326,8 @@ async function really_done(how) {
         }
         {
             const umoney = clong(clong(money_cnt(g.invent ?? null))
-                                 + clong(hidden_gold(true)));
+                                 + clong(hidden_gold(true))
+                                 + stashes().reduce((gold, box) => gold + clong(contained_gold(box, true)), 0n));
             g._done_money = umoney;
             let tmp = clong(umoney - clong(g.u?.umoney0));
             if (tmp < 0n) tmp = 0n;

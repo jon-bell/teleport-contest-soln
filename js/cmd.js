@@ -1,7 +1,7 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
 import { requestHistory, takeHistoryRequest } from './undo.js';
-import { ext_hook } from './ext_host.js';
+import { ext_hook, ext_obj, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -236,7 +236,7 @@ import { RLOC_MSG, RLOC_ERR } from './const.js';
 import { ERODE_CRACK, ERODE_BURN, EF_DESTROY, EF_VERBOSE, CONTAINED_TOO } from './const.js';
 import { see_with_infrared, obj_to_glyph, tmp_at, DISP_END, DISP_FLASH, DISP_BEAM, DISP_TETHER, docrt_flags, show_travel_debug } from './display.js';
 import { bot, check_gold_symbol } from './botl.js';
-import { tty_repaint, tty_cliparound } from './display.js';
+import { tty_repaint, tty_cliparound, topline_erased_by_parse } from './display.js';
 import { ECMD_TIME, ECMD_OK, ECMD_CANCEL, ECMD_FAIL, WT_TOOMUCH_DIAGONAL, DIR_W, DIR_NW, DIR_N, DIR_NE, DIR_E, DIR_SE, DIR_S, DIR_SW, DIR_UP, DIR_DOWN, SLT_ENCUMBER, MOD_ENCUMBER, OVERLOADED, TT_PIT, SPIKED_PIT, TT_BEARTRAP, TT_WEB, TT_LAVA, TT_INFLOOR, TT_BURIEDBALL, LADDER, CXN_ARTICLE, CXN_NOCORPSE } from './const.js';
 import { In_endgame, Is_stronghold, Is_knox_level, Is_botlevel, In_sokoban, IS_POOL, DB_MOAT, Is_firelevel as Is_firelevel_cmd } from './const.js';
 import { dunlev, builds_up, endgamelevelname, at_dgn_entrance, describe_level_buf, In_tutorial, on_level } from './dungeon.js';
@@ -317,6 +317,7 @@ import { tin_ok as eat_tin_ok } from './eat.js';
 import { bless as bless_obj, curse as curse_obj, uncurse as uncurse_obj, unbless, copy_oextra, free_omid, unknwn_contnr_contents, is_treefruit, get_mtraits, fixup_oil } from './mkobj.js';
 import { oc_nutrition } from './food_props.js';
 import { bones_include_name, fix_ghostly_obj } from './bones.js';
+import { ext_object_hook } from './ext_host.js';
 import { ledger_no } from './dungeon.js';
 import { engr_reset_text_pointers, shtype_name, mklev, sp_levchn_lookup, can_hide_under_obj, engravings_list } from './mklev.js';
 import { revive_corpse } from './do.js';
@@ -1685,11 +1686,11 @@ export function _restrict_name(otmp, name) {
     }
     for (let m = 0; m < ARTILIST.length; m++) {
         const a = ARTILIST[m];
-        if (!sametype.has(a.otyp | 0))
+        if (!sametype.has(a.otyp | 0) || a.mod_id !== otmp.mod_id)
             continue;
         const aname = /^the /i.test(a.name) ? a.name.slice(4) : a.name;
         if (aname === name)
-            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */
+            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */ || !!a.mod_id
                    || (otmp.quan | 0) > 1;
     }
     return false;
@@ -1894,6 +1895,7 @@ async function parse(starts_command) {
     g.multi = g.command_count;
     if (g.multi) g.multi--;
     g.cmd_key = foo;
+    if (/^[^\n]*\S/.test(g._screen_output || '')) topline_erased_by_parse();
     g._pending_message = '';
     /* C parse() clear_nhwindow(WIN_MESSAGE): a non-EMPTY topline is erased
      * (wintty.c tty_clear_nhwindow).  tty_nhgetch's reset (js/input.js) does
@@ -3125,7 +3127,7 @@ export function _drop_doname(obj) {
     if (obj.cknown
         && ((otyp === _DD_BAG_OF_TRICKS || otyp === _DD_HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : (((otyp >= 214 && otyp <= 220) || otyp === _DD_STATUE) && !obj.cobj)))
+            : ((Is_container(obj) || otyp === _DD_STATUE) && !obj.cobj && ext_obj(obj)?.holds !== false)))
         emptyWord = 'empty ';
     let buc = '';
     if (obj.bknown && oclass !== OCLASS_COIN
@@ -9482,7 +9484,7 @@ async function _mk_artifact_by_align(alignment, max_giftvalue, otmp = null, adju
     let n = 0, altn = 0;
     const hatemask = (game.urace?.hatemask ?? 0) | 0;
     for (let m = 1; m <= ARTILIST.length; m++) {
-        const [, a_role, a_race, gift_value] = _ARTI_GIFT_INFO[m];
+        const [, a_role, a_race, gift_value] = _ARTI_GIFT_INFO[m] ?? [];
         /* C artifact.c:91-94 hack_artifacts() rewrote artilist[].alignment of
            the hero's role gifts (and quest artifact) to the initial alignment */
         const a_align = artifact_alignment(m);
@@ -12590,6 +12592,7 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                     }
                 }
             }
+            await ext_object_hook('pickup', _mergeStack || _addedInvNode, { quantity: _liftCount.v });
             // C pickup.c:1884-1885: fix the surviving object's handedness after prinv.
             if ((_mergeStack || _addedInvNode).ghostly) {
                 await fix_ghostly_obj(_mergeStack || _addedInvNode);
@@ -18629,10 +18632,6 @@ export function cmd_from_dir(dir, mode) {
  * STATUE is otyp 476 in this build (js/oc_weight.generated.js OTYP_STATUE,
  * js/mklev.js/js/display.js STATUE) — 310 is the enlightenment spellbook. */
 const LARGE_BOX = 214, BAG_OF_TRICKS = 220, TIN = 296, STATUE = 476;
-function Is_container(obj) {
-    const otyp = obj.otyp | 0;
-    return otyp >= LARGE_BOX && otyp <= BAG_OF_TRICKS;
-}
 
 
 

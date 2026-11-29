@@ -1,3 +1,4 @@
+import { Is_container } from './ext_host.js';
 import { sortloot_objs, SORTLOOT_LOOT, SORTLOOT_INVLET, SORTLOOT_PACK } from './cmd.js';
 import { stateRoot } from './state.js';
 import { body_part } from './polyself.js';
@@ -102,16 +103,14 @@ import { MENU_TRADITIONAL } from './const.js';
 import { query_classes, add_valid_menu_class, allow_category } from './pickup.js';
 import { askchain, invletter_value } from './invent.js';
 import { container_contents } from './end.js'; // relocate-fns
+import { ext_own_object_hook } from './ext_host.js';
 export { Is_container, _Upstart, _sortloot, set_cursor }; // relocate-fns
 
 
 import { set_cursor } from './cmd.js';
 
 /* C ref: pickup.c:2025 Is_container — LARGE_BOX(214)..BAG_OF_TRICKS(220). */
-function Is_container(obj) {
-    const otyp = obj ? (obj.otyp | 0) : 0;
-    return otyp >= 214 && otyp <= 220;
-}
+
 
 /* C ref: include/obj.h Has_contents — box has a cobj chain. */
 function Has_contents(obj) {
@@ -1076,7 +1075,7 @@ export async function use_container_impl(cobjRef, held, more_containers) {
     g.abort_looting = false;
     g.gs ||= {};
     g.gs.sellobj_first = true;
-    let used = ECMD_OK;
+    let used = ECMD_OK, inspected = false;
 
     if (!(await u_handsy()))
         return ECMD_OK;
@@ -1183,6 +1182,7 @@ export async function use_container_impl(cobjRef, held, more_containers) {
             /* C pickup.c:3119-3123 — gaining info costs a turn, then the
              * contents window (which is what sets cknown). */
             if (!obj.cknown) used = ECMD_TIME;
+            inspected = true;
             /* The in_or_out_menu just dismissed left its docorner() wipe in
              * place; process_text_window repaints no status (see the
              * _carryStatusClip note in the menu builder above). */
@@ -1196,7 +1196,7 @@ export async function use_container_impl(cobjRef, held, more_containers) {
 
     if (c === 'q') g.abort_looting = true;
     if (c === 'n' || c === 'q') {
-        return _containerdone(obj, used, cobjRef);
+        return _containerdone(obj, used, cobjRef, inspected);
     }
     const loot_out = (c === 'o' || c === 'b' || c === 'r');
     const loot_in = (c === 'i' || c === 'b' || c === 'r');
@@ -1453,11 +1453,11 @@ export async function use_container_impl(cobjRef, held, more_containers) {
         }
     }
 
-    return _containerdone(obj, used, cobjRef);
+    return _containerdone(obj, used, cobjRef, inspected);
 }
 
 /* C ref: pickup.c:3195 containerdone label. */
-function _containerdone(box, used, cobjRef) {
+async function _containerdone(box, used, cobjRef, inspected) {
     const g = game;
     if (used) {
         if (g.current_container) g.current_container.cknown = 1;
@@ -1467,6 +1467,8 @@ function _containerdone(box, used, cobjRef) {
      * failed, and writes the possibly-destroyed container back through objp. */
     sellobj_state(SELL_NORMAL);
     if (cobjRef) cobjRef.obj = g.current_container || null;
+    /* object_used "loot" (pickup.c:3240): a module's box, used or looked into */
+    if (g.current_container && (used || inspected)) await ext_own_object_hook('object_used', box, { how: 'loot' });
     if (g.current_container) {
         g.current_container = 0;
     } else {

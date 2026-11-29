@@ -5,12 +5,14 @@
 // Moved with a rectangle: its squares (terrain, lighting and the hero's memory
 // of them), object piles, buried objects, monsters, the hero, traps and their
 // launch or destination squares, stairs, doors, rooms, arrival regions,
-// engravings and map descriptions.  Refused: a move that would split a room,
-// an arrival region, or a trap from its launch or destination square.
-// Not yet handled: worms, joined pits, drawbridges (their three refusals),
-// exclusion zones and ice-melt timers.
+// engravings, map descriptions, exclusion zones and ice-melt timers.  Refused:
+// a move that would split a room, an arrival region, a long worm, joined pits,
+// a drawbridge from its portcullis, or a trap from its launch or destination
+// square.
 import { game } from './gstate.js';
-import { COLNO, ROWNO, STONE, isok } from './const.js';
+import { COLNO, ROWNO, STONE, isok, is_pit, IS_DRAWBRIDGE, DB_DIR, TIMER_LEVEL, MELT_ICE_AWAY,
+    xdir, ydir } from './const.js';
+import { worm_tail_cells, shift_worm_segs } from './worm.js';
 import { show_glyph_cell, flush_screen, flush_pending_messages, docrt, set_wall_state, GLYPHCLS_CMAP, S_STONE_C,
     S_ROOM_C, S_DARKROOM_C, S_CORR_C, S_LITCORR_C } from './display.js';
 import { vision_recalc, vision_reset } from './vision.js';
@@ -66,8 +68,20 @@ function* structures() {
     for (const trap of level.traps ?? []) {
         const ends = [trap.launch, trap.launch2, trap.teledest].filter((end) => end?.x > 0);
         if (ends.length) yield ['split_trap', [[trap.tx, trap.ty], ...ends.map((end) => [end.x, end.y])]];
+        const joined = [0, 1, 2, 3, 4, 5, 6, 7].filter((dir) => is_pit(trap.ttyp) && (trap.conjoined & (1 << dir)));
+        if (joined.length) yield ['split_pit', [[trap.tx, trap.ty], ...joined.map((dir) => [trap.tx + xdir[dir], trap.ty + ydir[dir]])]];
+    }
+    for (const worm of chain(game.fmon, 'nmon'))
+        if (worm.wormno) yield ['split_worm', [[worm.mx, worm.my], ...worm_tail_cells(worm).map((seg) => [seg.wx, seg.wy])]];
+    for (let x = 1; x < COLNO; x++) for (let y = 0; y < ROWNO; y++) {
+        const loc = level.at(x, y);
+        if (IS_DRAWBRIDGE(loc.typ)) yield ['split_drawbridge', [[x, y], [x + PORTCULLIS[loc.drawbridgemask & DB_DIR][0], y + PORTCULLIS[loc.drawbridgemask & DB_DIR][1]]]];
     }
 }
+// Where a drawbridge's portcullis stands, by the bridge's direction (DB_NORTH, DB_SOUTH, DB_EAST, DB_WEST).
+const PORTCULLIS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
+// A structure given as a list of squares; the others as the corners of a rectangle.
+const LISTED = ['split_trap', 'split_pit', 'split_worm', 'split_drawbridge'];
 
 // The displayed cell of a square, as show_glyph_cell() takes it back.
 const displayed = ([x, y]) => {
@@ -138,7 +152,7 @@ export async function permute_rectangles(rectangles, order, options = { animatio
     const shift = ([x, y]) => { const move = moves[index.get(`${x},${y}`)] ?? [0, 0]; return [x + move[0], y + move[1]]; };
     for (const [reason, squares] of structures()) {
         const [x0, y0] = squares[0], [dx, dy] = shift(squares[0]);
-        const area = reason === 'split_trap' ? squares : cells({ x: x0, y: y0, width: squares[1][0] - x0 + 1, height: squares[1][1] - y0 + 1 });
+        const area = LISTED.includes(reason) ? squares : cells({ x: x0, y: y0, width: squares[1][0] - x0 + 1, height: squares[1][1] - y0 + 1 });
         if (area.some((square) => String(shift(square)) !== String([square[0] + dx - x0, square[1] + dy - y0])))
             return { ok: false, reason };
     }
@@ -153,13 +167,23 @@ export async function permute_rectangles(rectangles, order, options = { animatio
         for (const thing of things) [thing[xKey], thing[yKey]] = shift([thing[xKey], thing[yKey]]);
     };
     relocate([...chain(game.fobj, 'nobj'), ...chain(level.buriedobjlist, 'nobj')], 'ox', 'oy');
+    for (const worm of chain(game.fmon, 'nmon')) {
+        const [x, y] = shift([worm.mx, worm.my]);
+        if (worm.wormno) shift_worm_segs(worm, x - worm.mx, y - worm.my);
+    }
     relocate(chain(game.fmon, 'nmon'), 'mx', 'my');
     relocate([u], 'ux', 'uy');
     relocate(level.traps ?? [], 'tx', 'ty');
     relocate(new Set((level.traps ?? []).flatMap((trap) => [trap.launch, trap.launch2, trap.teledest]).filter((end) => end?.x > 0)), 'x', 'y');
     relocate(chain(game.stairs, 'next'), 'sx', 'sy');
     relocate(level.doors ?? [], 'x', 'y');
-    for (const area of [...(level.rooms ?? []).filter((room) => room.hx >= 0), game.updest, game.dndest]) {
+    for (const timer of chain(game.gt?.timer_base, 'next')) {
+        if (timer.kind !== TIMER_LEVEL || timer.func_index !== MELT_ICE_AWAY) continue;
+        const [x, y] = shift([timer.arg.a_long >> 16, timer.arg.a_long & 0xffff]);
+        timer.arg.a_long = (x << 16) | y;
+    }
+    for (const area of [...(level.rooms ?? []).filter((room) => room.hx >= 0), game.updest, game.dndest,
+        ...(game.exclusion_zones ?? [])]) {
         if (!area?.lx) continue;
         [area.lx, area.ly] = shift([area.lx, area.ly]);
         [area.hx, area.hy] = shift([area.hx, area.hy]);

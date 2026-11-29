@@ -2409,7 +2409,7 @@ const OBJCLASS_PREFIXES = [
     { prefix: 'spellbook of ', oclass: SPBOOK_CLASS },
     { prefix: 'wand of ', oclass: WAND_CLASS },
 ];
-function find_objtype(s, oclass) {
+export function find_objtype(s, oclass) {
     if (s) {
         let cls = def_char_to_objclass(oclass);
         if (cls === MAXOCLASSES)

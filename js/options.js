@@ -26,7 +26,7 @@ import { optfn_suppress_alert_set } from './feature_alert.js';
 import { optfn_number_pad_set, set_misc_menu_command } from './cmd_config.js';
 import { parseautocomplete } from './cmd.js';
 import { config_error_add } from './cfgfiles.js';
-import { ext_mods_option } from './ext_host.js';
+import { ext_mods_option, ext_listing, ext_enabled } from './ext_host.js';
 import { nh_basename } from './files.js';
 import { gr as roleGlobals } from './roles.js';
 import { str2role, str2race, str2gend, str2align, setrolefilter, rolefilterstring } from './role.js';
@@ -714,6 +714,7 @@ export async function optfn_boulder_set(op) {
 // C options.c:1145,1235,1546: the option menu reads the live compound value.
 export function compound_option_value(name) {
     if (name === 'sortdiscoveries') return get_sortdisco();
+    if (name === 'mods' && ext_listing().length) return ext_enabled().map((mod) => mod.id).join(' ') || 'none';
     if (name === 'autounlock') {
         const bits = game.flags?.autounlock ?? 2;
         return bits ? ['untrap', 'apply-key', 'kick', 'force']

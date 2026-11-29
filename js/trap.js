@@ -1,3 +1,4 @@
+import { ext_branch_name } from './ext_host.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';
@@ -13,6 +14,7 @@ import { unpunish } from './read.js';
 import { rloco } from './teleport.js';
 import { add_to_migration } from './mkobj.js';
 import { pline_The } from './cmd.js';
+import { ext_monster_hook } from './ext_host.js';
 import { may_passwall } from './hack.js';
 import { random_teleport_level } from './teleport.js';
 import { get_level } from './dungeon.js';
@@ -483,7 +485,13 @@ function _mk_nonliving(mtmp) {
     const mndx = (mtmp.mndx ?? mtmp.mnum ?? -1) | 0;
     return mndx >= 0 ? !!nonlivingMon(mndx) : false;
 }
+/* mon.c monkilled(): the death, then the extension modules' monster_killed
+ * listeners (mon.c:3428), unless the monster's life was saved. */
 export async function monkilled_trap(mtmp, fltxt = '', nocorpse = false) {
+    await monkilled_dies(mtmp, fltxt, nocorpse);
+    if (mtmp.mhp < 1) await ext_monster_hook('monster_killed', mtmp, { how: 'other' });
+}
+async function monkilled_dies(mtmp, fltxt, nocorpse) {
     const g = game;
     /* C mon.c:3376-3418 monkilled(mdef, fltxt, how): fltxt is a non-null string
      * at every caller routed here, so the guard `if (fltxt && cansee(mx,my))` is
@@ -1210,7 +1218,7 @@ export function maybe_finish_sokoban() {
     const sokonum = (dgn?.entry_lev | 0) - (uz.dlevel | 0) + 1;
     flags.sokoban_rules = false;
     game.sokoban = false;
-    livelog_printf(LL_MINORAC | LL_DUMP, `completed ${sokonum}${ordin(sokonum)} Sokoban level`);
+    livelog_printf(LL_MINORAC | LL_DUMP, `completed ${sokonum}${ordin(sokonum)} ${ext_branch_name(true)} level`);
 }
 export function sokoban_guilt() {
     if (game.level?.flags?.sokoban_rules ?? game.sokoban) {

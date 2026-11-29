@@ -8,19 +8,32 @@
 import { game } from './gstate.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
-import { ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at } from './ext_host.js';
+import { ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container } from './ext_host.js';
 import { christen_monst } from './do_name.js';
-import { set_malign } from './makemon.js';
+import { set_malign, makemon, permonstTemplate } from './makemon.js';
 import { monflee } from './monmove.js';
-import { relobj } from './steal.js';
+import { relobj, mpickobj } from './steal.js';
 import { mongone } from './mon.js';
-import { yn_function } from './cmd.js';
+import { yn_function, dbase_display_window } from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';
 import { place_monster } from './steed.js';
 import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
-import { obj_extract_self, place_object } from './mkobj.js';
+import { obj_extract_self, place_object, mksobj, weight, bless, curse, unbless, uncurse, add_to_migration, add_to_container } from './mkobj.js';
+import { hold_another_object, useup, useupf, update_inventory, freeinv, sobj_at } from './invent.js';
+import { oname } from './do_name.js';
+import { discover_artifact, exist_artifact } from './artifact.js';
+import { ARTILIST, _artiexist, The, aobjnam } from './objnam.js';
+import { obfree } from './shk.js';
+import { schedule_goto } from './do.js';
+import { pooleffects } from './hack.js';
+import { place_lregion } from './mkmaze.js';
+import { liquid_flow_ } from './dig.js';
+import { minliquid } from './mon.js';
+import { tamedog, migrate_to_level } from './dog.js';
+import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
+import { map_background, map_object, map_trap } from './display.js';
 import { cansee, Blind, recalc_block_point, vision_recalc } from './vision.js';
 import { canspotmon, Hallucination, show_glyph_cell, flush_screen, docrt } from './display.js';
 import { acurr } from './attrib.js';
@@ -29,16 +42,19 @@ import { t_at } from './trap.js';
 import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
 import { set_levltyp } from './mkmaze.js';
-import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR,
+import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
     STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, SCORR, POOL, MOAT, IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER,
     FOUNTAIN, THRONE, SINK, ALTAR, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED } from './const.js';
 import * as SPLEV from './sp_lev.js';
+import { find_objtype } from './sp_lev.js';
 import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
 import { OC_NAME } from './oc_name_data.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
-import { ONAME, MGIVENNAME, COLNO, ROWNO } from './const.js';
+import { ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, OBJ_MINVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF,
+    ONAME_KNOW_ARTI, MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY,
+    GP_AVOID_MONPOS, SVALL, W_NONDIGGABLE, W_NONPASSWALL, BOULDER, ACH_SOKO_PRIZE } from './const.js';
 import { monPmname } from './makemon.js';
 import { newsym } from './display.js';
 import { MATERIAL_NAMES } from './ext_types.js';
@@ -52,7 +68,7 @@ function object_view(obj) {
         quantity: obj.quan, class: def_oc_syms_chars[obj.oclass],
         material: MATERIAL_NAMES[type?.material ?? MKOBJ_OC_MATERIAL[obj.otyp]],
         called: ONAME(obj) || null, eroded: obj.oeroded | 0,
-        artifact: Object.values(ext_types.artifacts).find((artifact) => artifact.index === obj.oartifact)?.id ?? null,
+        artifact: ext_artifact(obj)?.id ?? null,
         locked: !!obj.olocked, broken: !!obj.obroken,
     };
 }
@@ -102,6 +118,9 @@ const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0],
     'secret door': [SDOOR, 0], 'closed door': [DOOR, D_CLOSED], 'locked door': [DOOR, D_LOCKED],
     'open door': [DOOR, D_ISOPEN] };
 
+// api.setLock's states.
+const LOCKS = { locked: { olocked: 1, obroken: 0 }, unlocked: { olocked: 0, obroken: 0 }, broken: { olocked: 0, obroken: 1 } };
+
 // The zone of api.hero(): the special part of the dungeon the hero is in.
 function hero_zone() {
     const { u } = game;
@@ -111,8 +130,66 @@ function hero_zone() {
         : In_sokoban(u.uz) && !ext_branch() ? 'sokoban' : null;
 }
 
-// Whether object `oid` is in the chain `first`, at any depth of containers.
-const holds = (first, oid) => chain(first, 'nobj').some((obj) => obj.o_id === oid || holds(obj.cobj, oid));
+// Object `oid` in the chain `first` or inside a container of it: { obj,
+// within }, `within` being the containers that hold it, outermost first.
+function locate(first, oid, within = []) {
+    for (const obj of chain(first, 'nobj')) {
+        const found = obj.o_id === oid ? { obj, within } : locate(obj.cobj, oid, [...within, obj]);
+        if (found) return found;
+    }
+}
+// The same on the current level, wherever the object is: carried, on the
+// floor, buried, or with a monster.
+const locate_anywhere = (oid) => [game.invent, game.fobj, game.level.buriedobjlist,
+    ...live_monsters().map((mon) => mon.minvent)].reduce((found, first) => found ?? locate(first, oid), undefined);
+// Take a located object out of whatever holds it; its containers' weights follow.
+function extract({ obj, within }) {
+    if (obj.where === OBJ_INVENT) freeinv(obj); else obj_extract_self(obj);
+    for (const box of [...within].reverse()) box.owt = weight(box);
+}
+
+// The level a module names: a level id of its branch, or (unless
+// `branchOnly`) any level's place, "dungeon:<dnum>:<dlevel>".
+function level_named(mod, id, branchOnly) {
+    const levels = mod.definition?.levels ?? [], at = levels.findIndex((level) => level.id === id);
+    const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
+    const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: levels.length - at }
+        : { dnum: Number(dnum), dlevel: Number(dlevel) };
+    if (!(level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level))) throw new TypeError(`no level "${id}"`);
+    return level;
+}
+const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && isok(...at);
+
+// A new object as a module names it (`id` is a loaded module's type or a
+// NetHack object name): mksobj(otyp, FALSE, FALSE), then the given quantity,
+// enchantment and curse state.
+const BUC = { blessed: bless, cursed: curse, uncursed: async (obj) => { await unbless(obj); await uncurse(obj); } };
+async function make_object({ id, quantity, spe, buc }) {
+    const type = ext_types.objects[id], otyp = type ? type.like : find_objtype(id, 0);
+    if (!otyp || (buc !== undefined && !BUC[buc])) throw new TypeError(`no object "${id}" or curse state "${buc}"`);
+    game.ext.making = type?.id;
+    const obj = await mksobj(otyp, false, false).finally(() => { delete game.ext.making; });
+    if (quantity !== undefined) obj.quan = quantity;
+    if (spe !== undefined) obj.spe = spe;
+    if (buc) await BUC[buc](obj);
+    obj.owt = weight(obj);
+    return obj;
+}
+
+// An artifact its module keeps after api.consume: it exists, with no origin.
+const KEPT = { exists: 1, found: 1, wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
+const is_kept = (record) => !!record?.exists && Object.keys(KEPT).every((bit) => bit === 'exists' || bit === 'found' || !record[bit]);
+
+// api.passage's lines: at most 76 characters, broken at the last space.
+function passage_lines(line) {
+    const lines = [];
+    while (line.length > 76) {
+        const space = line.lastIndexOf(' ', 76), end = space < 0 ? 76 : space;
+        lines.push(line.slice(0, end));
+        line = line.slice(space < 0 ? end : end + 1);
+    }
+    return [...lines, line];
+}
 
 Object.assign(ext_views, { monster: monster_view, object: object_view });
 
@@ -175,7 +252,7 @@ const OPERATIONS = {
     hero: (mod, oid) => {
         const { u } = game;
         return {
-            ...(oid != null && { carries: holds(game.invent, oid) }),
+            ...(oid != null && { carries: !!locate(game.invent, oid) }),
             x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
             dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
             inventory: chain(game.invent, 'nobj').map((obj) => ({ ...object_view(obj), lit: !!obj.lamplit })),
@@ -232,12 +309,164 @@ const OPERATIONS = {
         return true;
     },
     hurtle: (mod, dx, dy, distance) => hurtle(dx, dy, distance, false),
+    // To (x, y); or, with no square, to where an arrival from below would
+    // land: place_lregion() chooses it, and teleds() moves the hero there.
     teleport: async (mod, x, y) => {
-        if (!ACCESSIBLE(on_map(x, y).typ) || m_at(x, y)) return false;
+        const { u } = game;
+        if (x === undefined && y === undefined) {
+            const from = [u.ux, u.uy], region = game.updest ?? {};
+            const placed = await place_lregion(region.lx | 0, region.ly | 0, region.hx | 0, region.hy | 0,
+                region.nlx | 0, region.nly | 0, region.nhx | 0, region.nhy | 0, LR_UPTELE, null);
+            [x, y] = [u.ux, u.uy];
+            [u.ux, u.uy] = from;
+            if (!placed) return false;
+        } else if ((!ACCESSIBLE(on_map(x, y).typ) && !ext_float_at(x, y)) || m_at(x, y)) return false;
         await teleds(x, y, 0);
         return true;
     },
+    // The hero goes to another level at the end of the command, as a level
+    // teleport takes him; deferred_goto() (do.js) lands him on `at`.
+    transfer: (mod, levelId, message, at) => {
+        const level = level_named(mod, levelId);
+        if (on_level(level, game.u.uz) || typeof message !== 'string' || (at !== undefined && !map_pair(at)))
+            throw new TypeError('api.transfer: the current level, or a bad message or landing');
+        if (game.ext.transfer) return false;
+        game.ext.transfer = { at: at ?? null };
+        schedule_goto(level, 0, null, message || null);
+        return true;
+    },
+    passage: (mod, text) => {
+        if (typeof text !== 'string' || !/^[ -~\n]{0,65536}$/.test(text)) throw new TypeError('api.passage: not printable text');
+        return dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
+    },
 
+    createObject: async (mod, spec, x, y) => {
+        if (x !== undefined) on_map(x, y);
+        const artifact = ext_types.artifacts[spec.artifact];
+        if (spec.artifact !== undefined && artifact?.object.id !== spec.id) throw new TypeError(`no artifact "${spec.artifact}" of ${spec.id}`);
+        let obj = await make_object(spec);
+        if (artifact) {
+            const existence = _artiexist();
+            if (exist_artifact(obj.otyp, artifact.name) && !is_kept(existence[artifact.index])) {
+                await obfree(obj, null);
+                return null;
+            }
+            delete existence[artifact.index];
+            await oname(obj, artifact.name, ONAME_LEVEL_DEF | ONAME_KNOW_ARTI);
+            obj.dknown = obj.known = obj.rknown = 1;
+            discover_artifact(artifact.index);
+        }
+        if (x !== undefined) {
+            place_object(obj, x, y);
+            newsym(x, y);
+            return object_view(obj);
+        }
+        obj = await hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
+        return obj?.where === OBJ_INVENT ? object_view(obj) : null;
+    },
+    // Use up one of an object the hero carries unworn, or that is on this
+    // level's floor, or in a container in either place.
+    consume: async (mod, oid) => {
+        const held = locate(game.invent, oid), found = held ?? locate(game.fobj, oid);
+        if (!found) return false;
+        const { obj, within } = found, artifact = ext_artifact(obj);
+        if (within.length) {
+            if (obj.quan > 1) obj.quan--;
+            else obj_extract_self(obj);
+            for (const box of [...within].reverse()) box.owt = weight(box);
+            if (obj.where === OBJ_FREE) await obfree(obj, null);
+            if (held) update_inventory();
+        } else if (!held) await useupf(obj, 1);
+        else if (obj.owornmask & ~(W_WEP | W_SWAPWEP | W_QUIVER)) return false;
+        else await useup(obj);
+        if (artifact) _artiexist()[artifact.index] = { ...KEPT };
+        return true;
+    },
+    setLock: (mod, oid, lock, known) => {
+        if (!LOCKS[lock] || ![undefined, null, true, false].includes(known)) throw new TypeError(`api.setLock: no lock state "${lock}"`);
+        const obj = locate_anywhere(oid)?.obj, type = ext_obj(obj);
+        if (!type?.box || type.mod !== mod.id) return false;
+        Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
+        if (obj.where === OBJ_INVENT) update_inventory();
+        else if (obj.where === OBJ_FLOOR) newsym(obj.ox, obj.oy);
+        return true;
+    },
+    // The branch's prize, as Sokoban's bag or amulet is: one a game.
+    markPrize: (mod, oid) => {
+        const obj = locate_anywhere(oid)?.obj, prize = (game.context.achieveo ??= {});
+        if (!obj || ext_branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(ACH_SOKO_PRIZE)) return false;
+        Object.assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
+        obj.nomerge = 1;
+        return true;
+    },
+    // Send a floor object, loose or in a container, to another level of the
+    // branch, as a trap door sends what falls through it.
+    sendObject: (mod, oid, levelId) => {
+        const level = level_named(mod, levelId, true), found = locate(game.fobj, oid);
+        if (!found || on_level(level, game.u.uz)) return false;
+        const { ox, oy } = found.within[0] ?? found.obj;
+        extract(found);
+        add_to_migration(found.obj);
+        Object.assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: MIGR_RANDOM | MIGR_NOBREAK });
+        newsym(ox, oy);
+        return true;
+    },
+
+    'monster.create': async (mod, { id, peaceful, tame, inventory = [] }, x, y) => {
+        const mndx = Number(Object.keys(ext_types.monsters).find((index) => ext_types.monsters[index].id === id));
+        if (ext_mon(mndx)?.mod !== mod.id) throw new TypeError(`api.monster.create: ${id} is not a monster of ${mod.id}`);
+        on_map(x, y);
+        for (const spec of inventory)
+            if (!ext_types.objects[spec.id] && !find_objtype(spec.id, 0)) throw new TypeError(`no object "${spec.id}"`);
+        if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
+            GP_AVOID_MONPOS)) return null;
+        const mon = await makemon(mndx, x, y, NO_MINVENT | MM_NOMSG | (peaceful === false ? MM_ANGRY : 0));
+        if (!mon) return null;
+        if (tame === true) {
+            if (!await tamedog(mon, null, false)) {
+                await mongone(mon);
+                return null;
+            }
+        } else if (peaceful === true) {
+            mon.mpeaceful = 1;
+            set_malign(mon);
+        }
+        for (const spec of inventory) await mpickobj(mon, await make_object(spec));
+        return monster_view(mon);
+    },
+    // The monster takes an object from the hero's pack or this level's floor,
+    // or out of a container in either place.
+    'monster.take': async (mod, mid, oid) => {
+        const mon = own_monster(mod, mid), found = locate(game.invent, oid) ?? locate(game.fobj, oid);
+        if (!mon || !found || found.obj.owornmask) return false;
+        const { ox, oy, where } = found.obj;
+        extract(found);
+        await mpickobj(mon, found.obj);
+        if (where === OBJ_FLOOR) newsym(ox, oy);
+        return true;
+    },
+    'monster.stow': async (mod, mid, oid, containerOid) => {
+        const mon = own_monster(mod, mid), pack = chain(mon?.minvent, 'nobj');
+        const obj = pack.find((each) => each.o_id === oid), box = pack.find((each) => each.o_id === containerOid);
+        if (!obj || !box || obj === box || obj.owornmask || !Is_container(box) || OC_NAME[box.otyp] === 'bag of tricks'
+            || ext_obj(box)?.holds === false) return false;
+        obj_extract_self(obj);
+        await add_to_container(box, obj);
+        box.owt = weight(box);
+        newsym(mon.mx, mon.my);
+        return true;
+    },
+    // Send the monster to (x, y) of another level; one already on its way
+    // between levels is redirected there.
+    'monster.transfer': async (mod, mid, levelId, x, y) => {
+        const level = level_named(mod, levelId), mon = own_monster(mod, mid);
+        const migrating = chain(game.migrating_mons, 'nmon').find((each) => each.m_id === mid && ext_mon(each.mnum)?.mod === mod.id);
+        if (!map_pair([x, y]) || !(mon ?? migrating)) return false;
+        if (mon) await migrate_to_level(mon, ledger_no(level), MIGR_EXACT_XY, { x, y });
+        else Object.assign(migrating, { mux: level.dnum, muy: level.dlevel,
+            mtrack: [{ x: MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
+        return true;
+    },
     'monster.inventory': (mod, mid) => chain(own_monster(mod, mid)?.minvent, 'nobj').map(object_view),
     'monster.name': (mod, mid, text) => {
         const mon = own_monster(mod, mid);
@@ -295,6 +524,47 @@ const OPERATIONS = {
         loc.horizontal = typ === HWALL
             || ((typ === DOOR || typ === SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1)));
         recalc_block_point(x, y);
+        vision_recalc(0);
+        newsym(x, y);
+        return true;
+    },
+    // Map a rectangle into the hero's memory, as premap_detect() maps a level.
+    'map.reveal': (mod, x1, y1, x2, y2) => {
+        on_map(x1, y1);
+        on_map(x2, y2);
+        if (x1 > x2 || y1 > y2) throw new TypeError('api.map.reveal: not a rectangle');
+        const within = (x, y) => x >= x1 && x <= x2 && y >= y1 && y <= y2;
+        const each = (visit) => { for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++) visit(x, y, game.level.at(x, y)); };
+        each((x, y, loc) => {
+            if (loc.typ === STONE && (loc.wall_info & (W_NONDIGGABLE | W_NONPASSWALL))) return;
+            loc.seenv = SVALL;
+            if (!cansee(x, y)) loc.waslit = true;
+            if (loc.typ === SDOOR) loc.wall_info = 0;
+            map_background(x, y, 1);
+            const boulder = sobj_at(BOULDER, x, y);
+            if (boulder) map_object(boulder, 1);
+        });
+        for (const trap of chain(game.ftrap, 'ntrap')) {
+            if (!within(trap.tx, trap.ty)) continue;
+            trap.tseen = 1;
+            map_trap(trap, 1);
+        }
+        each((x, y) => { if (cansee(x, y) || (x === game.u.ux && y === game.u.uy)) newsym(x, y); });
+    },
+    // Turn rock, floor, a wall or water into floor or water, with NetHack's
+    // own consequences for whoever and whatever is there.
+    'map.setTerrain': async (mod, x, y, kind) => {
+        const loc = on_map(x, y), typ = { floor: ROOM, pool: POOL, moat: MOAT }[kind];
+        if (!typ) throw new TypeError(`api.map.setTerrain: no kind "${kind}"`);
+        if (![STONE, ROOM, CORR, POOL, MOAT, VWALL, HWALL].includes(loc.typ) || loc.typ === typ) return false;
+        set_levltyp(x, y, typ);
+        loc.flags = 0;
+        loc.horizontal = 0;
+        recalc_block_point(x, y);
+        game.vision_full_recalc = 1;
+        if (typ !== ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
+        else if (x === game.u.ux && y === game.u.uy) await pooleffects(false);
+        else if (m_at(x, y)) await minliquid(m_at(x, y));
         vision_recalc(0);
         newsym(x, y);
         return true;
@@ -360,6 +630,9 @@ const OPERATIONS = {
         game.level.mapdesc[key] = ext_description(text, color, glyph);
     },
 };
+
+// Whether `name` is an operation, or a group of operations (api.map).
+export const ext_provides = (name) => Object.keys(OPERATIONS).some((known) => known === name || known.startsWith(`${name}.`));
 
 export function ext_api(mod) {
     const api = {};

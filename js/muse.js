@@ -13,6 +13,7 @@
 // file:line and the missing dependency.  They are NOT thrown: the replay runner
 // of correctly-matched leaves elsewhere.
 
+import { ext_attack_refused } from './ext_host.js';
 import { game } from './gstate.js';
 import { dist2, sgn, strsubst } from './hacklib.js';
 import { rn1 } from './rng.js';
@@ -267,6 +268,7 @@ export async function mplayhorn(mtmp, otmp, self) {
  * target on the beam.  mtmp is &gy.youmonst when the beam is hitting the hero.
  * Only the WAN_STRIKING case is ported. */
 async function mbhitm(mtmp, otmp) {
+    if (!is_youmonst(mtmp) && await ext_attack_refused(mtmp, 'magic:wand', false)) return 0; /* muse.c:1597 */
     let tmp, tgt_x = 0, tgt_y = 0;
     let reveal_invis = false, learnit = false;
     const hits_you = is_youmonst(mtmp);

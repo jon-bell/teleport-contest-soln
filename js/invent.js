@@ -1,5 +1,6 @@
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
+import { ext_object_hook } from './ext_host.js';
 import { obj_extract_self_general } from './cmd.js';
 import { inv_cnt } from './hack.js';
 import { FUMBLING, MENU_TRADITIONAL, ONAME, ONAME_SKIP_INVUPD, SHRINK_GLOB, Upolyd, W_QUIVER, W_SWAPWEP, W_WEP, has_oname } from './const.js';
@@ -2144,6 +2145,14 @@ export async function display_minventory(mon, title) {
     return null;
 }
 
+// object_used for an "apply", "dip", "invoke" or book "read" of `obj`: whether
+// a listener handled it; one that answered "used_up" has NetHack use it up.
+export async function ext_object_used(obj, how) {
+    const answer = await ext_object_hook('object_used', obj, { how });
+    if (answer === 'used_up') await useup(obj);
+    return !!answer;
+}
+
 // C ref: invent.c:4745-4755 useup(obj)
 export async function useup(obj) {
     /* Note:  This works correctly for containers because they (containers)
@@ -3466,7 +3475,7 @@ export function set_cknown_lknown(obj) {
  * no display updating. */
 export function fully_identify_obj(otmp) {
     const EGG = 266;
-    makeknown(otmp.otyp);
+    if (!otmp.mod_id) makeknown(otmp.otyp);
     if (otmp.oartifact)
         discover_artifact(otmp.oartifact | 0);
     observe_object(otmp);
