@@ -5640,6 +5640,8 @@ async function moveloop_core_impl() {
      * the countdown already ran this check for the invocation whose rhack
      * this pass performs (_resumeWishChecked). */
     if (g._resumeWishChecked) g._resumeWishChecked = false;
+    /* A Livesnap resumed at a command boundary already completed its pre-prompt
+     * phase (js/livesnap.js importRecord sets resumed_at_prompt). */
     else if (g.context?.resume_wish && !g.program_state.resumed_at_prompt) {
         /* The meal's last line ("You're finally finished.") is still the
          * painted, unacknowledged topline (eat_occupation_turn keeps it in

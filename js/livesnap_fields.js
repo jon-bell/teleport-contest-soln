@@ -1,9 +1,34 @@
-// livesnap_fields.js — the Livesnap field tables (phase2/state/FIELDS.md).
+// livesnap_fields.js — declarative Livesnap field tables (phase2/state/FIELDS.md).
 //
-// One table drives both encode and decode. mapped() takes wire-to-owner paths
-// and derives scalar codecs from the schema; [path, codec] selects a custom
-// conversion. fields() groups homogeneous mappings; explicit rows handle
-// ordered dependencies. Section numbers refer to FIELDS.md.
+// Design:
+//   One declarative table per Livesnap record drives BOTH export (encode) and
+//   import (decode) through js/livesnap_codecs.js.  js/livesnap.js supplies the
+//   outer document structure (envelope, manifest, part ownership, entity chains,
+//   and import rebuild steps).
+//
+//   - mapped(schemaDef, paths): derives scalar/enum codecs from livesnap.schema.json;
+//     a [path, codec] tuple overrides a row with a custom codec.
+//   - fields(codec, paths): expands a homogeneous group sharing one codec.
+//   - Explicit [wireName, path, codec] arrays: used when decode order is significant
+//     (e.g., MONSTER decodes `placement` before `MIGRATION`; OBJECT decodes `type`
+//     and `placement` before `typeState`, `wornMask`, and `unmodeledState`).
+//
+// Table index by phase2/state/FIELDS.md section:
+//   3.1  levelAddress                      8.2  terrainFlags, mapCell, MAP_DEFAULTS, glyph, drawnGlyph
+//   3.3  attributes                        8.3  ROOM
+//   3.4  properties                        9.1  TRAP, TRAP_SHELL
+//   3.5  EXCLUSION_ZONE                    9.2  ENGRAVING
+//   4.2  IDENTITY                          9.3  STAIRWAY
+//   4.3  TIME                              9.4  lightSource
+//   4.4  (RNG streams in livesnap.js)      9.5  TIMER
+//   4.5  PLAYER                            9.6  wormSegments
+//   4.6  GAMEPLAY_FLAGS                    9.7  region
+//   5.1  HERO (+ spells, skills, ...)      9.8  cemetery, shopDamage
+//   6.1  MONSTER (+ appearance, EXTRA)     9.9  HERO_TRACK
+//   7.1  OBJECT / object (+ STATE_KINDS)   9.10 waterLevel
+//   8.1  LEVEL_FLAGS                       11.1-11.4 DUNGEON..objectDirection
+//                                          12.1-12.2 COMMAND_CONTEXT, HISTORY, GAME_LOG_ENTRY
+//                                          14   DISPLAY_OPTIONS, MAP_WINDOW
 import {
     encode, decode, fields, mapped, schema, schemaChoice, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
     enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
@@ -206,7 +231,11 @@ function linked(codec, next = 'next') {
         dec: (w, ctx) => w.map(item => codec.dec(item, ctx)).reduceRight((rest, node) => Object.assign(node, { [next]: rest }), null),
     };
 }
-/** Codecs defined further down that the hero rows above need. */
+/**
+ * Forward-reference holder for codecs defined later in this file that earlier
+ * tables need: HERO (5.1) uses `appearance` (6.1) and `glyph` (8.2);
+ * VAULT_GUARD (6.1) uses `terrainFlags` (8.2).
+ */
 const lazy = {};
 
 /** 5.1 — `owner` is the game: most rows read game.u, a few its neighbours. */
@@ -610,6 +639,12 @@ const EXTRA = [
 const speed = enumOf('monsterSpeed', [1, 0, 2]);
 const I_SPECIAL = 0x20000000, MIGR_LEFTOVERS = 8192, MSTATE_TYPED = 0x1fe, MTSZ = 4;
 
+/**
+ * 6.1 Monster — row order is significant on decode: `placement`, `transitState`,
+ * and `unmodeledState` populate `mon.mstate` first so `whenInTransit()` knows
+ * whether `track`, `believedHeroPosition`, `MIGRATION`, and `wormState` read the
+ * migrating layout (mux/muy/mtrack) or the on-level layout.
+ */
 export const MONSTER = [
     ['id', '', { enc: mon => `monster:${mon.m_id}`, dec: (w, ctx, mon) => { mon.m_id = Number(w.slice(8)); } }],
     ['species', 'mnum', monsterKey],
@@ -786,7 +821,11 @@ const typeState = {
         else decode(STATE_KINDS[stateKind], obj, w, ctx);
     },
 };
-/** spe, usecount and corpsenm values the typed fields of this type cannot carry. */
+/**
+ * spe, usecount and corpsenm values the typed fields of this type cannot carry.
+ * Round-trips `typeState` into a throwaway object to detect any leftover values
+ * (plus condition bits whose type declares meaning 'none') that must travel verbatim.
+ */
 const UNMODELED = ['spe', 'usecount', 'corpsenm'];
 const unmodeled = {
     enc: (obj, ctx) => {
@@ -848,6 +887,14 @@ const OBJECT_FLAGS = fields(flag, {
 const SADDLE = objectKey.dec('saddle');
 const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
 
+/**
+ * 7.1 Object — row order is significant on decode:
+ *   - `type` sets `obj.otyp` (and `mod_id`) before `typeState` and `unmodeledState`.
+ *   - `placement` sets `obj.where` (and migration `owornmask`) before `wornMask`
+ *     (`??=` preserves migration bits decoded by `placement`).
+ *   - The anonymous row decodes flattened type-conditioned fields (`STATE_KINDS`)
+ *     from `ctx.wire` before `unmodeledState` applies any raw overrides on top.
+ */
 export const OBJECT = [
     ['id', '', { enc: obj => `object:${obj.o_id}`, dec: (w, ctx, obj) => { obj.o_id = Number(w.slice(7)); } }],
     ['type', '', objectTypeKey],
@@ -1420,7 +1467,7 @@ export const ENGRAVING = mapped('engraving', {
     // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them
     recoverableText: ['', hiddenPrefix('text', 'off')], recoverableRememberedText: ['', hiddenPrefix('remembered', 'remembered_off')],
 });
-/** 10.x WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
+/** 9.10 WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
 export const waterLevel = {
     enc: (water) => {
         const { bounds: [xmin, ymin, xmax, ymax], bubbles, hero } = bubbles_state(), id = i => `bubble:${i + 1}`;

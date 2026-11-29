@@ -7006,6 +7006,8 @@ async function readchar_core(cc) {
         // mouse event is refused below, not translated into a fake key.
         sym = await nhgetch();
     }
+    /* Leave the command boundary as soon as a key is read so mid-command prompts
+     * report phase 'prompt' (phase2-adapter.mjs observe()). */
     g.program_state.command_boundary = false;
     if (sym === -1)
         throw new Error('readchar: end_of_input/hangup is not ported');

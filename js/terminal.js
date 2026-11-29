@@ -2,6 +2,9 @@
 // Provides a character-cell grid with optional DOM rendering.
 import { IMMUTABLE } from './state.js';
 
+// Cells are marked IMMUTABLE so js/state.js cloneGraph() shares them by reference
+// across undo keyframes instead of cloning rows*cols cell objects per snapshot.
+// Never mutate a cell object in place — always replace the grid slot.
 const makeCell = (ch, color, attr) => ({ [IMMUTABLE]: true, ch, color, attr });
 
 // --- Color constants ---
