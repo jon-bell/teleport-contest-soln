@@ -613,8 +613,8 @@ export async function kick_nondoor(x, y, avrg_attrib) {
     if (IS_TREE(maploc.typ)) {
         /* C: if (rn2(3)) — nothing, 75% chance */
         if (rn2(3)) {
-            /* C: if (!rn2(6) && !(svm.mvitals[PM_KILLER_BEE].mvflags & G_GONE)) */
-            if (!rn2(6) && !((g.mvitals?.[PM_KILLER_BEE]?.mvflags | 0) & G_GONE)) {
+            if (!rn2(6) && !((g.mvitals?.[PM_KILLER_BEE]?.mvflags | 0) & G_GONE)
+                && !(maploc.looted & TREE_SWARM)) {
                 await You_hear("a low buzzing."); /* a warning */
             }
             await kick_ouch(x, y, "");
@@ -1972,7 +1972,8 @@ export async function impact_drop(missile, x, y, dlev) {
         }
         /* number of objects in the pile */
         oct += obj.quan;
-        if (obj === u.uball || obj === u.uchain) {
+        /* an object in use, such as a bag of holding blowing up, stays */
+        if (obj === u.uball || obj === u.uchain || obj.in_use) {
             obj = obj2;
             continue;
         }

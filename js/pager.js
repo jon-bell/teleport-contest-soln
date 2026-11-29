@@ -1178,15 +1178,17 @@ async function look_engrs(nearby) {
                 lookbuf = strsubst(lookbuf, '(engraving with ', '');
                 lookbuf = strsubst(lookbuf, '(engraving ', 'engraving ');
             }
-            let glyph = _glyph_at(x, y);
+            let glyph = _glyph_at(x, y), obscbuf = '';
             /* C pager.c:2183-2184 also accepts the S_grave cmap glyph. */
             if (glyph && (glyph.cls === 'engr'
                           || (glyph.cls === GLYPHCLS_CMAP && glyph.cmap === S_grave))) {
                 /* engraving or grave+headstone shown on the map */
                 ++count;
             } else {
-                /* engraving or grave covered by object(s) */
-                lookbuf += `, obscured by ${_encglyph(glyph)}`;
+                /* engraving or grave covered by object(s); kept separate
+                   from lookbuf so that truncating the engraving text can't
+                   cut the encoded glyph in half */
+                obscbuf = `, obscured by ${_encglyph(glyph)}`;
                 /* C pager.c:2191-2192: retain cmap identity so putmixed
                  * resolves the active symbol, independently of map paint. */
                 glyph = { cmap: is_headstone ? S_grave
@@ -1205,7 +1207,10 @@ async function look_engrs(nearby) {
                  * note ONE trailing space here, unlike look_all/look_traps
                  * (pager.c:2219). */
                 const outbuf = `${_coord_field(coord_desc(x, y, cmode), cmode)}  ${_encglyph(glyph)} `;
-                lines.push(outbuf + pager_mixed_text(lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN)));
+                /* guard against potential overflow; C counts each glyph encoded */
+                const obsclen = obscbuf ? obscbuf.length + ENCGLYPH_LEN - 1 : 0;
+                lookbuf = lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN - obsclen);
+                lines.push(outbuf + pager_mixed_text(lookbuf + obscbuf));
             }
         }
     }

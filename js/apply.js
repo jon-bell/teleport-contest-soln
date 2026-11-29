@@ -7,7 +7,7 @@ import { update_inventory } from './invent.js';
 import { obj_extract_self } from './mkobj.js';
 import { sobj_at } from './invent.js';
 import { change_luck } from './attrib.js'; // relocate-fns
-import { BUFSZ, ECMD_TIME, HALLUC, HALLUC_RES, M_AP_TYPMASK, NO_TRAP_FLAGS, PLNMSG_MON_TAKES_OFF_ITEM, RLOC_MSG, RLOC_NONE } from './const.js'; // relocate-fns
+import { BUFSZ, ECMD_TIME, HALLUC, HALLUC_RES, M_AP_TYPMASK, NO_TRAP_FLAGS, PLNMSG_MON_TAKES_OFF_ITEM, RLOC_MSG, RLOC_NONE, SUPPRESS_MAPPEARANCE } from './const.js'; // relocate-fns
 import { Deaf, canspotmon, newsym, remember_stopped_toplines } from './display.js'; // relocate-fns
 import { upstart } from './hacklib.js'; // relocate-fns
 import { tele_to_rnd_pet } from './teleport.js'; // relocate-fns
@@ -656,7 +656,9 @@ async function use_stethoscope(obj) {
     const mtmp = m_at(rx, ry);
     if (mtmp) {
         const mnm = x_monnam(mtmp, _ARTICLE_A_STETH, null,
-            _SUPPRESS_IT | _SUPPRESS_INVISIBLE, false);
+            /* stethoscope reveals true form; seemimic below will clear
+               mtmp->mappearance */
+            _SUPPRESS_IT | _SUPPRESS_INVISIBLE | SUPPRESS_MAPPEARANCE, false);
         /* C apply.c:396-397 — gb.bhitpos is what mstatusline() reads to pick the
          * right segment of a long worm; gn.notonhead likewise. */
         g.bhitpos = (g.gb ||= {}).bhitpos = { x: rx, y: ry };
@@ -2129,7 +2131,6 @@ async function use_grapple(obj) {
             g.flags.confirm = false;
             await attack_checks(mtmp, u.uwep);
             g.flags.confirm = save_confirm;
-            check_caitiff(mtmp);
             await thitmonst(mtmp, u.uwep);
             return ECMD_TIME;
         }
@@ -4693,7 +4694,6 @@ export async function use_pole(obj, autohit) {
             await pline_The("blade doesn't reach there!");
             return ECMD_FAIL;
         }
-        check_caitiff(mtmp);
         g.notonhead = ((cc.x | 0) !== (mtmp.mx | 0) || (cc.y | 0) !== (mtmp.my | 0));
         /* C apply.c:3510-3517 — Snickersnee's one free hit per turn from a
          * distance. Soundeffect() is a no-op in this build (same as every

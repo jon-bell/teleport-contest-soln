@@ -25,7 +25,7 @@ import { PM_FIRE_ELEMENTAL, PM_LONG_WORM_TAIL, PM_SALAMANDER } from './pm.genera
 import { update_monster_region } from './region.js'; // relocate-fns
 import { rn2, rnd } from './rnd.js'; // relocate-fns
 import { place_monster } from './steed.js'; // relocate-fns
-import { enexto_out, teleds } from './teleport.js'; // relocate-fns
+import { enexto_out, rloc_to, teleds } from './teleport.js'; // relocate-fns
 import { deltrap, t_at } from './trap.js'; // relocate-fns
 import { m_at, mon_nam } from './uhitm.js';
 import { monkilled, xkilled } from './mon.js';
@@ -582,13 +582,23 @@ async function db_do_entity(etmp) {
         }
     }
     if (relocates && !db_e_at(newx, newy)) {
-        if (!db_is_u(etmp)) {
+        const is_tail = etmp.edata.pmidx === PM_LONG_WORM_TAIL;
+        if (db_is_u(etmp)) {
+            game.u.ux = newx; game.u.uy = newy;
+        } else if (is_tail) {
+            /* a tail segment can't be moved on its own (emon is the worm's
+               head, elsewhere); it stays put and the survival check below
+               decides what happens to the worm */
+        } else if (etmp.emon.wormno) {
+            /* rloc_to() moves a worm's head and brings the tail */
+            await rloc_to(etmp.emon, newx, newy);
+        } else {
             place_monster(etmp.emon, newx, newy);
             update_monster_region(etmp.emon);
-        } else {
-            game.u.ux = newx; game.u.uy = newy;
         }
-        etmp.ex = newx; etmp.ey = newy;
+        if (!is_tail) {
+            etmp.ex = newx; etmp.ey = newy;
+        }
         e_inview = db_e_canseemon(etmp);
     }
     if (is_db_wall(etmp.ex, etmp.ey)) {

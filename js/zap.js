@@ -5,7 +5,7 @@ import { POT_OIL } from './const.js';
 import { sp_levchn_lookup, pline_mon } from './mklev.js';
 import { add_to_minv, set_corpsenm } from './mkobj.js';
 import { neweshk } from './shknam.js';
-import { dead_species, restore_cham, mongone, can_be_hatched } from './mon.js';
+import { dead_species, restore_cham, mongone, can_be_hatched, copy_mextra } from './mon.js';
 import { monhp_per_lvl, container_weight, emits_light } from './makemon.js';
 import { dmgtype_fromattack } from './mondata.js';
 import { mcureblindness } from './muse.js';
@@ -83,7 +83,7 @@ import { BLINDED, HALLUC, HALLUC_RES, WAND_BACKFIRE_CHANCE, WAND_WREST_CHANCE, M
 import { ENGRAVE, HEADSTONE, ARM } from './const.js';
 import { In_mines } from './const.js';
 import { GETOBJ_SUGGEST, GETOBJ_EXCLUDE, GETOBJ_NOFLAGS } from './const.js';
-import { LARGEST_INT, ARTICLE_A, SUPPRESS_SADDLE, has_mgivenname, G_GENOD, MM_NOMSG } from './const.js';
+import { LARGEST_INT, ARTICLE_A, SUPPRESS_SADDLE, has_mgivenname, MGIVENNAME, G_GENOD, MM_NOMSG } from './const.js';
 import { addtobill, check_unpaid_usage } from './shk.js';
 import { ECMD_OK, ECMD_CANCEL, ECMD_TIME } from './const.js';
 import { POOL, MOAT, DRAWBRIDGE_DOWN, IS_FOUNTAIN, Is_waterlevel, Is_airlevel } from './const.js';
@@ -231,7 +231,7 @@ import { DEAF, INVULNERABLE, PLNMSG_CAUGHT_IN_EXPLOSION, PLNMSG_TOWER_OF_FLAME,
          M_SEEN_COLD, M_SEEN_SLEEP, M_SEEN_DISINT, M_SEEN_ELEC, M_SEEN_REFL, LOST_EXPLODING,
          HALF_SPDAM } from './const.js';
 import { upstart } from './hacklib.js';
-import { noname_monnam } from './do_name.js';
+import { YMonnam, noit_mon_nam } from './do_name.js';
 import { ARTICLE_THE } from './const.js';
 import { cxname_singular } from './objnam.js';
 import { bare_artifactname, ansimpleoname } from './objnam.js';
@@ -1318,7 +1318,7 @@ export async function revive(corpse, by_hero) {
     if (gender === CORPSTAT_MALE) mmflags |= MM_MALE;
     else if (gender === CORPSTAT_FEMALE) mmflags |= MM_FEMALE;
     const mtype = { value: corpse.corpsenm };
-    let mon;
+    let mon, use_corpse_name = true;
     if (cant_revive(mtype, true, corpse)) {
         mon = await makemon(permonstTemplate(mtype.value), x, y, mmflags);
         if (mon) {
@@ -1374,12 +1374,17 @@ export async function revive(corpse, by_hero) {
                 await add_to_minv(mon, obj);
             }
             if (ghost.mtame && !mon.mtame && await tamedog(mon, null, false)) mon.mtame = ghost.mtame;
+            if (has_mgivenname(ghost)) {
+                mon = christen_monst(mon, MGIVENNAME(ghost));
+                use_corpse_name = false;
+            }
+            copy_mextra(mon, ghost); /* pass on struct ebones */
             mon.mconf = 1;
             await mongone(ghost);
         }
         free_omid(corpse);
     }
-    if (has_oname(corpse) && !(mon.data.geno & 0x1000 /* G_UNIQ */))
+    if (use_corpse_name && has_oname(corpse) && !(mon.data.geno & 0x1000 /* G_UNIQ */))
         mon = christen_monst(mon, ONAME(corpse));
     if (corpse.oeaten) mon.mhp = eaten_stat(mon.mhp, corpse);
     mon.mrevived = 1;
@@ -1487,6 +1492,8 @@ export async function zapyourself(obj, ordinary) {
         return 0;
     const otyp = obj.otyp | 0;
     let learn_it = false;
+    /* dozap() tracks the wand being zapped through gc.current_wand */
+    const tracked = obj === game.gc_current_wand;
     let damage = 0;
     let orig_dmg = 0;
     switch (otyp) {
@@ -1910,8 +1917,9 @@ export async function zapyourself(obj, ordinary) {
             /* C zap.c:2999-3001: impossible */
             break;
     }
-    /* C zap.c:3003-3007: if (learn_it) learnwand(obj); return damage; */
-    if (learn_it)
+    /* the effect might have used up the wand (dealloc_obj() clears
+       current_wand when it does) */
+    if (learn_it && !(tracked && !game.gc_current_wand))
         learnwand(obj);
     return damage;
 }
@@ -4280,7 +4288,7 @@ function _zp_probe_objchain(head) {
             obj.lknown = 1;
             if (!(typ === LARGE_BOX_OTYP_ZP && (obj.spe | 0) === 1))
                 obj.cknown = 1;
-        } else if (typ === 296) {
+        } else if (typ === 296 || typ === EGG) {
             obj.known = 1;
         }
     }
@@ -4727,7 +4735,7 @@ export async function bhito(obj, otmp) {
                 const pname = permonstTemplate(corpsenm).mflags2 & M2_PNAME_ZAP;
                 if (cansee(xp.value, yp.value)) {
                     if (canspotmon(mon)) {
-                        await pline('%s is resurrected!', upstart(noname_monnam(mon, ARTICLE_THE)));
+                        await pline('%s is resurrected!', mon.mtame ? YMonnam(mon) : Monnam(mon));
                         learn_it = by_u || !!g.zap_oseen;
                     } else {
                         if (!pname) corpsname = The(corpsname);
@@ -5348,6 +5356,8 @@ export async function weffects(obj) {
     const otyp = obj ? (obj.otyp | 0) : 0;
     g._oc_name_known = g._oc_name_known || {};
     const was_unkn = !g._oc_name_known[otyp];
+    /* dozap() tracks the wand being zapped through gc.current_wand */
+    const tracked = obj === g.gc_current_wand;
     exercise(A_WIS, true);
     /* C zap.c:3429: disclose stays FALSE unless a branch sets it (steed or the
      * directional RAY/spell else-branch); IMMEDIATE and NODIR do NOT disclose. */
@@ -5393,6 +5403,10 @@ export async function weffects(obj) {
             return;
         disclose = true;
     }
+    /* angering a temple priest brings down his god's lightning, which
+       might have destroyed the wand */
+    if (tracked && !g.gc_current_wand)
+        disclose = false;
     if (disclose) {
         learnwand(obj);
         if (was_unkn)
@@ -5404,6 +5418,8 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
     const g = game, u = g.u;
     let x = u.ux | 0, y = u.uy | 0;
     let shopdoor = false; /* C zap.c:3839 */
+    /* dozap() tracks the wand being zapped through gc.current_wand */
+    const tracked = obj === g.gc_current_wand;
     g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; /* one object: gb.bhitpos (zap.c:3848) */
     g.bhitpos = (g.gb ||= {}).bhitpos = { x, y };
     g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; // gb.bhitpos alias (mstatusline reads it, insight.c:3303)
@@ -5452,6 +5468,10 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
         if (mtmp) {
             if (await _bhitm_wand(mtmp, obj))
                 return;
+            /* angering a temple priest brings down his god's
+               lightning, which might have destroyed the wand */
+            if (tracked && !g.gc_current_wand)
+                break;
             range -= 3;
         } else if ((obj.otyp | 0) === WAN_PROBING && glyph_is_invisible_at(x, y)) {
             /* C zap.c:4039-4043: probing a square with no monster erases a
@@ -5523,6 +5543,8 @@ const _WAND_PM_KNIGHT = 335;
  *   return ret; -- ret is always 0 for the arms that call this helper. */
 export async function _bhitm_wand_epilogue(mtmp, helpful_gesture, reveal_invis, learn_it, obj) {
     const g = game;
+    /* dozap() tracks the wand being zapped through gc.current_wand */
+    const tracked = obj === g.gc_current_wand;
     if (!DEADMONSTER(mtmp)) {
         await wakeup_attack(mtmp, !helpful_gesture);
         await m_respond(mtmp);
@@ -5535,7 +5557,9 @@ export async function _bhitm_wand_epilogue(mtmp, helpful_gesture, reveal_invis, 
         if (cansee(bx, by) && !canspotmon(mtmp))
             map_invisible(bx, by);
     }
-    if (learn_it && obj)
+    /* angering a temple priest brings down his god's lightning, which
+       might have destroyed the wand */
+    if (learn_it && obj && !(tracked && !g.gc_current_wand))
         learnwand(obj);
     return 0;
 }
@@ -5625,30 +5649,11 @@ async function _bhitm_wand(mtmp, obj) {
         const noticed = { value: false };
         const wake = await closeholdingtrap(mtmp, noticed);
         const learn_it = noticed.value;
-        /* C zap.c:551-557:
-         *     if (wake && !DEADMONSTER(mtmp)) {
-         *         wakeup(mtmp, helpful_gesture ? FALSE : TRUE);
-         *         m_respond(mtmp);
-         *         if (mtmp->isshk && !*u.ushops)
-         *             hot_pursuit(mtmp);
-         *     }
-         * helpful_gesture is only set TRUE by the WAN_SPEED_MONSTER arm, so it
-         * is FALSE here and via_attack is always TRUE. */
-        if (wake && !DEADMONSTER(mtmp)) {
-            await wakeup_attack(mtmp, true);
-            await m_respond(mtmp);
-            const g = game;
-            if (mtmp.isshk && !(g.u && g.u.ushops && g.u.ushops[0]))
-                hot_pursuit(mtmp);
-        }
-        /* C zap.c:559-565: reveal_invis stays FALSE on this arm (only a few
-         * other otyps set it), so the map_invisible() branch never fires here. */
-        /* C zap.c:570-571: if (learn_it) learnwand(otmp); */
+        /* C zap.c:551-571: reveal_invis stays FALSE and ret 0 on this arm. */
+        if (wake)
+            return _bhitm_wand_epilogue(mtmp, false, false, learn_it, obj);
         if (learn_it)
             learnwand(obj);
-        /* C zap.c:571: return ret; — ret is only assigned on the SPE_KNOCK
-         * knockback arm (a different otyp), so this arm always returns 0/falsy
-         * — the ray keeps going past this monster, unlike a hit that stops it. */
         return 0;
     }
     if (otyp === WAN_OPENING || otyp === SPE_KNOCK) {
@@ -5746,8 +5751,8 @@ async function _bhitm_wand(mtmp, obj) {
             }
         }
         if (wake)
-            await _bhitm_wand_epilogue(mtmp, false, false, false, obj);
-        if (learn_it)
+            await _bhitm_wand_epilogue(mtmp, false, false, learn_it, obj);
+        else if (learn_it)
             learnwand(obj);
         return ret;
     }
@@ -6229,13 +6234,18 @@ export async function dozap() {
     }
     /* C zap.c:2656: need_dir && !u.dx && !u.dy && !u.dz → self-directed. */
     else if (need_dir && !dx && !dy && !dz) {
+        /* the effect might use up the wand, so name it first and track
+           it through current_wand, which dealloc_obj() clears */
+        const buf = `zapped ${game.flags?.female ? 'herself' : 'himself'} with ${killer_xname(obj)}`;
+        g.gc_current_wand = obj;
         const damage = await zapyourself(obj, true);
+        obj = g.gc_current_wand;
+        g.gc_current_wand = 0;
         if (damage !== 0) {
             if (!game.svk) game.svk = {};
             if (!game.svk.killer)
                 game.svk.killer = { id: 0, format: 0, name: '', next: null };
-            game.svk.killer.name =
-                `zapped ${game.flags?.female ? 'herself' : 'himself'} with ${killer_xname(obj)}`;
+            game.svk.killer.name = buf;
             game.svk.killer.format = NO_KILLER_PREFIX_ZAP;
             await losehp(_zap_Maybe_Half_Phys(damage), game.svk.killer.name,
                 NO_KILLER_PREFIX_ZAP);
@@ -6965,7 +6975,7 @@ export function miss(str, mtmp) {
     const bx = g.bhitpos ? g.bhitpos.x : 0;
     const by = g.bhitpos ? g.bhitpos.y : 0;
     const who = ((cansee(bx, by) || canspotmon(mtmp)) && g.flags.verbose)
-        ? mon_nam(mtmp) : "it";
+        ? (mtmp.mtame ? noit_mon_nam(mtmp) : mon_nam(mtmp)) : "it";
     return pline(`${The(str)} ${vtense(str, "miss")} ${who}.`);
 }
 

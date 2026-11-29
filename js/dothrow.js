@@ -11,7 +11,7 @@ import { _delobj_useupf, compactify, freeinv, fully_identify_obj, mime_action, p
 import { drown } from './trap.js';
 import { ceiling, surface } from './dungeon.js';
 import { HEAD } from './const.js';
-import { Yname2 } from './objnam.js';
+import { Yname2, simpleonames } from './objnam.js';
 import { dry_a_towel } from './weapon.js';
 import { align_gname } from './pray.js';
 import { doquiver_core, set_twoweap, setuqwep, setuswapwep, setuwep, welded, weldmsg } from './wield.js';
@@ -49,7 +49,7 @@ import { Monnam } from './mcastu.js';
 import { helpless, s_suffix, wakeup_attack } from './mhitm.js';
 import { Some_Monnam, x_monnam } from './do_name.js';
 import { seemimic } from './mon.js';
-import { hmon, passive_obj, shade_miss } from './uhitm.js';
+import { check_caitiff, hmon, passive_obj, shade_miss } from './uhitm.js';
 import { hits_bars_mu } from './mhitu.js';
 import { is_crackable as is_crackable_bo } from './mklev.js';
 import { add_to_minv, is_flammable, place_object } from './mkobj.js';
@@ -882,7 +882,15 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
         await hurtle(-_throwDx, -_throwDy, _urange, true);
 
     let _objGone = _boomerangGone || _barsGone;
-    if (_barsGone && _tethered_weapon) tmp_at(DISP_END, 0);
+    let tether_released_msg = false;
+    const tether_comes_off = async () => {
+        if (!tether_released_msg) {
+            await pline('The tether comes off your %s.', body_part(ARM));
+            tether_released_msg = true;
+        }
+        tmp_at(DISP_END, 0);
+    };
+    if (_barsGone && _tethered_weapon) await tether_comes_off();
     if (_hitMon && _landedObj) {
         /* C zap.c:3874-3877: bhit leaves gb.bhitpos at the impact square.
          * passive_obj's erode_obj uses that position for visibility
@@ -918,10 +926,8 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
                 return { thrownObj, throwResultMsg, early: true };
             }
             _objGone = !game.thrownobj;
-            /* C dothrow.c:1699-1700 — `if (!gt.thrownobj) { if (tethered_weapon)
-             * tmp_at(DISP_END, 0); }` */
             if (_objGone && _tethered_weapon)
-                tmp_at(DISP_END, 0);
+                await tether_comes_off();
             /* C keeps gt.thrownobj set when the missile survives the hit:
              * the returning-missile tail (dothrow.c:1708) keys on it. */
         }
@@ -990,31 +996,52 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
                  * (sho_obj_return_to_u's flight display is display-only.) */
                 let dmg = rn2(2);
                 const _blindNow = _Blind_cmd();
+                if (_tethered_weapon) {
+                    /* It's tethered, so it usually returns to your
+                     * inventory, despite impairment */
+                    const _held = await addinv_before(_landedObj, _throwOldslot);
+                    await encumber_msg();
+                    if (_held.owornmask & W_QUIVER_C) await setuqwep(null);
+                    if (cansee(_lx, _ly)) newsym(_lx, _ly);
+                }
                 if (!dmg) {
-                    await pline(_blindNow ? '%s lands %s your %s.'
-                                          : '%s back to you, landing %s your %s.',
-                        _blindNow ? 'Something' : _objnam_Tobjnam(_landedObj, 'return'),
-                        _Levitation() ? 'beneath' : 'at',
-                        makeplural_objnam(body_part(FOOT)));
+                    if (_tethered_weapon) {
+                        await pline('Your tethered %s snaps back but the tether slips from your %s.',
+                            simpleonames(_landedObj), body_part(ARM));
+                        tether_released_msg = true;
+                    } else {
+                        await pline(_blindNow ? '%s lands %s your %s.'
+                                              : '%s back to you, landing %s your %s.',
+                            _blindNow ? 'Something' : _objnam_Tobjnam(_landedObj, 'return'),
+                            _Levitation() ? 'beneath' : 'at',
+                            makeplural_objnam(body_part(FOOT)));
+                    }
                 } else {
                     dmg += rnd(3);
-                    await pline(_blindNow ? '%s your %s!' : '%s back toward you, hitting your %s!',
-                        _objnam_Tobjnam(_landedObj, _blindNow ? 'hit' : 'fly'),
-                        body_part(ARM));
+                    if (_tethered_weapon)
+                        await pline('Your tethered %s returns and hits your %s!',
+                            simpleonames(_landedObj), body_part(ARM));
+                    else
+                        await pline(_blindNow ? '%s your %s!' : '%s back toward you, hitting your %s!',
+                            _objnam_Tobjnam(_landedObj, _blindNow ? 'hit' : 'fly'),
+                            body_part(ARM));
                     if (_landedObj.oartifact)
                         dmg = (await artifact_hit(null, null, _landedObj, dmg, 0)).dmg;
                     await losehp(flooreffects_Maybe_Half_Phys(dmg), killer_xname(_landedObj), KILLED_BY);
                 }
-                if (u.uswallow) {
+                if (_tethered_weapon) {
+                    if (!tether_released_msg)
+                        await pline('The %s tether comes off your %s.',
+                            s_suffix(simpleonames(_landedObj)), body_part(ARM));
+                } else if (u.uswallow) {
                     if (_landedObj !== u.uball) await mpickobj(u.ustuck, _landedObj);
                 } else if (!(await ship_object(_landedObj, u.ux, u.uy, false)))
                     await dropy(_landedObj);
                 _mjolnirDone = true;
             }
         } else {
-            /* C dothrow.c:1748 — a failed tethered return ends the tether. */
-            if (_tethered_weapon) tmp_at(DISP_END, 0);
-            await pline('%s to return!', _objnam_Tobjnam(_landedObj, 'fail'));
+            if (_tethered_weapon) await tether_comes_off();
+            else await pline('%s to return!', _objnam_Tobjnam(_landedObj, 'fail'));
             if (u.uswallow) {
                 if (_landedObj !== u.uball) await mpickobj(u.ustuck, _landedObj);
                 _mjolnirDone = true;
@@ -1737,6 +1764,8 @@ export async function thitmonst(mon, obj) {
 
     /* C:2147 — THE to-hit roll. */
     dieroll = rnd(20);
+
+    check_caitiff(mon);
 
     if ((obj.oclass | 0) === OCLASS_WEAPON || is_weptool(obj)
         || (obj.oclass | 0) === OCLASS_GEM) {

@@ -25,6 +25,7 @@ import { near_capacity } from './hack.js';
 import { nomul } from './hack.js';
 import { newsym, map_object, Unaware } from './display.js';
 import { pline } from './pline.js';
+import { in_out_region } from './region.js';
 import { Blind } from './vision.js';
 import { body_part } from './cmd.js';
 import { freeinv } from './invent.js';
@@ -450,9 +451,10 @@ export async function drop_ball(x, y) {
     const occupied = !!monster_at(tx, ty);
     const dt = t_at(tx, ty);
     if (!lev && !occupied && !u.utrap
-        && (is_pool(tx, ty) || (dt && (is_pit(dt.ttyp) || is_hole(dt.ttyp))))) {
+        && (is_pool(tx, ty) || (dt && (is_pit(dt.ttyp) || is_hole(dt.ttyp))))
+        && in_out_region(tx, ty)) {
         u.ux = tx; u.uy = ty;
-    } else {
+    } else if (in_out_region(tx - (u.dx | 0), ty - (u.dy | 0))) {
         u.ux = tx - (u.dx | 0); u.uy = ty - (u.dy | 0);
     }
     game.vision_full_recalc = 1;
@@ -728,7 +730,7 @@ async function dragSection(x, y, uball, uchain, bc_control, ballx, bally, chainx
                     await miss_real(xname(uball), victim);
                 }
             }
-            if (!m_at(chOx, chOy)) {
+            if (!m_at(chOx, chOy) && in_out_region(chOx, chOy)) {
                 game.u.ux = chOx;
                 game.u.uy = chOy;
                 newsym(game.u.ux0, game.u.uy0);

@@ -946,6 +946,15 @@ export async function learn() {
     const sp = g.context.spbook = g.context.spbook || { book: null, o_id: 0, delay: 0 };
     const book = sp.book;
 
+    /* the book can be destroyed mid-study without interrupting the hero
+       (burned by a fire explosion, for one); book_disappears() has
+       cleared the pointer, so just stop */
+    if (!book) {
+        sp.delay = 0;
+        sp.o_id = 0;
+        return 0;
+    }
+
     // C spell.c:365-367 — JDS: lenses give 50% faster reading.  The rn2(2)
     // is only drawn when delay != 0 and lenses are worn (&& short-circuit).
     if (sp.delay && g.u && g.u.ublindf
