@@ -7,6 +7,7 @@ import { vfsReadFile, vfsWriteFile } from './storage.js';
 import { getnow } from './calendar.js';
 import { genders, aligns } from './roles.js';
 import { pline } from './pline.js';
+import { mdlib_version_string } from './mdlib.js';
 import { bones_filename } from './bones.js'; // relocate-fns
 import { decode_save_graph, encode_save_graph } from './save_graph.js'; // relocate-fns
 import { vfsDeleteFile } from './storage.js'; // relocate-fns
