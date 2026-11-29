@@ -11,7 +11,8 @@ import { spoteffects } from './hack.js';
 import { nothing_happens, nothing_seems_to_happen } from './const.js';
 import { cmdq_peek, cmdq_pop, cmdq_add_key, SetVoice } from './cmd.js';
 import { check_unpaid } from './shk.js';
-import { prinv, useup } from './invent.js';
+import { prinv, useup, ext_object_used } from './invent.js';
+import { ext_obj } from './ext_host.js';
 import { fire_damage } from './trap.js';
 import { enlightenment } from './insight.js';
 import { discover_artifact } from './artifact.js';
@@ -2156,6 +2157,7 @@ export async function dodip() {
     const obj = await getObjFromGetobj('dip', at_here ? dip_hands_ok : dip_ok, GETOBJ_PROMPT);
     if (!obj) return ECMD_CANCEL;
     if (await inaccessible_equipment(obj, 'dip', false)) return ECMD_OK;
+    if (ext_obj(obj) && await ext_object_used(obj, 'dip')) return ECMD_TIME; /* potion.c:2285 */
     drink_ok_extra = 0;
 
     const is_hands = !!obj.hands;

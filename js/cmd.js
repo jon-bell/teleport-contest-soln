@@ -1,5 +1,5 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
-import { ext_hook } from './ext_host.js';
+import { ext_hook, ext_object_hook } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -12578,6 +12578,7 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                     }
                 }
             }
+            await ext_object_hook('pickup', _mergeStack || _addedInvNode, { quantity: _liftCount.v });
             // C pickup.c:1884-1885: fix the surviving object's handedness after prinv.
             if ((_mergeStack || _addedInvNode).ghostly) {
                 await fix_ghostly_obj(_mergeStack || _addedInvNode);

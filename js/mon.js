@@ -6429,6 +6429,7 @@ async function _xkilled_adjust_alignment(mtmp, mndx) {
     /* C mon.c:3714-3715 — malign was already adjusted for u.ualign.type and
      * randomization; apply it.  Fires for EVERY kill. */
     adjalign(mtmp.malign | 0);
+    await ext_monster_hook('monster_killed', mtmp, { how: 'hero' });
 }
 
 const A_NONE_U = -128; /* align.h:19 */
@@ -6470,6 +6471,7 @@ export async function monkilled(mon, msg, adtyp) {
             : adtyp === AD_DCAY && completelyrots(pd) ? 'rot' : null;
         if (rxt) await pline('May %s %s in peace.', noit_mon_nam(mon), rxt);
     }
+    await ext_monster_hook('monster_killed', mon, { how: 'other' });
 }
 
 const AD_RBRE = 242; /* monattk.h:89 */

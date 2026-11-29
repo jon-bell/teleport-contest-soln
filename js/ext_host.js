@@ -298,6 +298,16 @@ export const ext_monster_hook = (event, mon, extra) =>
 export const ext_object_hook = (event, obj, extra) =>
     (loaded.length ? ext_hook(event, { ...ext_views.object(obj), ...extra }) : undefined);
 
+// The same hooks, asked only about a module's own monster or object.
+export const ext_own_monster_hook = (event, mon, extra) =>
+    (ext_mon(mon.mnum) ? ext_monster_hook(event, mon, extra) : undefined);
+export const ext_own_object_hook = (event, obj, extra) => (ext_obj(obj) ? ext_object_hook(event, obj, extra) : undefined);
+
+// pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
+// or on `box` there.
+export const ext_pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_hook('pick_lock', {
+    tool: tool && ext_views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: ext_views.object(box) }) }));
+
 export function ext_listen(mod, event, listener) {
     if (!HOOKS[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
     (mod.listeners[event] ??= []).push(listener);

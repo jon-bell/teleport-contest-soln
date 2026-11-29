@@ -3,7 +3,8 @@ import { trycall } from './do.js';
 import { dropy } from './do.js'; // C read.c:3040-3042; do.c:800-843.
 import { map_menu_cmd } from './options.js';
 import { readchar } from './cmd.js';
-import { compactify } from './invent.js';
+import { compactify, ext_object_used } from './invent.js';
+import { ext_obj, ext_object_hook } from './ext_host.js';
 import { _restrict_name, costly_alteration, _sortloot_within_class, key2txt } from './cmd.js';
 import { ggetobj, fully_identify_obj as fully_identify_obj_cmd, prinv } from './invent.js';
 import { A_WIS, ONAME, has_oname, COST_UNCHRG, COST_DEGRD, COST_DECHNT, COST_UNCURS } from './const.js';
@@ -1163,8 +1164,8 @@ export async function doread() {
     }
     if (scroll) {
         const _otyp = scroll.otyp | 0;
-        if (_otyp !== SPE_BOOK_OF_THE_DEAD_RD && _otyp !== SPE_NOVEL_RD
-            && _otyp !== SPE_BLANK_PAPER_RD && _otyp !== SCR_BLANK_PAPER_RD) {
+        if (ext_obj(scroll) || (_otyp !== SPE_BOOK_OF_THE_DEAD_RD && _otyp !== SPE_NOVEL_RD
+            && _otyp !== SPE_BLANK_PAPER_RD && _otyp !== SCR_BLANK_PAPER_RD)) {
             const _u = g.u || (g.u = {});
             _u.uconduct = _u.uconduct || {};
             if (!(_u.uconduct.literate | 0)) {
@@ -1177,6 +1178,10 @@ export async function doread() {
         }
     }
     if (scroll && (scroll.oclass | 0) === SPBOOK_CLASS_OC) {
+        if (ext_obj(scroll)) { /* object_used "read" (read.c:609) */
+            if (!await ext_object_used(scroll, 'read')) await pline('Nothing happens.');
+            return ECMD_TIME;
+        }
         const moved = await study_book(scroll);
 
         /* C read.c:609: rhack maps this ECMD result to context.move. */
@@ -1546,7 +1551,7 @@ async function read_scroll(scroll) {
          * gk.known) else trycall.  gk.known is set TRUE by the seffects that
          * self-identify (light, magic mapping, confuse monster); doread resets
          * it to FALSE on entry (read.c:354). */
-        if (!_oc_name_known(otyp)) {
+        if (!ext_obj(scroll) && !_oc_name_known(otyp)) { /* a module type is always named */
             if (g._gk_known) learnscroll(scroll);
             else await trycall(scroll);
         }
@@ -2505,6 +2510,10 @@ export async function seffects(sobj) {
     const otyp = sobj.otyp | 0;
     if (_scroll_oc_magic(otyp))
         exercise(A_WIS, true); /* read.c:2200 — rn2(19) */
+    if (ext_obj(sobj)) { /* object_used "read" (read.c:2201); doread() uses the scroll up */
+        if (!await ext_object_hook('object_used', sobj, { how: 'read' })) await _strange_feeling(null, null);
+        return 0;
+    }
     switch (otyp) {
     case SCR_ENCHANT_ARMOR: {
         /* C read.c:2208-2210 seffect_enchant_armor(&sobj).  The no-armor branch

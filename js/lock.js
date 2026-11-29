@@ -19,7 +19,7 @@ import { hliquid } from './do_name.js';
 import { touch_artifact } from './artifact.js';
 import { untrap_at, cmdq_add_ec, cmdq_add_dir, ysimple_name } from './cmd.js';
 import { set_msg_xy } from './pline.js';
-import { ext_door } from './ext_host.js';
+import { ext_door, ext_own_object_hook, ext_pick_lock } from './ext_host.js';
 import { could_untrap } from './trap.js';
 import { yname } from './objnam.js';
 import { t_at } from './trap.js';
@@ -937,6 +937,7 @@ export async function breakchestlock(box, destroyit) {
         box.olocked = 0;
         box.obroken = 1;
         box.lknown = 1;
+        await ext_own_object_hook('object_used', box, { how: 'broken' });
         return;
     }
     /* C lock.c:173 — #force destroyed this box. */
@@ -1275,6 +1276,7 @@ export async function pick_lock(pick, rx, ry, container) {
             }
             /* C lock.c:515 — autounlock touch_artifact check (no artifact pick). */
             if (autounlock && !await _touch_lock_pick(pick)) return PICKLOCK_DID_SOMETHING;
+            if (await ext_pick_lock(dummypick ? null : pick, cx, cy, otmp) === false) return PICKLOCK_DID_NOTHING;
             /* C lock.c:520-532 — chance computation (faithful constants). */
             let ch;
             const dex = acurr(u, A_DEX);
@@ -1377,6 +1379,7 @@ export async function pick_lock(pick, rx, ry, container) {
 
 
     if (autounlock && !await _touch_lock_pick(pick)) return PICKLOCK_DID_SOMETHING;
+    if (await ext_pick_lock(dummypick ? null : pick, cx, cy) === false) return PICKLOCK_DID_NOTHING;
     /* C lock.c:638-657 — chance computation. */
     const dex = acurr(u, A_DEX);
     let ch;

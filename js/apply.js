@@ -3,7 +3,8 @@ import { BOULDER } from './dig.js';
 import { boulder_hits_pool } from './do.js';
 import { game } from './gstate.js';
 import { is_pool_or_lava } from './dbridge.js';
-import { update_inventory } from './invent.js';
+import { update_inventory, ext_object_used } from './invent.js';
+import { ext_obj } from './ext_host.js';
 import { obj_extract_self } from './mkobj.js';
 import { sobj_at } from './invent.js';
 import { change_luck } from './attrib.js'; // relocate-fns
@@ -2872,6 +2873,17 @@ export async function doapply() {
     if (selObj && !(await retouch_object_hero(selObj, false))) {
         g.context.move = 1;
         return ECMD_TIME;
+    }
+    /* object_used "apply" (apply.c:4235): a listener may handle any object; a
+     * module's own that none handles is a box or cannot be applied. */
+    if (selObj && await ext_object_used(selObj, 'apply')) {
+        g.context.move = 1;
+        return ECMD_TIME;
+    }
+    if (ext_obj(selObj) && !ext_obj(selObj).box) {
+        await pline("Sorry, I don't know how to use that.");
+        g.context.move = 0;
+        return ECMD_OK;
     }
     /* C ref: apply.c:4236-4237 — WAND_CLASS → do_break_wand(obj). */
     if (selObj && (selObj.oclass | 0) === OCLASS_WAND) {
