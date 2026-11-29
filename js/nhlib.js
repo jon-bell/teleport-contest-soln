@@ -628,6 +628,8 @@ export function nhlib_fill_teleportation_hub_rng(roomCells, roomLx) {
  * so only that first call loads nhlib.lua. */
 let questlua = false;
 registerStaticReset('questpgr.c:questlua', () => { questlua = false; });
+/** Whether the quest-text interpreter exists (a Livesnap's questTextLoaded); with an argument, sets it. */
+export function quest_text_loaded(loaded = questlua) { return (questlua = loaded); }
 export function nhlib_com_pager_rng() {
     if (questlua) return;
     questlua = true;

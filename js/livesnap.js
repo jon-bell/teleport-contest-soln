@@ -24,6 +24,7 @@ import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 import { OC_DESCR } from './oc_descr_data.js';
 import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
+import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
 import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
@@ -312,7 +313,7 @@ function scriptState() {
             callbacks: Object.fromEntries(CALLBACKS.map((name, i) =>
                 [name, game.nhcb_counts?.[i] ? [registry.enums[HANDLER_ENUMS[i]][0].key] : []])),
             tutorialTransitionAvailable: !!game.nhcore_call_available?.[NHCORE_ENTER_TUTORIAL],
-            questTextLoaded: !!game.gq?.quest_text_loaded,
+            questTextLoaded: quest_text_loaded(),
         },
     };
 }
@@ -507,6 +508,7 @@ function importDungeon(dungeon, knowledge, ctx) {
     decode(LEVEL_ANCHORS, game, dungeon.levelAnchors, ctx);
     decode(DUNGEON_NUMBERS, game, dungeon, ctx);
     bubbles_up(dungeon.planeBubbleTraversal === 'forward');
+    quest_text_loaded(ctx.global.scriptState.data.questTextLoaded);
     game.level_info = Object.fromEntries(Object.values(dungeon.generatedLevels)
         .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
