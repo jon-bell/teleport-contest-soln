@@ -10,6 +10,7 @@ import { moveloop_core } from './js/allmain.js';
 import { game } from './js/gstate.js';
 import { getRngLog } from './js/rng.js';
 import { frameTextUtf8 } from './js/frame_utf8.js';
+import { exportRecord } from './js/livesnap.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -136,7 +137,8 @@ class Session {
     }
 
     async exportLivesnap() {
-        throw notImplemented('exportLivesnap');
+        if (!game.program_state?.command_boundary) throw new Error('phase2-adapter: not at a command boundary');
+        return exportRecord(this.config);
     }
 
     async close() {

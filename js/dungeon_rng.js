@@ -340,6 +340,7 @@ function ingestDungeonLua(du, dix, pd, wizardLike, svn, unconn, nums, ents, dept
         unconnected: unconn[dix],
     };
     pd._names[dix] = du.name;
+    pd._bonetag[dix] = du.bonetag ?? '';
     /* C ref: dungeon.c:1009/1016 — get_table_str_opt(L, "protofile"/"lvlfill",
      * emptystr), stashed here on the same index as the name so the
      * svd.dungeons[] assembly below can copy both out (dungeon.c:1062-1064). */
@@ -386,6 +387,7 @@ function addBranchConsume(dgn, branches, pd, nums, ents, depthStarts) {
     const bi = findBranch(pd, nm);
     const tb = pd.tmpbranch[bi];
     const bp = {
+        id: branches.length, /* dungeon.c add_branch(): new_branch->id = branch_id++ */
         type: branchRuntimeType(tb),
         end1_up: !!tb.up,
         end1: { dnum: 0, dlevel: 0 },
@@ -430,6 +432,7 @@ export function consumeDungeonInitRng() {
         /** @type {string[]} C: svd.dungeons[i].fill_lvl (dungeon.lua `lvlfill`) */
         _lvlfill: [],
         _themerms: [],
+        _bonetag: [],
     };
     const wizardLike = dungeonWizardLike();
     const svn = { val: DUNGEON_LUA_TABLE.length };
@@ -521,6 +524,7 @@ export function consumeDungeonInitRng() {
     for (let i = 0; i < pd._names.length; i++) {
         dungeonsFull.push({
             dname: pd._names[i],
+            boneid: pd._bonetag[i].charCodeAt(0) || 0, /* dungeon.c:1066 */
             depth_start: depthStarts[i] | 0,
             num_dunlevs: nums[i] | 0,
             entry_lev: ents[i] | 0,

@@ -3930,6 +3930,8 @@ function sort_rooms() {
     for (let i = 0; i < n; i++) {
         if (g.level.rooms[i]) {
             oldToNew[g.level.rooms[i].roomnoidx] = i;
+            /* C's sort leaves mkroom.roomnoidx as add_room() set it; a Livesnap carries that. */
+            g.level.rooms[i].madeAs ??= g.level.rooms[i].roomnoidx;
             g.level.rooms[i].roomnoidx = i;
         }
     }

@@ -552,7 +552,8 @@ export function init_objects() {
     {
         const g = game;
         g._oc_name_known = g._oc_name_known || {};
-        for (let i = MAXOCLASSES_OINIT; i < OC_DESCR.length; i++)
+        /* o_init.c:160 covers every slot: STRANGE_OBJECT too has no description */
+        for (let i = 0; i < OC_DESCR.length; i++)
             if (!OC_DESCR[i]) g._oc_name_known[i] = true;
     }
     // The static column is now initialized by resetGame(), before any
