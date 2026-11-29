@@ -1,22 +1,39 @@
-// ext_host.js — the Phase II extension host: which modules a game has, and
-// which of them it plays with (phase2/extensions/API.md, "Module identity and
-// loading").
+// ext_host.js — the Phase II extension host: which modules a game has, which
+// of them it plays with, and how the engine reaches their code
+// (phase2/extensions/API.md).
 //
 // Where things live, and why:
-//   - `listing` (below) is the launch configuration: every configured module's
-//     record and module.json.  It never changes during a game.
+//   - `listing` is the launch configuration: every configured module's record
+//     and module.json.  It never changes during a game.
 //   - `game.ext` holds everything a game decides or a module stores:
 //       enabled   ids of the modules enabled in this game, in listing order
 //       state     each enabled module's api.state map, by module id
-//     It is plain data, so a save, a Livesnap record and an undo snapshot
-//     carry it with the rest of `game`.
-//   - `loaded` (below) is what loading the enabled modules makes: their
-//     exports, their listeners and their api objects.  These are functions, so
-//     they stay outside `game`; an undo leaves them alone, and a restored game
-//     makes them again by loading its modules (ext_load) before it puts back
-//     `game.ext`.
+//       reflect   the current level's reflection overlays: "x,y" of the
+//                 target -> [sourceX, sourceY] (api.map.reflect)
+//     and each level carries its map descriptions in `level.mapdesc`
+//     ("x,y" -> { text, glyph?, color? }).  An object of a module type names
+//     it in `obj.mod_id`; a monster of a module species has that species'
+//     index (383 and up) like any monster.  All of this is plain data inside
+//     `game`, so a save, a Livesnap record and an undo snapshot carry it.
+//   - `loaded` is what loading the enabled modules makes: their exports,
+//     listeners and api objects, and (in ext_types) their types.  These are
+//     functions and tables derived from the module files, so they stay
+//     outside `game`.
+//
+// After an undo or redo nothing here needs rebuilding: `loaded` belongs to
+// the session, and the rolled-back `game` brings its own `game.ext`.
+//
+// A restored game (Livesnap import; ext_restore below is the seam for it)
+// must, before it reads the save: ext_configure() the launch modules, set
+// `game.ext.enabled` to the save's modules, and ext_load() them, which runs
+// each install(api) and rebuilds the types.  Then it replaces each module's
+// `game.ext.state` entry with the saved one, and sets `game.ext.reflect`
+// from the active level's reflectionState.
+//
+// This file imports nothing of the engine, so any engine file may import it.
+// The operations a module calls (ext_api.js) and its types (ext_types.js) are
+// imported only when a game loads a module; an ordinary game never does.
 import { game } from './gstate.js';
-import { ext_api } from './ext_api.js';
 
 const MODULE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+\.mjs$/;
 const isString = (pattern) => (value) => typeof value === 'string' && pattern.test(value);
@@ -36,6 +53,15 @@ const MODULE_JSON = {
 
 let listing = [];
 let loaded = [];
+
+// The loaded modules' types (ext_types.js builds them): object and artifact
+// types by id, monster types by species index.
+export const ext_types = { objects: {}, monsters: {}, artifacts: {} };
+// The module type of an object, or of the species `mndx`; undefined for
+// NetHack's own.
+export const ext_obj = (obj) => ext_types.objects[obj?.mod_id];
+export const ext_mon = (mndx) => ext_types.monsters[mndx];
+let typesBuilt = false;
 
 // A refusal of a module, at launch or when it is loaded; it names the module.
 export class ExtensionError extends Error {}
@@ -68,7 +94,7 @@ export function ext_configure(jsModules = []) {
 
 // A new game starts with the modules that are enabled by default.
 export function ext_new_game() {
-    game.ext = { enabled: [], state: {} };
+    game.ext = { enabled: [], state: {}, reflect: {} };
     select(listing.filter((mod) => mod.defaultEnabled).map((mod) => mod.id));
 }
 
@@ -135,18 +161,26 @@ export async function ext_load() {
     loaded = [];
     for (const listed of ext_enabled()) {
         try {
+            const { ext_api } = await import('./ext_api.js');
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
-            mod.install(ext_api(mod));
+            mod.api = ext_api(mod);
+            mod.install(mod.api);
             for (const { title, text } of mod.notices ?? [])
                 if (!/^[ -~]{1,60}$/.test(title) || !/^([ -~]{0,79}(\n|$))*$/.test(text))
                     throw new Error(`its notice "${title}" is not printable text in lines of at most 79 characters`);
         } catch (error) {
             throw new ExtensionError(`extension ${listed.id}: ${error.message}`);
         }
+    }
+    // The types exist once every module is installed; the previous game's go.
+    if (loaded.length || typesBuilt) {
+        const { ext_build_types } = await import('./ext_types.js');
+        try { ext_build_types(loaded); } catch (error) { throw new ExtensionError(`extension: ${error.message}`); }
+        typesBuilt = loaded.length > 0;
     }
 }
 
@@ -175,6 +209,32 @@ function check_definition(mod) {
 
 // The loaded module that replaces Sokoban, or undefined.
 export const ext_branch = () => loaded.find((mod) => mod.definition);
+
+// The module builder that makes the special level `file` in place of its
+// .lua script (a branch level, or a module's replacement for a native level).
+export function ext_builder(file) {
+    const id = file.replace(/\.lua$/, '');
+    for (const mod of loaded) {
+        const build = mod.definition?.levels.find((level) => level.id === id)?.build ?? mod.levels?.[id];
+        if (build) return () => build(mod.api);
+    }
+}
+
+// The id of the branch level the hero is on, or null outside the branch.  The
+// branch is entered at its bottom, so its first level has the highest dlevel.
+export function ext_level_id() {
+    const levels = ext_branch()?.definition.levels, { dnum, dlevel } = game.u.uz;
+    return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
+}
+
+// Whether (x, y) is the square the current branch level's floatState names:
+// water there carries the hero (API.md, level.floatState).
+export function ext_float_at(x, y) {
+    const mod = ext_branch();
+    const key = mod?.definition.levels.find((level) => level.id === ext_level_id())?.floatState;
+    const square = key && game.ext.state[mod.id][key];
+    return Array.isArray(square) && square.length === 2 && square[0] === x && square[1] === y;
+}
 
 // A special level's name in the wizard's level lists and the overview.
 export const ext_level_name = (id) =>
@@ -230,6 +290,14 @@ const HOOKS = {
     level_travel: observed, end_turn: observed,
 };
 
+// How a module sees a monster or an object (ext_api.js supplies these when a
+// module is loaded), and the hooks whose payload is such a view.
+export const ext_views = {};
+export const ext_monster_hook = (event, mon, extra) =>
+    (loaded.length ? ext_hook(event, { ...ext_views.monster(mon), ...extra }) : undefined);
+export const ext_object_hook = (event, obj, extra) =>
+    (loaded.length ? ext_hook(event, { ...ext_views.object(obj), ...extra }) : undefined);
+
 export function ext_listen(mod, event, listener) {
     if (!HOOKS[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
     (mod.listeners[event] ??= []).push(listener);
@@ -246,4 +314,28 @@ export function ext_hook(event, payload) {
             if (HOOKS[event](answer, payload)) return answer;
         }
     })();
+}
+
+// ── Reflection overlays (api.map.reflect) ─────────────────────────────────
+// The source square reflected onto (x, y), if any; and every overlay of the
+// current level as [[targetX, targetY], [sourceX, sourceY]].
+export const ext_reflection = (x, y) => (loaded.length ? game.ext.reflect[`${x},${y}`] : undefined);
+export const ext_reflections = () => (!loaded.length ? []
+    : Object.entries(game.ext.reflect).map(([target, source]) => [target.split(',').map(Number), source]));
+
+// ── Restoring (the Livesnap seam) ─────────────────────────────────────────
+// Put back the module state of a saved game whose modules ext_load() has just
+// loaded: each saved api.state map replaces the installed one whole, and the
+// current level's reflection overlays are read from its reflectionState.
+export function ext_restore(moduleState) {
+    for (const mod of loaded) {
+        const saved = moduleState[mod.id];
+        if ('schema_version' in saved && saved.schema_version !== mod.version)
+            throw new TypeError(`extension ${mod.id}: saved under version ${saved.schema_version}, installed ${mod.version}`);
+        game.ext.state[mod.id] = structuredClone(saved);
+    }
+    const level = ext_branch()?.definition.levels.find((candidate) => candidate.id === ext_level_id());
+    const targets = level?.reflectionState && game.ext.state[ext_branch().id][level.reflectionState];
+    game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])
+        .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));
 }

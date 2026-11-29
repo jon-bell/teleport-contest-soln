@@ -1,4 +1,5 @@
 import { Soundeffect } from './mon.js';
+import { ext_hook, ext_level_id } from './ext_host.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106
@@ -1858,6 +1859,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     const g = game;
     const u = g.u || (g.u = {});
     const oldUz = { dnum: u.uz?.dnum | 0, dlevel: u.uz?.dlevel | 0 };
+    let newLevel = false;
     const newdungeon = (oldUz.dnum !== (newlevel.dnum | 0));
     let leavingTutorial = false; // C do.c:1491; endgame entry bypasses tutorial exit.
     g._delayFlushing = false;
@@ -1973,6 +1975,10 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
      * lua_getglobal("nh_callback_run") / lua_pushstring / nhl_pcall_handle /
      * lua_settop: all done inside js/nhlua.js nh_callback_run(). */
     await nh_callback_run(NHCB_LVL_LEAVE);
+    /* The extension modules' level_leave listeners; the old level's
+     * reflection overlays go with it. */
+    await ext_hook('level_leave');
+    game.ext.reflect = {};
     // C do.c:1594-1595: recover the tether before saving the old level.
     if (u.utrap && u.utraptype === TT_BURIEDBALL)
         await buried_ball_to_punishment();
@@ -2186,6 +2192,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
                 newInfo.flags &= ~VISITED; // C do.c:1695-1697
             }
             await mklev();
+            newLevel = true;
         } finally {
             g._levelgenPaintFreeze = null;
             g._levelgenWindowOpen = false;
@@ -3162,6 +3169,10 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
         g._topl_joins_src = _arrivalUndo.toplJoinsSrc;
         g._pending_message = _arrivalPending;
     }
+    /* do.c:2014: the arrival is complete; the extension modules' level_travel
+     * listeners see it. */
+    await ext_hook('level_travel', { from: oldUz, new_level: newLevel,
+        to: { dnum: u.uz.dnum, dlevel: u.uz.dlevel, x: u.ux, y: u.uy } });
 }
 
 /* give a message when entering a Gehennom level other than the Valley;
@@ -3496,6 +3507,12 @@ export async function doup() {
     }
 
     if (!stway || (stway && !stway.up)) {
+        /* do.c:1314: no way up here; an extension module's hero_climb
+         * listener may make something of the attempt, for a turn. */
+        if (await ext_hook('hero_climb', { at: { x: u.ux, y: u.uy }, level: ext_level_id() }) === false) {
+            g.context.move = 1;
+            return ECMD_TIME;
+        }
         await pline("You can't go up here.");
         g.context.move = 0; /* ECMD_OK */
         return ECMD_OK;

@@ -1,4 +1,5 @@
 // hack.js — C ref: hack.c.
+import { ext_hook, ext_level_id } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import './allmain.js';
 import { pooleffects_is_flyer } from './cmd.js';
@@ -4355,6 +4356,10 @@ async function domove_core(dx, dy) {
     /* C hack.c:998 — test_move() clears door_opened on every entry; this
      * inline DO_MOVE arm must too, or a stale TRUE from an earlier door open
      * reaches the moverock() failure test at hack.c:2843-2848. */
+    /* hack.c:2843: test_move(DO_MOVE) refused the step, and has said so; the
+     * extension modules' hero_bump listeners hear of it. */
+    const bumped = () => ext_hook('hero_bump',
+        { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext_level_id() });
     game.context.door_opened = false;
     const blocksLoc = game.level?.at(newx, newy);
     const isClosedDoor = blocksLoc && blocksLoc.typ === DOOR &&
@@ -4381,6 +4386,7 @@ async function domove_core(dx, dy) {
             await pline('There is an obstacle there.');
             game.context.move = 0;
             nomul(0);
+            await bumped();
             return;
         } else {
         /* C hack.c:1085-1089 — eat the door (DO_MOVE).  Preceded by the
@@ -4390,6 +4396,7 @@ async function domove_core(dx, dy) {
             if (await still_chewing(newx, newy)) {
                 game.context.move = 0;
                 nomul(0);
+                await bumped();
                 return;
             }
         }
@@ -4428,6 +4435,7 @@ async function domove_core(dx, dy) {
              * without a repeat count.  nomul(0) also requests the status
              * paint which refreshes a clock suppressed by an earlier run. */
             if (!game.context.door_opened) nomul(0);
+            await bumped();
             return;
         }
         if (newx === u.ux || newy === u.uy) {
@@ -4448,6 +4456,7 @@ async function domove_core(dx, dy) {
                 game.context.move = 0;
                 nomul(0);
             }
+            await bumped();
             return;
         }
         }
@@ -4466,6 +4475,7 @@ async function domove_core(dx, dy) {
             }
             game.context.move = 0;
             nomul(0);
+            await bumped();
             return;
         }
     }
@@ -4494,6 +4504,7 @@ async function domove_core(dx, dy) {
                 && await still_chewing(newx, newy)) {
                 game.context.move = 0;
                 nomul(0);
+                await bumped();
                 return;
             }
         }
@@ -4509,6 +4520,7 @@ async function domove_core(dx, dy) {
             if (await still_chewing(newx, newy)) {
                 game.context.move = 0;
                 nomul(0);
+                await bumped();
                 return;
             }
         }
@@ -4538,6 +4550,7 @@ async function domove_core(dx, dy) {
             nomul(0);
             /* TEST_MOVE_RETURN(FALSE) — the hero does not move; the occupation
              * driver (allmain.js) runs dig() across the following turns. */
+            await bumped();
             return;
         }
     }
@@ -4579,6 +4592,7 @@ async function domove_core(dx, dy) {
         // wall, multi is 0 so nomul(0) is a no-op (C-faithful either way).
         game.context.move = 0;
         nomul(0);
+        await bumped();
         return;
     }
     {
@@ -4592,6 +4606,7 @@ async function domove_core(dx, dy) {
                         : 'Your body is too large to fit through.');
                 game.context.move = 0;
                 nomul(0);
+                await bumped();
                 return;
             }
         } else if (dx && dy && worm_cross(u.ux | 0, u.uy | 0, newx, newy)) {
@@ -4599,6 +4614,7 @@ async function domove_core(dx, dy) {
             await pline(`${YMonnam(m_at(u.ux | 0, newy))} is in your way.`);
             game.context.move = 0;
             nomul(0);
+            await bumped();
             return;
         }
     }
@@ -4611,6 +4627,7 @@ async function domove_core(dx, dy) {
             }
             game.context.move = 0;
             nomul(0);
+            await bumped();
             return;
         }
     }
@@ -4624,6 +4641,7 @@ async function domove_core(dx, dy) {
             }
             game.context.move = 0;
             nomul(0);
+            await bumped();
             return;
         }
         /* tunneling monsters will chew before pushing */
@@ -4638,6 +4656,7 @@ async function domove_core(dx, dy) {
                     game.context.move = 0;
                     nomul(0);
                 }
+                await bumped();
                 return;
             }
         } else if ((await moverock(dx, dy)) < 0) {
@@ -4653,12 +4672,23 @@ async function domove_core(dx, dy) {
             if (game._pending_message) {
                 _topl_stash_result();
             }
+            await bumped();
             return;
         }
     }
     /* C ref: hack.c:2851-2856 domove_core — "Is it dangerous to swim in water
      * or lava?".  Sits between a successful test_move(DO_MOVE) and the actual
      * move; a TRUE return aborts without spending the turn. */
+    /* hack.c:2843: the step is admitted.  An extension module's hero_step
+     * listener may still refuse it (no time passes), or move the hero itself
+     * (the turn counts and this step ends here). */
+    const from = { x: u.ux, y: u.uy };
+    if (await ext_hook('hero_step', { from, to: { x: newx, y: newy }, level: ext_level_id() }) === false) {
+        game.context.move = 0;
+        nomul(0);
+        return;
+    }
+    if (u.ux !== from.x || u.uy !== from.y) return;
     if (await swim_move_danger(newx, newy)) {
         game.context.move = 0;
         nomul(0);

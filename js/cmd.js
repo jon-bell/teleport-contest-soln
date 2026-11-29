@@ -1,4 +1,5 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
+import { ext_hook } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -828,6 +829,10 @@ async function can_do_extcmd(extcmd) {
     const g = game;
     if (!lua_toboolean(await nh_callback_run(NHCB_CMD_BEFORE, extcmd.name)))
         return false;
+    /* The extension modules' cmd_before listeners: false vetoes the command,
+     * 'handled' takes its place for one turn. */
+    const answer = await ext_hook('cmd_before', extcmd.name);
+    if (answer !== undefined) return answer;
     if (!wizard() && (ecflags & WIZMODECMD_F)) {
         await pline(`Unavailable command '${extcmd.name}'.`);
         return false;
@@ -860,7 +865,12 @@ async function doextcmd() {
         const idx = await tty_get_ext_cmd();
         if (idx < 0) return ECMD_OK;
         command = EXTCMDLIST[idx];
-        if (!(await can_do_extcmd(command))) return ECMD_OK;
+        const admitted = await can_do_extcmd(command);
+        if (!admitted) return ECMD_OK;
+        if (admitted === 'handled') {
+            g.ge.ext_tlist = command;
+            return ECMD_TIME;
+        }
         if (g.iflags.menu_requested && !(command.flags & CMD_M_PREFIX)) {
             await pline("'%s' prefix has no effect for the %s command.",
                 _binds_visctrl(cmd_from_func('do_reqmenu')), command.name);
@@ -14226,9 +14236,12 @@ export async function rhack(key) {
         let tlist = cmdq_ec || g.gc.cmd_bind?.cmd;
         let res;
         if (tlist) {
-            if (!(await can_do_extcmd(tlist))) {
+            const admitted = await can_do_extcmd(tlist);
+            if (!admitted) {
                 reset_cmd_vars(true);
                 res = ECMD_OK;
+            } else if (admitted === 'handled') {
+                res = ECMD_TIME;
             } else if (prefix_seen && !(tlist.flags & PREFIXCMD)
                        && !(tlist.flags & (was_m_prefix ? CMD_M_PREFIX : CMD_gGF_PREFIX))) {
                 const pfxidx = cmd_from_func(prefix_seen.func);
@@ -15261,7 +15274,19 @@ function _tree_class_description(tg, dglyph) {
              needsLook: classes.needsLook };
 }
 
+/* Farlook of a square an extension module describes (phase2/extensions/
+ * API.md, api.des.map_description): where a map symbol is shown, the module's
+ * text stands in place of the symbol's own explanation. */
+const NOT_MAP_SYMBOLS = ['self', 'monster', 'object', 'invisible', 'warning', 'swallowed-interior',
+    'unexplored', 'unreconnoitered', 'nothing'];
 async function _do_look_lookat(x, y) {
+    const target = await native_lookat(x, y);
+    const text = game.level.mapdesc?.[`${x},${y}`]?.text;
+    return !text || !target || NOT_MAP_SYMBOLS.includes(target.kind) ? target
+        : { ...target, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null };
+}
+
+async function native_lookat(x, y) {
     const g = game, u = g.u || {};
     const ux = u.ux | 0, uy = u.uy | 0;
     const dglyph = _glyph_at(x, y);

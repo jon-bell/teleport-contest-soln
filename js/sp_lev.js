@@ -8,6 +8,7 @@
 //
 // RNG parity is the #1 correctness signal (Cardinal Rule 2).  Every rn2/rnd
 // call in this file must match C's sp_lev.c in order and argument.
+import { ext_builder, ext_mon } from './ext_host.js';
 import { game } from './gstate.js';
 import { okdoor } from './mklev.js';
 import { Can_dig_down } from './dungeon.js';
@@ -3172,7 +3173,7 @@ function sp_amask_to_amask(sp_amask) {
 
 export function find_montype(s) {
     const { mntmp: i, gender: nameGend } = name_to_mon(s, null);
-    if (i >= LOW_PM && i < NUMMONS) {
+    if (i >= LOW_PM && (i < NUMMONS || ext_mon(i))) {
         let mgend;
         if (is_male_mndx(i) || is_female_mndx(i))
             mgend = is_female_mndx(i) ? FEMALE : MALE;
@@ -4801,6 +4802,10 @@ async function loadLuaFile(name) {
      * (nhlua.c:2200-2203) -- not an exception.  nhl_done() runs either way. */
     const interp = await nhl_init();
     try {
+        /* An extension module's level is built by its builder, run here in
+         * place of the level's Lua script. */
+        const build = ext_builder(name);
+        if (build) return await build(), true;
         return await nhl_loadlua(interp, name);
     } finally {
         await nhl_done(interp);

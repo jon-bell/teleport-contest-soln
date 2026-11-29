@@ -1,4 +1,5 @@
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';
+import { ext_obj } from './ext_host.js';
 import { is_unpaid, unpaid_cost, get_cost_of_shop_item, record_price_quote, append_price_quote, currency, obfree, delete_contents } from './shk.js';
 import { alter_cost, shk_your } from './shk.js'; // C do_name.c:410
 import { lookup_novel, mon_pmname } from './do_name.js';
@@ -4158,6 +4159,9 @@ function _xn_ctx(obj, cxn_flags, side_effects) {
         pluralize: (clong(obj.quan) !== 1n) && !((cxn_flags | 0) & CXN_SINGULAR),
         known: false, dknown: false, bknown: false,
     };
+    /* An extension module's type is always known by its own name. */
+    const modType = ext_obj(obj);
+    if (modType) Object.assign(c, { nn: true, actualn: modType.name, dn: null, un: null });
     /* C:605-609 */
     if (_Role_if(ROLE_IDX_SAMURAI)) {
         const j = Japanese_item_name(typ);
