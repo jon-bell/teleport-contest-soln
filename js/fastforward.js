@@ -3,6 +3,7 @@
 // The mklev RNG calls are now consumed by the real mklev.js implementation.
 //
 import { rn1, pushRngLogEntry } from "./rng.js";
+import { stateRoot } from './state.js';
 import { rn2, rnd, d, rnl } from './rnd.js';
 import { m_canseeu } from "./dochug.js";
 import { dochug } from './monmove.js';
@@ -1083,6 +1084,7 @@ export async function ff_movemon_phase() {
 }
 
 let mvl_wtcap = 0;
+stateRoot(() => mvl_wtcap, saved => { mvl_wtcap = saved; });
 export async function ff_head_phase_pre() {
     /* C allmain.c:274-281 — reallocate movement rations: one rn2(12) per live mon. */
     await fmon_mcalcmove();

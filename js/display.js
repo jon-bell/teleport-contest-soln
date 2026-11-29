@@ -1,4 +1,5 @@
 import { nh_qsort } from './nhsort.js';
+import { stateRoot } from './state.js';
 import { ext_mon, ext_reflection, ext_reflections } from './ext_host.js';
 import { SYM_PCHAR } from './const.js';
 import { hcolor } from './do_name.js';
@@ -8826,6 +8827,8 @@ const _COND_SPELL = [
     ['WLegs', 'Leg', 'Lg'], ['UHold', 'UHld', 'UHd'],
 ];
 let _fitMemo = null; /* repeated identical renders of one frame must not re-run the shrink state */
+stateRoot(() => [_dlvlField, _encSpace, _encCapLast, _fitMemo],
+    saved => { [_dlvlField, _encSpace, _encCapLast, _fitMemo] = saved; });
 export function fit_status_line_width(s, width = 79, tail = '') {
     /* wintty.c:4591-4626,4995: fitting belongs to a status paint. A deferred
      * more() can display an older paint after the next bot() has changed the
@@ -9593,6 +9596,8 @@ const unpainted_topline = () => String(game._pending_message
 let _cursor_after_pline = false;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
+stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor],
+    saved => { [_cursor_after_pline, _topline_up_at_map_cursor] = saved; });
 
 export function anim_frame_info() {
     const screen = game._screen_output;
@@ -15844,6 +15849,8 @@ let _last_flush_forced_cursor = false;
 let _flush_ran_bot = false;
 let _flush_had_botlx = false;
 let _last_flush_status_end = null;
+stateRoot(() => [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end],
+    saved => { [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end] = saved; });
 /* [col,row] where the LAST flush_screen(0)'s bot() left the tty cursor, or null. */
 export function last_flush_status_end() {
     return _last_flush_status_end;
@@ -15857,6 +15864,7 @@ export function last_flush_forced_cursor() {
  * before a tmp_at() over glyphs the beam already drew). */
 let _cursor_moved_topl_seq = 0; /* game._toplShownSeq when a flush last moved the cursor */
 let _cursor_homed = false;      /* parse() erased a shown top line since (wintty.c:1048-1056) */
+stateRoot(() => [_cursor_moved_topl_seq, _cursor_homed], saved => { [_cursor_moved_topl_seq, _cursor_homed] = saved; });
 export function topline_erased_by_parse() {
     _cursor_moved_topl_seq = game._toplShownSeq | 0;
     _cursor_homed = true;
@@ -17211,6 +17219,7 @@ let tgfirst = {
  * pre-initialized to tgfirst, which sent the very first call down the alloc() arm —
  * and alloc() throws here.  Any live tmp_at() caller would have crashed. */
 let _tglyph = null;
+stateRoot(() => [tgfirst, _tglyph], saved => { [tgfirst, _tglyph] = saved; });
 
 /* ── zap-beam glyph rendering (C display.c mapglyph() zap branch) ──────────────
  * C keeps a single integer glyph number; this port's display cell carries the

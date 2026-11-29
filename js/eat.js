@@ -3,6 +3,7 @@
 // C ref: nethack-c/src/eat.c — gethungry (line 3163), newuhs (line 3363).
 // @ts-nocheck — sibling imports from hand-maintained js/*.js (no .d.ts yet).
 import { rn1 } from './rng.js';
+import { stateRoot } from './state.js';
 import { rn2, rnd, d } from './rnd.js';
 import { Blind as hero_Blind, vision_recalc } from './vision.js';
 import { PM_KILLER_BEE, PM_QUEEN_BEE, PM_STONE_GOLEM, PM_DWARF,
@@ -17,7 +18,6 @@ import { mon_set_minvis } from './worn.js';
 import { same_race, defended } from './mondata.js';
 import { monstone } from './mon.js';
 import { game, wizard, discover } from './gstate.js';
-import { registerStaticReset } from './statics.js';
 import { paranoid_query } from './cmd.js';
 import { BUFSZ, PARANOID_EATING, PARANOID_DIE, LL_LIFESAVE, OVERRIDE_MSGTYPE } from './const.js';
 import { formatkiller } from './topten.js';
@@ -1501,7 +1501,7 @@ export function Popeye(threat) {
     }
 }
 let _ate_brains = 0;
-registerStaticReset('eat.c:maybe_cannibal:ate_brains', () => { _ate_brains = 0; });
+stateRoot(() => _ate_brains, saved => { _ate_brains = saved; });
 /* C eat.c CANNIBAL_ALLOWED(): Caveman role or Orc race. */
 function _cannibal_allowed() {
     const g = game;

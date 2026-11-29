@@ -10,6 +10,7 @@
 // call in this file must match C's sp_lev.c in order and argument.
 import { ext_builder, ext_mon } from './ext_host.js';
 import { game } from './gstate.js';
+import { stateRoot } from './state.js';
 import { okdoor } from './mklev.js';
 import { Can_dig_down } from './dungeon.js';
 import { rn1, pushRngLogEntry } from './rng.js';
@@ -2273,6 +2274,10 @@ const container_obj = new Array(MAX_CONTAINMENT).fill(null);
  * create_monster (CUSTOM_INVENT branch), read by create_object's containment
  * check, reset by spo_end_moninvent. */
 let invent_carrying_monster = null;
+stateRoot(() => [container_idx, container_obj.slice(), invent_carrying_monster, splev_init_present, icedpools], saved => {
+    container_obj.splice(0, MAX_CONTAINMENT, ...saved[1]);
+    [container_idx, , invent_carrying_monster, splev_init_present, icedpools] = saved;
+});
 const SADDLE = 235; /* objects.h SADDLE otyp — module-local per project convention
                         (js/u_init.js duplicates the same value). */
 const SP_OBJ_CONTENT = 0x1;

@@ -3,7 +3,7 @@
 // RNG paths here use the game's Lua/core PRNG (rng.c lua context parity: core ISAAC).
 // @ts-nocheck — sibling import from hand-maintained js/rng.js.
 import { rn2, rnz } from './rnd.js';
-import { registerStaticReset } from './statics.js';
+import { stateRoot } from './state.js';
 import { game } from './gstate.js';
 import { G_GONE } from './const.js';
 import { DRY, NO_LOC_WARN } from './sp_lev_loc.js';
@@ -627,7 +627,7 @@ export function nhlib_fill_teleportation_hub_rng(roomCells, roomLx) {
  * interpreter on the first quest/cuss/legacy text of a process and keeps it,
  * so only that first call loads nhlib.lua. */
 let questlua = false;
-registerStaticReset('questpgr.c:questlua', () => { questlua = false; });
+stateRoot(() => questlua, saved => { questlua = saved; });
 /** Whether the quest-text interpreter exists (a Livesnap's questTextLoaded); with an argument, sets it. */
 export function quest_text_loaded(loaded = questlua) { return (questlua = loaded); }
 export function nhlib_com_pager_rng() {

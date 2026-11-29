@@ -84,7 +84,6 @@ export async function savelev(lev, freeing = false) {
         ftrap: g.ftrap,
         updest: g.updest,
         dndest: g.dndest,
-        smeq: g.smeq,
         made_branch: g.made_branch,
         vault_x: g.vault_x,
         engravings: save_engravings(),

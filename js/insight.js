@@ -1347,6 +1347,10 @@ export async function show_conduct(final) {
         for (const conduct of ext_conducts()) you_have_been(final, conduct);
     }
 
+    /* phase2/UNDO.md "Undo conduct": the last conduct line */
+    if (uconduct.reserved1 | 0)
+        enl_msg(final, _CONDUCT_You_, "have used", "used", ` undo ${_N_times(uconduct.reserved1)}`, "");
+
     await show_achievements(final);
 
     /* Pop up the window and wait for a key */

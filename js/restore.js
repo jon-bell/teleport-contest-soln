@@ -258,7 +258,6 @@ export async function getlev(lev, restoreFloor = null) {
     g.ftrap = snap.ftrap;
     g.updest = snap.updest;
     g.dndest = snap.dndest;
-    g.smeq = snap.smeq;
     g.made_branch = snap.made_branch;
     g.vault_x = snap.vault_x;
     rest_engravings(snap.engravings);

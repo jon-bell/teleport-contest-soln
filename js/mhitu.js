@@ -7,7 +7,6 @@ import { reset_occupations } from './cmd.js';
 import { rounddiv } from './hack.js';
 import { u_carried_gloves } from './invent.js';
 import { set_msg_xy as set_msg_xy_mu } from './pline.js';
-import { registerStaticReset } from './statics.js';
 import { c_sa_no } from './monst.js';
 import { getyear, yyyymmdd } from './calendar.js';
 import { attacktype_fordmg, noattacks } from './mondata.js';

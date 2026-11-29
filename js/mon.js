@@ -1,4 +1,5 @@
 import { discard_minvent, obj_nexto } from './mkobj.js';
+import { stateRoot } from './state.js';
 // mon.js — C ref: mon.c.
 import { ext_monster_hook, ext_obj } from './ext_host.js';
 import { obj_resists } from './zap.js';
@@ -4364,10 +4365,9 @@ export function adj_erinys(abuse) {
      * fresh pointers into mons[]; restored saves also copy the attack array. */
     const heads = [game.fmon, game.migrating_mons, game.mydogs,
                    game.youmonst, game.u?.usteed, game.u?.ustuck];
-    for (const snap of game.levelStore?.values() ?? [])
-        heads.push(snap.fmon);
     const seen = new Set();
-    for (const head of heads) {
+    const adjust = head => {
+        let adjusted = false;
         for (let mon = head; mon && !seen.has(mon); mon = mon.nmon) {
             seen.add(mon);
             const data = mon.data;
@@ -4375,9 +4375,25 @@ export function adj_erinys(abuse) {
             data.mflags1 = pm[6] >>> 0;
             data.mlevel = pm[1];
             data.mattk = mattk;
+            adjusted = true;
         }
-    }
+        return adjusted;
+    };
+    heads.forEach(adjust);
+    /* A stored level that changes is stored anew: js/state.js takes an entry
+     * that stays in game.levelStore to be unchanged. */
+    for (const [ledger, snap] of game.levelStore ?? [])
+        if (adjust(snap.fmon)) game.levelStore.set(ledger, { ...snap });
 }
+/* adj_erinys() rewrites the erinys rows of the static tables, so they are game state. */
+stateRoot(() => {
+    const row = pmErinys();
+    return row < 0 ? null : [monsPackAt.mons[row].slice(), monMattkPackAt.mattk[row].map(attack => ({ ...attack }))];
+}, saved => {
+    if (!saved) return;
+    monsPackAt.mons[pmErinys()].splice(0, Infinity, ...saved[0]);
+    saved[1].forEach((attack, i) => Object.assign(monMattkPackAt.mattk[pmErinys()][i], attack));
+});
 
 /* C mon.c:6077 flash_mon + display.c:1305 flash_glyph_at.  Temporarily grant
  * visibility to the square, alternate the monster with its remembered
@@ -5307,7 +5323,6 @@ export async function monstone(mtmp) {
 export let failed_arrivals = null;
 export function set_failed_arrivals(v) { failed_arrivals = v; }
 
-import { registerStaticReset } from './statics.js';
 import { ARTICLE_A as ARTICLE_A_VR, ARTICLE_THE as ARTICLE_THE_VR, AUGMENT_IT as AUGMENT_IT_VR, D_NODOOR as D_NODOOR_VR, D_TRAPPED as D_TRAPPED_VR, G_GENOD as G_GENOD_VR, Is_astralevel, MON_OBLITERATE, NON_PM as NON_PM_VR, SUPPRESS_INVISIBLE as SUPPRESS_INVISIBLE_VR, SUPPRESS_IT as SUPPRESS_IT_VR, SUPPRESS_NAME as SUPPRESS_NAME_VR, ismnum as ismnum_vr } from './const.js'; // relocate-fns
 import { Unaware as Unaware_vr, debugpline } from './display.js'; // relocate-fns
 import { m_monnam, x_monnam as x_monnam_vr } from './do_name.js'; // relocate-fns
@@ -5359,7 +5374,7 @@ import { wormgone } from './worm.js'; // relocate-fns
 import { mon_adjust_speed } from './worn.js'; // relocate-fns
 export let msgmv = 0;
 export function set_msgmv(v) { msgmv = v; }
-registerStaticReset('teleport.js: elemental_clog msgmv (mon.c:3880)', () => { msgmv = 0; });
+stateRoot(() => msgmv, set_msgmv);
 
 export async function elemental_clog(mon) {
     const u = game.u || {};

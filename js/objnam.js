@@ -1,4 +1,5 @@
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';
+import { stateRoot } from './state.js';
 import { ext_obj, ext_types, ext_artifact, Is_box, Is_container } from './ext_host.js';
 import { is_unpaid, unpaid_cost, get_cost_of_shop_item, record_price_quote, append_price_quote, currency, obfree, delete_contents } from './shk.js';
 import { alter_cost, shk_your } from './shk.js'; // C do_name.c:410
@@ -5223,6 +5224,7 @@ const HAND_D = 6; /* body_part.h HAND */
  * list; that is exactly what minimal_xname's own comment at :1060 says. */
 let _xname_bpoff = 80;
 let _xname_ptr = 0;
+stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
 function _xname_flags_body(obj, cxn_flags, side_effects) {
     const ptr = nextobuf();
     obufWrite(ptr + PREFIX, '');

@@ -1,4 +1,5 @@
 import { nh_qsort } from './nhsort.js';
+import { stateRoot, stateShared } from './state.js';
 import { S_HUMAN_MLET } from './const.js';
 import { _UNICORN_HORN, WAN_DIGGING_OTYP, SCR_TELEPORTATION_OTYP, WAN_CREATE_MONSTER_OTYP, SCR_CREATE_MONSTER_OTYP, POT_FULL_HEALING_OTYP, POT_EXTRA_HEALING_OTYP, POT_HEALING_OTYP, POT_SICKNESS_OTYP } from './const.js';
 import { WAN_MAGIC_MISSILE, WAN_STRIKING, WAN_TELEPORTATION, WAN_UNDEAD_TURNING } from './muse.js';
@@ -45,7 +46,6 @@ import monMrPack from './makemon_mr.json' with { type: 'json' };
 import monMattkPack from './makemon_mattk.json' with { type: 'json' };
 import monMsoundPack from './makemon_msound.json' with { type: 'json' };
 import monPmnamesPack from './makemon_pmnames.json' with { type: 'json' };
-import { registerStaticReset } from './statics.js';
 import monMconveysPack from './makemon_mconveys.json' with { type: 'json' };
 import { rn1, pushRngLogEntry } from './rng.js';
 import { rn2, rnd, d, rn2_on_display_rng } from './rnd.js';
@@ -220,6 +220,7 @@ const MONS_MSOUND = /** @type {number[]} */ (monMsoundPack.msound);
  * [null, null, name], NAMS() rows carry all three. Aligned to MONS via the
  * audit filter. */
 const MONS_PMNAMES = /** @type {(string|null)[][]} */ (monPmnamesPack.pmnames);
+stateShared(...MONS_MATTK, ...MONS_PMNAMES);
 /** C permonst.mconveys (MR_* "resistances conferred" mask, mr2 in MON()) per
  * MON() row — js/makemon_mconveys.json (gen-mons-mconveys.mjs). */
 const MONS_MCONVEYS = /** @type {number[]} */ (monMconveysPack.mconveys);
@@ -465,11 +466,8 @@ let alignShiftLev = null;
  * process C never rebuilds mongen_order — `mongen_order_init` is a one-shot —
  * so an adj_erinys() during play leaves C's order stale for the rest of that
  * game, and rebuilding here would be a fix C does not have (Cardinal Rule 1). */
-registerStaticReset('makemon.js: mongen_order / mclass_maxf / align_shift', () => {
-    mongenOrder = null;
-    mclassMaxf = null;
-    alignShiftOldmoves = 0;
-    alignShiftLev = null;
+stateRoot(() => [mongenOrder, mclassMaxf, alignShiftOldmoves, alignShiftLev], saved => {
+    [mongenOrder, mclassMaxf, alignShiftOldmoves, alignShiftLev] = saved;
 });
 /** @param {MonRow} row */
 function alignShift(row) {

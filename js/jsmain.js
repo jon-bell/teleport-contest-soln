@@ -3,6 +3,7 @@
 //
 // For browser play, see nethack.js.
 import { game, resetGame } from './gstate.js';
+import { resetState } from './state.js';
 import { init_symbols, get_othersym, SYM_OFFSETS } from './symbols.js';
 import { vfsDeleteFile, vfsReadFile } from './storage.js';
 import { savefile_name, SAVE_TRUNCATED } from './save.js';
@@ -30,20 +31,13 @@ import { check_gold_symbol } from './botl.js'; /* C botl.c:40 — OPTIONS=S_xxx 
 import { nh_terminate } from './end.js';
 import { exit_nhwindows, raw_print, raw_term_active, raw_term_screen } from './rawterm.js';
 import { worm_seg_at } from './worm.js';
-import { worms_rest_snapshot } from './worm.js';
-import { bubbles_reset_process_state } from './mkmaze.js';
-import { getpos_reset_process_state } from './cmd.js';
-import { hitum_cleave_reset_process_state } from './uhitm.js';
-import { wish_history_flush } from './zap.js';
-import { lights_rest_snapshot } from './light.js';
-import { regions_rest_snapshot } from './region.js';
 import { vision_debug_snapshot, vision_init } from './vision.js';
 // WRITE-ONLY route-attribution telemetry (inert unless NH_ROUTE_TELEMETRY=1 —
 import { routeTag, routeFrameTick } from './route_telemetry.js';
 import { dorecover, restore_preamble } from './restore.js';
 import { restore_saved_game } from './files.js';
 import { ENV } from './hostenv.js';
-import { anim_frames_reset, anim_frames_take } from './animframes.js';
+import { anim_frames_take } from './animframes.js';
 import { runtime_info_init, release_runtime_info } from './mdlib.js';
 import { sys_early_init } from './sys.js';
 function extractRoleInitRng(sessionData) {
@@ -119,23 +113,13 @@ export class NethackGame {
         this._nhgetchCount = 0;
     }
     async start() {
+        /* Each segment starts as a fresh C process: module-level state goes
+         * back to its initial value before the restore probe; dorecover
+         * reinstalls what the save file holds. */
+        resetState();
         const g = resetGame();
         ext_new_game();
-        anim_frames_reset();   /* a fresh C process has no pending frames */
-        /* Each segment starts as a fresh C process.  These roots are module
-         * state rather than `game` fields, so reset them before the restore
-         * probe; dorecover reinstalls their saved snapshots when applicable. */
-        worms_rest_snapshot(null);
-        lights_rest_snapshot(null);
-        regions_rest_snapshot(null);
-        bubbles_reset_process_state();
-        hitum_cleave_reset_process_state();
-        getpos_reset_process_state();
         register_trap_fns();
-        /* C zap.c:6222-6223 wish_history[] is a static array: a fresh process
-         * starts with no wish history even when the previous segment ended
-         * without reaching freedynamicdata() (save.c:1136). */
-        wish_history_flush();
         /* C allmain.c:43-44 early_init() calls sys_early_init() and
          * runtime_info_init(); reset runtime_info first in case a prior
          * segment ended at EOF without freedynamicdata(). */

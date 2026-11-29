@@ -1,4 +1,6 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
+import { stateRoot, stateShared } from './state.js';
+import { requestHistory, takeHistoryRequest } from './undo.js';
 import { ext_hook, ext_obj, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
@@ -50,7 +52,6 @@ import { NODIAG, spoteffects } from './hack.js';
 // Minimal skeleton: only hjklyubn movement is implemented.
 // wear, wield, drop, throw, pray, cast, and all other commands.
 import { game, wizard, discover, questStatusStruct } from './gstate.js';
-import { registerStaticReset } from './statics.js';
 import { clong } from './integer.js';
 import { getpos_refresh, getpos_hilite_state, HiliteNormalMap, HiliteGoodposSymbol, HiliteBackground } from './getpos.js';
 import { newuexp } from './exper.js';
@@ -575,6 +576,7 @@ import { randrole } from './role.js';
 import { ext_cmd_from_key, visctrl as _binds_visctrl, set_binding_config_error_handler } from './cmd_binds.js';
 set_binding_config_error_handler(config_error_add_cmd);
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
+stateShared(...EXTCMDLIST);
 import { toggle_bool_option } from './options.js';
 import { reassign, update_inventory, NOINVSYM } from './invent.js';
 import { skill_name, skill_level_name, P_SKILL } from './skills.js';
@@ -865,7 +867,12 @@ async function doextcmd() {
     let command, outcome;
     do {
         const idx = await tty_get_ext_cmd();
-        if (idx < 0) return ECMD_OK;
+        if (idx < 0) {
+            /* phase2/UNDO.md "Cancelling": an abandoned or empty prompt is
+             * not a move; "#foo: unknown extended command." is one. */
+            if (idx !== EXT_CMD_UNKNOWN) requestHistory();
+            return ECMD_OK;
+        }
         command = EXTCMDLIST[idx];
         const admitted = await can_do_extcmd(command);
         if (!admitted) return ECMD_OK;
@@ -1131,6 +1138,7 @@ async function tty_menu_pick_one_ext(entries, title, statusClipCol) {
 
 /* C ref: getline.c:303 suppress_history = TRUE, honoured at :217-220 — the "# cmd"
  * echo is never remembered in the message history. */
+const EXT_CMD_UNKNOWN = -2;
 async function tty_get_ext_cmd() {
     const saved = game._topl_suppress_history;
     try {
@@ -1431,11 +1439,16 @@ async function tty_get_ext_cmd_inner() {
      * resolved and before it is quoted in the "unknown extended command"
      * message. */
     buf = mungspaces(buf);
-    const cmdName = buf;
+    /* phase2/UNDO.md: "#undo N" and "#redo N", N at least 1, are the counted
+     * forms while the undo option is on; doundo()/doredo() pick the count up. */
+    const [, counted, count] = /^(undo|redo) (\d+)$/.exec(buf) ?? [];
+    const isCounted = Number(count) > 0 && g.iflags.undo !== false;
+    if (isCounted) requestHistory(Number(count));
+    const cmdName = isCounted ? counted : buf;
     if (!extcmd_exact_match(cmdName)) {
-        if (buf !== '')
-            await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
-        return -1;
+        if (buf === '') return -1;
+        await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
+        return EXT_CMD_UNKNOWN;
     }
     return EXTCMDLIST.indexOf(extcmd_exact_match(cmdName));
 }
@@ -6896,10 +6909,7 @@ export function redraw_cmd(c) {
  * lifetime in C, so they are reset per segment like every other C static. */
 let _randomkey_i = 0;
 let _randomkey_last_c = 0;
-registerStaticReset('cmd.randomkey statics (cmd.c:3519-3520)', () => {
-    _randomkey_i = 0;
-    _randomkey_last_c = 0;
-});
+stateRoot(() => [_randomkey_i, _randomkey_last_c], saved => { [_randomkey_i, _randomkey_last_c] = saved; });
 
 export function randomkey() {
     /* give ^A and ^P a high probability of being repeated */
@@ -9597,6 +9607,8 @@ function plur(x) {
  * build_window_screen() directly. */
 const _WINDOWS = new Map();
 let _win_next_id = 1;
+stateRoot(() => _WINDOWS);
+stateRoot(() => _win_next_id, saved => { _win_next_id = saved; });
 function create_nhwindow(type) {
     const id = _win_next_id++;
     _WINDOWS.set(id, { type, lines: [] });
@@ -12938,11 +12950,16 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     }
         return true;
     case "doundo":
-    case "doredo":
-        /* cmd.c doundo()/doredo() (recorder patch 007): the reference build
-         * keeps no history, so the bare commands do nothing. */
+    case "doredo": {
+        /* phase2/UNDO.md: #undo and #redo are not moves.  They ask the session
+         * (phase2-adapter.mjs) to step through its history once this command
+         * is back at the prompt: by the count, by 1, or with the undo option
+         * off not at all, which still restores the screen from before '#'. */
+        const moves = g.iflags.undo === false ? 0 : takeHistoryRequest()?.moves ?? 1;
+        requestHistory(command.func === 'doundo' ? -moves : moves);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
+    }
     case "dobugreport": {
         /* C ref: report.c:461-470 dobugreport() — submit_web_report() returns
          * FALSE when sysopt.crashreporturl is NULL (report.c:299). */
@@ -15077,8 +15094,7 @@ function _getpos_symbol_search(c, cx, cy) {
     return null;
 }
 
-import { getpos_hilitefunc, getpos_getvalid, getpos_reset_process_state, set_getpos_hilitefunc, set_getpos_getvalid } from './getpos.js';
-export { getpos_reset_process_state };
+import { getpos_hilitefunc, getpos_getvalid, set_getpos_hilitefunc, set_getpos_getvalid } from './getpos.js';
 
 
 
@@ -15133,6 +15149,7 @@ const _GLOC_MONS = 0, _GLOC_OBJS = 1, _GLOC_DOOR = 2, _GLOC_EXPLORE = 3,
  * over the map; unlike the cursor-cycle path it consumes an accelerator (or a
  * dismiss key) and returns the selected gathered coordinate. */
 let _getpos_menu_shown = false;
+stateRoot(() => _getpos_menu_shown, saved => { _getpos_menu_shown = saved; });
 async function _getpos_menu(gloc) {
     const g = game;
     _getpos_menu_shown = true;

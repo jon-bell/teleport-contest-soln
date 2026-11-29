@@ -1,4 +1,5 @@
 import { is_ice } from './dbridge.js';
+import { stateRoot } from './state.js';
 // mkmaze.js — set_levltyp / set_levltyp_lit
 // Ported from nethack-c/src/mkmaze.c:77-140
 
@@ -839,6 +840,8 @@ export function bubbles_up(up = _bubbles_up) { return (_bubbles_up = up); }
 /* C mkmaze.c:1530 — `static struct bubble *hero_bubble`, the bubble the hero is
  * in.  Water-only (only the CONS_HERO arm sets it); tracked for faithfulness. */
 let _hero_bubble = null;
+stateRoot(() => [_wl_xmin, _wl_ymin, _wl_xmax, _wl_ymax, _bbubbles, _ebubbles, _wportal, _bubbles_up, _hero_bubble],
+    saved => { [_wl_xmin, _wl_ymin, _wl_xmax, _wl_ymax, _bbubbles, _ebubbles, _wportal, _bubbles_up, _hero_bubble] = saved; });
 
 export function bubbles_clear_level() {
     _bbubbles = _ebubbles = null;
@@ -849,13 +852,6 @@ export function bubbles_clear_level() {
     /* `up` is a C function-scope static, NOT level state — it deliberately
      * survives level changes so successive traversals alternate direction.
      * Left alone. */
-}
-
-export function bubbles_reset_process_state() {
-    bubbles_clear_level();
-    _wportal = null;
-    _bubbles_up = false;
-    _wl_xmin = 3; _wl_ymin = 1; _wl_xmax = 78; _wl_ymax = 20;
 }
 
 /* C save.c:551 save_bubbles / restore.c:1226 rest_bubbles.  Contents are

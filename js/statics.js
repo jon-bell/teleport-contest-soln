@@ -27,7 +27,7 @@
 //     memo built off the old one is a worse state than either: makemon.js's
 //     `mongenOrder` is C's `static int mongen_order[]`, sorted on
 //     `mons[].difficulty`, and adj_erinys() moves erinys' difficulty 10 -> 18.
-//     Owners register an invalidator with registerStaticReset(); a module that
+//     Owners declare such state with stateRoot() (js/state.js); a module that
 //     was never imported never registers, which is correct — an unloaded
 //     module holds no stale memo.
 //
@@ -42,45 +42,11 @@
 
 import { monst_globals_init } from './monst.js';
 
-/** @type {{name: string, fn: () => void}[]} */
-const derivedResets = [];
-
-/**
- * Register an invalidator for module-level state that C re-initialises when a
- * process starts — a memo derived from one of the tables above, or a plain C
- * function static.  Called at module load by the module that OWNS the state,
- * so the state stays module-private and there is exactly one writer.
- *
- * @param {string} name  owner, for the leak instrument's reports
- * @param {() => void} fn
- */
-export function registerStaticReset(name, fn) {
-    /* Idempotent by name.  A module normally evaluates once per process, but
-     * a tool that imports js/ through a cache-busting URL evaluates it again,
-     * and an unbounded list of identical invalidators would be a leak of its
-     * own.  Names carry their owning module, so a collision is a duplicate. */
-    for (let i = 0; i < derivedResets.length; i++)
-        if (derivedResets[i].name === name) {
-            derivedResets[i].fn = fn;
-            return;
-        }
-    derivedResets.push({ name, fn });
-}
-
 /**
  * The C process boundary.  Called first thing by resetGame(), i.e. once per
- * segment, which is once per C process in the organiser's recording.
- *
- * ORDER MATTERS: tables first (via monst_globals_init), then the memos derived
- * from them, so an invalidator that chooses to rebuild eagerly sees pristine
- * inputs.
+ * segment, which is once per C process in the organiser's recording.  State
+ * that modules keep outside the tables is reset by resetState() (js/state.js).
  */
 export function resetStatics() {
     monst_globals_init();
-    for (let i = 0; i < derivedResets.length; i++)
-        derivedResets[i].fn();
-}
-
-export function staticResetOwners() {
-    return derivedResets.map((r) => r.name);
 }

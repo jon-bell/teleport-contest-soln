@@ -157,9 +157,7 @@ export function create_bonesfile(uz, bonesid, snap) {
 
 /* C files.c:1420 delete_bonesfile(). */
 export function delete_bonesfile(uz) {
-    const f = open_bonesfile(uz);
-    if (f)
-        bonesStore.delete(f.key);
+    /* The level stays in bonesStore: undo can put the file back. */
     return vfsDeleteFile(bones_filename(uz));
 }
 

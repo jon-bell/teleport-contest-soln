@@ -2,6 +2,7 @@
 // vision.js — C ref: vision.c Algorithm C shadow-casting
 // Visibility, incremental blocking, sensing, and area callbacks from vision.c.
 import { game } from './gstate.js';
+import { stateRoot } from './state.js';
 import { Is_airlevel } from './const.js';
 import { is_pool } from './look.js';
 import { is_moat } from './dbridge.js';
@@ -122,6 +123,9 @@ export function get_viz_clear(x, y) {
 const cs_rmax0 = new Int16Array(ROWNO);
 const cs_rmin1 = new Int16Array(ROWNO);
 const cs_rmax1 = new Int16Array(ROWNO);
+for (const table of [viz_clear, left_ptrs, right_ptrs, cs_buf0, cs_buf1, cs_rmin0, cs_rmax0, cs_rmin1, cs_rmax1]) {
+    stateRoot(() => table);
+}
 function mark_visible_range(row, left, right, markMin = true, markMax = true) {
     if (left > right)
         return;
