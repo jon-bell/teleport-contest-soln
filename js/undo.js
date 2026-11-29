@@ -15,7 +15,7 @@
 // Undo and redo only move the cursor and show what was stored.  The game itself
 // is left behind (`live` false) until a key needs it; route() then names the
 // frame to restore and the keys to replay to stand at the cursor again.
-const KEYFRAME_EVERY = 32;
+const KEYFRAME_EVERY = 64;
 
 // #undo, #redo and a cancelled '#' prompt are not moves.  The command leaves a
 // request here, which the session takes when the game is back at its prompt:
