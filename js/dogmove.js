@@ -76,7 +76,7 @@ import { m_is_steadfast } from './uhitm.js';
 import { select_rwep } from './weapon.js';
 import { ammo_and_launcher as ammo_and_launcher_dm } from './hold_another_object.js';
 import { nomul as nomul_dm } from './hack.js';
-import { x_monnam, hliquid, noit_Monnam, some_mon_nam } from './do_name.js';
+import { x_monnam, hliquid, noit_Monnam, noit_or_your_Monnam, some_mon_nam } from './do_name.js';
 import { game, wizard } from './gstate.js';
 /* C do_name.c Mgender()/pmname(): the real bodies, not file-local copies. */
 import { Mgender as Mgender_dm, pmname as pmname_dm } from './do_name.js';
@@ -148,6 +148,7 @@ import { Adjmonnam as Adjmonnam_gz } from './do_name.js';
 import { resists_blnd as resists_blnd_gz } from './mondata.js';
 import { mhitm_ad_blnd as mhitm_ad_blnd_gz } from './uhitm.js';
 import { seemimic } from './mon.js';
+import { TERRAIN_FALLOUT_MASK, mon_offmap } from './const.js';
 import { resists_magm as resists_magm_dm, defended as defended_dm, Resists_Elem } from './mondata.js';
 import { slimeproof, M2_NEUTER, ROCK_CLASS, G_NOCORPSE, G_GENOD } from './mklev.js';
 import { erosion_matters } from './objnam.js';
@@ -1071,7 +1072,8 @@ export async function dog_eat(mtmp, obj, x, y, devour) {
         if (_tunnels)
             await pline_mon(mtmp, `${noit_Monnam(mtmp)} digs in.`);
         else
-            await pline_mon(mtmp, `${noit_Monnam(mtmp)} ${devour ? 'devours' : 'eats'} ${objName}.`);
+            await pline_mon(mtmp, `${devour ? noit_or_your_Monnam(mtmp) : noit_Monnam(mtmp)
+                } ${devour ? 'devours' : 'eats'} ${objName}.`);
     } else if (seeobj) {
         const objName = await dog_obj_name(obj);
         await pline(`It ${devour ? 'devours' : 'eats'} ${objName}.`);
@@ -2152,7 +2154,7 @@ function touch_petrifies_dm(data) {
 
 function mon_offmap_dm(mdef) {
     if (!mdef) return true;
-    return (mdef.mstate | 0) !== 0;
+    return mon_offmap(mdef);
 }
 
 function objects_material_dm(otyp) {
@@ -2220,6 +2222,7 @@ export async function mondied_dm(mdef, mondead_only = false) {
                     if ((mv.died | 0) < 255) mv.died = (mv.died | 0) + 1;
                 }
                 record_death_achievement(mndx_dead, mdef);
+                mdef.mstate &= ~TERRAIN_FALLOUT_MASK;
                 mdef.mstate = (mdef.mstate | 0) | MON_DETACH;
                 game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1; /* C mon.c:2796 m_detach */
                 if (mdef.m_id === game.stealmid) thiefdead(); // C mon.c:2782-2783
@@ -2297,6 +2300,7 @@ export async function mondied_dm(mdef, mondead_only = false) {
     /* C mon.c:2700 leaves mx/my untouched on death (the zeroing is #if 0'd
      * out in C itself — "too many places assume that the stale monst->mx,my
      * values are still valid"). Off-map status is carried by mstate alone. */
+    mdef.mstate &= ~TERRAIN_FALLOUT_MASK;
     mdef.mstate = (mdef.mstate | 0) | MON_DETACH;
     game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1; /* C mon.c:2796 m_detach */
     /* C mon.c:2709-2710 mon_leaving_level(): a long worm takes its whole tail

@@ -1,5 +1,6 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
+import { ext_hook } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -8,7 +9,7 @@ import { nh_delay_output } from './animframes.js';
 import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, menu_entry_page } from './display.js';
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
-import { delobj, assigninvlet } from './invent.js';
+import { delobj, assigninvlet, o_on } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -307,7 +308,8 @@ import { closed_door, accessible } from './monmove.js';
 import { lookaround, end_running, avoid_moving_on_trap, avoid_moving_on_liquid, may_dig, movobj } from './hack.js';
 import { floorfood, corpse_floor_xname, doeat, morehungry, is_fainted, reset_faint, init_uhunger, start_tin, opentin, use_tin_opener, set_tin_variety, food_disappears, is_edible } from './eat.js';
 import { tinnable } from './apply.js';
-import { feel_cockatrice, getobj } from './invent.js';
+import { feel_cockatrice, getobj, check_for_puzzling_nonmerge } from './invent.js';
+import { doname_with_cgender, doname_with_price_and_cgender } from './objnam.js';
 import { Align2amask } from "./const.js";
 import { eaten_stat } from './eat.js';
 import { tin_ok as eat_tin_ok } from './eat.js';
@@ -829,6 +831,10 @@ async function can_do_extcmd(extcmd) {
     const g = game;
     if (!lua_toboolean(await nh_callback_run(NHCB_CMD_BEFORE, extcmd.name)))
         return false;
+    /* The extension modules' cmd_before listeners: false vetoes the command,
+     * 'handled' takes its place for one turn. */
+    const answer = await ext_hook('cmd_before', extcmd.name);
+    if (answer !== undefined) return answer;
     if (!wizard() && (ecflags & WIZMODECMD_F)) {
         await pline(`Unavailable command '${extcmd.name}'.`);
         return false;
@@ -861,7 +867,12 @@ async function doextcmd() {
         const idx = await tty_get_ext_cmd();
         if (idx < 0) return ECMD_OK;
         command = EXTCMDLIST[idx];
-        if (!(await can_do_extcmd(command))) return ECMD_OK;
+        const admitted = await can_do_extcmd(command);
+        if (!admitted) return ECMD_OK;
+        if (admitted === 'handled') {
+            g.ge.ext_tlist = command;
+            return ECMD_TIME;
+        }
         if (g.iflags.menu_requested && !(command.flags & CMD_M_PREFIX)) {
             await pline("'%s' prefix has no effect for the %s command.",
                 _binds_visctrl(cmd_from_func('do_reqmenu')), command.name);
@@ -5354,7 +5365,12 @@ async function _pickinv_item_text(obj, hand, with_price, glyphInfo) {
      * str longer than cw->cols - 2 (78) is truncated; "x - " is 4 of those. */
     // C invent.c:3320-3330: format in the shared obuf, then release it after
     // add_menu copies the text.  Retained bytes matter to later object names.
-    const formatted = with_price ? await _doname_with_price(obj) : await doname(obj);
+    /* C invent.c:3260,3366; pickup.c:1082,1143 */
+    const puzzling_count = check_for_puzzling_nonmerge(game.invent);
+    const formatted = !puzzling_count
+        ? (with_price ? await _doname_with_price(obj) : await doname(obj))
+        : (with_price ? await doname_with_price_and_cgender(obj)
+                      : await doname_with_cgender(obj));
     const body = formatted.slice(0, 78 - 4);
     maybereleaseobuf(formatted);
     return `${String.fromCharCode(obj.invlet ?? 97)} - ${menucolor_text(body)}`;
@@ -11470,13 +11486,15 @@ async function _look_here_pile(objCnt = null, pickedSome = false, skipDfeature =
      * supplies every decoration, including wizard weight, exactly once. */
     const objLines = [];
     let feltCockatrice = null;
+    const puzzling_count = check_for_puzzling_nonmerge(head); /* invent.c:4228 */
     for (let o = head; o; o = o.nexthere) {
         if ((o.otyp | 0) === 265 /* CORPSE */ && will_feel_cockatrice(o, false)) {
             feltCockatrice = o;
-            objLines.push(`${await doname(o)}...`);
+            objLines.push(`${puzzling_count ? await doname_with_cgender(o) : await doname(o)}...`);
             break;
         }
-        objLines.push(await _doname_with_price(o));
+        objLines.push(puzzling_count ? await doname_with_price_and_cgender(o)
+                                     : await _doname_with_price(o));
     }
     /* C invent.c:4291-4294 — when there is a dfeature here it is the window's
      * first line, followed by a blank separator line, BEFORE the header:
@@ -12694,6 +12712,7 @@ async function doborn_cmd() {
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
+    let nborn = 0, ndied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
         const mv = g.mvitals?.[i];
         if (!mv) continue;
@@ -12702,9 +12721,11 @@ async function doborn_cmd() {
             lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
+            nborn += mv.born | 0;
+            ndied += mv.died | 0;
         }
     }
-    lines.push('');
+    lines.push('', fmt(ndied, nborn, ' ', ''));
     g._pending_message = '';
     await display_text_window(lines);
     return ECMD_OK;
@@ -12712,7 +12733,7 @@ async function doborn_cmd() {
 
 async function doperminv_cmd() {
     const g = game;
-    if (!g.windowprocs || !(g.windowprocs.wincap & WC_PERM_INVENT)) {
+    if (g.windowprocs && !(g.windowprocs.wincap & WC_PERM_INVENT)) {
         await pline("Persistent inventory display is not supported by '%s'.",
                     g.windowprocs?.name || 'tty');
     } else if (!g.iflags.perm_invent) {
@@ -12916,6 +12937,12 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     case "donull": {
         outcome.value = _rhack_cmd_move(await donull());
     }
+        return true;
+    case "doundo":
+    case "doredo":
+        /* cmd.c doundo()/doredo() (recorder patch 007): the reference build
+         * keeps no history, so the bare commands do nothing. */
+        outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
     case "dobugreport": {
         /* C ref: report.c:461-470 dobugreport() — submit_web_report() returns
@@ -14226,9 +14253,12 @@ export async function rhack(key) {
         let tlist = cmdq_ec || g.gc.cmd_bind?.cmd;
         let res;
         if (tlist) {
-            if (!(await can_do_extcmd(tlist))) {
+            const admitted = await can_do_extcmd(tlist);
+            if (!admitted) {
                 reset_cmd_vars(true);
                 res = ECMD_OK;
+            } else if (admitted === 'handled') {
+                res = ECMD_TIME;
             } else if (prefix_seen && !(tlist.flags & PREFIXCMD)
                        && !(tlist.flags & (was_m_prefix ? CMD_M_PREFIX : CMD_gGF_PREFIX))) {
                 const pfxidx = cmd_from_func(prefix_seen.func);
@@ -15261,7 +15291,19 @@ function _tree_class_description(tg, dglyph) {
              needsLook: classes.needsLook };
 }
 
+/* Farlook of a square an extension module describes (phase2/extensions/
+ * API.md, api.des.map_description): where a map symbol is shown, the module's
+ * text stands in place of the symbol's own explanation. */
+const NOT_MAP_SYMBOLS = ['self', 'monster', 'object', 'invisible', 'warning', 'swallowed-interior',
+    'unexplored', 'unreconnoitered', 'nothing'];
 async function _do_look_lookat(x, y) {
+    const target = await native_lookat(x, y);
+    const text = game.level.mapdesc?.[`${x},${y}`]?.text;
+    return !text || !target || NOT_MAP_SYMBOLS.includes(target.kind) ? target
+        : { ...target, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null };
+}
+
+async function native_lookat(x, y) {
     const g = game, u = g.u || {};
     const ux = u.ux | 0, uy = u.uy | 0;
     const dglyph = _glyph_at(x, y);
@@ -17526,6 +17568,7 @@ const COMMAND_CONTROL_FUNCTIONS = Object.fromEntries([
     do_fight, do_repeat, dotoggleoption, adjust_split, dip_into, ia_dotakeoff,
     remarm_swapwep, dotakeoff, doremring, ...move_funcs.slice(0, 8).flat(),
 ].map(fn => [fn.name, fn]));
+COMMAND_CONTROL_FUNCTIONS.ia_buy = async () => (await import('./shk.js')).ia_buy();
 async function _ynq_cmd(query) {
     const g = game;
     // C cmd.c:5496-5510: queued replies bypass the tty prompt entirely.
@@ -17632,6 +17675,10 @@ async function _ynq_cmd(query) {
     return ch;
 }
 
+/* C cmd.c:4852-4877 act_on_act(): the menu choices that queue one command. */
+const MCMD_EXTCMD = { PRAY: 'dopray', ENGRAVE: 'doengrave',
+    ATTRIBUTES: 'doattributes', JUMP: 'dojump' };
+
 async function doherecmdmenu() {
     const g = game;
     const u = g.u || {};
@@ -17681,6 +17728,10 @@ async function doherecmdmenu() {
     items.push({ act: 'REST', txt: 'Rest one turn' });
     items.push({ act: 'SEARCH', txt: 'Search around you' });
     items.push({ act: 'LOOK_HERE', txt: 'Look at what is here' });
+    items.push({ act: 'PRAY', txt: 'Pray here' });
+    items.push({ act: 'ENGRAVE', txt: 'Engrave here' });
+    items.push({ act: 'ATTRIBUTES', txt: 'View attributes' });
+    items.push({ act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
 
     if (num_spells() > 0)
         items.push({ act: 'CAST_SPELL', txt: 'Cast a spell' });
@@ -17691,6 +17742,11 @@ async function doherecmdmenu() {
         const ttmp = t_at(x, y);
         if (ttmp && ttmp.tseen && (ttmp.ttyp | 0) !== VIBRATING_SQUARE)
             items.push({ act: 'UNTRAP_HERE', txt: 'Attempt to disarm trap' });
+    }
+    {
+        const jumping = u.uprops?.[JUMPING]; /* youprop.h Jumping */
+        if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
+            items.push({ act: 'JUMP', txt: 'Jump' });
     }
 
     /* C cmd.c:4650: test the buffered glyph itself.  Mapping can leave a
@@ -17776,8 +17832,8 @@ async function doherecmdmenu() {
         // C cmd.c:4810-4812 act_on_act(MCMD_INVENTORY).
         cmdq_add_ec(CQ_CANNED, 'ddoinv');
     } else if (pick >= 0 && items[pick].act === 'DROP') {
-        // C cmd.c:4807-4809 act_on_act(MCMD_DROP).
-        cmdq_add_ec(CQ_CANNED, 'dodrop');
+        // C cmd.c:4835-4837 act_on_act(MCMD_DROP).
+        cmdq_add_ec(CQ_CANNED, 'doddrop');
     } else if (pick >= 0 && items[pick].act === 'LOOK_HERE') {
         // C cmd.c:4814-4815 act_on_act(MCMD_LOOK_HERE).
         cmdq_add_ec(CQ_CANNED, 'dolook');
@@ -17814,6 +17870,10 @@ async function doherecmdmenu() {
     } else if (pick >= 0 && items[pick].act === 'PICKUP') {
         // C cmd.c act_on_act(MCMD_PICKUP).
         cmdq_add_ec(CQ_CANNED, 'dopickup');
+    } else if (pick >= 0 && MCMD_EXTCMD[items[pick].act]) {
+        cmdq_add_ec(CQ_CANNED, MCMD_EXTCMD[items[pick].act]);
+    } else if (pick >= 0 && items[pick].act === 'PREVIOUS_MESSAGES') {
+        cmdq_add_key(CQ_CANNED, 16); // C('p')
     } else if (pick >= 0)
         game._uncomputable_herecmdmenu = `act_on_act ${items[pick].act}`;
 
@@ -18077,9 +18137,6 @@ async function dotherecmdmenu() {
     const u = g.u || {};
     const x0 = g.clicklook_cc ? (g.clicklook_cc.x | 0) : -1;
     const y0 = g.clicklook_cc ? (g.clicklook_cc.y | 0) : -1;
-    /* C cmd.c:4350,4363-4364: getdir_click = CLICK_1|CLICK_2 allows a 'far'
-     * simulated click; getdir leaves the click modality in it ('_' pick). */
-    g.iflags.getdir_click = CLICK_1 | CLICK_2;
     if (isok(x0, y0)) {
         let res;
         if (x0 === (u.ux | 0) && y0 === (u.uy | 0)) {
@@ -18095,6 +18152,9 @@ async function dotherecmdmenu() {
         g.iflags.getdir_click = 0;
         return res;
     }
+    /* C cmd.c:4377-4379: getdir_click = CLICK_1|CLICK_2 allows a 'far'
+     * simulated click; getdir leaves the click modality in it ('_' pick). */
+    g.iflags.getdir_click = CLICK_1 | CLICK_2;
     const dir = await getdir(null);
     const click = g.iflags.getdir_click | 0;
     g.iflags.getdir_click = 0;
@@ -18219,7 +18279,7 @@ async function _disarm_box(box, force, confused) {
         exercise(A_DEX, true);
     } else {
         await pline(`That ${await xname(box)} was not trapped.`);
-        box.tknown = 0;
+        box.tknown = 1; /* known not trapped */
     }
 }
 
@@ -18248,7 +18308,7 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
     const trapdescr = ttmp && !container ? trapname(ttmp.ttyp, false) : null;
     let boxcnt = 0, trap_skipped = false;
     for (let o = !rx && !container && tx === u.ux && ty === u.uy ? game.level?.levelObjects?.[tx]?.[ty] : null; o; o = o.nexthere)
-        if (Is_box(o) && ++boxcnt > 1) break;
+        if (Is_box(o) && !(o.tknown && !o.otrapped) && ++boxcnt > 1) break;
     const reachFloor = can_reach_floor(false);
     if (!rx && !container && !reachFloor) {
         const plural = (ttmp && boxcnt > 0) || boxcnt > 1;
@@ -18274,16 +18334,19 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
         const confused = !!(_uprop_active('CONFUSION') || _uprop_active('HALLUC'));
         for (let o = container || (boxcnt ? game.level.levelObjects[tx][ty] : null); o; o = o.nexthere) {
             if (!Is_box(o)) continue;
-            const q = container ? null : (o.tknown && o.dknown) ? 'Disarm this ' + await xname(o)
+            if (!container && o.tknown && !o.otrapped) continue;
+            const q = container ? null : (o.tknown && o.otrapped && o.dknown) ? 'Disarm this ' + await xname(o)
                 : 'There is ' + await doname(o) + ' here.  Check it for traps?';
             const ans = container ? 'y' : await _ynq_cmd(q);
             if (ans === 'q') return ECMD_OK;
             if (ans === 'y') {
                 /* C trap.c:5821-5844 untrap_box */
-                if (!container && o.tknown && o.dknown) {
+                if (!container && o.tknown && o.otrapped && o.dknown) {
                     await _disarm_box(o, force, confused);
+                } else if (o.tknown && !o.otrapped) {
+                    await pline(`You know ${the(xname(o))} is not trapped.`);
                 } else if ((o.otrapped && (force || (!confused && rn2(31 - (u.ulevel | 0)) < 10)))
-                           || o.tknown || (!force && confused && !rn2(3))) {
+                           || (o.tknown && o.otrapped) || (!force && confused && !rn2(3))) {
                     await pline(o.tknown && o.dknown ? `There's a trap on ${the(xname(o))}.` : `You find a trap on ${the(xname(o))}!`);
                     o.tknown = 1;
                     observe_object(o);
@@ -19199,10 +19262,10 @@ async function pooleffects_burn_away_slime() {
 /* C trap.c:6832-6850/6910-6920 — flag and consume lava-destroyed inventory. */
 function pooleffects_lava_flag_inventory() {
     const g = game;
-    let protect = 0;
+    const protect = []; /* items a caller still expects to hold */
     for (let obj = g.invent; obj; obj = obj.nobj) {
         if (obj.in_use) {
-            if (!protect) { protect = obj.o_id | 0; obj.in_use = 0; }
+            if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
         const organic = (MKOBJ_OC_MATERIAL[obj.otyp | 0] | 0) <= 8;
@@ -19213,7 +19276,7 @@ function pooleffects_lava_flag_inventory() {
             && !obj_resists(obj, 0, 0))
             obj.in_use = 1;
     }
-    g._lavaProtectOid = protect;
+    return protect;
 }
 
 async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned = 0) {
@@ -19224,7 +19287,7 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
     let burnmesgcount = bootsBurned;
     for (let obj = g.invent, next; obj; obj = next) {
         next = obj.nobj;
-        if ((obj.o_id | 0) === (g._lavaProtectOid | 0)) { obj.in_use = 1; continue; }
+        if (g._lavaProtectOids.includes(obj.o_id | 0)) { obj.in_use = 1; continue; }
         /* C trap.c:6897-6900: the Book survives lava, but visibly glows
          * when the hero can survive too, even if it was not marked in_use. */
         if ((obj.otyp | 0) === _IA_SPE_BOOK_OF_THE_DEAD_OTYP) {
@@ -19234,6 +19297,10 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
             continue;
         }
         if (!obj.in_use) continue;
+        /* taking off burning gloves while wielding a cockatrice corpse
+           turns the hero to stone, and life-saving then uses up the
+           amulet, which might be next */
+        const nextoid = next ? next.o_id : 0;
         if (obj.owornmask) {
             /* trap.c emits a burn line for each worn object on the life-saved /
              * wizard-survival arm before remove_worn_item(). */
@@ -19249,6 +19316,9 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
         }
         await useupall(obj);
         count++;
+        /* if so, start over; whatever was already burned is gone */
+        if (nextoid && !o_on(nextoid, g.invent))
+            next = g.invent;
     }
     g._lavaBurnCount = count;
     if (usurvive && count > burnmesgcount) {
@@ -19293,9 +19363,7 @@ export async function pooleffects_lava_effects() {
     const fireres = pooleffects_Fire_resistance();
     let wwalking = pooleffects_Wwalking();
     let usurvive = fireres || (wwalking && dmg < (u.uhp | 0));
-    if (!usurvive) {
-        pooleffects_lava_flag_inventory();
-    }
+    g._lavaProtectOids = usurvive ? [] : pooleffects_lava_flag_inventory();
     /* C trap.c:6858-6869 — boots burn first, so that water walking is gone
        before the sink test below. */
     if (u.uarmf && (u.uarmf.in_use
@@ -19308,7 +19376,7 @@ export async function pooleffects_lava_effects() {
         await Boots_off();
         if (_topline_more_pending())
             await flush_screen(1);
-        if ((boots.o_id | 0) !== (g._lavaProtectOid | 0))
+        if (!g._lavaProtectOids.includes(boots.o_id | 0))
             await useup(boots);
         g.iflags.in_lava_effects--;
         /* C reevaluates Wwalking after Boots_off(); the property may have
@@ -20056,7 +20124,7 @@ async function handler_rebind_keys_add(keyfirst) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) {
         const i = picks[0];
-        let ec = null, cmdstr, cmdstrFormatted = false;
+        let ec = null, cmdstr;
         if (i === -1) {
             cmdstr = 'nothing';
         } else {
@@ -20064,7 +20132,6 @@ async function handler_rebind_keys_add(keyfirst) {
             if (ec.flags & 0x4000 /* CMD_PARAM */) {
                 const parambuf = mungspaces(await getlin(`Command ${ec.name} requires a parameter:`));
                 cmdstr = nh_snprintf(null, BUFSZ - 1, '%s(%s)', ec.name, parambuf);
-                cmdstrFormatted = true;
             } else {
                 cmdstr = ec.name;
             }
@@ -20085,12 +20152,14 @@ async function handler_rebind_keys_add(keyfirst) {
             key = (await pgetchar()) & 0xff;
             if (!key || key === 27) return true;
         }
-        const prevcmd = cmdbind_get(key);
-        const uninitFails = !cmdstrFormatted;
-        if (!uninitFails && bind_key(key, cmdstr, true)) {
-            if (prevcmd && prevcmd.cmd !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.cmd.name}" to "${cmdstr}".`);
-            else if (!prevcmd)
+        /* remember the command, not the binding; bind_key() either
+           overwrites the binding in place or frees it */
+        const prevbind = cmdbind_get(key);
+        const prevcmd = prevbind?.cmd;
+        if (bind_key(key, cmdstr, true)) {
+            if (prevbind && prevcmd !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.name}" to "${cmdstr}".`);
+            else if (!prevbind)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');
@@ -21010,7 +21079,7 @@ async function _getdir_read(g, u, s, noPrompt, cmdq) {
         if (cmdq.typ === CMDQ_DIR) {
             // v5 movementdirs puts DOWN at 8 and UP at 9. The frozen JS
             // constants have those names reversed; use the C enum here.
-            const dir = !cmdq.dirz ? xytodir(cmdq.dirx, cmdq.diry)
+            const dir = !cmdq.dirz ? xytodir(Math.sign(cmdq.dirx), Math.sign(cmdq.diry))
                 : cmdq.dirz > 0 ? 8 : 9;
             keyCode = (g.Cmd?.dirchars || 'hykulnjb><').charCodeAt(dir);
         } else if (cmdq.typ === CMDQ_KEY) {

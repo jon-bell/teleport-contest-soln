@@ -1,5 +1,6 @@
+import { ext_level_name } from './ext_host.js';
 import { menuitem_invert_test } from './windows.js';
-import { MENU_ITEMFLAGS_SKIPINVERT } from './const.js';
+import { MENU_ITEMFLAGS_SKIPINVERT, TERRAIN_FALLOUT_MASK } from './const.js';
 // @ts-nocheck
 // wizcmds.js — Wizard-mode extended commands.
 // C ref: nethack-c/src/wizcmds.c — wiz_level_change() and related.
@@ -2567,7 +2568,7 @@ async function print_dungeon_text() {
         for (const slev of spLevchn) {
             if (slev.dlevel.dnum !== i) continue;
             print_branch(win, i, last_level, slev.dlevel.dlevel, false, null, branches, dungeonsFull, end1_dnum);
-            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${slev.proto}: `
+            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${ext_level_name(slev.proto)}: `
                 + `${_pd_depth(slev.dlevel, dungeonsFull)}`;
             if (Is_stronghold(slev.dlevel))
                 lbuf += ` (tune ${g._tune || ''})`;
@@ -2770,6 +2771,7 @@ const levltyp = [
     /* padding in case the number of entries above is odd */
     "",
 ];
+export { levltyp };   /* the extension API's getmap names terrain as wizard mode does */
 
 /* wizcmds.c:706-711's int-to-char conversion, shared by wiz_map_levltyp() (on
  * levl[x][y].typ) and wiz_levltyp_legend() (on the levltyp[] index), which is
@@ -2945,7 +2947,7 @@ async function makemap_unmakemon(mtmp, migratory) {
     }
     if (migratory) {
         mtmp.mstate = ((mtmp.mstate | 0) | 0x01 /* MON_OFFMAP */)
-            & ~(0x04 | 0x08 | 0x40); /* ~(MIGRATING|LIMBO|ENDGAME_MIGR) */
+            & ~(0x04 | 0x08 | 0x40 | TERRAIN_FALLOUT_MASK); /* ~(MIGRATING|LIMBO|ENDGAME_MIGR|...) */
         mtmp.nmon = g.fmon;
         g.fmon = mtmp;
     }

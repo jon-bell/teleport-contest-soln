@@ -22,7 +22,7 @@ import { rider_revival_time, set_corpsenm, dealloc_obj } from './mkobj.js';
 import { makemon } from './makemon.js';
 import { ing_suffix } from './hacklib.js';
 import { hideunder, zombie_form, dealloc_mextra, maybe_unhide_at } from './mon.js';
-import { permonstTemplate, container_weight, emits_light } from './makemon.js';
+import { permonstTemplate, container_weight } from './makemon.js';
 import { name_to_mon } from './mondata.js';
 import { enexto_out, rloc, RLOC_NOMSG } from './teleport.js';
 import { tamedog } from './dog.js';
@@ -59,12 +59,11 @@ import { Shk_Your } from './shk.js';
 import { polymon } from './polyself.js';
 import { done, dealloc_killer } from './end.js';
 import { PM_GREEN_SLIME } from './pm.generated.js';
-import { LS_MONSTER, I_SPECIAL, TIMEOUT, LOW_PM, TURNED_SLIME, GENOCIDED, KILLED_BY,
+import { I_SPECIAL, TIMEOUT, LOW_PM, TURNED_SLIME, GENOCIDED, KILLED_BY,
          NO_KILLER_PREFIX, PLNMSG_OK_DONT_DIE } from './const.js';
 import { OC_WEIGHT } from './oc_weight.generated.js';
 import { new_light_source, del_light_source, arti_light_radius, candle_light_range } from './light.js';
 import { artifact_light } from './artifact.js';
-import { monst_to_any } from './hack.js';
 import { get_obj_location } from './zap.js';
 import { update_inventory } from './mhitm.js';
 import { stop_occupation } from './allmain.js';
@@ -149,8 +148,6 @@ export async function slimed_to_death(kptr) {
     killer.format = kptr?.name ? kptr.format : NO_KILLER_PREFIX;
     killer.name = kptr?.name || 'turned into green slime';
     dealloc_killer(kptr);
-    if (emits_light(g.youmonst.data))
-        del_light_source(LS_MONSTER, monst_to_any(g.youmonst));
     const vitals = (g.mvitals ||= [])[PM_GREEN_SLIME] ||= { mvflags: 0 };
     const save_mvflags = vitals.mvflags | 0;
     vitals.mvflags = save_mvflags & ~G_GENOD;
@@ -1708,11 +1705,9 @@ function _print_queue_lines(base) {
     for (let curr = base; curr; curr = curr.next) {
         const o = curr.arg?.a_obj;
         // C timeout.c:2028 reads the anything union as a_void even when
-        // zap.c:5107-5109 stored packed coordinates in a_long.  fmt_ptr's
-        // %p (alloc.c:102) prints those bits without leading zero padding.
-        const ptr = curr.arg?.a_long != null
-            ? '0x' + BigInt.asUintN(64, BigInt(curr.arg.a_long)).toString(16)
-            : '<ptr>';
+        // zap.c:5107-5109 stored packed coordinates in a_long; the recorder's
+        // fmt_ptr() (patch 010) prints a placeholder for any non-null value.
+        const ptr = (curr.arg?.a_long ?? o) ? '<ptr>' : '<null>';
         lines.push(' ' + String(curr.timeout).padStart(4) + '   ' + String(curr.tid).padStart(4)
                    + '  ' + (_TIMER_KINDS[curr.kind] ?? 'unknown').padEnd(6) + ' '
                    + _TIMER_FUNC_NAMES[curr.func_index] + '(' + ptr + ')');

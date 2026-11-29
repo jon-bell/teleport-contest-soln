@@ -7,6 +7,7 @@ import { vfsReadFile, vfsWriteFile } from './storage.js';
 import { getnow } from './calendar.js';
 import { genders, aligns } from './roles.js';
 import { pline } from './pline.js';
+import { mdlib_version_string } from './mdlib.js';
 import { bones_filename } from './bones.js'; // relocate-fns
 import { decode_save_graph, encode_save_graph } from './save_graph.js'; // relocate-fns
 import { vfsDeleteFile } from './storage.js'; // relocate-fns
@@ -39,7 +40,7 @@ export function paniclog(type, reason) {
             const date = pad(now.getFullYear(), 4) + pad(now.getMonth() + 1, 2) + pad(now.getDate(), 2);
             const time = pad(now.getHours(), 2) + pad(now.getMinutes(), 2) + pad(now.getSeconds(), 2);
             const playmode = game.flags?.debug ? 'D' : game.flags?.explore ? 'X' : '-';
-            const line = `5.0.0 ${date} ${time} 0 ${playmode}: ${type} ${reason}\n`;
+            const line = `${mdlib_version_string} ${date} ${time} 0 ${playmode}: ${type} ${reason}\n`;
             // A failed open/write is nonfatal in C too.
             vfsWriteFile(PANICLOG, (vfsReadFile(PANICLOG) || '') + line);
         } finally {

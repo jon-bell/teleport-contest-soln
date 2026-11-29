@@ -74,7 +74,7 @@ import { obj_ice_effects, is_flammable, dealloc_obj, place_object, remove_object
 import { makemon } from './makemon.js';
 import { engr_at } from './engrave.js';
 import { mpickobj } from './steal.js';
-import { sobj_at } from './invent.js';
+import { sobj_at, o_on } from './invent.js';
 import { single_level_branch } from './dungeon.js';
 import { ordin } from './hacklib.js';
 import { maybe_unhide_at, wake_nearto } from './mon.js';
@@ -4418,7 +4418,8 @@ async function trapeffect_landmine_u(trap, trflags) {
     trap.madeby_u = 0;
     await losehp(Maybe_Half_Phys_lo(damage), 'land mine', KILLED_BY_AN);
     await blow_up_landmine(trap);
-    if (steed_mid && saddle && !u.usteed)
+    /* the blast can throw the saddle into lava, where it burns up */
+    if (steed_mid && saddle && !u.usteed && o_on(saddle.o_id, game.fobj))
         await keep_saddle_with_steedcorpse(steed_mid, game.fobj, saddle);
     newsym(u.ux | 0, u.uy | 0); /* update trap symbol */
     /* fall recursively into the pit... */
@@ -6716,7 +6717,12 @@ export function m_harmless_trap(mtmp, ttmp) {
         return true;
     switch (ttyp) {
         case T_ARROW: case T_DART: case T_ROCK: case T_SQKY:
-        case T_LANDMINE: case T_ROLLBOULDER:
+        case T_LANDMINE:
+            break;
+        case T_ROLLBOULDER:
+            /* the Sokoban rolling boulder traps are not dangerous */
+            if (In_sokoban(game.u.uz))
+                return true;
             break;
         case T_BEAR:
             /* msize <= MZ_SMALL || amorphous || is_whirly || unsolid */

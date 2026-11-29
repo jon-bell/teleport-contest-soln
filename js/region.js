@@ -89,7 +89,7 @@ const S_poisoncloud = 86;
 //                     → (47 - S_grave 34) + GLYPH_CMAP_B_OFF(4011) = 4024
 //   S_poisoncloud=86: >= S_arrow_trap + MAXTCHARS → cmap_c arm
 //                     → (86 - S_digbeam 78) + GLYPH_CMAP_C_OFF(4083) = 4091
-function cmap_to_glyph(cmap_idx) {
+export function cmap_to_glyph(cmap_idx) {
     const S_grave = 34, S_digbeam = 78, S_arrow_trap = 49, S_goodpos = 87;
     const CMAP_B_GLYPH_BASE = 4011, CMAP_C_GLYPH_BASE = 4083;
     const MAXTCHARS = 25; /* C sym.h:92 — TRAPNUM - 1 */

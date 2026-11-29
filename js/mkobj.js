@@ -4,6 +4,7 @@
 //
 // C ref: nethack-c/src/mklev.c:1055-1132 (fill_supply_chest body)
 //        nethack-c/src/mkobj.c:2680-2699  (add_to_container)
+import { ext_obj } from './ext_host.js';
 import { CORPSE, CANDELABRUM_OF_INVOCATION, SCR_SCARE_MONSTER, SPBOOK_FIRST_OTYP } from './const.js';
 import { ARMOR_CLASS, FOOD_CLASS, GEM_CLASS, HEAVY_IRON_BALL, POTION_CLASS, POT_EXTRA_HEALING, POT_GAIN_ENERGY, POT_HEALING, POT_SPEED, RING_CLASS, SCROLL_CLASS, SCR_CONFUSE_MONSTER, SCR_ENCHANT_ARMOR, SCR_ENCHANT_WEAPON, SPBOOK_CLASS, SPE_HEALING, TALLOW_CANDLE, WAN_DIGGING, WEAPON_CLASS } from "./const.js"; // shared class/otyp constants
 import { rn2 } from './rnd.js';
@@ -56,7 +57,7 @@ import { COIN_CLASS } from "./const.js"; // objclass.h COIN_CLASS
 export function weight(obj) {
     if (!obj) return 0;
     const otyp = obj.otyp | 0;
-    let wt = (otyp >= 0 && otyp < OC_WEIGHT.length) ? (OC_WEIGHT[otyp] | 0) : 0;
+    let wt = ext_obj(obj)?.weight ?? ((otyp >= 0 && otyp < OC_WEIGHT.length) ? (OC_WEIGHT[otyp] | 0) : 0);
 
     /* C mkobj.c:1892,1958,1968: quan stays long through the validity test,
      * corpse product, and coin division; only the coin quotient is cast. */
@@ -841,7 +842,7 @@ const obj_state_names = ['free', 'floor', 'contained', 'invent', 'minvent',
 // Native fmt_ptr() prints an ASLR-dependent address, unavailable in JS. Keep
 // the existing object-ID representation for diagnostics; null is C's %p.
 function sanity_ptr(obj) {
-    return obj ? '0x' + ((obj.o_id ?? obj.m_id) >>> 0).toString(16) : '(nil)';
+    return obj ? '<ptr>' : '<null>';
 }
 function where_name(obj) {
     if (!obj) return 'nowhere';
@@ -1805,7 +1806,15 @@ export async function shrink_glob(arg, expire_time) {
             obj.owt = 0;
             await shrinking_glob_gone(obj);
         } else {
+            const old_owt = obj.owt;
             obj.owt -= delta;
+            if (old_owt && obj.oeaten) {
+                /* reduce remaining nutrition by same percentage */
+                const percent_reduction = 100 - Math.trunc((obj.owt * 100) / old_owt);
+                const oeaten_reduction = Math.trunc((percent_reduction * obj.oeaten + 50) / 100);
+                if (oeaten_reduction <= obj.oeaten)
+                    obj.oeaten -= oeaten_reduction;
+            }
             if (contnr) container_weight(contnr);
             start_glob_timeout(obj, moddelta);
         }
@@ -1972,6 +1981,9 @@ export async function mksobj(otyp, init, artif) {
         /* C mkobj.c:1192 otmp->where = OBJ_FREE */
         where: OBJ_FREE, /* OBJ_FREE=0; set by place_object when placed */
     });
+    /* An object of an extension module's type is born naming it; it has the
+     * otyp of the type it is like, and none of that otyp's own set-up. */
+    if (game.ext?.making) otmp.mod_id = game.ext.making;
     /* C mkobj.c:1188 — otmp->o_id = next_ident() */
     otmp.o_id = next_ident();
     /* C mkobj.c:1193 — unknow_object(otmp): "set up dknown and known: non-0
@@ -2040,7 +2052,7 @@ export async function mksobj(otyp, init, artif) {
            leaves corpsenm == 0. */
         otmp.leashmon = 0; /* #define leashmon corpsenm → corpsenm = 0 */
     }
-    else if (sw === SPE_NOVEL) {
+    else if (sw === SPE_NOVEL && !otmp.mod_id) {
         otmp.novelidx = -1; /* "none of the above"; will be changed */
         const novidx = { value: otmp.novelidx | 0 }; /* C's `&otmp->novelidx` */
         const title = noveltitle(novidx);
@@ -2257,7 +2269,7 @@ async function mksobj_init(otmp, otyp, artif) {
         mksobj_init_finish(otmp);
         return;
     }
-    if (oc === TOOL_CLASS) {
+    if (oc === TOOL_CLASS && !otmp.mod_id) {
         /* C mkobj.c mksobj_init TOOL_CLASS (mkobj.c:988–1059) */
         switch (otyp) {
             case TALLOW_CANDLE:
@@ -2626,7 +2638,7 @@ function place_object_valid(otmp, xi, yi) {
     // C mkobj.c:2328 — otmp2 = svl.level.objects[x][y]
     let otmp2 = (game.level?.levelObjects?.[xi]?.[yi]) ?? null;
     // C mkobj.c:2330, after reading the pile and before linking the object.
-    const pending = obj_no_longer_held(otmp);
+    const pending = game.program_state?.in_getlev ? null : obj_no_longer_held(otmp);
     if (pending)
         return pending.then(() => place_object_core(otmp, xi, yi, otmp2));
     return place_object_core(otmp, xi, yi, otmp2);
@@ -2657,7 +2669,7 @@ function place_object_core(otmp, xi, yi, otmp2) {
     // C mkobj.c:2356-2359: no_charge only applies in or beside a shop.
     // Owner lookup is async in the port; finish the ordinary placement below
     // synchronously, then let callers await the shop bookkeeping when needed.
-    const noChargeCheck = otmp.no_charge && !costly_spot(xi, yi)
+    const noChargeCheck = game.level_status?.shkready && otmp.no_charge && !costly_spot(xi, yi)
         ? clear_no_charge_outside_shop(otmp, xi, yi) : null;
     otmp.nobj = game.fobj;
     game.fobj = otmp;
@@ -2669,7 +2681,7 @@ function place_object_core(otmp, xi, yi, otmp2) {
     return noChargeCheck;
 }
 
-async function clear_no_charge_outside_shop(obj, x, y) {
+export async function clear_no_charge_outside_shop(obj, x, y) {
     if (!costly_adjacent(await find_objowner(obj, x, y), x, y))
         obj.no_charge = 0;
 }
@@ -2732,6 +2744,8 @@ export async function dealloc_obj(obj) {
         game.thrownobj = null;
     if (obj === game.kickedobj)
         game.kickedobj = null;
+    if (obj === game.gc_current_wand)
+        game.gc_current_wand = 0;
     if (obj === game.context?.tin?.tin) {
         game.context.tin.tin = null;
         game.context.tin.o_id = 0;

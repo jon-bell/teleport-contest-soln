@@ -11,6 +11,7 @@ import { initRng, enableRngLog, getRngLog, pushRngLogEntry } from './rng.js';
 import { newgame, report_config_errors, moveloop_core, _flushTrailingWorldBlock } from './allmain.js';
 import { FF_FAITHFUL, register_trap_fns } from './fastforward.js';
 import { parseNethackrc, init_fruit_chain } from './options.js';
+import { ext_new_game, ext_load } from './ext_host.js';
 import { sf_init } from './sfbase.js';
 import { reset_commands, update_rest_on_space } from './cmd.js';
 import { set_configfile_for_session } from './cfgfiles.js';
@@ -95,6 +96,7 @@ export class NethackGame {
         this._chargenRng = opts.chargenRng ?? [];
         this._roleInitRng = opts.roleInitRng ?? null;
         this._playChargen = opts.playChargen ?? false;
+        this._beforeChargen = opts.beforeChargen ?? null;   /* a Livesnap import names its character here */
         // the hook has to be the one it already reads — resolves it through
         // game.mockStorage, which resetGame() clears; start() re-links it
         // immediately afterwards, exactly as the InMemoryStorage note at the
@@ -116,6 +118,7 @@ export class NethackGame {
          * reinstalls what the save file holds. */
         resetState();
         const g = resetGame();
+        ext_new_game();
         register_trap_fns();
         /* C allmain.c:43-44 early_init() calls sys_early_init() and
          * runtime_info_init(); reset runtime_info first in case a prior
@@ -205,6 +208,7 @@ export class NethackGame {
         g.flags.initrace = raceOptionToIndex(opts.race);
         g.flags.initgend = genderOptionToIndex(opts.gender);
         g.flags.initalign = alignOptionToIndex(opts.align);
+        this._beforeChargen?.();
         g.iflags = {
             suppress_price: 0,
             wc_color: true,
@@ -478,6 +482,7 @@ export class NethackGame {
                 return;
             game._screen_output = '';
         }
+        await ext_load();
         // Run game startup
         await newgame();
     }

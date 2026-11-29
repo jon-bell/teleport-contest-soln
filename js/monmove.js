@@ -3,6 +3,7 @@ import { S_HUMAN_MLET } from './const.js';
 // js/monmove.js — Monster movement support: distfleeck + set_apparxy + m_move.
 // C ref: nethack-c/src/monmove.c
 // @ts-nocheck — js sibling imports.
+import { ext_mon, ext_monster_hook } from './ext_host.js';
 import { HALLUC, HALLUC_RES, PROT_FROM_SHAPE_CHANGERS } from "./const.js";
 import { stop_occupation } from './allmain.js';
 import { rn1, pushRngLogEntry } from './rng.js';
@@ -65,6 +66,7 @@ import { artifact_light } from './artifact.js';
  * cycle is fine, they are hoisted function declarations). */
 import { rloc } from './teleport.js';
 import { mnexto } from './mon.js';
+import { mon_offmap } from './const.js';
 import { RLOC_MSG, has_edog, SHOPBASE } from './const.js';
 import { y_monnam, YMonnam, Adjmonnam, Amonnam } from './do_name.js';
 import { wakeup } from './mon.js';
@@ -729,7 +731,11 @@ function m_harmless_trap_mv(mtmp, ttmp) {
         return true;
     switch (ttyp) {
         case T_ARROW_MV: case T_DART_MV: case T_ROCK_MV: case T_SQKY_MV:
-        case T_LANDMINE_MV: case T_ROLLBOULDER_MV:
+        case T_LANDMINE_MV:
+            break;
+        case T_ROLLBOULDER_MV:
+            /* the Sokoban rolling boulder traps are not dangerous */
+            if (In_sokoban(game.u?.uz)) return true;
             break;
         case T_BEAR_MV:
             if (msize <= MZ_SMALL_MV || amorphous || unsolid) return true;
@@ -1604,7 +1610,7 @@ async function postmov_special_trap(mtmp) {
         else if (result === TRAP_KILLED_MON_MV && x > 0) newsym(x, y);
         return MMOVE_DIED_MV;
     }
-    return (mtmp.mstate | 0) ? MMOVE_DONE_MV : null;
+    return mon_offmap(mtmp) ? MMOVE_DONE_MV : null;
 }
 
 /* C monmove.c:1172 leppie_avoidance: a leprechaun with more visible
@@ -1927,7 +1933,7 @@ export async function m_move(mtmp, after) {
             } else if (_trap && _trap.ttyp === SQKY_BOARD_MV) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515, mon_offmap after mintrap. */
         }
         /* C postmov (monmove.c:1656) `newsym(mtmp->mx, mtmp->my);` — the SECOND
@@ -2061,7 +2067,7 @@ export async function m_move(mtmp, after) {
             } else if (_ptr) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
             newsym(mtmp.mx | 0, mtmp.my | 0);
         }
@@ -2081,7 +2087,8 @@ export async function m_move(mtmp, after) {
             const trapResult = await postmov_special_trap(mtmp);
             if (trapResult !== null) return trapResult;
         }
-        if (xm === 1)
+        /* only call newsym() when not a vault guard moving to <0,0> */
+        if (xm === 1 && mtmp.mx)
             newsym(mtmp.mx | 0, mtmp.my | 0);
         return postmov(mtmp, (xm !== 1) ? MMOVE_NOTHING_MV : MMOVE_MOVED_MV, xm === 1);
         }
@@ -2123,12 +2130,12 @@ export async function m_move(mtmp, after) {
             } else if (_tt) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
         }
         /* C postmov (monmove.c:1514-1515): mnexto can send an
          * overcrowded tengu into limbo; stop before redrawing its new cell. */
-        if (mtmp.mstate | 0)
+        if (mon_offmap(mtmp))
             return MMOVE_DONE_MV;
         newsym(mtmp.mx | 0, mtmp.my | 0);
         /* C monmove.c:1847 — `return postmov(..., MMOVE_MOVED, ...)`. */
@@ -2598,7 +2605,7 @@ export async function m_move(mtmp, after) {
             } else if (_trap && _trap.ttyp === SQKY_BOARD_MV) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
         }
 
@@ -3158,7 +3165,14 @@ export async function dochugw(mtmp, chug) {
     const already_saw_mon = (chug && go.occupation) ? canspotmon(mtmp) : 0;
 
     /* Call dochug if chug=true, else return 0 */
-    const rd = chug ? await dochug(mtmp) : 0;
+    /* monmove.c:690: an extension module's monster_action listeners surround
+     * each turn of one of its own species; false from "before" takes the
+     * turn in place of NetHack's AI. */
+    const owned = chug && ext_mon(mtmp.mnum);
+    const replaced = owned && await ext_monster_hook('monster_action', mtmp, { phase: 'before' }) === false;
+    const rd = chug && !replaced ? await dochug(mtmp) : 0;
+    if (owned && !replaced && mtmp.mhp > 0 && mtmp.mx)
+        await ext_monster_hook('monster_action', mtmp, { phase: 'after' });
 
     /* Check whether hero notices monster and stops current activity.
      * All conditions must be true for stop_occupation() to be called.
@@ -3902,7 +3916,7 @@ function _hallucinating_dh() {
  * use_defensive() may take a monster through stairs from m_move()'s cnt==0
  * arm.  C returns from dochug() before the recalc in that case. */
 function mon_offmap_dh(mtmp) {
-    return !mtmp || (mtmp.mstate | 0) !== 0;
+    return !mtmp || mon_offmap(mtmp);
 }
 
 const DEADMONSTER_dc = (m) => (m.mhp | 0) <= 0;

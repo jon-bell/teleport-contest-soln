@@ -543,7 +543,6 @@ function _an(str) {
     return (vowel ? 'an ' : 'a ') + str;
 }
 
-function _yname(pick) { return yname(pick); }
 
 /* C ref: query.c ynq(query) := yn_function(query, ynqchars, 'q', TRUE).
  * tty_yn_function writes "<query> [ynq] (q)" to the topline, parks the cursor
@@ -773,7 +772,7 @@ export async function picklock() {
                 alreadyunlocked = !(door.doormask & D_LOCKED);
             } else {
                 x.box.otrapped = 0;
-                x.box.tknown = 0;
+                x.box.tknown = 1; /* known not trapped */
                 what = (x.box.otyp === CHEST_OTYP) ? 'chest' : 'box';
                 alreadyunlocked = !x.box.olocked;
             }
@@ -1077,6 +1076,7 @@ export async function doforce() {
         g._forceMsgs = [];
         g._forceMsgBotls = [];
         x.box = otmp;
+        x.door = null;
         x.chance = (WEAPON_WLDAM[uwep.otyp | 0] | 0) * 2; /* objects[uwep].oc_wldam * 2 */
         x.picktyp = picktyp;
         x.magic_key = false;
@@ -1233,9 +1233,8 @@ export async function pick_lock(pick, rx, ry, container) {
             if (autounlock && ((g.flags?.autounlock ?? AUTOUNLOCK_APPLY_KEY) & AUTOUNLOCK_APPLY_KEY)) {
                 c = 'q';
                 if (!dummypick) {
-                    /* C lock.c:486 — Sprintf(qbuf,"Unlock it with %s?", yname(pick)) */
-                    const ans = await _ynq(`Unlock it with ${_yname(pick)}?`);
-                    c = ans;
+                    c = await _ynq(await safe_qbuf('', 'Unlock it with ', '?', pick,
+                                                   yname, ysimple_name, 'that'));
                 }
                 if (c !== 'y') return PICKLOCK_DID_NOTHING;
             } else {
@@ -1356,8 +1355,10 @@ export async function pick_lock(pick, rx, ry, container) {
         return PICKLOCK_LEARNED_SOMETHING;
     }
 
-    const qbuf = ((mask & D_LOCKED) ? 'Unlock' : 'Lock') + ' it'
-               + (autounlock ? ' with ' + _yname(pick) : '') + '?';
+    let qbuf = ((mask & D_LOCKED) ? 'Unlock' : 'Lock') + ' it';
+    /* a long key name gets shortened to fit */
+    qbuf = autounlock ? await safe_qbuf('', qbuf + ' with ', '?', pick, yname, ysimple_name, 'that')
+                      : qbuf + '?';
     if ((await _ynq(qbuf)) !== 'y')
         return PICKLOCK_DID_NOTHING;
 

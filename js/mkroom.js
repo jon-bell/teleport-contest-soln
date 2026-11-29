@@ -825,6 +825,13 @@ function shrine_pos(roomno) {
     buf.y = (troom.ly | 0) + Math.trunc(delta / 2);
     if ((delta % 2) && rn2(2))
         buf.y++;
+
+    /* irregular room or the location is blocked */
+    const lev = game.level.at(buf.x, buf.y);
+    if (roomno !== lev.roomno
+        || (lev.typ !== ROOM && lev.typ !== ICE && lev.typ !== CLOUD))
+        somexyspace(troom, buf);
+
     return buf;
 }
 

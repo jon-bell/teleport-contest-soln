@@ -10,6 +10,8 @@ import { moveloop_core } from './js/allmain.js';
 import { game } from './js/gstate.js';
 import { getRngLog } from './js/rng.js';
 import { frameTextUtf8 } from './js/frame_utf8.js';
+import { exportRecord, checkRecord, prepareImport, importRecord } from './js/livesnap.js';
+import { ext_configure, ExtensionError } from './js/ext_host.js';
 import { applyState, captureState, stateRoot } from './js/state.js';
 import { History } from './js/undo.js';
 
@@ -63,7 +65,7 @@ function decodeScreen(text, cursor) {
 // The message the port's replay path uses, and tolerates, when its keys run out.
 const END_OF_INPUT = 'Input queue empty';
 
-const notImplemented = what => new Error(`phase2-adapter: ${what} is not implemented`);
+const ESC = 0x1b;
 
 let liveSession = null;
 
@@ -102,10 +104,15 @@ function journalled(storage, journal) {
 }
 
 class Session {
-    constructor(config, storage) {
+    // With a Livesnap `record`, the game is first built as a new game of the
+    // record's character, answering its own startup questions with ESC, and
+    // then overwritten from the record (js/livesnap.js importRecord).
+    constructor(config, storage, record = null) {
         this.config = config;
+        this.record = record;
         this.journal = [];
         this.storage = storage ? journalled(storage, this.journal) : null;
+        ext_configure(config.jsModules);
         this.nhGame = new NethackGame({
             seed: config.seed,
             datetime: config.datetime,
@@ -113,13 +120,15 @@ class Session {
             env: { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 },
             configfile: config.configfile_path ?? '/home/rodney/.nethackrc',
             storage: this.storage,
-            playChargen: true,
+            playChargen: !record,
+            beforeChargen: record && (() => prepareImport(record)),
         });
         const display = new GameDisplay(null);
         // The game asks for every key here.  While it is being unwound the answer is
         // the one a replay that ran out of keys gets, which ends its call chain.
         display.readKey = () => new Promise((resolve, reject) => {
             if (this.unwinding) return reject(new Error(END_OF_INPUT));
+            if (this.building) return resolve(ESC);
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
@@ -138,8 +147,13 @@ class Session {
         const parked = new Promise(resolve => { this.parked = resolve; });
         go();
         await Promise.race([parked, this.running]);
+        this.atPrompt?.();
+        this.atPrompt = null;
     }
 
+    // Start the game's call chain: `begin`, then moveloop_core() for ever.
+    // Between two moveloop_core() calls no game code is running, which is where
+    // the history takes its state frames.
     launch(begin) {
         this.running = this.play(begin);
     }
@@ -148,7 +162,7 @@ class Session {
         try {
             await begin();
             for (;;) {
-                this.history.atLoopTop(captureState);
+                this.history.atLoopTop(() => ({ state: captureState(), atPrompt: this.atPrompt }));
                 await moveloop_core();
             }
         } catch (error) {
@@ -160,6 +174,23 @@ class Session {
         this.ended = !this.unwinding;
     }
 
+    // A new game, or the record's game put in place of a new one.  What that
+    // build drew and printed is forgotten; the record's PRNG states go in once
+    // the game loop has reached the command prompt, so nothing it does on the
+    // way can move them.
+    async begin() {
+        this.building = !!this.record;
+        await this.nhGame.start();
+        if (!this.record) return;
+        const installRng = await importRecord(this.record);
+        this.atPrompt = () => {
+            installRng();
+            this.rngSeen = getRngLog().length;
+        };
+        this.building = false;
+        for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep']) this.nhGame[captured].length = 0;
+    }
+
     // Abandon the game's call chain where it waits for a key.
     async unwind() {
         this.unwinding = true;
@@ -168,22 +199,13 @@ class Session {
         this.unwinding = false;
     }
 
-    // Enter the game in `game` (already unwound, or never started) at a command
-    // boundary, as a restored game is entered: context.move is clear, so
-    // moveloop_core() goes straight to reading a command.  History begins here.
-    async resumeAtBoundary() {
-        game.context.move = 0;
-        this.history = new History(this.config.historyLimit);
-        await this.advance(() => this.launch(() => {}));
-        return this.arrive();
-    }
-
     // Bring the game to the history cursor after undo or redo: restore the
     // nearest earlier frame and replay the logged keys from there, unobserved.
     async catchUp() {
-        const { state, keys, marked } = this.history.route();
+        const { frame, keys, marked } = this.history.route();
         await this.unwind();
-        applyState(state);
+        applyState(frame.state);
+        this.atPrompt = frame.atPrompt;
         await this.advance(() => this.launch(() => {}));
         for (const [i, key] of keys.entries()) {
             if (marked.has(i)) game.u.uconduct.reserved1++;
@@ -283,7 +305,10 @@ class Session {
     }
 
     async exportLivesnap() {
-        throw notImplemented('exportLivesnap');
+        if (!game.program_state?.command_boundary) throw new Error('phase2-adapter: not at a command boundary');
+        if (!this.history.live) await this.catchUp();
+        const topLine = decodeScreen(this.history.point.text).cells[0].map(cell => cell.ch).join('').trimEnd();
+        return exportRecord(this.config, topLine);
     }
 
     async close() {
@@ -295,10 +320,16 @@ class Session {
 export async function createSession(config, context = {}) {
     await liveSession?.close();   // the port holds one game per module graph
     const session = liveSession = new Session(config, context.storage);
-    await session.advance(() => session.launch(() => session.nhGame.start()));
+    await session.advance(() => session.launch(() => session.begin()));
+    if (session.crash instanceof ExtensionError) throw session.crash;   // a module refused when loaded
     return { session, observation: session.arrive() };
 }
 
-export async function importLivesnap(_record, _config, _context = {}) {
-    throw notImplemented('importLivesnap');
+export async function importLivesnap(record, config = record?.config, context = {}) {
+    checkRecord(record, config);
+    await liveSession?.close();
+    const session = liveSession = new Session(config, context.storage, record);
+    await session.advance(() => session.launch(() => session.begin()));
+    if (session.crash) throw session.crash;   // a record this engine could not rebuild is refused
+    return { session, observation: session.arrive() };
 }

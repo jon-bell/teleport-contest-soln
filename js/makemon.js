@@ -1385,7 +1385,7 @@ function monMsound(mndx) {
 }
 export function permonstTemplate(mndx) {
     const i = mndx | 0;
-    if (i < 0 || i >= NUMMONS) return null;
+    if (i < 0 || i >= MONS.length) return null;   /* extension species follow NUMMONS */
     const row = MONS[i];
     /* C role.c:2049-2056 role_init() "Fix up the quest nemesis" MUTATES
      * mons[neminum] once per game; these rows are immutable, so the same

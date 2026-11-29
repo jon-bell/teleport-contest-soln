@@ -36,14 +36,12 @@ function levelStore() {
  * absolute cross-branch level index, the same key getlev() reads back. */
 export async function savelev(lev, freeing = false) {
     game.program_state.saving = (game.program_state.saving | 0) + 1; // save.c:460
-    /* C save.c:483-488 — savelev_core purges dead monsters before it writes
-     * the level when iflags.purge_monsters is set (mon.c:2796's m_detach
-     * counter — every m_detach twin increments it).  Only a WRITING save
-     * purges: goto_level's cant_go_back teardown (do.c:1652) saves FREEING,
-     * where C skips the purge and the counter survives the level change. */
-    if (!freeing && (game.iflags.purge_monsters | 0) > 0)
+    /* C savelev_core purges dead monsters before it writes the level when
+     * iflags.purge_monsters is set (m_detach's counter), and also when the
+     * level is only being freed (entering the endgame, leaving the tutorial). */
+    if ((game.iflags.purge_monsters | 0) > 0)
         await dmonsfree();
-    if (!freeing && game.objs_deleted) dobjsfree(); // save.c:489-491
+    if (game.objs_deleted) dobjsfree();
     /* C save.c:475 — `if (lev >= 0 && lev <= maxledgerno())
      *     svl.level_info[lev].flags |= VISITED;`  Marked by the SAVE, not by
      * the departure bookkeeping, so a level is VISITED exactly when a copy of
@@ -664,23 +662,15 @@ export async function dosave0() {
                     const stored = state.levelStore instanceof Map
                         ? [...state.levelStore.entries()] : [];
                     stored.sort((a, b) => a[0] - b[0]);
-                    const { find_lev_obj_no_longer_held,
-                            restmonchn_place_diagnostics } = await import('./restore.js');
+                    const { restmonchn_place_diagnostics } = await import('./restore.js');
                     for (const [lev, snap] of stored) {
                         if ((lev | 0) === current || !snap)
                             continue;
-                        /* C save.c:210 getlev() re-prepends the stairway, trap
-                         * and damage chains and re-inserts the level timers
-                         * (restore.c:978, 1159-1160, restdamage, restore_timers),
-                         * and find_lev_obj() -> place_object() calls
-                         * obj_no_longer_held() on fobj in reverse order
-                         * (restore.c:93-97, 1168) before save.c:213 savelev() writes
-                         * them back. */
-                        snap.stairs = reverse_chain(snap.stairs, 'next');
-                        snap.ftrap = reverse_chain(snap.ftrap, 'ntrap');
+                        /* C dosave0: getlev() re-prepends the damage chain and
+                         * re-inserts the level timers (restdamage,
+                         * restore_timers) before savelev() writes them back. */
                         if (snap.level)
                             snap.level.damagelist = reverse_chain(snap.level.damagelist, 'next');
-                        await find_lev_obj_no_longer_held(snap.fobj);
                         // C save.c:210 -> restore.c:1177-1194: even a copying
                         // read rebuilds monster occupancy and reports overlaps.
                         await restmonchn_place_diagnostics(snap.fmon, snap.worms);

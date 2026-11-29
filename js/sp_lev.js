@@ -8,6 +8,7 @@
 //
 // RNG parity is the #1 correctness signal (Cardinal Rule 2).  Every rn2/rnd
 // call in this file must match C's sp_lev.c in order and argument.
+import { ext_builder, ext_mon } from './ext_host.js';
 import { game } from './gstate.js';
 import { stateRoot } from './state.js';
 import { okdoor } from './mklev.js';
@@ -2833,6 +2834,7 @@ export async function lspo_object(...args) {
         let pm = null;
         let nonpmobj = false;
         const montype = (args && args.type === 'table') ? get_table_str_opt(args, 'montype', null) : null;
+        let lflags = 0;
         if (montype) {
             if ((tmpobj.id === TIN && (!strcmpi(montype, 'spinach')
                 /* id="tin",montype="empty" produces an empty tin */
@@ -2857,9 +2859,16 @@ export async function lspo_object(...args) {
                     if (!row)
                         continue;
                     const [male, female, neutral] = row;
-                    if ((neutral != null && !strcmpi(neutral, montype))
-                        || (male != null && !strcmpi(male, montype))
-                        || (female != null && !strcmpi(female, montype))) {
+                    if (neutral != null && !strcmpi(neutral, montype)) {
+                        pm = i;
+                        tmpobj.spe = 0;
+                        break;
+                    } else if (male != null && !strcmpi(male, montype)) {
+                        lflags |= CORPSTAT_MALE;
+                        pm = i;
+                        break;
+                    } else if (female != null && !strcmpi(female, montype)) {
+                        lflags |= CORPSTAT_FEMALE;
                         pm = i;
                         break;
                     }
@@ -2872,15 +2881,15 @@ export async function lspo_object(...args) {
         }
 
         /* C ref: sp_lev.c:3706-3721 */
-        if (tmpobj.id === STATUE || tmpobj.id === CORPSE) {
-            let lflags = 0;
+        if (tmpobj.id === STATUE || tmpobj.id === FIGURINE || tmpobj.id === CORPSE) {
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'historic', 0))
                 lflags |= CORPSTAT_HISTORIC;
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'male', 0))
                 lflags |= CORPSTAT_MALE;
             if (args && args.type === 'table' && get_table_boolean_opt(args, 'female', 0))
                 lflags |= CORPSTAT_FEMALE;
-            tmpobj.spe = lflags;
+            if (lflags !== 0)
+                tmpobj.spe = lflags;
         } else if (tmpobj.id === EGG) {
             tmpobj.spe = (args && args.type === 'table'
                 && get_table_boolean_opt(args, 'laid_by_you', 0)) ? 1 : 0;
@@ -3177,7 +3186,7 @@ function sp_amask_to_amask(sp_amask) {
 
 export function find_montype(s) {
     const { mntmp: i, gender: nameGend } = name_to_mon(s, null);
-    if (i >= LOW_PM && i < NUMMONS) {
+    if (i >= LOW_PM && (i < NUMMONS || ext_mon(i))) {
         let mgend;
         if (is_male_mndx(i) || is_female_mndx(i))
             mgend = is_female_mndx(i) ? FEMALE : MALE;
@@ -4806,6 +4815,10 @@ async function loadLuaFile(name) {
      * (nhlua.c:2200-2203) -- not an exception.  nhl_done() runs either way. */
     const interp = await nhl_init();
     try {
+        /* An extension module's level is built by its builder, run here in
+         * place of the level's Lua script. */
+        const build = ext_builder(name);
+        if (build) return await build(), true;
         return await nhl_loadlua(interp, name);
     } finally {
         await nhl_done(interp);

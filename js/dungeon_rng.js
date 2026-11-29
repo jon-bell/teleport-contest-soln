@@ -6,6 +6,7 @@ import { rn1 } from './rng.js';
 import { rn2 } from './rnd.js';
 import { MAXLEVEL, MAXDUNGEON } from './const.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
+import { ext_dungeon_table, ext_branch } from './ext_host.js';
 export { insertBranch }; // relocate-fns
 export function dungeonWizardLike() {
     return !!(game.flags && game.flags.debug);
@@ -340,6 +341,7 @@ function ingestDungeonLua(du, dix, pd, wizardLike, svn, unconn, nums, ents, dept
         unconnected: unconn[dix],
     };
     pd._names[dix] = du.name;
+    pd._bonetag[dix] = du.bonetag ?? '';
     /* C ref: dungeon.c:1009/1016 — get_table_str_opt(L, "protofile"/"lvlfill",
      * emptystr), stashed here on the same index as the name so the
      * svd.dungeons[] assembly below can copy both out (dungeon.c:1062-1064). */
@@ -386,6 +388,7 @@ function addBranchConsume(dgn, branches, pd, nums, ents, depthStarts) {
     const bi = findBranch(pd, nm);
     const tb = pd.tmpbranch[bi];
     const bp = {
+        id: branches.length, /* dungeon.c add_branch(): new_branch->id = branch_id++ */
         type: branchRuntimeType(tb),
         end1_up: !!tb.up,
         end1: { dnum: 0, dlevel: 0 },
@@ -430,9 +433,11 @@ export function consumeDungeonInitRng() {
         /** @type {string[]} C: svd.dungeons[i].fill_lvl (dungeon.lua `lvlfill`) */
         _lvlfill: [],
         _themerms: [],
+        _bonetag: [],
     };
     const wizardLike = dungeonWizardLike();
-    const svn = { val: DUNGEON_LUA_TABLE.length };
+    const table = ext_dungeon_table(DUNGEON_LUA_TABLE);
+    const svn = { val: table.length };
     const unconnected = [];
     /* C dungeon.c:1088-1093 — the per-dungeon flag word (see ingestDungeonLua). */
     const dgnFlagWords = [];
@@ -444,8 +449,8 @@ export function consumeDungeonInitRng() {
     /** @type {number} C dungeon assignment index */
     let dIx = 0;
     /** @type {number} luaIdx unused after loop iteration */
-    for (let ix = 0; ix < DUNGEON_LUA_TABLE.length; ix++) {
-        const du = DUNGEON_LUA_TABLE[ix];
+    for (let ix = 0; ix < table.length; ix++) {
+        const du = table[ix];
         const ok = ingestDungeonLua(du, dIx, pd, wizardLike, svn, unconnected, nums, ents, depthStarts, branches, dgnFlagWords);
         if (ok) {
             for (; cl < pd.n_levs; cl++)
@@ -521,6 +526,7 @@ export function consumeDungeonInitRng() {
     for (let i = 0; i < pd._names.length; i++) {
         dungeonsFull.push({
             dname: pd._names[i],
+            boneid: pd._bonetag[i].charCodeAt(0) || 0, /* dungeon.c:1066 */
             depth_start: depthStarts[i] | 0,
             num_dunlevs: nums[i] | 0,
             entry_lev: ents[i] | 0,
@@ -553,6 +559,8 @@ export function consumeDungeonInitRng() {
         if (!fl)
             continue;
         const lv = { dnum: fl.dnum, dlevel: fl.dlevel };
+        /* A replacement branch's top level takes soko1's part (dungeon.c:751). */
+        if (fl.proto === ext_branch()?.definition.levels.at(-1).id) game.sokoend_level = lv;
         switch (fl.proto) {
             case 'bigrm': game.bigroom_level = lv;
                 break;
@@ -675,4 +683,7 @@ export function consumeDungeonInitRng() {
                 break;
         }
     }
+    /* A replacement branch is "Sokoban" to dungeon.lua and to the dungeon
+     * set-up above; from here on the game's text names it as its module does. */
+    if (ext_branch()) game.dungeons[game.sokoban_dnum].dname = ext_branch().definition.displayName;
 }

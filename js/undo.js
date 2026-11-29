@@ -9,8 +9,8 @@
 //   cursor  the point the player is at; the points after it wait to be redone
 //   marks   log positions where a move discarded waiting moves: replaying past
 //           one raises the undo conduct just before that move's first key
-//   frames  { at, state }: a captureState() taken between two moveloop_core()
-//           calls, where no game code is running, after `at` keys of the log
+//   frames  what the session captured between two moveloop_core() calls, where
+//           no game code is running, after `at` keys of the log
 //
 // Undo and redo only move the cursor and show what was stored.  The game itself
 // is left behind (`live` false) until a key needs it; route() then names the
@@ -42,7 +42,7 @@ export class History {
         let moves = 0;
         for (let i = this.cursor; last && i >= 0 && this.points[i].end > last.at; i--) moves++;
         if (!last || moves >= this.keyframeEvery) {
-            this.frames.push({ at: this.log.length + this.pending.length, state: capture() });
+            this.frames.push({ at: this.log.length + this.pending.length, ...capture() });
         }
     }
 
@@ -86,12 +86,12 @@ export class History {
         return this.point;
     }
 
-    // How to bring the game to the cursor: restore `state`, then play `keys`,
+    // How to bring the game to the cursor: restore `frame`, then play `keys`,
     // raising the undo conduct before each key whose index is in `marked`.
     route() {
         const frame = this.frames.findLast(candidate => candidate.at <= this.point.end);
         return {
-            state: frame.state,
+            frame,
             keys: this.log.slice(frame.at, this.point.end),
             marked: new Set(this.marks.map(mark => mark - frame.at)),
         };

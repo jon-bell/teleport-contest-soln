@@ -145,11 +145,9 @@ export function del_light_source(type, id) {
         delete_ls(curr);
     }
     else {
-        // Native addresses are unavailable; use #timeout's object-address convention.
-        const ptr = id.a_obj, addr = ptr && typeof ptr === 'object'
-            ? 0x55d0c0de0000 + (((ptr.o_id ?? ptr.m_id) | 0) << 6) : (ptr || 0);
+        // The recorder's fmt_ptr() (patch 010) prints a placeholder.
         impossible_sync('del_light_source: not found type=%d, id=%s', type,
-                        '0x' + addr.toString(16));
+                        id.a_obj ? '<ptr>' : '<null>');
     }
 }
 
@@ -191,10 +189,7 @@ function delete_ls(ls) {
         ls.next = null;
         game.vision_full_recalc = 1;
     } else {
-        const ptr = ls?.id?.a_obj ?? ls?.id?.a_monst;
-        const addr = ptr && typeof ptr === 'object'
-            ? 0x55d0c0de0000 + (((ptr.o_id ?? ptr.m_id) | 0) << 6) : 0;
-        impossible_sync("delete_ls not found, ls=%s", '0x' + addr.toString(16));
+        impossible_sync("delete_ls not found, ls=%s", ls ? '<ptr>' : '<null>');
     }
 }
 
@@ -465,6 +460,9 @@ export async function save_light_sources(range) {
  * sources back onto the head of the list.  `saved` is the array
  * save_light_sources() returned; C's alloc + Sfi_ls_t read is a copy out of
  * the save file, which here is the stored object itself. */
+/** The light-source chain's head (gl.light_base), for a Livesnap export. */
+export function light_chain() { return light_base; }
+
 export function restore_light_sources(saved) {
     if (!saved)
         return;
@@ -723,7 +721,7 @@ export async function transient_light_cleanup() {
         vision_recalc(0);
     let mtempcount = 0;
     for (let mon = game.fmon; mon; mon = mon.nmon) {
-        if (mon.mhp <= 0)
+        if (mon.mhp <= 0 || (mon.isgd && !mon.mx))
             continue;
         if (mon.mtemplit) {
             mon.mtemplit = 0;
@@ -763,7 +761,7 @@ export async function wiz_light_sources() {
                         : (id.a_monst === g.youmonst) ? 'you' : '<m>')
                     : '???';
             const o = id.a_obj ?? id.a_monst;
-            const ptr = '0x' + (0x55d0c0de0000 + (((o?.o_id ?? o?.m_id) | 0) << 6)).toString(16);
+            const ptr = o ? '<ptr>' : '<null>';
             lines.push(`  ${pad2(ls.x)},${pad2(ls.y)}   ${pad2(ls.range)}   0x${(ls.flags | 0).toString(16).padStart(4, '0')}  ${who}  ${ptr}`);
         }
     } else {

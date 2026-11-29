@@ -21,8 +21,9 @@ import {
     MM_EGD, MM_NOMSG, M_AP_OBJECT, M_AP_NOTHING, A_LAWFUL, NEED_HTH_WEAPON, IS_WALL,
     TLCORNER, TRCORNER, BLCORNER, BRCORNER, MELT_ICE_AWAY, D_NODOOR,
     RLOC_ERR, RLOC_MSG, OBJ_MINVENT, OBJ_INVENT,
-    ARTICLE_A, STRANGLED,
+    ARTICLE_A, STRANGLED, MON_PARKED, TERRAIN_FALLOUT_MASK,
 } from './const.js';
+import { dist2 } from './hacklib.js';
 import { rn2 } from './rnd.js';
 import { m_carrying } from './mthrowu.js';
 
@@ -859,6 +860,7 @@ async function gd_mongone(grd) {
 async function restfakecorr(grd) {
     if (await clear_fcorr(grd, false)) {
         grd.isgd = 0; /* dmonsfree() should delete this mon */
+        grd.mstate &= ~MON_PARKED;
         await mongone(grd);
     }
 }
@@ -874,8 +876,11 @@ function parkguard(grd) {
         remove_monster(grd.mx | 0, grd.my | 0);
         newsym(grd.mx | 0, grd.my | 0);
     }
-    if (m_at(0, 0) !== grd)
+    if (m_at(0, 0) !== grd) {
+        grd.mstate &= ~TERRAIN_FALLOUT_MASK;
+        grd.mstate |= MON_PARKED;
         place_monster(grd, 0, 0);
+    }
     EGD(grd).ogx = grd.mx | 0;
     EGD(grd).ogy = grd.my | 0;
 }
@@ -1225,7 +1230,7 @@ export async function gd_move(grd) {
                 await gd_letknow(grd);
                 return -1;
             } else {
-                if (!Deaf()) {
+                if (!Deaf() && dist2(grd.mx, grd.my, u.ux, u.uy) <= 10 * 10) {
                     SetVoice(grd, 0, 80, 0);
                     await verbalize("Well, begone.");
                 }

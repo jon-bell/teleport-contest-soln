@@ -214,10 +214,7 @@ export async function pluslvl(incr) {
     if (Upolyd(u)) {
         const monHpInc = monhp_per_lvl(g.youmonst);
         u.mh = (u.mh | 0) + monHpInc;
-        /* setuhpmax(u.mhmax, FALSE) — acts as setmhmax(): newmax equals the
-         * current mhmax (no change there), but clips u.mh to it and sets
-         * botl if the just-added monHpInc pushed u.mh over the cap. */
-        setuhpmax(u.mhmax | 0, false);
+        setuhpmax((u.mhmax | 0) + monHpInc, false); /* acts as setmhmax() */
     }
     /* C exper.c:337-340: newhp + setuhpmax */
     const hpinc = newhp();

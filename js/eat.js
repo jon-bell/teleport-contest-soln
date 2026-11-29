@@ -6,7 +6,6 @@ import { rn1 } from './rng.js';
 import { stateRoot } from './state.js';
 import { rn2, rnd, d } from './rnd.js';
 import { Blind as hero_Blind, vision_recalc } from './vision.js';
-import { ORGANISER_IS_MACOS } from './platform_identity.js';
 import { PM_KILLER_BEE, PM_QUEEN_BEE, PM_STONE_GOLEM, PM_DWARF,
          PM_SCORPION, PM_KNIGHT } from './pm.generated.js';
 import { FIRE_RES, SLEEP_RES, COLD_RES, DISINT_RES, SHOCK_RES, POISON_RES, ACID_RES, STONE_RES, SICK_RES, TELEPORT, TELEPORT_CONTROL, TELEPAT, STUNNED, DISPLACED } from './const.js';
@@ -2555,13 +2554,9 @@ async function _fprefx(otmp) {
     } else if (otyp === APPLE_OTYP && cursed && !_eat_sleep_resistance()) {
         /* C eat.c:2176-2177 — cursed apple skips the core joke here; the
          * fall-asleep feedback is deferred to fpostfx().  No message, no RNG. */
-    } else if (ORGANISER_IS_MACOS && otyp === APPLE_OTYP) {
-        await _emit_eat_pline('Delicious!  Must be a Macintosh!');
     } else if (otyp === APPLE_OTYP || otyp === PEAR_OTYP) {
-        /* C eat.c:2188-2202 — the '#ifdef UNIX' arm, present on BOTH builds.
-         * With ORGANISER_IS_MACOS true, APPLE is already consumed above, so
-         * only PEAR reaches here (which is exactly what C does).
-         *
+        /* C eat.c:2188-2202 — the '#ifdef UNIX' arm; the recorder compiles the
+         * macOS apple joke out on every host (patch 008).
          * Hallucination uses the same one-draw distribution as C. */
         if (_eat_Hallucination()) {
             const x = rnd(100);
@@ -3239,6 +3234,12 @@ export function food_disappears(obj) {
     /* C eat.c:398-399: if obj == svc.context.victual.piece, reset victual */
     if (obj === v.piece) {
         _zero_victual();
+    }
+
+    const tin = game.context?.tin;
+    if (tin && obj === tin.tin) {
+        tin.tin = null;
+        tin.o_id = 0;
     }
 
     /* C eat.c:401-402: if obj->timed, call obj_stop_timers(obj) */

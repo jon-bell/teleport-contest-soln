@@ -1,5 +1,6 @@
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';
 import { stateRoot } from './state.js';
+import { ext_obj } from './ext_host.js';
 import { is_unpaid, unpaid_cost, get_cost_of_shop_item, record_price_quote, append_price_quote, currency, obfree, delete_contents } from './shk.js';
 import { alter_cost, shk_your } from './shk.js'; // C do_name.c:410
 import { lookup_novel, mon_pmname } from './do_name.js';
@@ -27,7 +28,7 @@ import { glow_color, glow_verb } from './artifact.js';
 import { pline, livelog_printf } from './pline.js'; /* was an undeclared global: every pline() call in this file threw ReferenceError when reached */
 import { weight } from './weight.js';
 import { yn_function } from './cmd.js';
-import { WT_IRON_BALL_INCR, LL_CONDUCT, LL_ARTIFACT } from './const.js';
+import { WT_IRON_BALL_INCR, LL_CONDUCT, LL_ARTIFACT, CXN_ADDGNDR } from './const.js';
 import { rn2, rnd } from './rnd.js';
 import { game, wizard, discover } from './gstate.js';
 import { clong } from './integer.js';
@@ -237,6 +238,7 @@ const SCALE_MAIL        = 130; /* base "scale mail" armor (oc_prob 66) */
 const POT_WATER         = 322;
 const SCR_BLANK_PAPER   = 365;
 const SPE_BLANK_PAPER   = 407;
+const SPE_IDENTIFY      = 397;
 /* objects.h SPBOOK() rows: SPE_BLANK_PAPER (407), SPE_NOVEL (408),
  * SPE_BOOK_OF_THE_DEAD (409) close the spellbook run — the Book of the Dead is
  * the LAST spellbook, not the first.  366 is SPE_DIG (svb.bases[SPBOOK]=366),
@@ -1888,6 +1890,10 @@ export function The(str) {
 export const hands_obj = Object.freeze({ _hands_obj: true });
 
 // C objnam.c:3377-3430 spellings[], with object indices resolved by name.
+/* An alt_spellings[] target: an object name, or the otyp when the name is
+ * shared between classes. */
+const wish_spelling_otyp = (canonical) => typeof canonical === 'number'
+    ? canonical : _otypByName(canonical.toLowerCase());
 const WISH_SPELLINGS = [
     ['pickax', 'pick-axe'], ['whip', 'bullwhip'],
     ['saber', 'silver saber'], ['silver sabre', 'silver saber'],
@@ -1896,6 +1902,7 @@ const WISH_SPELLINGS = [
     ['grey dragon scales', 'gray dragon scales'],
     ['iron ball', 'heavy iron ball'], ['lantern', 'brass lantern'],
     ['mattock', 'dwarvish mattock'],
+    ['amulet of flight', 'amulet of flying'],
     ['amulet of poison resistance', 'amulet versus poison'],
     ['amulet of protection', 'amulet of guarding'],
     ['amulet of telepathy', 'amulet of ESP'],
@@ -1905,7 +1912,10 @@ const WISH_SPELLINGS = [
     ['elven chain mail', 'elven mithril-coat'],
     ['silver shield', 'shield of reflection'],
     ['potion of sleep', 'sleeping'],
-    ['scroll of recharging', 'charging'], ['recharging', 'charging'],
+    ['scroll of recharging', 'charging'],
+    ['scroll of identification', 'identify'],
+    ['spellbook of identification', SPE_IDENTIFY],
+    ['recharging', 'charging'],
     ['stone', 'rock'], ['camera', 'expensive camera'],
     ['tee shirt', 'T-shirt'], ['can', 'tin'],
     ['can opener', 'tin opener'], ['kelp', 'kelp frond'],
@@ -1917,7 +1927,11 @@ const WISH_SPELLINGS = [
     ['grappling iron', 'grappling hook'], ['grapnel', 'grappling hook'],
     ['grapple', 'grappling hook'],
     ['protection from shape shifters', 'protection from shape changers'],
-    ['accuracy', 'increase accuracy'], ['box', 'large box'],
+    ['accuracy', 'increase accuracy'],
+    ['ring of constitution', 'gain constitution'],
+    ['ring of strength', 'gain strength'],
+    ['ring of damage', 'increase damage'],
+    ['box', 'large box'],
     ['luck stone', 'luckstone'], ['load stone', 'loadstone'],
     ['touch stone', 'touchstone'], ['flintstone', 'flint'],
 ];
@@ -2082,7 +2096,7 @@ async function readobjnam_postparse1(d) {
     }
     for (const [sp, canonical] of WISH_SPELLINGS) {
         if (wishymatch(d.bp, sp, true)) {
-            d.typ = _otypByName(canonical.toLowerCase());
+            d.typ = wish_spelling_otyp(canonical);
             return 2;
         }
     }
@@ -2275,7 +2289,7 @@ function readobjnam_postparse3(d) {
     }
     if (d.oclass && !d.typ) {
         for (const [sp, canonical] of WISH_SPELLINGS) {
-            const ob = _otypByName(canonical.toLowerCase());
+            const ob = wish_spelling_otyp(canonical);
             if (MKOBJ_OC_CLASS[ob] === d.oclass && wishymatch(d.bp, sp, true)) {
                 d.typ = ob; return 2;
             }
@@ -3881,6 +3895,7 @@ export function corpse_xname(otmp, adjective, cxn_flags) {
         the_prefix = (cxn_flags & CXN_PFX_THE) !== 0,    /* CXN_PFX_THE */
         any_prefix = (cxn_flags & CXN_ARTICLE) !== 0,    /* CXN_ARTICLE */
         omit_corpse = (cxn_flags & CXN_NOCORPSE) !== 0,  /* CXN_NOCORPSE */
+        gndr_prefix = (cxn_flags & CXN_ADDGNDR) !== 0,
         possessive = false,
         glob = (otmp.otyp !== CORPSE && otmp.globby); /* CORPSE=265 */
     let mnam;
@@ -3912,13 +3927,15 @@ export function corpse_xname(otmp, adjective, cxn_flags) {
     if (the_prefix)
         nambuf += "the ";
 
+    const gndr = (gndr_prefix && (otmp.spe & CORPSTAT_MALE)) ? "male "
+        : (gndr_prefix && (otmp.spe & CORPSTAT_FEMALE)) ? "female " : "";
     if (!adjective || !adjective[0]) {
-        nambuf += mnam;
+        nambuf += gndr + mnam;
     } else {
         if (possessive)
-            nambuf += mnam + " " + adjective;
+            nambuf += mnam + " " + gndr + adjective;
         else
-            nambuf += adjective + " " + mnam;
+            nambuf += adjective + " " + gndr + mnam;
         nambuf = mungspaces(nambuf);
         if (digit(adjective[0]))
             any_prefix = false;
@@ -4159,6 +4176,9 @@ function _xn_ctx(obj, cxn_flags, side_effects) {
         pluralize: (clong(obj.quan) !== 1n) && !((cxn_flags | 0) & CXN_SINGULAR),
         known: false, dknown: false, bknown: false,
     };
+    /* An extension module's type is always known by its own name. */
+    const modType = ext_obj(obj);
+    if (modType) Object.assign(c, { nn: true, actualn: modType.name, dn: null, un: null });
     /* C:605-609 */
     if (_Role_if(ROLE_IDX_SAMURAI)) {
         const j = Japanese_item_name(typ);
@@ -4617,12 +4637,21 @@ export async function doname(obj) {
 export const DONAME_WITH_PRICE = 0x1;
 export const DONAME_VAGUE_QUAN = 0x2;
 export const DONAME_FOR_MENU = 0x4;
+const DONAME_FORCE_GENDER = 0x8; /* always add male or female */
 export async function doname_vague_quan(obj) {
     return await doname_base(obj, DONAME_VAGUE_QUAN);
 }
 /* C objnam.c:1760 — include shop price and remembered quote suffixes. */
 export async function doname_with_price(obj) {
     return await doname_base(obj, DONAME_WITH_PRICE);
+}
+/* Name of object including corpse genders. */
+export async function doname_with_cgender(obj) {
+    return await doname_base(obj, DONAME_FORCE_GENDER);
+}
+/* doname with both price and corpse gender */
+export async function doname_with_price_and_cgender(obj) {
+    return await doname_base(obj, DONAME_WITH_PRICE | DONAME_FORCE_GENDER);
 }
 
 /* C obj.h:208/249 is_weptool(o) — TOOL_CLASS && oc_skill != P_NONE. */
@@ -4728,6 +4757,14 @@ function _oc_charged(obj) {
 function _plusd(n) { return `${(n | 0) >= 0 ? '+' : ''}${n | 0} `; }
 /* C hacklib.c plur(n) — "" for 1, "s" otherwise. */
 function _plur(n) { return ((n | 0) === 1) ? '' : 's'; }
+
+/* C objnam.c:1516-1520, invent.c:2722-2725 — an inventory letter's slot in
+ * gp.puzzling_ilets[]; invlet_basic (always zero there) for anything else. */
+export function puzzling_index(invlet) {
+    const ilet = typeof invlet === 'string' ? invlet.charCodeAt(0) : invlet | 0;
+    return (ilet >= 65 && ilet <= 90) ? ilet - 65
+        : (ilet >= 97 && ilet <= 122) ? ilet - 97 + 26 : 52;
+}
 
 /* C objnam.c:1223 — staticfn char *doname_base(struct obj *, unsigned) */
 async function doname_base(obj, doname_flags) {
@@ -4931,7 +4968,10 @@ async function doname_base(obj, doname_flags) {
     case FOOD_CLASS:
         if (obj.oeaten) prefix += 'partly eaten ';
         if (otyp === CORPSE) {
-            const cxarg = ((quan !== 1) ? 0 : CXN_ARTICLE) | CXN_NOCORPSE;
+            let cxarg = ((quan !== 1) ? 0 : CXN_ARTICLE) | CXN_NOCORPSE;
+            if ((doname_flags & DONAME_FORCE_GENDER)
+                && g.gp?.puzzling_ilets?.[puzzling_index(obj.invlet)])
+                cxarg |= CXN_ADDGNDR;
             const cxstr = corpse_xname(obj, prefix, cxarg);
             prefix = `${cxstr} `;
             releaseobuf(cxstr);

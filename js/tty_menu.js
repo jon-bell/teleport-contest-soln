@@ -18,7 +18,7 @@
 // it with the status clipping left by the dismissed full options window.
 // General multi-page overlay dismissal remains separate work.
 import { game } from './gstate.js';
-import { overlay_flushed_cells } from './display.js';
+import { overlay_flushed_cells, menu_item_marker } from './display.js';
 import { PICK_ONE } from './const.js';
 import { nhgetch } from './input.js';
 /* C ref: wintty.c:1704 MENU_SEARCH → tty_getlin("Search for:", tmpbuf), and
@@ -229,6 +229,11 @@ export class TtyMenu {
                 : text.slice(attr_n);
             if (sgr.length) text = text.slice(0, attr_n)
                 + `\x1b[${sgr.join(';')}m` + gapped + ESC_RESET;
+            /* C wintty.c:1386-1393,1477-1486 show_obj_syms: an unselected
+             * entry's object glyph replaces the '-' of "x - ". */
+            if (curr.glyph && !curr.selected && game.iflags.use_menu_glyphs
+                && !((game.iflags.menuobjsyms & 4) && this.mlist.some(c => !c.aInt)))
+                text = text.slice(0, 2) + menu_item_marker(curr, 0, true) + text.slice(3);
             lines.push(' ' + text);
         }
         return lines;

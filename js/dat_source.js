@@ -54,6 +54,7 @@
 // point the port had by then, which is exact for the same reason.
 
 import { DAT } from './dat_bundle.js';
+import { dat_patched } from './dat_patch.js';
 export { V5_DIVERGENT } from './dat_divergent.js';
 import { V5_DIVERGENT } from './dat_divergent.js';
 import { TRUE_RUMORS, TRUE_RUMOR_OFFSETS, TRUE_RUMOR_SIZE, FALSE_RUMORS, FALSE_RUMOR_OFFSETS, FALSE_RUMOR_SIZE } from './engrave_data.js';
@@ -96,7 +97,7 @@ export function dat_content(fname) {
     if (fname === 'rumors') return compiled_rumors();
     const text = DAT.get(fname);
     if (text !== undefined)
-        return text;
+        return dat_patched(fname, text);
     if (V5_DIVERGENT.has(fname))
         throw new Error(
             `dat/${fname} differs between NetHack 3.7 and 5.0 and has not been `

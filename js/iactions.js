@@ -5,10 +5,11 @@ import { FINGER, GETOBJ_SUGGEST, HAND, IA_ADJUST_OBJ, IA_ADJUST_STACK, IA_APPLY_
 import { carrying, check_invent_gold } from './invent.js';
 import { surface } from './dungeon.js';
 import { build_window_screen, menu_search_case } from './com_pager.js';
-import { CQ_CANNED, ECMD_OK, HANDS_SYM, Has_contents, IS_ALTAR, ONAME, PICK_ONE, ROOMOFFSET, SHOPBASE, has_oname } from './const.js';
+import { CQ_CANNED, ECMD_OK, FM_FMON, HANDS_SYM, Has_contents, IS_ALTAR, ONAME, PICK_ONE, ROOMOFFSET, SHOPBASE, has_oname } from './const.js';
 import { ia_checkfile } from './pager.js';
 import { _threeStatusLines, await_menu_key, docorner_blank_utf8_captures, docrt, flush_screen, force_more } from './display.js';
-import { call_ok, name_ok } from './do_name.js';
+import { call_ok, name_ok, some_mon_nam } from './do_name.js';
+import { find_mid } from './light.js';
 import { is_edible } from './eat.js';
 import { game } from './gstate.js';
 import { object_tough } from './o_init.js';
@@ -80,11 +81,13 @@ export function itemactions_pushkeys(otmp, act) {
         cmdq_add_key(CQ_CANNED, otmp.invlet);
         break;
     case IA_SACRIFICE:
+        /* The selected corpse or amulet is in inventory. */
+        cmdq_add_ec(CQ_CANNED, 'do_reqmenu');
         cmdq_add_ec(CQ_CANNED, 'dosacrifice');
         cmdq_add_key(CQ_CANNED, otmp.invlet);
         break;
     case IA_BUY_OBJ:
-        cmdq_add_ec(CQ_CANNED, 'dopay');
+        cmdq_add_ec(CQ_CANNED, 'ia_buy');
         cmdq_add_key(CQ_CANNED, otmp.invlet);
         break;
     case IA_QUAFF_OBJ:
@@ -224,7 +227,8 @@ export async function itemactions(otmp, priorWinCol, priorWinRows) {
     } else if (otyp === _IA_TINNING_KIT_OTYP) {
         add('a', IA_APPLY_OBJ, 'Use this kit to tin a corpse');
     } else if (otyp === _IA_LEASH_OTYP) {
-        add('a', IA_APPLY_OBJ, 'Tie a pet to this leash');
+        add('a', IA_APPLY_OBJ, !otmp.leashmon ? 'Attach this leash to a pet'
+            : `Detach this leash from ${some_mon_nam(find_mid(otmp.leashmon, FM_FMON))}`);
     } else if (otyp === _IA_SADDLE_OTYP) {
         add('a', IA_APPLY_OBJ, 'Place this saddle on a pet');
     } else if (otyp === _IA_MAGIC_WHISTLE_OTYP || otyp === _IA_TIN_WHISTLE_OTYP) {
