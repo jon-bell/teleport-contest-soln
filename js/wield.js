@@ -25,7 +25,9 @@ import { artifact_light } from './artifact.js';
 import { CORPSE, humanoid, permonstTemplate, splitobj } from './makemon.js';
 import { unsplitobj } from './mkobj.js';
 import { clear_splitobjs, set_bknown } from './mkobj.js';
-import { inside_shop } from './shk.js';
+import { inside_shop, says } from './shk.js';
+import { Deaf_mu, mhis_mon } from './mhitu.js';
+import { MS_ANIMAL } from './cmd.js';
 
 
 import { The, Yobjnam2, simpleonames as _ia_simpleonames, Tobjnam as _objnam_Tobjnam, aobjnam, corpse_xname, doname, killer_xname, makeplural as makeplural_objnam, otense, vtense, yobjnam } from './objnam.js';
@@ -500,7 +502,15 @@ export async function ready_weapon(wep) {
         }
         if (wep.unpaid) {
             const shkp = shk_shop_keeper(inside_shop(u.ux, u.uy));
-            if (shkp) await pline('%s says "You be careful with my %s!"', dokick_shkname(shkp), xname(wep));
+            if (shkp) {
+                /* check msound because we don't have access to muteshk() */
+                if (!Deaf_mu() && shkp.data.msound > MS_ANIMAL)
+                    await pline('%s %s "You be careful with my %s!"',
+                                dokick_shkname(shkp), says(), xname(wep));
+                else
+                    await pline('%s looks apprehensive about your wielding %s %s.',
+                                dokick_shkname(shkp), mhis_mon(shkp), xname(wep));
+            }
         }
     }
     if (had_wep !== !!u.uwep && g.flags.cond_barehanded) g.disp.botl = true;

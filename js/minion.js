@@ -2,7 +2,7 @@
  * gain_guardian_angel).  Not wired: final_level (do.c:2043-2053) is the caller
  * and its Astral arm in js/cmd.js is a later step. */
 import { game } from './gstate.js';
-import { CONFLICT, STRAT_APPEARMSG } from './const.js';
+import { CONFLICT, STRAT_APPEARMSG, PARKEDMONSTER } from './const.js';
 import { PM_ANGEL } from './pm.generated.js';
 import { rn1 } from './rng.js';
 import { rnd, d } from './rnd.js';
@@ -13,7 +13,7 @@ import { money_cnt } from './hack.js';
 import { is_fainted, reset_faint } from './eat.js';
 import { stop_occupation } from './allmain.js';
 import { nomul, unmul } from './hack.js';
-import { money2mon, currency } from './shk.js';
+import { money2mon, currency, says } from './shk.js';
 import { getlin } from './windows.js';
 import { acurr } from './attrib.js';
 import { A_CHA, RLOC_MSG, LL_UMONST } from './const.js';
@@ -190,7 +190,7 @@ export async function demon_talk(mtmp) {
         if (!Deaf())
             await pline(`${Amonnam(mtmp)} says, "Good hunting, ${game.flags?.female ? 'Sister' : 'Brother'}."`);
         else if (canseemon(mtmp))
-            await pline(`${Amonnam(mtmp)} says something.`);
+            await pline(`${Amonnam(mtmp)} ${says()} something.`);
         if (!tele_restrict(mtmp))
             await rloc(mtmp, RLOC_MSG);
         return 1;
@@ -486,9 +486,7 @@ export function monster_census(spotted) {
     let count = 0;
 
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp.nmon) {
-        if (DEADMONSTER(mtmp))
-            continue;
-        if (mtmp.isgd && mtmp.mx === 0)
+        if (DEADMONSTER(mtmp) || PARKEDMONSTER(mtmp))
             continue;
         if (spotted && !canspotmon(mtmp))
             continue;

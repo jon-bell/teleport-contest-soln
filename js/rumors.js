@@ -14,6 +14,7 @@ import { rumor_couldnt_open_file, rumor_fgets } from './display.js'; // relocate
 import { xcrypt } from './hacklib.js'; // relocate-fns
 import { yn_function } from './cmd.js';
 import { currency } from './invent.js';
+import { says } from './shk.js';
 import { record_achievement } from './insight.js'; // relocate-fns
 import { ACH_ORCL, ECMD_OK, ECMD_TIME } from './const.js'; // relocate-fns
 import { money_cnt } from './hack.js'; // relocate-fns
@@ -110,10 +111,11 @@ export async function outrumor(truth, mechanism) {
         line = 'NetHack rumors file closed for renovation.';
     switch (mechanism) {
     case BY_ORACLE:
-        await pline('True to her word, the Oracle %ssays: ',
+        await pline('True to her word, the Oracle %s%s: ',
                     (!rn2(4) ? 'offhandedly '
                              : (!rn2(3) ? 'casually '
-                                        : (rn2(2) ? 'nonchalantly ' : ''))));
+                                        : (rn2(2) ? 'nonchalantly ' : ''))),
+                    says());
         SetVoice(null, 0, 80, voice_oracle);
         await verbalize('%s', line);
         /* [WIS exercised by getrumor()] */

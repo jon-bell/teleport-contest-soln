@@ -49,7 +49,7 @@ import { has_mgivenname, MGIVENNAME } from './const.js';
 import { goodpos } from './teleport.js';
 import { t_at, deltrap } from './trap.js';
 import { block_point } from './vision.js';
-import { newsym, map_invisible } from './display.js';
+import { newsym, map_invisible, obj_to_glyph, menu_item_marker } from './display.js';
 import { weight } from './weight.js';
 import { OC_WEIGHT } from './oc_weight.generated.js';
 import { trapname } from './trap.js';
@@ -76,7 +76,8 @@ import { mbodypart as mbodypart_real, body_part as body_part_real } from './cmd.
 import { inv_cnt, check_special_room } from './hack.js';
 import { getpos } from './getpos.js';
 import { um_dist } from './apply.js';
-import { carrying, count_unpaid, currency, merge_choice } from './invent.js';
+import { carrying, count_unpaid, currency, merge_choice, getobj } from './invent.js';
+import { GETOBJ_EXCLUDE, GETOBJ_NOFLAGS, GETOBJ_SUGGEST } from './const.js';
 import { record_achievement } from './insight.js';
 import { dropy, obj_no_longer_held } from './do.js';
 import { dbase_display_window as dbase_display_window_cmd } from './cmd.js';
@@ -600,9 +601,12 @@ async function menu_pick_pay_items(ibillct, ibill) {
             selector,
             text: `${String(amt).padStart(amt_width)} Zm, ${p}`,
             indx: i, page: entryPage, selected: false, mark: '-',
+            glyph: obj_to_glyph(otmp),
         });
     }
 
+    /* C wintty.c:1386-1393 show_obj_syms; the title is a header row */
+    const showGlyph = g.iflags?.use_menu_glyphs && !((g.iflags.menuobjsyms | 0) & 4);
     const renderLines = () => {
         const out = [menu_heading_text('Pay for which items?'), ''];
         for (let i = 0; i < entries.length; i++) {
@@ -619,7 +623,9 @@ async function menu_pick_pay_items(ibillct, ibill) {
             /* a selected marker is coloured too (wintty.c:1449 colours from char 2 of a selected row) */
             /* set_item_state (wintty.c:1176-1192) paints a toggled row's '-'
              * in the item's colour too; an untouched row keeps the plain '-' */
-            out.push(`${e.selector} ${e.mark === '-' && !e.touched ? e.mark : menucolor_text(e.mark, e.text)} ${menucolor_text(e.text)}`);
+            out.push(`${e.selector} ${e.mark === '-' && !e.touched
+                ? (showGlyph ? menu_item_marker({ glyph: e.glyph }, 0, true) : e.mark)
+                : menucolor_text(e.mark, e.text)} ${menucolor_text(e.text)}`);
         }
         for (let i = 0; i < out.length; i++) {
             let col = 0;
@@ -972,7 +978,7 @@ async function reject_purchase(shkp, obj, billedQuan) {
  * choose the paying method (menu, or the traditional itemize prompt) and then
  * pay for the chosen entries.  Returns FALSE when the thank-you should be
  * skipped; `paidBox.value` is C's *paid_p out-param. */
-async function pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox) {
+async function pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox, purchase) {
     const eshkp = ESHK(shkp);
     const umoney = money_cnt(game.invent);
 
@@ -987,7 +993,7 @@ async function pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox) {
     const ebillct = eshkp.billct | 0;
     const more_than_one = (ebillct > 1 || (otmp.quan | 0) < (bp.bquan | 0)
                            || ibill[0].usedup === UndisclosedContainer);
-    if ((umoney + (eshkp.credit | 0)) < cheapest_item(ibillct, ibill)) {
+    if (!purchase && (umoney + (eshkp.credit | 0)) < cheapest_item(ibillct, ibill)) {
         await pline(`You don't have enough gold to buy${more_than_one ? ' any of' : ''}`
                     + ` the item${plur(more_than_one ? 2 : 1)}`
                     + ` ${(ebillct > 1) ? "you've picked" : 'on your bill'}.`);
@@ -1001,7 +1007,21 @@ async function pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox) {
         via_menu = !via_menu;
     let itemize = false, queuedpay = false;
     do {
-        if (via_menu) {
+        if (purchase) {
+            /* A partly used stack can have two bill lines. */
+            let price = 0;
+
+            for (let indx = 0; indx < ibillct; ++indx)
+                if (ibill[indx].obj === purchase) {
+                    ibill[indx].queuedpay = true;
+                    price += ibill[indx].cost;
+                }
+            if (await insufficient_funds(shkp, purchase, price))
+                return false;
+            queuedpay = true;
+            itemize = false;
+            via_menu = false;
+        } else if (via_menu) {
             if (!await menu_pick_pay_items(ibillct, ibill))
                 return true;
             queuedpay = true;
@@ -1123,7 +1143,26 @@ async function buy_container(shkp, indx, ibillct, ibill) {
     return bought ? 0 : 2;
 }
 
+function buy_ok(obj) {
+    return (obj && obj.unpaid) ? GETOBJ_SUGGEST : GETOBJ_EXCLUDE;
+}
+
+/* C shk.c:1772 ia_buy() — the item action's "buy this item" (internal command
+ * "altbuy"); consumes the action's selection before any billing prompts. */
+export async function ia_buy() {
+    const obj = await getobj('buy', buy_ok, GETOBJ_NOFLAGS);
+
+    return (obj && obj.unpaid) ? await pay_for(obj) : ECMD_CANCEL;
+}
+
+/* the #pay command */
 export async function dopay() {
+    return await pay_for(null);
+}
+
+/* C shk.c:1789 pay_for(purchase) — purchase is one unpaid inventory object,
+ * or null to settle with a shopkeeper as #pay does. */
+async function pay_for(purchase) {
     const g = game;
     g.multi = 0;
 
@@ -1151,7 +1190,21 @@ export async function dopay() {
             resident = m;
     }
 
-    if (nxtm && nexttosk === 1) {
+    if (purchase) {
+        if (!resident || !await onbill(purchase, resident, true)) {
+            await pline("This item is not on this shop's bill.");
+            return ECMD_OK;
+        }
+        if (!m_next2u(resident) && !canspotmon(resident)) {
+            await You('cannot see the shopkeeper to pay.');
+            return ECMD_OK;
+        }
+        if (ESHK(resident).debit) {
+            await You('must settle your shop debt first.');
+            return ECMD_OK;
+        }
+        shkp = resident; /* C: goto proceed */
+    } else if (nxtm && nexttosk === 1) {
         shkp = nxtm; /* C: goto proceed */
     } else {
         const Blind = _shk_Blind();
@@ -1345,7 +1398,7 @@ export async function dopay() {
     if (eshkp.billct | 0) {
         const { ibillct, ibill } = await make_itemized_bill(shkp);
         const paidBox = { value: paid };
-        if (!await pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox))
+        if (!await pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox, purchase))
             pay_done = false; /* skip thank you message */
         paid = paidBox.value;
     }
@@ -1369,6 +1422,10 @@ export async function dopay() {
         update_inventory();
     if (g.iflags) g.iflags.menu_requested = false; /* reset */
     return paid ? ECMD_TIME : ECMD_OK;
+}
+
+export function says() {
+    return _shk_Deaf() ? 'signs' : 'says';
 }
 
 /* C win/tty/wintty.c tty_curs() — cursor placement for the menu window.
@@ -1919,7 +1976,7 @@ export async function stolen_value(obj, x, y, peaceful, silent) {
         else if (!obj.no_charge)
             value += get_pricing_units(obj) * get_cost(obj, shkp);
         if (Has_contents(obj)) {
-            const ininv = (obj.where | 0) === OBJ_INVENT || (obj.where | 0) === OBJ_FREE;
+            const ininv = (obj.where | 0) === OBJ_INVENT;
             value += (await stolen_container(obj, shkp, 0, ininv));
             if (!ininv) gvalue += contained_gold(obj, true);
         }
@@ -2733,7 +2790,7 @@ export function block_entry(x, y) {
     /* x,y must be in a shop room */
     const shops = in_rooms(x, y, SHOPBASE);
     const roomno = shops.length > 0 ? shops[0] : 0;
-    if (roomno < 0 || !IS_SHOP(roomno))
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return false;
 
     const shkp = shop_keeper(roomno);
@@ -2769,7 +2826,7 @@ export function block_door(x, y) {
 
     const shops = in_rooms(x, y, SHOPBASE);
     const roomno = shops.length > 0 ? shops[0] : 0;
-    if (roomno < 0 || !IS_SHOP(roomno))
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return false;
 
     const loc = g.level?.locations?.[x]?.[y];
@@ -4802,16 +4859,16 @@ export function gem_learned(oindx) {
          shkp = next_shkp(shkp.nmon, true)) {
         const eshkp = ESHK(shkp);
         if (!eshkp || !eshkp.bill_p) continue;
-        let ct = eshkp.billct | 0, bi = 0;
-        while (--ct >= 0) {
+        for (let bi = 0; bi < (eshkp.billct | 0); ++bi) {
             const bp = eshkp.bill_p[bi];
+            /* used up items are on the billobjs list, which find_oid()
+               doesn't search, so they won't be found and aren't repriced */
             const obj = find_oid(bp.bo_id >>> 0);
-            if (!obj) /* shouldn't happen */
-                continue; /* C's `continue` skips the loop's ++bp: bp stays put */
+            if (!obj)
+                continue;
             if ((oindx | 0) !== STRANGE_OBJECT ? ((obj.otyp | 0) === (oindx | 0))
                                   : ((obj.oclass | 0) === GEM_CLASS_SHK))
                 bp.price = get_cost(obj, shkp);
-            ++bi;
         }
     }
 }

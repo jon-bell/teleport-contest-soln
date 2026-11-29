@@ -80,7 +80,8 @@ import { hliquid, x_monnam } from './do_name.js';
 /* pickup()'s own guard cascade (pickup.c:690-735) — real, already-ported
  * bodies from their owning files, imported read-only. */
 import { is_pool } from './dbridge.js';
-import { will_feel_cockatrice, look_here } from './invent.js';
+import { will_feel_cockatrice, look_here, check_for_puzzling_nonmerge } from './invent.js';
+import { doname_with_price_and_cgender } from './objnam.js';
 import { t_at } from './trap.js';
 import { extract_from_minvent } from './worn.js';
 import { can_reach_floor } from './engrave.js';
@@ -595,7 +596,8 @@ async function doloot_core() {
                 }
                 const menuItems = [];
                 for (const obj of containers)
-                    menuItems.push({ obj, sel: null, gsel: null, selected: false,
+                    menuItems.push({ obj, glyph: obj_to_glyph(obj),
+                                     sel: null, gsel: null, selected: false,
                                      text: await doname(obj) });
                 /* wintty.c tty_end_menu assigns a, b, ... restarting at 'a' on
                  * each page (23 rows; the title and blank row take two). */
@@ -995,6 +997,9 @@ export async function autopick_testobj(otmp, calc_costly) {
 
     if (_autopick_costly && !otmp.no_charge)
         return false;
+    /* or if it's in use, such as a bag of holding blowing up */
+    if (otmp.in_use)
+        return false;
 
     if ((g.flags?.pickup_thrown ?? true) /* default On, optlist.h:579 */ && (otmp.how_lost | 0) === LOST_THROWN)
         return true;
@@ -1392,6 +1397,8 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
     if (n === 1 && (qflags & AUTOSELECT_SINGLE))
         return [{ obj: last, count: last.quan }];
 
+    const puzzling_count = check_for_puzzling_nonmerge(objchain);
+
     // C sortloot calls allow again, retaining petrifying corpses even when
     // the filter rejects them (invent.c:619-624 SORTLOOT_PETRIFY).
     const eligible = [];
@@ -1423,7 +1430,8 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
                 sel: (qflags & USE_INVLET) ? obj.invlet
                     : first && obj.oclass === _COIN_CLASS ? '$' : null,
                 gsel: def_oc_syms_chars[MKOBJ_OC_CLASS[obj.otyp]],
-                text: await doname_with_price(obj) });
+                text: puzzling_count ? await doname_with_price_and_cgender(obj)
+                                     : await doname_with_price(obj) });
             first = false;
         }
     }
@@ -2814,6 +2822,10 @@ export async function in_container(obj) {
         await urgent_pline(`As you put ${(await doname(obj))} inside, you are blasted by a magical explosion!`);
         if (wasUnpaid)
             await addtobill(obj, false, false, true);
+        /* keep the bag where it is until it's used up below; things
+           landing at the hero's feet can knock it down a hole, and a
+           change of form can drop it if it's wielded */
+        box.in_use = 1;
         if ((obj.otyp | 0) === BAG_OF_HOLDING_OTYP)
             await do_boh_explosion(obj, (obj.where | 0) === OBJ_FLOOR);
         await obfree(obj, null);
@@ -2825,7 +2837,7 @@ export async function in_container(obj) {
         await do_boh_explosion(box, floorContainer);
         if (!floorContainer)
             await useup(box);
-        else if (obj_here(box, u.ux, u.uy))
+        else if ((box.where | 0) === OBJ_FLOOR) /* the blast may have moved the hero */
             await useupf(box, box.quan);
         else
             throw new Error('in_container: bag not found');
@@ -2911,7 +2923,9 @@ export async function dotip() {
             for (let obj = g.level?.levelObjects?.[ccx]?.[ccy]; obj; obj = obj.nexthere) {
                 if (!Is_container(obj)) continue;
                 ++nboxes;
+                const glyph = obj_to_glyph(obj);
                 menu.add_menu(obj, 0, 0, await doname(obj));
+                menu.mlist.at(-1).glyph = glyph;
             }
             if (g.invent) {
                 menu.add_menu_str('');
@@ -2932,7 +2946,10 @@ export async function dotip() {
             /* C pickup.c:3605 if (!Is_container(cobj)) */
             if (!Is_container(cobj))
                 continue;
-            const query = await safe_qbuf_invent('', 'There is ', ' here, tip it?',
+            const target_count = await count_tip_targets(cobj);
+            const prompt_part2 = ` here, tip it${target_count ? ''
+                : ` onto the ${surface(cobj.ox, cobj.oy)}`}?`;
+            const query = await safe_qbuf_invent('', 'There is ', prompt_part2,
                 cobj, doname, ansimpleoname, 'container');
             const c = await _ynq_cmd(query);
             if (c === 'q')
@@ -3010,7 +3027,35 @@ export async function dotip() {
 
 const ICE_BOX = 216; /* objects.h ICE_BOX (pickup.c:3762) */
 
+/* C pickup.c:3935-3986 tipcontainer_gettarget(): a carried container the
+ * contents of 'box' could be tipped into, were hands free and it unlocked. */
+function tip_target_candidate(box, otmp) {
+    const typ = otmp.otyp | 0;
+    /* bag of tricks passes the Is_container() test, only include it if it
+       isn't known to be a bag of tricks */
+    return otmp !== box && typ >= 214 && typ <= 220
+        && !(typ === 220 && otmp.dknown && game._oc_name_known?.[typ]);
+}
+
+/* tipcontainer_gettarget() looppass 0: count the eligible tip targets other
+ * than the floor. */
+async function count_tip_targets(box) {
+    let n_conts = 0, hands_available = true, count_tiptargets = 0;
+
+    for (let otmp = game.invent; otmp; otmp = otmp.nobj) {
+        if (!tip_target_candidate(box, otmp))
+            continue;
+        if (!n_conts++)
+            hands_available = await u_handsy(); /* might issue message */
+        if (hands_available && !(otmp.olocked && otmp.lknown))
+            count_tiptargets++;
+    }
+    return count_tiptargets;
+}
+
 async function _tip_target_destination(box) {
+    if (!await count_tip_targets(box))
+        return { cancelled: false, target: null }; /* nothing but the floor */
     /* C tipcontainer_gettarget() builds the menu before tipcontainer_checks()
      * marks the source known.  That ordering is observable: a freshly wished
      * unlocked chest is titled "a chest" here, not "an unlocked chest". */
@@ -3023,20 +3068,21 @@ async function _tip_target_destination(box) {
      * state column (wintty.c:1468-1473, count -1 selected = '*') is mutable:
      * MENU_UNSELECT_PAGE can paint '-' over it while the menu stays up. */
     let floorSelected = true;
-    const floorRow = () => `- ${floorSelected ? '*' : '-'} ${menucolor_text('on the floor')}`;
+    const on_the_surface = `on the ${surface(game.u.ux, game.u.uy)}`;
+    const floorRow = () => `- ${floorSelected ? '*' : '-'} ${menucolor_text(on_the_surface)}`;
+    const showGlyph = game.iflags?.use_menu_glyphs && !((game.iflags.menuobjsyms | 0) & 4);
     const lines = [title, '', floorRow(), ''];
     let handsAvailable = null;
     for (let obj = game.invent; obj; obj = obj.nobj) {
-        if (obj === box) continue;
-        const typ = obj.otyp | 0;
-        if (typ < 214 || typ > 220) continue;
-        if (typ === 220 && obj.dknown && game._oc_name_known?.[typ]) continue;
+        if (!tip_target_candidate(box, obj)) continue;
         // C pickup.c:3918-3927: unavailable destinations remain visible,
         // but have no identifier or selector and are indented four spaces.
         if (handsAvailable === null) handsAvailable = await u_handsy();
         const excluded = !handsAvailable || (obj.olocked && obj.lknown);
         const letter = typeof obj.invlet === 'number' ? String.fromCharCode(obj.invlet) : obj.invlet;
-        lines.push(`${excluded ? '    ' : `${letter} - `}${menucolor_text((await doname(obj)).slice(0, 74))}`);
+        const glyph = obj_to_glyph(obj);
+        const marker = showGlyph ? menu_item_marker({ glyph }, 0, true) : '-';
+        lines.push(`${excluded ? '    ' : `${letter} ${marker} `}${menucolor_text((await doname(obj)).slice(0, 74))}`);
         if (!excluded) { targets.push(obj); targetRows.push(lines[lines.length - 1]); }
     }
     lines.push('(end)');
@@ -3183,7 +3229,7 @@ async function _tip_target_destination(box) {
             /* pmatchi() runs against tty_add_menu's stored "%c - %s" text;
              * unavailable rows have no identifier and are skipped. */
             let picked = null;
-            const mlist = [{ str: '- - on the floor', obj: null },
+            const mlist = [{ str: `- - ${on_the_surface}`, obj: null },
                 ...targets.map((obj, i) => ({ str: targetRows[i], obj }))];
             const finished = await menu_search_case('ONE', mlist, frameRows,
                 (curr) => { picked = curr; });
@@ -3233,6 +3279,8 @@ async function _tip_carried_contents(box, target) {
             && mbag_explodes(obj, 0)) {
             livelog_printf(LL_ACHIEVE, 'just blew up %s bag of holding via tipping', game.flags?.female ? 'her' : 'his');
             await urgent_pline(`As ${await doname(obj)} ${otense(obj, 'tumble')} inside, you are blasted by a magical explosion!`);
+            /* keep the bag until it's used up below */
+            target.in_use = 1;
             if (obj.otyp === 219)
                 await do_boh_explosion(obj, !srcheld);
             await obfree(obj, null);
