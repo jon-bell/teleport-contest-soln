@@ -14,8 +14,6 @@
  * '#version' line -- and mdlib.c:376 bannerc_string(), the chargen splash. */
 export const PORT_ID = 'Teleport';
 
-export const ORGANISER_IS_MACOS = false;
-
 /* include/unixconf.h:432-438: "/dev/urandom" under #ifdef LINUX, "/dev/random"
  * for BSD || MACOS.  Feeds mdlib.c:511-513, one line of the compiled-options
  * page.  NOT pinned by the recorder: this is the Linux build's value. */
