@@ -8243,13 +8243,9 @@ function _terrain_status_text(paint = false, pending = false) {
             field.typ = MAX_TYPE;
             field.text = '';
         }
-        /* Preserve C's table-order bug: initblstats[] puts BL_VERS before
-         * equipment (botl.c:732-740), but botl.h:58-59 puts it after.
-         * The BL_TERRAIN slot is initialized with fld == BL_ARMOR, so
-         * compare_blstats() misses its integer shortcut (1830-1831) and
-         * compares strings (1873-1874).  Equal STONE types can therefore
-         * alternate between an initial empty string and "Stone". */
-        const changed = cache.updateAll || field.text !== prev.text;
+        /* C botl.c:1830-1831: compare_blstats() compares BL_TERRAIN by its
+         * terrain type, not its text. */
+        const changed = cache.updateAll || field.typ !== prev.typ;
         const text = game.flags?.terrainstatus
             && changed ? field.text : cache.text;
         if (paint) {
