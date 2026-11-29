@@ -26,6 +26,7 @@ import { putmsghistory, tty_getlin_prompt, _strengthStr, force_more, force_more_
          await_topl_more_dismiss, topl_stale_cells, pline_flush_point, docorner_status_row,
          botl_pmname, botl_upstart_words, botl_mon_mlevel, botl_title, botl_status1_tail, botl_frozen_status_line,
          gold_status_char, dec_mode, generic_symset, rogue_graphics, rogue_hero_showrace_cell, rogue_ibm_color, botl_status_suffix, fit_status_line_width, status_row_finish, _statusRows3, _threeStatusLines, docrt_flags, docrt, flush_screen, use_last_flush_snapshot, hitpointbar_status1, _status_sgr, _status_row1_map_overlay, _status_row1_whole_with_tail, flush_gnew_cells_over_window, overlay_flushed_cells, menu_search_prevmsg_walk, tty_splice_row, _tty_row_cells_of, bw_terrain_inverse_at, GLYPHCLS_CMAP } from './display.js';
+import { painted_blank } from './display.js';
 import { money_cnt } from './hack.js'; // relocate-fns
 export { ask_do_tutorial } from './options.js'; // relocate-fns
 export { money_cnt } from './hack.js'; // relocate-fns
@@ -186,7 +187,7 @@ function render_map_row_clipped(y, clipX) {
         /* wintty.c:3930-3964 prints inverse spaces too (a sensed ghost/shade) */
         /* C wintty.c:3930-3964 paints an ATR_INVERSE blank (sensed ghost/shade),
          * so it bounds the row like any glyph (js/display.js render_map_row). */
-        if (loc?.disp_ch && (loc.disp_ch !== ' ' || ((loc.disp_attr | 0) & 1))) {
+        if (loc?.disp_ch && (loc.disp_ch !== ' ' || painted_blank(loc.disp_attr, loc.disp_color))) {
             if (firstCol < 0)
                 firstCol = x;
             lastCol = x;
@@ -233,7 +234,7 @@ function render_map_row_clipped(y, clipX) {
          * (same rule as js/display.js render_map_row). */
         /* A blank with ATR_INVERSE (MG_DETECT / MG_BW_* highlight on a dark-part
          * or stone glyph) is a painted cell in C, not a gap (wintty.c:3927). */
-        if (ch === ' ' && !inverse) {
+        if (ch === ' ' && !painted_blank(inverse, color)) {
             // A blank map cell (S_stone / dark void) is always emitted at the
             // terminal default color in C, and the reset is written BEFORE the
             // blank run — `\e[33m+\e[39m\e[5C`, not `\e[33m+\e[5C\e[39m`.  This
@@ -253,7 +254,7 @@ function render_map_row_clipped(y, clipX) {
             }
             let run = 1;
             while (x + run <= lastCol && (cellAt(x + run)?.disp_ch ?? ' ') === ' '
-                   && !((cellAt(x + run)?.disp_attr | 0) & 1))
+                   && !painted_blank(cellAt(x + run)?.disp_attr, cellAt(x + run)?.disp_color))
                 run++;
             if (activeDec) {
                 output += '\x0f';

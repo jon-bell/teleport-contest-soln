@@ -4875,14 +4875,14 @@ function _capture_painted_cells() {
                     // This glyph needs history even before the first render.
                     if (cell.ch === ROGUE_HERO_CH) {
                         row.entries.push([x, _EMPTY_CAPTURE_CELL]);
-                    } else if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1))) {
+                    } else if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color))) {
                         row.entries.push([x, cell]);
                     }
                 }
                 paint.captures[y] = row;
             }
             for (const [x, cell] of row.entries) {
-                if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))
+                if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))
                     cells.set(y * COLNO + x, x === ux && y === uy
                         && lvl.at(x, y)?.disp_cls === GLYPHCLS_MON
                         ? _capture_cell_rogue_color(cell, x, y, true, rogueClear)
@@ -4904,7 +4904,7 @@ function _capture_painted_cells() {
                     ?? { ch: ' ', color: NO_COLOR, dec: false, attr: 0 };
             /* An inverse blank (sensed ghost/shade, S_ghost ' ' with ATR_INVERSE)
              * is a painted glyph in C (wintty.c:3930-3964), not a gap. */
-            if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))
+            if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))
                 cells.set(y * COLNO + x, (x === (game.u?.ux | 0) && y === (game.u?.uy | 0)
                     && loc?.disp_cls === GLYPHCLS_MON)
                     ? _capture_cell_rogue_color(cell, x, y, true, rogueClear)
@@ -5941,6 +5941,11 @@ function _snapCellAt(x, y) {
     phys.set(key, cell);
     return cell;
 }
+/* A blank glyph the tty prints inverse or in a colour (S_air, a ghost's
+ * S_ghost) is a cell of the screen, not a gap (wintty.c tty_print_glyph). */
+export const painted_blank = (attr, color) => !!(attr & 1)
+    || (ANSI_COLOR[color ?? NO_COLOR] ?? ANSI_DEFAULT) !== ANSI_DEFAULT;
+
 // ── Serialize a map row with DEC line-drawing and ANSI colors ──
 // Exported for js/windows.js _getlin_clear_message_window: the docorner() inside
 // tty_clear_nhwindow(WIN_MESSAGE) repaints spilled topline rows with row_refresh()
@@ -5997,7 +6002,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* C wintty.c:3930-3964 prints inverse spaces too (for example,
          * MG_BW_ENGR with Blank symbols). Include them in the row bounds,
          * just as the serialization loop below includes them in its output. */
-        if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1))) {
+        if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color))) {
             if (firstCol < 0)
                 firstCol = x;
             lastCol = x;
@@ -6059,7 +6064,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* A blank glyph carrying ATR_INVERSE (a sensed ghost/shade, S_ghost ' ',
          * with the detected-monster highlight) is a painted glyph in C, not a
          * gap: tty wraps it \e[7m \e[0m (display.c:3092 map_glyphinfo). */
-        if (ch === ' ' && !inverse) {
+        if (ch === ' ' && !painted_blank(cell.attr, color)) {
             // Space runs. A blank map cell (S_stone / dark void) is always
             // emitted at the terminal default color in C — close any open
             // color run before the gap so the preceding glyph's color does
@@ -6075,7 +6080,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             }
             let run = 1;
             while (x + run <= lastCol && (cells[x + run].ch ?? ' ') === ' '
-                   && !(cells[x + run].attr & 1))
+                   && !painted_blank(cells[x + run].attr, cells[x + run].color))
                 run++;
             if (activeDec) {
                 output += '\x0f';
@@ -10366,7 +10371,7 @@ export function _status_row1_whole_with_tail(status1) {
             if (Math.abs((game.u.uy | 0) - y) > 1) return false;
             if (x < ux - 1 || x > ux + 1) return false;
             const cell = _snapCellAt(x, y);
-            return !!(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)));
+            return !!(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)));
         };
         let out = '', x = 1;
         while (x < COLNO) {
@@ -10402,7 +10407,7 @@ export function _status_row1_whole_with_tail(status1) {
     let pad = len + 1 - (head.length - out.length);
     for (let x = len + 1; x < COLNO; x++) {
         const cell = _snapCellAt(x, y);
-        if (erased(x) || !(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))) continue;
+        if (erased(x) || !(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))) continue;
         let e = x;
         while (e + 1 < COLNO && !erased(e + 1)) e++;
         out += ' '.repeat(x - pad) + render_map_row(y, x, e, true);
@@ -10470,7 +10475,7 @@ export function _status_row1_map_overlay(status1) {
         } else if (cell.held && !cell.hero && game._r1wipe?.overDel?.get(x) === cellSig(cell)) {
             return false;
         }
-        return !!(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)));
+        return !!(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)));
     };
     /* wintty.c:5251-5256: finalx[row][NOW] runs past unchanged fields too
      * (x += tlth, wintty.c:5236-5238), so a PARTIAL paint that leaves row 1
