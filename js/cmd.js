@@ -7,7 +7,7 @@ import { nh_delay_output } from './animframes.js';
 import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, menu_entry_page } from './display.js';
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
-import { delobj, assigninvlet } from './invent.js';
+import { delobj, assigninvlet, o_on } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -12691,6 +12691,7 @@ async function doborn_cmd() {
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
+    let nborn = 0, ndied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
         const mv = g.mvitals?.[i];
         if (!mv) continue;
@@ -12699,9 +12700,11 @@ async function doborn_cmd() {
             lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
+            nborn += mv.born | 0;
+            ndied += mv.died | 0;
         }
     }
-    lines.push('');
+    lines.push('', fmt(ndied, nborn, ' ', ''));
     g._pending_message = '';
     await display_text_window(lines);
     return ECMD_OK;
@@ -18216,7 +18219,7 @@ async function _disarm_box(box, force, confused) {
         exercise(A_DEX, true);
     } else {
         await pline(`That ${await xname(box)} was not trapped.`);
-        box.tknown = 0;
+        box.tknown = 1; /* known not trapped */
     }
 }
 
@@ -18245,7 +18248,7 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
     const trapdescr = ttmp && !container ? trapname(ttmp.ttyp, false) : null;
     let boxcnt = 0, trap_skipped = false;
     for (let o = !rx && !container && tx === u.ux && ty === u.uy ? game.level?.levelObjects?.[tx]?.[ty] : null; o; o = o.nexthere)
-        if (Is_box(o) && ++boxcnt > 1) break;
+        if (Is_box(o) && !(o.tknown && !o.otrapped) && ++boxcnt > 1) break;
     const reachFloor = can_reach_floor(false);
     if (!rx && !container && !reachFloor) {
         const plural = (ttmp && boxcnt > 0) || boxcnt > 1;
@@ -18271,16 +18274,19 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
         const confused = !!(_uprop_active('CONFUSION') || _uprop_active('HALLUC'));
         for (let o = container || (boxcnt ? game.level.levelObjects[tx][ty] : null); o; o = o.nexthere) {
             if (!Is_box(o)) continue;
-            const q = container ? null : (o.tknown && o.dknown) ? 'Disarm this ' + await xname(o)
+            if (!container && o.tknown && !o.otrapped) continue;
+            const q = container ? null : (o.tknown && o.otrapped && o.dknown) ? 'Disarm this ' + await xname(o)
                 : 'There is ' + await doname(o) + ' here.  Check it for traps?';
             const ans = container ? 'y' : await _ynq_cmd(q);
             if (ans === 'q') return ECMD_OK;
             if (ans === 'y') {
                 /* C trap.c:5821-5844 untrap_box */
-                if (!container && o.tknown && o.dknown) {
+                if (!container && o.tknown && o.otrapped && o.dknown) {
                     await _disarm_box(o, force, confused);
+                } else if (o.tknown && !o.otrapped) {
+                    await pline(`You know ${the(xname(o))} is not trapped.`);
                 } else if ((o.otrapped && (force || (!confused && rn2(31 - (u.ulevel | 0)) < 10)))
-                           || o.tknown || (!force && confused && !rn2(3))) {
+                           || (o.tknown && o.otrapped) || (!force && confused && !rn2(3))) {
                     await pline(o.tknown && o.dknown ? `There's a trap on ${the(xname(o))}.` : `You find a trap on ${the(xname(o))}!`);
                     o.tknown = 1;
                     observe_object(o);
@@ -19196,10 +19202,10 @@ async function pooleffects_burn_away_slime() {
 /* C trap.c:6832-6850/6910-6920 — flag and consume lava-destroyed inventory. */
 function pooleffects_lava_flag_inventory() {
     const g = game;
-    let protect = 0;
+    const protect = []; /* items a caller still expects to hold */
     for (let obj = g.invent; obj; obj = obj.nobj) {
         if (obj.in_use) {
-            if (!protect) { protect = obj.o_id | 0; obj.in_use = 0; }
+            if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
         const organic = (MKOBJ_OC_MATERIAL[obj.otyp | 0] | 0) <= 8;
@@ -19210,7 +19216,7 @@ function pooleffects_lava_flag_inventory() {
             && !obj_resists(obj, 0, 0))
             obj.in_use = 1;
     }
-    g._lavaProtectOid = protect;
+    return protect;
 }
 
 async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned = 0) {
@@ -19221,7 +19227,7 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
     let burnmesgcount = bootsBurned;
     for (let obj = g.invent, next; obj; obj = next) {
         next = obj.nobj;
-        if ((obj.o_id | 0) === (g._lavaProtectOid | 0)) { obj.in_use = 1; continue; }
+        if (g._lavaProtectOids.includes(obj.o_id | 0)) { obj.in_use = 1; continue; }
         /* C trap.c:6897-6900: the Book survives lava, but visibly glows
          * when the hero can survive too, even if it was not marked in_use. */
         if ((obj.otyp | 0) === _IA_SPE_BOOK_OF_THE_DEAD_OTYP) {
@@ -19231,6 +19237,10 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
             continue;
         }
         if (!obj.in_use) continue;
+        /* taking off burning gloves while wielding a cockatrice corpse
+           turns the hero to stone, and life-saving then uses up the
+           amulet, which might be next */
+        const nextoid = next ? next.o_id : 0;
         if (obj.owornmask) {
             /* trap.c emits a burn line for each worn object on the life-saved /
              * wizard-survival arm before remove_worn_item(). */
@@ -19246,6 +19256,9 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
         }
         await useupall(obj);
         count++;
+        /* if so, start over; whatever was already burned is gone */
+        if (nextoid && !o_on(nextoid, g.invent))
+            next = g.invent;
     }
     g._lavaBurnCount = count;
     if (usurvive && count > burnmesgcount) {
@@ -19290,9 +19303,7 @@ export async function pooleffects_lava_effects() {
     const fireres = pooleffects_Fire_resistance();
     let wwalking = pooleffects_Wwalking();
     let usurvive = fireres || (wwalking && dmg < (u.uhp | 0));
-    if (!usurvive) {
-        pooleffects_lava_flag_inventory();
-    }
+    g._lavaProtectOids = usurvive ? [] : pooleffects_lava_flag_inventory();
     /* C trap.c:6858-6869 — boots burn first, so that water walking is gone
        before the sink test below. */
     if (u.uarmf && (u.uarmf.in_use
@@ -19305,7 +19316,7 @@ export async function pooleffects_lava_effects() {
         await Boots_off();
         if (_topline_more_pending())
             await flush_screen(1);
-        if ((boots.o_id | 0) !== (g._lavaProtectOid | 0))
+        if (!g._lavaProtectOids.includes(boots.o_id | 0))
             await useup(boots);
         g.iflags.in_lava_effects--;
         /* C reevaluates Wwalking after Boots_off(); the property may have
