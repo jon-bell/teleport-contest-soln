@@ -12,6 +12,7 @@ import { DOSET_BOOLS } from './doset_data.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell } from './display.js';
+import { cmap_to_glyph } from './region.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
 /** The port keeps the six in status-line order; the wire names them. */
@@ -1384,6 +1385,23 @@ export const region = {
         visible: !!reg.visible, displaySymbol: reg.arg.a_int > 0 ? 'poison cloud' : 'cloud', damage: reg.arg.a_int,
         monsterRosterCapacity: ctx.current ? reg.max_monst : reg.n_monst, extensions: {},
     }),
+    dec: (w, ctx) => {
+        const rects = w.rectangles.map(rect => ({ lx: rect.lowX, hx: rect.highX, ly: rect.lowY, hy: rect.highY }));
+        const bound = (pick, side) => pick(...rects.map(rect => rect[side]));
+        const inside = w.monstersInside.map(id => Number(id.slice(8)));
+        return {
+            bounding_box: { lx: bound(Math.min, 'lx'), ly: bound(Math.min, 'ly'), hx: bound(Math.max, 'hx'), hy: bound(Math.max, 'hy') },
+            rects, nrects: rects.length, attach_2_u: w.attachment.kind === 'hero',
+            attach_2_m: w.attachment.monster ? Number(w.attachment.monster.$ref.split(':').pop()) : 0,
+            enter_msg: w.enterMessage, leave_msg: w.leaveMessage,
+            ttl: w.expirationMove === null ? -1 : Number(w.expirationMove) - ctx.lastActive,
+            // region.c callback table: a gas cloud has only inside_gas_cloud (0) and expire_gas_cloud (1)
+            expire_f: 1, can_enter_f: -1, enter_f: -1, can_leave_f: -1, leave_f: -1, inside_f: 0,
+            player_flags: (w.heroInside && REG_HERO_INSIDE) | (!w.blamedOnHero && REG_NOT_HEROS),
+            monsters: inside, n_monst: inside.length, max_monst: w.monsterRosterCapacity ?? inside.length,
+            visible: w.visible, glyph: cmap_to_glyph(mapSymbol.dec(w.displaySymbol)), arg: { a_int: w.damage },
+        };
+    },
 };
 
 // ── 14 Presentation ────────────────────────────────────────────────────────

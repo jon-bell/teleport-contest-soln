@@ -26,7 +26,7 @@ import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
-import { regions_save_snapshot } from './region.js';
+import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
 import { topline_started } from './display.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import {
@@ -566,6 +566,8 @@ function importLevel(part, base) {
         engravings: new Map(part.ordering.engravings.map(id => decode(ENGRAVING, { off: 0, remembered_off: 0 }, part.entities.engravings[id], ctx))
             .reverse().map(engr => [`${engr.engr_x},${engr.engr_y}`, engr])),
         worms: importWorms(part), timers: [], light_sources: [],
+        regions: (list => ({ regions: list, n_regions: list.length, max_regions: part.regionAllocationCapacity ?? list.length }))(
+            part.ordering.regions.map(id => region.dec(part.entities.regions[id], { ...ctx, lastActive: Number(part.lastActiveMove) }))),
         // the bill objects whose shopkeeper lives here, in the global order (10.2)
         billobjs: chain('object', 'nobj').dec(ctx.billObjects.filter(id =>
             ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(part.partId)), ctx),
@@ -626,6 +628,7 @@ export async function importRecord(record) {
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
     worms_rest_snapshot(view.worms);
+    regions_rest_snapshot(view.regions);
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
     if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
