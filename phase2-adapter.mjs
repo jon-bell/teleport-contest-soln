@@ -38,7 +38,7 @@ function decodeScreen(text, cursor) {
     // The kit recorder writes a run of five or more blanks as ESC[nC, whatever
     // their colour and attributes; a shorter ESC[nC only moves the cursor.
     const skipBlanks = count => {
-        const painted = count >= 5 && (color !== 'default' || attr);
+        const painted = false;
         for (const end = Math.min(col + count, COLS); row < ROWS && col < end; col++)
             if (painted) cells[row][col] = { ch: ' ', color, attr };
     };
