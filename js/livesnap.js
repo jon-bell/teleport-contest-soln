@@ -692,4 +692,6 @@ function importHistory(history, messageWindow) {
     game._prevmsg = history.repeatSuppressionMessage;
     game.gamelog = history.gameLog.map(entry => decode(GAME_LOG_ENTRY, {}, entry, {}));
     game._pending_message = shown;
+    // a prompt left showing is on screen but was never gt.toplines: the key read must not file it
+    game._topl_suppress_once = !!shown && shown !== standing?.text;
 }

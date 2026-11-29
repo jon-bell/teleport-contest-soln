@@ -1215,7 +1215,7 @@ export const COMMAND_CONTEXT = [
     ['startingPetSpecies', 'context.startingpet_typ', species],
     ['currentFruit', 'svc.context.current_fruit', historic('fruit')],
     ['mysteriousForceCounter', 'context.mysteryforce', int], ['randomizedEscapeIntroducer', 'context.rndencode', int],
-    ['warningLevel', 'context.warnlevel', int], ['nextAttributeCheckMove', 'context.next_attrib_check', int64],
+    ['warningLevel', 'context.warnlevel', int], ['nextAttributeCheckMove', 'context.next_attrib_check', withDefault(int64, 600)],
     ['nextClairvoyanceMove', 'context.seer_turn', int64], ['lastSnickersneeMove', 'context.snickersnee_turn', int64],
     ['lastStethoscopeMove', 'context.stethoscope_seq', int64], ['makeObjectTrapWarningCount', 'mkot_trap_warn_count', int],
     ['travel', 'context.travel', flag], ['firstTravelStep', 'context.travel1', flag],
