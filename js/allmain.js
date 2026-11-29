@@ -252,6 +252,7 @@ export async function report_config_errors() {
             /* raw_printf+wait_synch sites only (cmd.c:3289): config_error_done()
              * has no count to report, and each row already waited for a key. */
             g._config_errors = [];
+            g._rawCursorFrozen = null;
             return;
         }
         raw_print('');
@@ -273,8 +274,10 @@ export async function report_config_errors() {
             if (c === 10 || c === 13 || c === undefined || c < 0)
                 break;
         }
+        /* init_nhwindows() then clears the screen, which ends raw mode
+         * (recorder patch 006: clear_screen() -> nomux_reset_raw_mode()). */
+        g._rawCursorFrozen = null;
     } else if (cfgerrs && cfgerrs.length) {
-        g._rawCursorFrozen = [0, cfgerrs.length, 1];
         g._config_errors = [];
     }
 }

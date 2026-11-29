@@ -1,5 +1,5 @@
 // @ts-nocheck
-// C ref: nethack-c-v5/upstream/src/cmd.c `struct ext_func_tab extcmdlist[]` (170 entries),
+// C ref: nethack-c-v5/upstream/src/cmd.c `struct ext_func_tab extcmdlist[]` (173 entries),
 // in C declaration order — commands_init() (cmd.c:3419) walks the table in this
 // order and cmdbind_add() (cmd.c:2795) PREPENDS to gc.Cmd.cmdbinds, so the order
 // here determines the scan order cmd_from_func() (cmd.c:3705) resolves against.
@@ -70,6 +70,7 @@ export const EXTCMDLIST = [
     { key: 0, name: "quit", desc: "exit without saving current game", func: "done2", flags: 43 },
     { key: 81, name: "quiver", desc: "select ammunition for quiver", func: "dowieldquiver", flags: 0 },
     { key: 114, name: "read", desc: "read a scroll or spellbook", func: "doread", flags: 0 },
+    { key: 0, name: "redo", desc: "take back an undo", func: "doredo", flags: 9 },
     { key: 18, name: "redraw", desc: "redraw screen", func: "doredraw", flags: 4105 },
     { key: 82, name: "remove", desc: "remove an accessory (ring, amulet, etc)", func: "doremring", flags: 0 },
     { key: 1, name: "repeat", desc: "repeat a previous command", func: "do_repeat", flags: 9 },
@@ -108,6 +109,7 @@ export const EXTCMDLIST = [
     { key: 95, name: "travel", desc: "travel to a specific location on the map", func: "dotravel", flags: 128 },
     { key: 244, name: "turn", desc: "turn undead away", func: "doturn", flags: 3 },
     { key: 88, name: "twoweapon", desc: "toggle two-weapon combat", func: "dotwoweapon", flags: 0 },
+    { key: 0, name: "undo", desc: "take back the last move", func: "doundo", flags: 9 },
     { key: 245, name: "untrap", desc: "untrap something", func: "dountrap", flags: 2 },
     { key: 60, name: "up", desc: "go up a staircase", func: "doup", flags: 128 },
     { key: 214, name: "vanquished", desc: "list vanquished monsters", func: "dovanquished", flags: 139 },
@@ -175,6 +177,7 @@ export const EXTCMDLIST = [
     { key: 0, name: "mouseaction", desc: null, func: "domouseaction", flags: 2112, internal: true },
     { key: 0, name: "altadjust", desc: null, func: "adjust_split", flags: 64, internal: true },
     { key: 0, name: "altdip", desc: null, func: "dip_into", flags: 64, internal: true },
+    { key: 0, name: "altbuy", desc: null, func: "ia_buy", flags: 64, internal: true },
     { key: 0, name: "alttakeoff", desc: null, func: "ia_dotakeoff", flags: 64, internal: true },
     { key: 0, name: "altunwield", desc: null, func: "remarm_swapwep", flags: 64, internal: true },
 ];

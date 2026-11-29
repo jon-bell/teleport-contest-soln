@@ -77,7 +77,7 @@ const COPYRIGHT_BANNER_B = 'By Stichting Mathematisch Centrum and M. Stephenson.
 // wired to the same constant anyway so the coupling is visible in one place.
 //   macOS arm: 'Version 5.0.0 MacOS, built May  2 2026 12:00:00.'
 //   Unix  arm: 'Version 5.0.0 Unix, built May  2 2026 12:00:00.'
-const COPYRIGHT_BANNER_C = `Version 5.0.0 ${PORT_ID}, built May  2 2026 12:00:00.`;
+const COPYRIGHT_BANNER_C = `Version 5.0.1-0 ${PORT_ID} Work-in-progress, built May  2 2026 12:00:00.`;
 const COPYRIGHT_BANNER_D = 'See license for details.';
 
 const SHALL_I_PICK_PROMPT = "Shall I pick character's race, role, gender and alignment for you? [ynaq]";
