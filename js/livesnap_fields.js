@@ -553,7 +553,7 @@ const EXTRA = [
     ['bones', 'mextra.ebones', optional(BONES)],
 ];
 const speed = choice(['normal', 'slowed', 'fast']);
-const I_SPECIAL = 0x20000000, MIGR_LEFTOVERS = 8192, MSTATE_TYPED = 0x1fe;
+const I_SPECIAL = 0x20000000, MIGR_LEFTOVERS = 8192, MSTATE_TYPED = 0x1fe, MTSZ = 4;
 
 export const MONSTER = [
     ['id', '', { enc: mon => `monster:${mon.m_id}`, dec: (w, ctx, mon) => { mon.m_id = Number(w.slice(8)); } }],
@@ -573,7 +573,8 @@ export const MONSTER = [
         dec: (w, ctx, mon) => { mon.mstate = w.mstate ?? mon.mstate; },
     }],
     ['track', '', whenInTransit({ enc: () => [], dec: (w, ctx, mon) => { mon.mtrack = [0, 1, 2, 3].map(() => ({ x: 0, y: 0 })); } },
-        { enc: mon => track.enc(mon.mtrack), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } })],
+        // the port allocates mtrack on a monster's first move; C's is zeroed from the start
+        { enc: mon => track.enc(mon.mtrack ?? Array(MTSZ).fill(null)), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } })],
     ['position', '', {
         enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null,
         dec: (w, ctx, mon) => { [mon.mx, mon.my] = w ?? [0, 0]; },

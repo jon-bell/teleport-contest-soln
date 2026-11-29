@@ -94,7 +94,7 @@ const seedBytes = seed => Array.from({ length: 8 }, (_, i) => Number((BigInt(see
 const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dndest', 'exclusion_zones', 'billobjs'];
 function levelViews() {
     const current = Object.fromEntries(LEVEL_PIECES.map(piece => [piece, game[piece]]));
-    const views = new Map(game.levelStore ?? []);
+    const views = new Map([...game.levelStore ?? []].map(([ledger, view]) => [ledger, { ...view, stored: true }]));
     return views.set(ledger_no(game.u.uz), {
         ...current, omoves: game.moves, track: game._track, engravings: _engr_map,
         worms: worms_save_snapshot(), regions: { ...regions_save_snapshot(), current: true },
@@ -183,7 +183,8 @@ function levelDocument(ledger, view, base) {
         identity: levelAddress.enc(uz, ctx),
         lastActiveMove: int64.enc(view.omoves),
         regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
-        flags: encode(LEVEL_FLAGS, level.flags, ctx),
+        // save.c:570: a stored level keeps stasis_until relative to the move it was left on
+        flags: encode(LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until | 0) + (view.stored ? view.omoves : 0) }, ctx),
         arrival: { upDestination: arrivalDestination.enc(view.updest, ctx), downDestination: arrivalDestination.enc(view.dndest, ctx) },
         map: mapDocument(level, ctx),
         doors: level.doors.slice(0, level.doorindex).map(point.enc),
@@ -624,6 +625,7 @@ export async function importRecord(record) {
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
     game.levelStore.delete(current);
     game.level_info[current].flags &= ~LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
+    for (const stored of game.levelStore.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
     Object.assign(game, Object.fromEntries(LEVEL_PIECES.map(piece => [piece, view[piece]])));
     Object.assign(game._track, view.track);
