@@ -258,6 +258,7 @@ export class NethackGame {
             g.preferred_pet = opts.preferred_pet;
         if (opts.tutorial_set)
             g.tutorial_set_in_config = true;
+        g.rc_mention_decor = opts.flags?.mention_decor;
         // The rc parser has already applied the symbol tables in file order.
         g._symsetLoaded = gs.symset[PRIMARYSET].name;
         if (opts.symbolSetChanged || opts.symset) {

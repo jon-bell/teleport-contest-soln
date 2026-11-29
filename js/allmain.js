@@ -294,7 +294,6 @@ export async function newgame() {
     const g = game;
     /* C options.c:7352 — the rc file's mention_decor is deferred until the
      * tutorial query is settled (allmain.c:576-599). */
-    const rc_mention_decor = g.flags.mention_decor;
     g.flags.mention_decor = false;
     await report_config_errors();
     // C ref: allmain.c newgame():845 — SET_BOTLX() fires before any init
@@ -1027,10 +1026,14 @@ export async function newgame() {
             g.iflags.nofollowers = false;
         }
     }
-    if (rc_mention_decor) {
-        g.flags.mention_decor = true;
-        g.iflags.prev_decor = PROPS.STONE;
-    }
+    rcfile_mention_decor(); /* C allmain.c:588,601 */
+}
+/* C cfgfiles.c:2062 rcfile_only_this_option(opt_mention_decor): the options
+ * file's own setting of mention_decor, when it has one, takes effect now. */
+export function rcfile_mention_decor() {
+    if (game.rc_mention_decor === undefined) return;
+    game.flags.mention_decor = game.rc_mention_decor;
+    game.iflags.prev_decor = PROPS.STONE; /* C options.c:5433 */
 }
 // C ref: hack.c:4161 nomul(nval) — cancel running and queued commands,
 // or set a negative multi-turn delay without shortening an existing delay.

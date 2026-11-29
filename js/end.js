@@ -30,6 +30,7 @@ import { ext_mon, ext_stash_oids } from './ext_host.js';
 import { contained_gold } from './shk.js';
 import { upstart } from './hacklib.js';
 import { game, wizard, discover } from './gstate.js';
+import { rcfile_mention_decor } from './allmain.js';
 import { clong, nowrap_add } from './integer.js';
 import { savebones, no_bones_level } from './bones.js';
 import { ledger_no } from './dungeon.js';
@@ -1594,6 +1595,7 @@ export async function done2() {
          * ledger_no is 0, so goto_level runs tutorial(FALSE) and then
          * done(ESCAPED) (do.c:1503-1519).  An unset JS field is that {0,0}. */
         if (abandon_tutorial) {
+            rcfile_mention_decor(); /* C end.c:115 */
             const from = g.u?.ucamefrom;
             schedule_goto({ dnum: from?.dnum | 0, dlevel: from?.dlevel | 0 },
                           UTOTYPE_ATSTAIRS_END, 'Resuming regular play.', null);
