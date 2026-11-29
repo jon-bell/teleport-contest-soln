@@ -5353,7 +5353,7 @@ export function minimal_xname(obj) {
 
     /* C:1058-1075 — bareobj = cg.zeroobj, then the specific fields */
     const bareobj = {
-        otyp,
+        otyp, mod_id: obj.mod_id,
         oclass: obj.oclass | 0,
         /* C:1060-1062 — "not observe_object, either the hero observed the
            object already or this is overriding ID and shouldn't discover the

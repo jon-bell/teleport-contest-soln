@@ -453,7 +453,7 @@ async function namefloorobj() {
 export function name_ok(obj) {
     if (!obj || (obj.oclass | 0) === COIN_CLASS)
         return GETOBJ_EXCLUDE;
-    if (!obj.dknown || (obj.oartifact | 0) || (obj.otyp | 0) === SPE_NOVEL)
+    if (!obj.dknown || (obj.oartifact | 0) || ((obj.otyp | 0) === SPE_NOVEL && !obj.mod_id))
         return GETOBJ_DOWNPLAY;
     return GETOBJ_SUGGEST;
 }
@@ -464,7 +464,7 @@ export function call_ok(obj) {
     const t = obj.otyp | 0;
     const called = game._oc_uname?.[t];
     const callable = objtyp_is_callable(t);
-    if (!callable) return GETOBJ_EXCLUDE;
+    if (!callable || obj.mod_id) return GETOBJ_EXCLUDE; /* a module type has no description to call */
     if (!obj.dknown || (game._oc_name_known?.[t] && called == null))
         return GETOBJ_DOWNPLAY;
     return GETOBJ_SUGGEST;
@@ -573,7 +573,7 @@ async function _alreadynamed(mtmp, monnambuf, usrbuf) {
 }
 
 async function do_oname(obj) {
-    if ((obj.otyp | 0) === SPE_NOVEL) {
+    if ((obj.otyp | 0) === SPE_NOVEL && !obj.mod_id) {
         /* C do_name.c:298 — novels already carry their published title and
          * cannot be renamed.  Ysimple_name2 suppresses the novel title. */
         await pline('%s already has a published name.', Ysimple_name2(obj));
