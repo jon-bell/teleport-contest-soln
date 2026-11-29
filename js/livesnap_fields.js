@@ -13,7 +13,7 @@ import { DOSET_BOOLS } from './doset_data.js';
 import { ext_types, ext_obj } from './ext_host.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
-import { remembered_glyph_cell } from './display.js';
+import { remembered_glyph_cell, displayed_glyph_descriptor } from './display.js';
 import { cmap_to_glyph } from './region.js';
 import { align_shift_cache } from './makemon.js';
 import { regcomp } from './posixregex.js';
@@ -1050,13 +1050,10 @@ export const glyph = {
 const WALL_NAMES = [, 'vwall', 'hwall', 'tlcorn', 'trcorn', 'blcorn', 'brcorn', 'crwall', 'tuwall', 'tdwall', 'tlwall', 'trwall'];
 lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
-export const drawnGlyph = (loc, ctx) => loc.disp_cls === 'swallow'
-    ? { kind: 'swallow', species: monsterKey.enc(loc.disp_mon_pm), symbol: mapSymbol.enc(loc.disp_swallow_sym) }
-    : glyph.enc({
-    cls: loc.disp_is_warning ? 'warning' : loc.disp_cls, color: loc.disp_color, cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
-    corpsenm: loc.disp_obj_corpsenm, female: loc.disp_cls === 'mon' ? loc.disp_mon_female : loc.disp_obj_female,
-    objpile: loc.disp_obj_pile, pm: loc.disp_mon_pm, kind: loc.disp_mon_kind, level: loc.disp_warning_level,
-}, ctx);
+export const drawnDescriptor = (desc, ctx) => desc?.cls === 'swallow'
+    ? { kind: 'swallow', species: monsterKey.enc(desc.pm), symbol: mapSymbol.enc(desc.swallowSymbol) }
+    : glyph.enc(desc, ctx);
+export const drawnGlyph = (loc, ctx) => drawnDescriptor(displayed_glyph_descriptor(loc), ctx);
 
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
 export const LEVEL_FLAGS = [

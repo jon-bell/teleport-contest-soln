@@ -5713,6 +5713,16 @@ export function invalidate_map_row(y) {
     const cache = game.level && _MAP_PAINT_CACHE.get(game.level);
     if (cache) cache.versions[y]++;
 }
+/** Semantic glyph identity retained with each immutable physical map cell. */
+export function displayed_glyph_descriptor(loc) {
+    return {
+        cls: loc.disp_is_warning ? 'warning' : loc.disp_cls, color: loc.disp_color,
+        cmap: loc.disp_cmap, ttyp: loc.disp_trap_type, otyp: loc.disp_obj_otyp,
+        corpsenm: loc.disp_obj_corpsenm, female: loc.disp_cls === 'mon' ? loc.disp_mon_female : loc.disp_obj_female,
+        objpile: loc.disp_obj_pile, pm: loc.disp_mon_pm, kind: loc.disp_mon_kind,
+        level: loc.disp_warning_level, swallowSymbol: loc.disp_swallow_sym,
+    };
+}
 function _buffered_capture_cell(loc, x, y) {
     if (!loc) return _EMPTY_CAPTURE_CELL;
     if (loc.disp_capture_cell != null) return loc.disp_capture_cell;
@@ -5728,10 +5738,11 @@ function _buffered_capture_cell(loc, x, y) {
     if (game.iflags?.use_color !== false
         && game._getpos_frame_sel?.has(y * COLNO + x))
         attr = 0;
+    const glyphNumber = display_glyph_number(null, loc);
     const prev = loc[_CAPTURE_CELL_CACHE];
-    if (prev && prev.ch === ch && prev.color === color
+    if (prev && prev.glyphNumber === glyphNumber && prev.ch === ch && prev.color === color
         && prev.dec === dec && prev.attr === attr) return prev;
-    return loc[_CAPTURE_CELL_CACHE] = { ch, color, dec, attr,
+    return loc[_CAPTURE_CELL_CACHE] = { ch, color, dec, attr, glyphNumber, glyph: displayed_glyph_descriptor(loc),
         unexplored: loc.disp_cls === GLYPHCLS_UNEXPLORED ? {} : null };
 }
 /* C end.c:1128 really_done() reached inside goto_level's delay_flushing window

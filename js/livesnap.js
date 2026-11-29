@@ -14,7 +14,7 @@ import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym } from './display.js';
+import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame } from './display.js';
 import { bot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { oracle_keys } from './rumors.js';
@@ -37,7 +37,7 @@ import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import {
     HERO, IDENTITY, TIME, PLAYER, GAMEPLAY_FLAGS, MONSTER, object, levelAddress,
-    mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
+    mapCell, MAP_DEFAULTS, glyph, drawnGlyph, drawnDescriptor, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
     QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
     HISTORY, TRAP, TRAP_SHELL, ENGRAVING, cemetery, shopDamage, waterLevel, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
@@ -423,11 +423,12 @@ function globalDocument(ctx) {
 
 /** 14: what the terminal shows that the game state does not say. `topline` is screen row 0. */
 function presentationDocument(level, topline, ctx) {
+    const painted = (game._inMovemonMore ? game._paintedSnapshot : capture_painted_frame())?.cells;
     const drawnGlyphs = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
             const loc = level.locations[x][y], cell = { ...ctx, loc };
-            const drawn = drawnGlyph(loc, cell);
+            const drawn = painted ? drawnDescriptor(painted.get(y * COLNO + x)?.glyph, cell) : drawnGlyph(loc, cell);
             if (JSON.stringify(drawn) !== JSON.stringify(glyph.enc(loc.remembered_glyph, cell))) drawnGlyphs.push({ x, y, glyph: drawn });
         }
     }
@@ -580,6 +581,7 @@ function importDungeon(dungeon, knowledge, ctx) {
         .map(level => [level.address.ledger, { flags: (level.visited && VISITED) | (level.partExists && LFILE_EXISTS) }]));
     game._mapseen_entries = Object.values(knowledge.levelOverview).map(memory => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, memory, ctx);
+        if (seen.br) seen.br = game._dungeon_branches.find(branch => branch.id === seen.br.id);
         return Object.assign(seen, seen.lev);
     });
     game._level_custom = Object.fromEntries(Object.values(dungeon.generatedLevels).filter(level => level.annotation)
@@ -722,6 +724,7 @@ export async function importRecord(record) {
     // derivations.json monster-template-from-species, for the hero's current form
     Object.assign(game.youmonst, { mnum: game.u.umonnum, data_mndx: game.u.umonnum, data: permonstTemplate(game.u.umonnum) });
     // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
+    game.nhcore_call_available[NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
     for (const [i, name] of CALLBACKS.entries())
         if (global.scriptState.data.callbacks[name].length) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i]);
     if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
@@ -746,7 +749,11 @@ export async function importRecord(record) {
     await docrt();
     for (const [mon, wasSpotted] of spotted) mon.mspotted = wasSpotted;
     game.u.bc_felt = felt;
-    restoreMap(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
+    // Applying saved glyphs is part of the redraw, not newly discovered terrain to announce.
+    game.program_state.in_docrt = true;
+    try {
+        restoreMap(parts[manifest.currentLevel].map.memory, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
+    } finally { game.program_state.in_docrt = false; }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     importHistory(global.history, presentation?.messageWindow);
     return () => {

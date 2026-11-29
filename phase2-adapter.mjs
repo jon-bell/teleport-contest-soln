@@ -72,7 +72,6 @@ function decodeScreen(text, cursor) {
 // The message the port's replay path uses, and tolerates, when its keys run out.
 const END_OF_INPUT = 'Input queue empty';
 
-const ESC = 0x1b;
 
 let liveSession = null;
 
@@ -112,7 +111,7 @@ function journalled(storage, journal) {
 
 class Session {
     // With a Livesnap `record`, the game is first built as a new game of the
-    // record's character, answering its own startup questions with ESC, and
+    // record's character, acknowledging its own startup messages with Enter, and
     // then overwritten from the record (js/livesnap.js importRecord).
     constructor(config, storage, record = null) {
         this.config = config;
@@ -135,7 +134,7 @@ class Session {
         // the one a replay that ran out of keys gets, which ends its call chain.
         display.readKey = () => new Promise((resolve, reject) => {
             if (this.unwinding) return reject(new Error(END_OF_INPUT));
-            if (this.building) return resolve(ESC);
+            if (this.building) return resolve(10);
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
