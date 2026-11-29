@@ -734,8 +734,8 @@ export async function importRecord(record) {
 }
 
 // docrt() looks again at every square in view, which rewrites what the hero
-// remembers there and draws what a fresh look shows.  The record's memory is
-// the exporter's: put it back.  With the exporter's drawnGlyphs the map
+// remembers there (glyph and terrain) and draws what a fresh look shows.  The
+// record's memory is the exporter's: put it back.  With the exporter's drawnGlyphs the map
 // window becomes the exporter's too: each square shows its entry, or else
 // its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
 // list keeps the redraw.
@@ -745,6 +745,7 @@ function restoreMap(memory, drawnGlyphs, ctx) {
         for (let x = 1; x < COLNO; x++) {
             const at = y * COLNO + x, loc = game.level.locations[x][y];
             loc.remembered_glyph = glyph.dec(memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' }, ctx);
+            loc.lastseentyp = mapCell.terrainCode(memory.lastSeenTerrain?.[at] ?? 'stone');
             if (!drawnGlyphs) continue;
             if (drawn.has(at)) drawGlyph(x, y, loc, drawn.get(at), ctx);
             else showGlyph(x, y, loc.remembered_glyph);

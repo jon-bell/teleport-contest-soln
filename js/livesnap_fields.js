@@ -992,7 +992,8 @@ const objectDetail = glyph => glyph.otyp === STATUE
     : { kind: 'appearance', appearance: objectSlot.enc(glyph.otyp) };
 export const glyph = {
     enc: (desc, ctx) => {
-        switch (desc?.cls) {
+        // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
+        switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
         case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc(ctx.loc.typ === CORR ? S_ENGRCORR : S_ENGROOM) };
         case 'cmap':
             if (desc.cmap >= FIRST_TRAP && desc.cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(desc.cmap - FIRST_TRAP + 1) };
