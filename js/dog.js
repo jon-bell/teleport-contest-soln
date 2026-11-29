@@ -43,6 +43,7 @@ import { acurr } from './attrib.js';
 /* ── imports for the level-migration chain (mon_leaving_level / relmon /
  * mon_leave / migrate_to_level, below).  Each names its C home. ── */
 import { isok, Has_contents, MON_MIGRATING, MAX_NUM_WORMS } from './const.js';
+import { MON_STILL_ARRIVING, TERRAIN_FALLOUT_MASK, mon_offmap } from './const.js';
 import { within_bounded_area } from './rect.js';   /* C rect.c */
 import { newsym, force_more_from_cls, docrt } from './display.js';    /* C display.c */
 import { remove_worm, wormgone, count_wsegs } from './worm.js';
@@ -539,7 +540,6 @@ import { failed_arrivals, set_failed_arrivals } from './mon.js';
 /* C enum arrival */
 const Before_you = 0;
 const With_you = 1;
-const MON_STILL_ARRIVING = 0x100; /* C monst.h:67 */
 const After_you = 2;
 
 /* MIGR_EXACT_XY now comes from ./const.js (=2, dungeon.h:152).  The local copy
@@ -832,6 +832,7 @@ export async function mon_arrive(mtmp, when) {
     let xlocale = 0, ylocale = 0;
     let wander = 0;
 
+    mtmp.mstate &= ~TERRAIN_FALLOUT_MASK; /* shouldn't be set anyway */
     mtmp.mstate = (mtmp.mstate | 0) | MON_STILL_ARRIVING;
     mtmp.nmon = game.fmon || null;
     game.fmon = mtmp;
@@ -862,10 +863,14 @@ export async function mon_arrive(mtmp, when) {
     ylocale = track1.y | 0;
     const fromdlev = { dnum: track2.x | 0, dlevel: track2.y | 0 };
     mon_track_clear(mtmp);
-    await restore_cham(mtmp);
+    /* restore_cham() waits until 'mtmp' is on the map because reverting
+     * to normal shape redisplays it at <mx,my> */
 
-    if (mtmp === u.usteed)
-        return;
+    if (mtmp === u.usteed) {
+        await restore_cham(mtmp); /* steed is already at the hero's spot */
+        mtmp.mstate &= ~MON_STILL_ARRIVING;
+        return; /* don't place steed on the map */
+    }
 
     if (when === With_you) {
         const odds = mtmp.mtame ? 10 : mtmp.mpeaceful ? 5 : 2;
@@ -873,6 +878,8 @@ export async function mon_arrive(mtmp, when) {
             await rloc_to(mtmp, u.ux | 0, u.uy | 0);
         else
             await mnexto(mtmp, RLOC_NOMSG);
+        if (mtmp.mx) /* mnexto() might have put it in limbo */
+            await restore_cham(mtmp);
         mtmp.mstate &= ~MON_STILL_ARRIVING;
         return;
     } else if (when === Wiz_arrive) {
@@ -1000,6 +1007,8 @@ export async function mon_arrive(mtmp, when) {
         } else {
             await m_into_limbo(mtmp);
         }
+    } else {
+        await restore_cham(mtmp);
     }
     mtmp.mstate &= ~MON_STILL_ARRIVING;
 }
@@ -1273,6 +1282,7 @@ export async function migrate_to_level(mtmp, tolev, xyloc, cc) {
     /* prepare to take mtmp off the map */
     const num_segs = mon_leave(mtmp);
     /* take off map and move mtmp from fmon list to migrating_mons */
+    mtmp.mstate &= ~TERRAIN_FALLOUT_MASK;
     await relmon(mtmp, 'migrating_mons'); /* mtmp->mx,my retain their value */
     mtmp.mstate = (mtmp.mstate | 0) | MON_MIGRATING;
 
@@ -1364,7 +1374,7 @@ export { sticks } from './mondata.js'; // C mondata.c:654; preserve existing imp
 
 export function update_mlstmv() {
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp.nmon) {
-        if ((mtmp.mhp | 0) < 1 || (mtmp.mstate | 0) !== 0) continue;
+        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp)) continue;
         mtmp.mlstmv = game.moves;
     }
 }

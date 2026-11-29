@@ -65,6 +65,7 @@ import { artifact_light } from './artifact.js';
  * cycle is fine, they are hoisted function declarations). */
 import { rloc } from './teleport.js';
 import { mnexto } from './mon.js';
+import { mon_offmap } from './const.js';
 import { RLOC_MSG, has_edog, SHOPBASE } from './const.js';
 import { y_monnam, YMonnam, Adjmonnam, Amonnam } from './do_name.js';
 import { wakeup } from './mon.js';
@@ -1604,7 +1605,7 @@ async function postmov_special_trap(mtmp) {
         else if (result === TRAP_KILLED_MON_MV && x > 0) newsym(x, y);
         return MMOVE_DIED_MV;
     }
-    return (mtmp.mstate | 0) ? MMOVE_DONE_MV : null;
+    return mon_offmap(mtmp) ? MMOVE_DONE_MV : null;
 }
 
 /* C monmove.c:1172 leppie_avoidance: a leprechaun with more visible
@@ -1927,7 +1928,7 @@ export async function m_move(mtmp, after) {
             } else if (_trap && _trap.ttyp === SQKY_BOARD_MV) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515, mon_offmap after mintrap. */
         }
         /* C postmov (monmove.c:1656) `newsym(mtmp->mx, mtmp->my);` — the SECOND
@@ -2061,7 +2062,7 @@ export async function m_move(mtmp, after) {
             } else if (_ptr) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
             newsym(mtmp.mx | 0, mtmp.my | 0);
         }
@@ -2081,7 +2082,8 @@ export async function m_move(mtmp, after) {
             const trapResult = await postmov_special_trap(mtmp);
             if (trapResult !== null) return trapResult;
         }
-        if (xm === 1)
+        /* only call newsym() when not a vault guard moving to <0,0> */
+        if (xm === 1 && mtmp.mx)
             newsym(mtmp.mx | 0, mtmp.my | 0);
         return postmov(mtmp, (xm !== 1) ? MMOVE_NOTHING_MV : MMOVE_MOVED_MV, xm === 1);
         }
@@ -2123,12 +2125,12 @@ export async function m_move(mtmp, after) {
             } else if (_tt) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
         }
         /* C postmov (monmove.c:1514-1515): mnexto can send an
          * overcrowded tengu into limbo; stop before redrawing its new cell. */
-        if (mtmp.mstate | 0)
+        if (mon_offmap(mtmp))
             return MMOVE_DONE_MV;
         newsym(mtmp.mx | 0, mtmp.my | 0);
         /* C monmove.c:1847 — `return postmov(..., MMOVE_MOVED, ...)`. */
@@ -2598,7 +2600,7 @@ export async function m_move(mtmp, after) {
             } else if (_trap && _trap.ttyp === SQKY_BOARD_MV) {
                 await mintrap(mtmp, 0);
             }
-            if (mtmp.mstate | 0)
+            if (mon_offmap(mtmp))
                 return MMOVE_DONE_MV; /* C postmov:1515. */
         }
 
@@ -3902,7 +3904,7 @@ function _hallucinating_dh() {
  * use_defensive() may take a monster through stairs from m_move()'s cnt==0
  * arm.  C returns from dochug() before the recalc in that case. */
 function mon_offmap_dh(mtmp) {
-    return !mtmp || (mtmp.mstate | 0) !== 0;
+    return !mtmp || mon_offmap(mtmp);
 }
 
 const DEADMONSTER_dc = (m) => (m.mhp | 0) <= 0;

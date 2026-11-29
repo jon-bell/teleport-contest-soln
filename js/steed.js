@@ -8,7 +8,7 @@ import { impossible_sync as impossible } from './display.js';
 import { pline, You } from './pline.js';
 import { MONS_NAMES, m_at as monster_at } from './uhitm.js';
 import { use_skill } from './weapon.js';
-import { isok, MON_FLOOR, W_SADDLE, P_RIDING, DISMOUNT_FELL,
+import { isok, MON_OFF_MAP_BITS, MON_PARKED, PARKEDMONSTER, W_SADDLE, P_RIDING, DISMOUNT_FELL,
          ARTICLE_YOUR, SUPPRESS_SADDLE, NON_PM } from './const.js';
 import { PM_LONG_WORM, PM_LONG_WORM_TAIL } from './pm.generated.js';
 import { monPmname } from './makemon.js';
@@ -127,8 +127,9 @@ export async function stucksteed(checkfeeding) {
 export function place_monster(mon, x, y, selfInGrid) {
     let buf = "";
     /* normal map bounds are <1..COLNO-1,0..ROWNO-1> but sometimes
-       vault guards (either living or dead) are parked at <0,0> */
-    if (!isok(x, y) && (x != 0 || y != 0 || !mon.isgd)) {
+       vault guards (either living or dead) are parked at <0,0>;
+       their mstate should have the MON_PARKED bit set (post-5.0.0) */
+    if (!isok(x, y) && !((mon.mstate & MON_PARKED) || PARKEDMONSTER(mon))) {
         buf = describe_level_buf(0);
         impossible("trying to place %s at <%d,%d> mstate:%lx on %s",
                    minimal_monnam(mon, true), x, y, mon.mstate, buf);
@@ -172,7 +173,8 @@ export function place_monster(mon, x, y, selfInGrid) {
     worm_seg_clear_at(x, y);
     delete mon._mapRemoved;
     /* svl.level.monsters[x][y] = mon — only mon now occupies this grid slot. */
-    mon.mstate = MON_FLOOR;
+    /* MON_OBLITERATE, MON_STILL_ARRIVING and the terrain bits are kept */
+    mon.mstate &= ~MON_OFF_MAP_BITS;
 }
 
 /* helper: MON_AT(x,y) — find monster at position in fmon chain.  `excl` is the

@@ -1,5 +1,5 @@
 import { menuitem_invert_test } from './windows.js';
-import { MENU_ITEMFLAGS_SKIPINVERT } from './const.js';
+import { MENU_ITEMFLAGS_SKIPINVERT, TERRAIN_FALLOUT_MASK } from './const.js';
 // @ts-nocheck
 // wizcmds.js — Wizard-mode extended commands.
 // C ref: nethack-c/src/wizcmds.c — wiz_level_change() and related.
@@ -2945,7 +2945,7 @@ async function makemap_unmakemon(mtmp, migratory) {
     }
     if (migratory) {
         mtmp.mstate = ((mtmp.mstate | 0) | 0x01 /* MON_OFFMAP */)
-            & ~(0x04 | 0x08 | 0x40); /* ~(MIGRATING|LIMBO|ENDGAME_MIGR) */
+            & ~(0x04 | 0x08 | 0x40 | TERRAIN_FALLOUT_MASK); /* ~(MIGRATING|LIMBO|ENDGAME_MIGR|...) */
         mtmp.nmon = g.fmon;
         g.fmon = mtmp;
     }

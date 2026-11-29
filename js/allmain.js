@@ -30,7 +30,7 @@ import * as PROPS from './const.js';
 import { mklev, l_nhcore_init, engr_reset_text_pointers } from './mklev.js';
 import { u_on_upstairs } from './stairs.js';
 import { upstart } from './hacklib.js';
-import { mon_sanity_check, restartcham, dmonsfree } from './mon.js';
+import { mon_sanity_check, restartcham, dmonsfree, run_pending_terrain_effects } from './mon.js';
 import { l_nhcore_call, NHCORE_START_NEW_GAME, NHCORE_MOVELOOP_TURN,
     nh_callback_run, NHCB_END_TURN } from './nhlua.js';
 import { sink_into_lava } from './trap.js';
@@ -288,6 +288,10 @@ function wizkit_host_readable(path) {
 
 export async function newgame() {
     const g = game;
+    /* C options.c:7352 — the rc file's mention_decor is deferred until the
+     * tutorial query is settled (allmain.c:576-599). */
+    const rc_mention_decor = g.flags.mention_decor;
+    g.flags.mention_decor = false;
     await report_config_errors();
     // C ref: allmain.c newgame():845 — SET_BOTLX() fires before any init
     // functions (notice_mon_off(); SET_BOTLX(); ...).
@@ -1015,6 +1019,10 @@ export async function newgame() {
             g.iflags.nofollowers = false;
         }
     }
+    if (rc_mention_decor) {
+        g.flags.mention_decor = true;
+        g.iflags.prev_decor = PROPS.STONE;
+    }
 }
 // C ref: hack.c:4161 nomul(nval) — cancel running and queued commands,
 // or set a negative multi-turn delay without shortening an existing delay.
@@ -1428,6 +1436,7 @@ async function faithful_moveloop_turn() {
         // the field means what its C counterpart means.
         if (!g.context) g.context = {};
         g.context.mon_moving = true;
+        await run_pending_terrain_effects();
         /* C allmain.c:251 — snapshot hero HP before the monster loop for
          * saving_grace().  `gu` is a global C struct, so retain the same
          * per-turn container rather than reading an unwritten alias. */
