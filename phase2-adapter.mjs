@@ -35,6 +35,13 @@ function decodeScreen(text, cursor) {
         else if (code >= 90 && code <= 97) color = code - 90 + 8;
         else attr |= SGR_ATTR[code] ?? 0;
     };
+    // The kit recorder writes a run of five or more blanks as ESC[nC, whatever
+    // their colour and attributes; a shorter ESC[nC only moves the cursor.
+    const skipBlanks = count => {
+        const painted = count >= 5 && (color !== 'default' || attr);
+        for (const end = Math.min(col + count, COLS); row < ROWS && col < end; col++)
+            if (painted) cells[row][col] = { ch: ' ', color, attr };
+    };
     text = frameTextUtf8(text);
     for (let i = 0; i < text.length; i++) {
         const ch = String.fromCodePoint(text.codePointAt(i));
@@ -44,7 +51,7 @@ function decodeScreen(text, cursor) {
         else if (ch === '\x1b') {
             CSI.lastIndex = i;
             const [sequence, params, final] = CSI.exec(text) ?? [ch];
-            if (final === 'C') col += Number(params) || 1;
+            if (final === 'C') skipBlanks(Number(params) || 1);
             else if (final === 'm') (params || '0').split(';').forEach(code => selectGraphicRendition(Number(code)));
             i += sequence.length - 1;
         } else {
@@ -151,7 +158,11 @@ class Session {
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
         this.shown = screen;
-        return { phase, turn: Math.max(game.moves | 0, 0), screen, rng, animationFrames };
+        // A --More-- page the port shows after the turn went on still belongs to
+        // the turn it was raised in, which its frozen frame (_paintedSnapshot) kept.
+        const heldPage = game._inMovemonMore ? game._paintedSnapshot : null;
+        const turn = Math.max((heldPage?.moves ?? game.moves) | 0, 0);
+        return { phase, turn, screen, rng, animationFrames };
     }
 
     async step(key) {

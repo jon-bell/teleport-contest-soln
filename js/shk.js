@@ -4219,6 +4219,7 @@ import { upstart } from './hacklib.js'; // relocate-fns
 import { rn2 } from './rnd.js'; // relocate-fns
 import { shkname as dokick_shkname } from './dokick.js'; // relocate-fns
 import { You } from './pline.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 export { safe_qbuf } from './objnam.js'; // relocate-fns
 export { and_its_contents }; // relocate-fns
 export { count_contents } from './invent.js'; // relocate-fns
@@ -5391,7 +5392,7 @@ export async function make_happy_shoppers(silentkops) {
     /* C mon.c:5758 pacify_guards(): is_watch() monsters become peaceful. */
     for (let mon = game.fmon; mon; mon = mon.nmon) {
         const pm = mon.mndx ?? mon.data?.pmidx ?? mon.data?.mndx;
-        if ((mon.mhp | 0) > 0 && (mon.mstate | 0) === 0
+        if ((mon.mhp | 0) > 0 && !mon_offmap(mon)
             && (pm === PM_WATCHMAN || pm === PM_WATCH_CAPTAIN))
             mon.mpeaceful = 1;
     }

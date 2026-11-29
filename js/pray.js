@@ -83,6 +83,7 @@ import { near_capacity } from './hack.js';
 import { you_unwere } from './were.js';
 import { welded } from './wield.js';
 import { make_blinded, resist, revive } from './zap.js';
+import { mon_offmap } from './const.js';
 
 /* defsym.h:356 MONSYM(53, '@', HUMAN, S_HUMAN, "human or elf") — angrygods
  * picks "mortal" vs "creature" off the hero's own mlet (pray.c:736). */
@@ -1486,7 +1487,7 @@ export async function doturn() {
     /* mon.c:4517 iter_mons: live chain, nmon cached before the callback */
     for (let mtmp = g.fmon, next; mtmp; mtmp = next) {
         next = mtmp.nmon;
-        if ((mtmp.mhp | 0) < 1 || (mtmp.mstate | 0) !== 0) continue;
+        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp)) continue;
         await maybe_turn_mon_iter(mtmp);
     }
 

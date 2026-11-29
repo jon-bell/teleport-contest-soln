@@ -4875,14 +4875,14 @@ function _capture_painted_cells() {
                     // This glyph needs history even before the first render.
                     if (cell.ch === ROGUE_HERO_CH) {
                         row.entries.push([x, _EMPTY_CAPTURE_CELL]);
-                    } else if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1))) {
+                    } else if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color))) {
                         row.entries.push([x, cell]);
                     }
                 }
                 paint.captures[y] = row;
             }
             for (const [x, cell] of row.entries) {
-                if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))
+                if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))
                     cells.set(y * COLNO + x, x === ux && y === uy
                         && lvl.at(x, y)?.disp_cls === GLYPHCLS_MON
                         ? _capture_cell_rogue_color(cell, x, y, true, rogueClear)
@@ -4904,7 +4904,7 @@ function _capture_painted_cells() {
                     ?? { ch: ' ', color: NO_COLOR, dec: false, attr: 0 };
             /* An inverse blank (sensed ghost/shade, S_ghost ' ' with ATR_INVERSE)
              * is a painted glyph in C (wintty.c:3930-3964), not a gap. */
-            if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))
+            if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))
                 cells.set(y * COLNO + x, (x === (game.u?.ux | 0) && y === (game.u?.uy | 0)
                     && loc?.disp_cls === GLYPHCLS_MON)
                     ? _capture_cell_rogue_color(cell, x, y, true, rogueClear)
@@ -5941,6 +5941,11 @@ function _snapCellAt(x, y) {
     phys.set(key, cell);
     return cell;
 }
+/* A blank glyph the tty prints inverse or in a colour (S_air, a ghost's
+ * S_ghost) is a cell of the screen, not a gap (wintty.c tty_print_glyph). */
+export const painted_blank = (attr, color) => !!(attr & 1)
+    || (ANSI_COLOR[color ?? NO_COLOR] ?? ANSI_DEFAULT) !== ANSI_DEFAULT;
+
 // ── Serialize a map row with DEC line-drawing and ANSI colors ──
 // Exported for js/windows.js _getlin_clear_message_window: the docorner() inside
 // tty_clear_nhwindow(WIN_MESSAGE) repaints spilled topline rows with row_refresh()
@@ -5997,7 +6002,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* C wintty.c:3930-3964 prints inverse spaces too (for example,
          * MG_BW_ENGR with Blank symbols). Include them in the row bounds,
          * just as the serialization loop below includes them in its output. */
-        if (cell.ch && (cell.ch !== ' ' || (cell.attr & 1))) {
+        if (cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color))) {
             if (firstCol < 0)
                 firstCol = x;
             lastCol = x;
@@ -6059,10 +6064,8 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* A blank glyph carrying ATR_INVERSE (a sensed ghost/shade, S_ghost ' ',
          * with the detected-monster highlight) is a painted glyph in C, not a
          * gap: tty wraps it \e[7m \e[0m (display.c:3092 map_glyphinfo). */
-        /* A blank glyph with a colour (S_darkroom aliased to nothing, a dark
-         * part of a room) is a painted cell like any other glyph. */
-        if (ch === ' ' && !inverse && (ANSI_COLOR[color] ?? ANSI_DEFAULT) === ANSI_DEFAULT) {
-            // Space runs. An uncoloured blank map cell (S_stone / dark void) is
+        if (ch === ' ' && !painted_blank(cell.attr, color)) {
+            // Space runs. A blank map cell (S_stone / dark void) is always
             // emitted at the terminal default color in C — close any open
             // color run before the gap so the preceding glyph's color does
             // not bleed onto the adjacent void cell (e.g. the cell right of
@@ -6077,8 +6080,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             }
             let run = 1;
             while (x + run <= lastCol && (cells[x + run].ch ?? ' ') === ' '
-                   && !(cells[x + run].attr & 1)
-                   && (ANSI_COLOR[cells[x + run].color] ?? ANSI_DEFAULT) === ANSI_DEFAULT)
+                   && !painted_blank(cells[x + run].attr, cells[x + run].color))
                 run++;
             if (activeDec) {
                 output += '\x0f';
@@ -6090,23 +6092,6 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
                 output += ' '.repeat(Math.max(0, run));
             x += run - 1;
             continue;
-        }
-        /* The recorded screen collapses a run of five or more blank cells into
-         * one cursor-forward even when they carry ATR_INVERSE (ghosts shown by
-         * monster detection): \e[7m\e[15C\e[0m.  The decoder leaves those cells
-         * unpainted, so spelling them out as \e[7m \e[0m over-paints. */
-        if (ch === ' ' && inverse) {
-            let irun = 1;
-            while (x + irun <= lastCol && (cells[x + irun].ch ?? ' ') === ' '
-                   && (cells[x + irun].attr & 1))
-                irun++;
-            if (irun > 4) {
-                if (activeDec) { output += '\x0f'; activeDec = false; }
-                output += `\x1b[7m\x1b[${irun}C\x1b[0m`;
-                activeInverse = false; activeColor = ANSI_DEFAULT;
-                x += irun - 1;
-                continue;
-            }
         }
         /* C ref: tty term_start_attr(ATR_INVERSE) → \e[7m ; term_end → \e[0m.
          * A hilite_pet pet glyph is wrapped \e[7m<ch>\e[0m, and the trailing
@@ -8247,13 +8232,9 @@ function _terrain_status_text(paint = false, pending = false) {
             field.typ = MAX_TYPE;
             field.text = '';
         }
-        /* Preserve C's table-order bug: initblstats[] puts BL_VERS before
-         * equipment (botl.c:732-740), but botl.h:58-59 puts it after.
-         * The BL_TERRAIN slot is initialized with fld == BL_ARMOR, so
-         * compare_blstats() misses its integer shortcut (1830-1831) and
-         * compares strings (1873-1874).  Equal STONE types can therefore
-         * alternate between an initial empty string and "Stone". */
-        const changed = cache.updateAll || field.text !== prev.text;
+        /* C botl.c:1830-1831: compare_blstats() compares BL_TERRAIN by its
+         * terrain type, not its text. */
+        const changed = cache.updateAll || field.typ !== prev.typ;
         const text = game.flags?.terrainstatus
             && changed ? field.text : cache.text;
         if (paint) {
@@ -9602,6 +9583,17 @@ export function anim_frame_screen() {
  * the topline this port is still accumulating.  C emits such a frame only
  * after those pages are dismissed, so it belongs `owed` input boundaries
  * later, and its row 0 holds only the text left after the last page. */
+/* The message this port has yet to paint on row 0. */
+const unpainted_topline = () => String(game._pending_message
+    || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
+    || (game.occupation && game._occ_committed_topl?.text)
+    || game._topl_sticky || '');
+/* Whether the tty cursor still stands where the last pline left it: no flush
+ * since has printed on the map or parked the cursor on the hero. */
+let _cursor_after_pline = false;
+/* Whether the top line held a message when a flush last moved the cursor. */
+let _topline_up_at_map_cursor = false;
+
 export function anim_frame_info() {
     const screen = game._screen_output;
     if (typeof screen !== 'string' || game._topl_prompt_echo || game._topl_show_only)
@@ -9613,10 +9605,11 @@ export function anim_frame_info() {
      * drew (C's physical topline, e.g. "This yeti corpse is stringy.") in
      * _occ_committed_topl rather than in the pending/result channels; with
      * nothing newer pending it is what the terminal shows at a delay. */
-    let text = String(game._pending_message
-        || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
-        || (game.occupation && game._occ_committed_topl?.text)
-        || game._topl_sticky || '');
+    let text = unpainted_topline();
+    /* Clearing a message off the top line homes the cursor
+     * (wintty.c tty_clear_nhwindow), where it stands likewise. */
+    if (!text && (_cursor_after_pline || _topline_up_at_map_cursor) && screen.startsWith('\n'))
+        return { screen, owed: 0, cursor: [0, 0, 1] };
     if (!text || text.endsWith('--More--'))
         return { screen, owed: 0 };
     const rows = screen.split('\n');
@@ -9710,7 +9703,12 @@ export function anim_frame_info() {
             escScreens.push({ screen: withTopl(forced ? '' : owner), more: 0 });
         if (!text) break;
     }
-    return { screen: withTopl(text), owed, escScreens };
+    /* A pline since the last print on the map left the tty cursor at the end
+     * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
+     * does not move it (display.c:2343). */
+    const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
+        ? [_topl_visualLen(text), 0, 1] : undefined;
+    return { screen: withTopl(text), owed, escScreens, cursor };
 }
 /* The cells a one-row --More-- page left on row 0 when it was dismissed by
  * anything but ESC (more(), topl.c:237-246 neither clears nor docorners it;
@@ -10375,7 +10373,7 @@ export function _status_row1_whole_with_tail(status1) {
             if (Math.abs((game.u.uy | 0) - y) > 1) return false;
             if (x < ux - 1 || x > ux + 1) return false;
             const cell = _snapCellAt(x, y);
-            return !!(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)));
+            return !!(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)));
         };
         let out = '', x = 1;
         while (x < COLNO) {
@@ -10411,7 +10409,7 @@ export function _status_row1_whole_with_tail(status1) {
     let pad = len + 1 - (head.length - out.length);
     for (let x = len + 1; x < COLNO; x++) {
         const cell = _snapCellAt(x, y);
-        if (erased(x) || !(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)))) continue;
+        if (erased(x) || !(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)))) continue;
         let e = x;
         while (e + 1 < COLNO && !erased(e + 1)) e++;
         out += ' '.repeat(x - pad) + render_map_row(y, x, e, true);
@@ -10479,7 +10477,7 @@ export function _status_row1_map_overlay(status1) {
         } else if (cell.held && !cell.hero && game._r1wipe?.overDel?.get(x) === cellSig(cell)) {
             return false;
         }
-        return !!(cell.ch && (cell.ch !== ' ' || (cell.attr & 1)));
+        return !!(cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color)));
     };
     /* wintty.c:5251-5256: finalx[row][NOW] runs past unchanged fields too
      * (x += tlth, wintty.c:5236-5238), so a PARTIAL paint that leaves row 1
@@ -13844,7 +13842,7 @@ function _apply_getpos_frame_pending() {
         }
     }
 }
-function flush_screen_point(mode) {
+export function flush_screen_point(mode) {
     _apply_getpos_frame_pending();
     _levelgen_freeze_flush(game?._levelgenPaintFreeze);
     _levelgen_window_flush_note();
@@ -14582,6 +14580,10 @@ function _flush_screen_repaint(mode) {
             disp.cursorRow = _forcedCurs[1];
         }
     }
+    if (_forcedCurs || mode) {
+        _cursor_after_pline = false;
+        _topline_up_at_map_cursor = !String(game._screen_output).startsWith('\n');
+    }
 }
 /* C ref: display.c:2074-2087 clear_glyph_buffer() — "force gbuf[][].glyph to
  * unexplored".  This port's glyph buffer is the per-cell disp_* fields
@@ -15022,7 +15024,15 @@ async function _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args) {
     return _pline_body_now(msg, alreadyFlushed, putmesg, ...args);
 }
 
-async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
+async function _pline_body_now(...args) {
+    const shown = unpainted_topline();
+    try {
+        return await _pline_print(...args);
+    } finally {
+        if (unpainted_topline() !== shown) _cursor_after_pline = true;
+    }
+}
+async function _pline_print(msg, alreadyFlushed, putmesg = null, ...args) {
     const rngAtEntry = (getRngLog() || []).length; /* C's more() blocks inside this call */
     // pline.c:244-255: no-repeat is a property of this vpline invocation,
     // tested against the finished (location-prefixed and truncated) message.
@@ -18289,8 +18299,6 @@ export function is_safemon(mtmp) {
     return true;
 }
 
-export const NOMUX_OUT_SIZE = (24 * 80 * 32) + (24 * 16) + 1;
-
 /* Decode a frame string (SGR / ESC[nC / SO-SI wire format) into the nomux
  * shadow cells: fg 0..15 with 7 = default, attr bits 1 inverse / 2 bold /
  * 4 underline, decgfx flag. */
@@ -18373,113 +18381,7 @@ export function nomuxSerialize(cells) {
     return p;
 }
 
-export const NOMUX_LAYOUTS = {
-    x86_64: { active: 0, row: 4, col: 8, obuf: 0x130, bufsiz: 1024 },
-    arm64: { active: 2, row: 6, col: 10, obuf: 0x12a, bufsiz: 1024 },
-};
-export const NOMUX_LAYOUT = NOMUX_LAYOUTS.x86_64;
-
-export function nomuxCanonScreen(s) {
-    const blank = () => ({ ch: ' ', fg: 39, attr: 0, dec: 0 });
-    const grid = Array.from({ length: 24 }, () => Array.from({ length: 80 }, blank));
-    let row = 0, col = 0, fg = 39, attr = 0, dec = 0, i = 0;
-    while (i < s.length) {
-        const c = s[i];
-        if (c === '\n') { row++; col = 0; i++; continue; }
-        if (c === '\x0e') { dec = 1; i++; continue; }
-        if (c === '\x0f') { dec = 0; i++; continue; }
-        if (c === '\x1b' && s[i + 1] === '[') {
-            let j = i + 2;
-            while (j < s.length && /[0-9;?]/.test(s[j])) j++;
-            const params = s.slice(i + 2, j), fin = s[j];
-            i = j + 1;
-            if (fin === 'C') col += parseInt(params, 10) || 1;
-            else if (fin === 'm') {
-                for (const tok of (params === '' ? '0' : params).split(';')) {
-                    const n = parseInt(tok || '0', 10);
-                    if (n === 0) { fg = 39; attr = 0; }
-                    else if (n === 1) attr |= 2; else if (n === 4) attr |= 4; else if (n === 7) attr |= 1;
-                    else if (n === 22) attr &= ~2; else if (n === 24) attr &= ~4; else if (n === 27) attr &= ~1;
-                    else if (n === 39) fg = 39;
-                    else if ((n >= 30 && n <= 37) || (n >= 90 && n <= 97)) fg = n;
-                }
-            }
-            continue;
-        }
-        if (row >= 0 && row < 24 && col >= 0 && col < 80) grid[row][col] = { ch: c, fg, attr, dec };
-        col++; i++;
-    }
-    const sgr = (cf, ca, wf, wa) => {
-        if (cf === wf && ca === wa) return '';
-        const codes = [];
-        if (((ca & 2) && !(wa & 2)) || ((ca & 4) && !(wa & 4)) || ((ca & 1) && !(wa & 1))) {
-            codes.push(0);
-            if (wa & 2) codes.push(1); if (wa & 4) codes.push(4); if (wa & 1) codes.push(7);
-            if (wf !== 39) codes.push(wf);
-        } else {
-            if ((wa & 2) && !(ca & 2)) codes.push(1); if ((wa & 4) && !(ca & 4)) codes.push(4);
-            if ((wa & 1) && !(ca & 1)) codes.push(7);
-            if (wf !== cf) codes.push(wf);
-        }
-        return codes.length ? `\x1b[${codes.join(';')}m` : '';
-    };
-    const empty = (k) => k.ch === ' ' && k.fg === 39 && k.attr === 0 && !k.dec;
-    let lastRow = 0;
-    for (let r = 0; r < 24; r++)
-        for (let c = 0; c < 80; c++) if (!empty(grid[r][c])) { lastRow = r; break; }
-    let out = '', cf = 39, ca = 0, inDec = 0;
-    for (let r = 0; r <= lastRow; r++) {
-        let lastCol = -1;
-        for (let c = 79; c >= 0; c--) if (!empty(grid[r][c])) { lastCol = c; break; }
-        if (lastCol >= 0) {
-            for (let c = 0; c <= lastCol;) {
-                const cell = grid[r][c];
-                let n = 0;
-                if (cell.ch === ' ') {
-                    while (c + n <= lastCol) {
-                        const k = grid[r][c + n];
-                        if (k.ch !== ' ' || k.fg !== cell.fg || k.attr !== cell.attr || k.dec !== cell.dec) break;
-                        n++;
-                    }
-                }
-                out += sgr(cf, ca, cell.fg, cell.attr);
-                cf = cell.fg; ca = cell.attr;
-                if (cell.dec !== inDec) { out += cell.dec ? '\x0e' : '\x0f'; inDec = cell.dec; }
-                if (n >= 5) { out += `\x1b[${n}C`; c += n; continue; }
-                out += cell.ch;
-                c++;
-            }
-            if (inDec) { out += '\x0f'; inDec = 0; }
-            out += sgr(cf, ca, 39, 0);
-            cf = 39; ca = 0;
-        }
-        if (r < lastRow) out += '\n';
-    }
-    return out;
-}
-
-export function nomuxCapture(state, screen, cursor, kind, seq, anim, lay = NOMUX_LAYOUT) {
-    const P = nomuxSerialize(nomuxCellsFromScreen(screen));
-    const L = P.length;
-    const span = lay.col + 4;
-    if (L >= NOMUX_OUT_SIZE) {
-        const bytes = state ? state.slice() : new Uint8Array(span);
-        for (let k = NOMUX_OUT_SIZE; k <= L && k < NOMUX_OUT_SIZE + span; k++)
-            bytes[k - NOMUX_OUT_SIZE] = k < L ? P.charCodeAt(k) & 0xff : 0;
-        state = bytes;
-    }
-    const spill = nomuxOverflowCursor(state, lay);
-    const base = NOMUX_OUT_SIZE + lay.obuf;
-    if (L <= base)
-        return { state, screen, cursor: spill };
-    const cur = spill || cursor || [0, 0, 1];
-    const H = `\x1b]7777;KIND=${kind};SEQ=${seq};ANIM=${anim};CX=${cur[0] | 0};CY=${cur[1] | 0};LEN=${L}\x07`;
-    const S = (H + P).slice(0, lay.bufsiz);
-    const W = P.slice(0, base) + S.slice(0, L - base) + P.slice(base + lay.bufsiz);
-    return { state, screen: nomuxCanonScreen(W), cursor: spill };
-}
-
-export function nomuxRawEmitApply(state, str, lay = NOMUX_LAYOUT) {
+export function nomuxRawEmitApply(str) {
     const raw = game?._rawterm;
     if (game?._rawCursorFrozen && raw?.rows && raw._cells && raw._cellsRows === raw.rows) {
         const r = (raw.row | 0) - 1;
@@ -18494,29 +18396,6 @@ export function nomuxRawEmitApply(state, str, lay = NOMUX_LAYOUT) {
         for (let i = 0; i < 24; i++)
             raw.rows[i] = lines[i] || '';
     }
-    if (!state) return state;
-    const view = new DataView(state.buffer, state.byteOffset, state.length);
-    if (!view.getInt32(lay.active, true)) return state;
-    let row = view.getInt32(lay.row, true), col = view.getInt32(lay.col, true);
-    const s = (str == null ? '' : String(str)) + '\n';
-    for (let i = 0; i < s.length; i++) {
-        const ch = s.charCodeAt(i) & 0xff;
-        if (ch === 10) { row++; col = 0; continue; }
-        if (ch < 32) continue;
-        col++;
-    }
-    const bytes = state.slice();
-    const out = new DataView(bytes.buffer);
-    out.setInt32(lay.row, row | 0, true);
-    out.setInt32(lay.col, col | 0, true);
-    return bytes;
-}
-
-/* nomux_get_cursor(): raw counters when nomux_raw_active is non-zero. */
-export function nomuxOverflowCursor(bytes, lay = NOMUX_LAYOUT) {
-    if (!bytes) return null;
-    const int32 = (o) => (bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24));
-    return int32(lay.active) ? [int32(lay.col), int32(lay.row), 1] : null;
 }
 
 export function magic_map_background(loc, x, y, show = false) {
