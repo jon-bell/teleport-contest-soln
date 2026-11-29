@@ -157,9 +157,13 @@ const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number
 // NetHack object name): mksobj(otyp, FALSE, FALSE), then the given quantity,
 // enchantment and curse state.
 const BUC = { blessed: bless, cursed: curse, uncursed: async (obj) => { await unbless(obj); await uncurse(obj); } };
-async function make_object({ id, quantity, spe, buc }) {
+function object_otyp({ id, buc }) {
     const type = ext_types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
     if (!otyp || (buc !== undefined && !BUC[buc])) throw new TypeError(`no object "${id}" or curse state "${buc}"`);
+    return [otyp, type];
+}
+async function make_object(spec) {
+    const { quantity, spe, buc } = spec, [otyp, type] = object_otyp(spec);
     game.ext.making = type?.id;
     const obj = await mksobj(otyp, false, false).finally(() => { delete game.ext.making; });
     if (quantity !== undefined) obj.quan = quantity;
@@ -409,8 +413,7 @@ const OPERATIONS = {
         const mndx = Number(Object.keys(ext_types.monsters).find((index) => ext_types.monsters[index].id === id));
         if (ext_mon(mndx)?.mod !== mod.id) throw new TypeError(`api.monster.create: ${id} is not a monster of ${mod.id}`);
         on_map(x, y);
-        for (const spec of inventory)
-            if (!ext_types.objects[spec.id] && !SPLEV.find_objtype(spec.id, 0)) throw new TypeError(`no object "${spec.id}"`);
+        inventory.forEach(object_otyp);
         if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             GP_AVOID_MONPOS)) return null;
         const mon = await makemon(mndx, x, y, NO_MINVENT | MM_NOMSG | (peaceful === false ? MM_ANGRY : 0));
