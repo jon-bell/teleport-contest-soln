@@ -13,7 +13,7 @@ import { frameTextUtf8 } from './js/frame_utf8.js';
 import { exportRecord, checkRecord, prepareImport, importRecord } from './js/livesnap.js';
 import { ext_configure, ExtensionError } from './js/ext_host.js';
 import { applyState, captureState, stateRoot } from './js/state.js';
-import { History } from './js/undo.js';
+import { History, takeHistoryRequest } from './js/undo.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -211,6 +211,7 @@ class Session {
             if (marked.has(i)) game.u.uconduct.reserved1++;
             await this.advance(() => this.awaitedKey.resolve(key));
         }
+        takeHistoryRequest();   // a replayed '#' prompt asks for nothing
         this.rngSeen = getRngLog().length;
         this.framesSeen = this.nhGame._animByStep.length;
         this.history.live = true;
@@ -247,14 +248,13 @@ class Session {
     }
 
     // The game has stopped.  At a command boundary the keys typed since the last
-    // one are filed (UNDO.md): #undo, #redo and a cancelled '#' prompt leave
-    // game.historyRequest and are not moves; anything else is.
+    // one are filed (UNDO.md): #undo, #redo and a cancelled '#' prompt leave a
+    // request and are not moves; anything else is.
     arrive() {
         const observation = this.observe();
         if (observation.phase !== 'command') return observation;
         const { history } = this;
-        const request = game.historyRequest;
-        delete game.historyRequest;
+        const request = takeHistoryRequest();
         if (request && (request.moves !== undefined || history.hasTail)) {
             return this.show(history.seek(request.moves ?? 0));
         }

@@ -1,5 +1,6 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
+import { requestHistory, takeHistoryRequest } from './undo.js';
 import { ext_hook } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
@@ -865,7 +866,12 @@ async function doextcmd() {
     let command, outcome;
     do {
         const idx = await tty_get_ext_cmd();
-        if (idx < 0) return ECMD_OK;
+        if (idx < 0) {
+            /* phase2/UNDO.md "Cancelling": an abandoned or empty prompt is
+             * not a move; "#foo: unknown extended command." is one. */
+            if (idx !== EXT_CMD_UNKNOWN) requestHistory();
+            return ECMD_OK;
+        }
         command = EXTCMDLIST[idx];
         const admitted = await can_do_extcmd(command);
         if (!admitted) return ECMD_OK;
@@ -1131,6 +1137,7 @@ async function tty_menu_pick_one_ext(entries, title, statusClipCol) {
 
 /* C ref: getline.c:303 suppress_history = TRUE, honoured at :217-220 — the "# cmd"
  * echo is never remembered in the message history. */
+const EXT_CMD_UNKNOWN = -2;
 async function tty_get_ext_cmd() {
     const saved = game._topl_suppress_history;
     try {
@@ -1431,11 +1438,16 @@ async function tty_get_ext_cmd_inner() {
      * resolved and before it is quoted in the "unknown extended command"
      * message. */
     buf = mungspaces(buf);
-    const cmdName = buf;
+    /* phase2/UNDO.md: "#undo N" and "#redo N", N at least 1, are the counted
+     * forms while the undo option is on; doundo()/doredo() pick the count up. */
+    const [, counted, count] = /^(undo|redo) (\d+)$/.exec(buf) ?? [];
+    const isCounted = Number(count) > 0 && g.iflags.undo !== false;
+    if (isCounted) requestHistory(Number(count));
+    const cmdName = isCounted ? counted : buf;
     if (!extcmd_exact_match(cmdName)) {
-        if (buf !== '')
-            await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
-        return -1;
+        if (buf === '') return -1;
+        await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
+        return EXT_CMD_UNKNOWN;
     }
     return EXTCMDLIST.indexOf(extcmd_exact_match(cmdName));
 }
@@ -12939,11 +12951,16 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     }
         return true;
     case "doundo":
-    case "doredo":
-        /* cmd.c doundo()/doredo() (recorder patch 007): the reference build
-         * keeps no history, so the bare commands do nothing. */
+    case "doredo": {
+        /* phase2/UNDO.md: #undo and #redo are not moves.  They ask the session
+         * (phase2-adapter.mjs) to step through its history once this command
+         * is back at the prompt: by the count, by 1, or with the undo option
+         * off not at all, which still restores the screen from before '#'. */
+        const moves = g.iflags.undo === false ? 0 : takeHistoryRequest()?.moves ?? 1;
+        requestHistory(command.func === 'doundo' ? -moves : moves);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
+    }
     case "dobugreport": {
         /* C ref: report.c:461-470 dobugreport() — submit_web_report() returns
          * FALSE when sysopt.crashreporturl is NULL (report.c:299). */

@@ -17,6 +17,19 @@
 // frame to restore and the keys to replay to stand at the cursor again.
 const KEYFRAME_EVERY = 32;
 
+// #undo, #redo and a cancelled '#' prompt are not moves.  The command leaves a
+// request here, which the session takes when the game is back at its prompt:
+// `moves` to step through the history, or none for the cancelled prompt.
+let request = null;
+export function requestHistory(moves) {
+    request = { moves };
+}
+export function takeHistoryRequest() {
+    const taken = request;
+    request = null;
+    return taken;
+}
+
 export class History {
     constructor(limit = 100, keyframeEvery = KEYFRAME_EVERY) {
         this.limit = limit;
