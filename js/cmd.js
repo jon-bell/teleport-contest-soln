@@ -1441,7 +1441,7 @@ async function tty_get_ext_cmd_inner() {
     buf = mungspaces(buf);
     /* phase2/UNDO.md: "#undo N" and "#redo N", N at least 1, are the counted
      * forms while the undo option is on; doundo()/doredo() pick the count up. */
-    const [, counted, count] = /^(undo|redo) (\d+)$/.exec(buf) ?? [];
+    const [, counted, count] = /^(undo|redo) (\d+)$/i.exec(buf) ?? [];
     const isCounted = Number(count) > 0 && g.iflags.undo !== false;
     if (isCounted) requestHistory(Number(count));
     const cmdName = isCounted ? counted : buf;

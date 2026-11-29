@@ -40,7 +40,8 @@ function shallowCopy(value) {
     if (Array.isArray(value) || ArrayBuffer.isView(value)) return value.slice();
     if (value instanceof Map) return new Map(value);
     if (value instanceof Set) return new Set(value);
-    return { __proto__: Object.getPrototypeOf(value), ...value };
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype ? { ...value } : { __proto__: proto, ...value };
 }
 
 // Make `target` hold what `source` holds, keeping its identity.
@@ -117,9 +118,6 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
         }
         return copy;
     };
-    const relink = (copy, keys) => {
-        for (const key of keys) if (isObject(copy[key])) copy[key] = copyOf(copy[key]);
-    };
     for (const original of inPlace) {
         refill(copies.get(original), original);
         pending.push(copies.get(original));
@@ -128,7 +126,9 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
     // A pending copy still refers to its original's objects: point it at their copies.
     while (pending.length) {
         const copy = pending.pop();
-        if (copy instanceof Map) {
+        if (Array.isArray(copy)) {
+            for (let i = 0; i < copy.length; i++) if (isObject(copy[i])) copy[i] = copyOf(copy[i]);
+        } else if (copy instanceof Map) {
             const entries = [...copy];
             copy.clear();
             for (const [key, value] of entries) copy.set(copyOf(key), copyOf(value));
@@ -137,8 +137,8 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
             copy.clear();
             for (const value of values) copy.add(copyOf(value));
         } else if (!ArrayBuffer.isView(copy)) {
-            relink(copy, Object.keys(copy));
-            relink(copy, Object.getOwnPropertySymbols(copy));
+            for (const key of Object.keys(copy)) if (isObject(copy[key])) copy[key] = copyOf(copy[key]);
+            for (const sym of Object.getOwnPropertySymbols(copy)) if (isObject(copy[sym])) copy[sym] = copyOf(copy[sym]);
         }
     }
     return result;
