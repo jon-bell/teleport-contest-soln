@@ -75,7 +75,7 @@ export function bypass_obj(obj) {
 }
 
 /* C's struct obj ** entries are property names into the single hero record. */
-const worn = [
+export const worn = [
     [W_ARM, 'uarm'], [W_ARMC, 'uarmc'], [W_ARMH, 'uarmh'],
     [W_ARMS, 'uarms'], [W_ARMG, 'uarmg'], [W_ARMF, 'uarmf'],
     [W_ARMU, 'uarmu'], [W_RINGL, 'uleft'], [W_RINGR, 'uright'],

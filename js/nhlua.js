@@ -390,6 +390,13 @@ export function get_table_mapchr(args, name) {
     return typ;
 }
 
+// The tutorial's sole removable global event has one semantic completion flag.
+export function tutorial_hunger_completed(completed) {
+    const events = game.gl?.luacore?.getGlobal('tutorial_turn')?.env?.get('tutorial_events');
+    if (completed) events?.set(1, null);
+    return !!events && events.get(1) === null;
+}
+
 // C nhlua.c:1722. Save by value only what C stores by value. Inventory and
 // monster pointers retain their identity; all inventory effects use the
 // shared C-shaped helpers in their original order.

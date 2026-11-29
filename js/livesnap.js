@@ -9,7 +9,7 @@ import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
 import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
-import { GameMap, newobj } from './game.js';
+import { GameMap, newobj, copy_you } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
@@ -19,9 +19,10 @@ import { timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
 import { reset_customcolors } from './glyphs.js';
+import { worn } from './worn.js';
 import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
-import { nhl_callback, nhcb_name } from './nhlua.js';
+import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
 import {
     encode, decode, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
     artifactKey, moduleKey, mapSymbol, enumOf,
@@ -48,7 +49,7 @@ import {
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
 const SUBROOM_BASE = MAXNROFROOMS + 1;
-const RULESET = { name: 'NetHack', version: '5.0.0', variant: 'upstream' };
+const RULESET = registry.ruleset;
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two Phase II extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
 const MODULES = 'ai.mazesofmenace.phase2.modules.v1', MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
@@ -298,8 +299,7 @@ function overviewMemory(seen) {
 function knowledgeState(ctx) {
     return {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
-        objectDiscoveries: Object.keys(game._disco ?? {}).map(Number).sort((a, b) => a - b)
-            .flatMap(oclass => game._disco[oclass].filter(Boolean).map(objectKey.enc)),
+        objectDiscoveries: discoveryOrder(game._disco),
         objectTypeKnowledge: Object.fromEntries([
             ...registry.enums.object.map(({ key, cIndex }) => [key, encode(OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
             ...Object.values(ext_types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
@@ -308,10 +308,58 @@ function knowledgeState(ctx) {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, level = `level:${ledger_no(lev)}`;
             return [level, encode(LEVEL_MEMORY, { ...overviewMemory(seen), lev }, ctx)];
         })),
-        eggKnowledge: Object.fromEntries(monsterKey.all().filter(([, mndx]) =>
-            game.mvitals?.[mndx]?.mvflags & MV_KNOWS_EGG).map(([key]) => [key, true])),
-        extensions: {},
+        eggKnowledge: eggKnowledge(game.mvitals),
     };
+}
+
+const discoveryOrder = disco => Object.keys(disco ?? {}).map(Number).sort((a, b) => a - b)
+    .flatMap(oclass => disco[oclass].filter(Boolean).map(objectKey.enc));
+function discoveries(keys) {
+    const disco = {};
+    for (const otyp of keys.map(objectKey.dec)) (disco[MKOBJ_OC_CLASS[otyp]] ??= []).push(otyp);
+    return disco;
+}
+const eggKnowledge = vitals => Object.fromEntries(monsterKey.all().filter(([, mndx]) =>
+    vitals?.[mndx]?.mvflags & MV_KNOWS_EGG).map(([key]) => [key, true]));
+const vitalityState = (vitals, ctx) => Object.fromEntries(monsterKey.all().map(([key, mndx]) =>
+    [key, encode(MONSTER_VITALITY, vitals?.[mndx] ?? {}, ctx)]));
+function restoreVitality(rows, eggs, ctx) {
+    const vitals = {};
+    for (const [key, mndx] of monsterKey.all()) {
+        const vital = decode(MONSTER_VITALITY, {}, rows[key], ctx);
+        if (eggs[key]) vital.mvflags |= MV_KNOWS_EGG;
+        if (Object.values(vital).some(Boolean)) vitals[mndx] = vital;
+    }
+    return vitals;
+}
+/** The suspended ordinary game shares the active game's entity registry. */
+function suspendedHero() {
+    return { ...game, u: copy_you(game.gg.gmst_ubak ?? game.u), invent: game.gg.gmst_invent,
+        spl_book: game.gg.gmst_spl_book, context: { travel: false }, unweapon: false,
+        youmonst: { cham: -1 } };
+}
+function tutorialState(ctx) {
+    const gg = game.gg;
+    let suspension = null;
+    if (gg.gmst_stored) {
+        const parked = suspendedHero(), inventory = members(parked.invent, 'nobj');
+        for (const [mask, slot] of worn) parked.u[slot] = inventory.find(obj => obj.owornmask & mask) ?? null;
+        suspension = { moves: int64.enc(gg.gmst_moves), hero: encode(HERO, parked, { ...ctx, game: parked }),
+            objectDiscoveries: discoveryOrder(gg.gmst_disco), monsterVitality: vitalityState(gg.gmst_mvitals, ctx),
+            eggKnowledge: eggKnowledge(gg.gmst_mvitals) };
+    }
+    return { hungerWarningCompleted: tutorial_hunger_completed(), suspension };
+}
+function importTutorial(tutorial, ctx) {
+    tutorial_hunger_completed(tutorial.hungerWarningCompleted);
+    const saved = tutorial.suspension;
+    if (!saved) return;
+    const parked = suspendedHero();
+    decode(HERO, parked, saved.hero, { ...ctx, game: parked });
+    Object.assign(game.gg, { gmst_stored: true, gmst_moves: Number(saved.moves),
+        gmst_ubak: copy_you(parked.u), gmst_invent: parked.invent, gmst_spl_book: parked.spl_book,
+        gmst_disco: discoveries(saved.objectDiscoveries),
+        gmst_mvitals: restoreVitality(saved.monsterVitality, saved.eggKnowledge, ctx) });
 }
 
 function progressState(ctx) {
@@ -321,13 +369,11 @@ function progressState(ctx) {
         artifacts: Object.fromEntries(artifactKey.all().map(([key, index]) =>
             [key, encode(ARTIFACT, game._artiexist?.[index] ?? {}, ctx)])),
         artifactDiscoveryOrder: (game.artidisco ?? []).filter(Boolean).map(artifactKey.enc),
-        monsterVitality: Object.fromEntries(monsterKey.all().map(([key, mndx]) =>
-            [key, encode(MONSTER_VITALITY, game.mvitals?.[mndx] ?? {}, ctx)])),
+        monsterVitality: vitalityState(game.mvitals, ctx),
         remainingOracles: oracle_keys(),
         castleTune: game._tune ?? '',
         immediateKiller: killer?.name ? encode(KILLER, killer, ctx) : null,
         delayedKillers: members(killer?.next, 'next').map(delayed => encode(DELAYED_KILLER, delayed, ctx)),
-        extensions: {},
     };
 }
 
@@ -362,7 +408,6 @@ function staticOverlays() {
             const { generationProbability, directionBehavior, ...overlay } = objectDefinition(entry);
             return [entry.key, overlay];
         })),
-        extensions: {},
     };
 }
 
@@ -414,6 +459,7 @@ function globalDocument(ctx) {
             lua: rngStream(isaac64_init(seedBytes(game.currentSeed))),
         },
         player: encode(PLAYER, game, ctx),
+        tutorial: tutorialState(ctx),
         gameplayFlags: encode(GAMEPLAY_FLAGS, game, ctx),
         hero: encode(HERO, game, ctx),
         dungeon: dungeonState(ctx.views, ctx),
@@ -434,7 +480,7 @@ function globalDocument(ctx) {
             billObjects: ctx.billObjects, followersInTransit: chain('monster', 'nmon').enc(game.mydogs),
             lightSources: ctx.lights.map(light => ({ $ref: `${light.part === 'global' ? '' : light.part}#/entities/lightSources/${light.record.id}` })),
         },
-        scheduler: { timerQueue: ids(ctx.timers), extensions: {} },
+        scheduler: { timerQueue: ids(ctx.timers) },
         extensions: modulesExtension(),
     };
 }
@@ -464,7 +510,6 @@ function presentationDocument(level, topline, ctx) {
         displayOptions: encode(DISPLAY_OPTIONS, game, ctx),
         drawnGlyphs,
         statusTimeShown: game.flags.time && game._botlPaintedMoves != null && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
-        extensions: {},
     };
 }
 
@@ -474,6 +519,7 @@ export function exportRecord(config, topline) {
     const ctx = { game, part: 'global', partOf: new Map(), gameId: `game:${config.seed}:${config.datetime}` };
     const views = ctx.views = levelViews();
     ownObjects(ctx, 'global', game.invent);
+    ownObjects(ctx, 'global', game.gg.gmst_invent);
     ownObjects(ctx, 'global', game.migrating_objs);
     ownMonsters(ctx, 'global', game.migrating_mons);
     ownMonsters(ctx, 'global', game.mydogs);
@@ -517,10 +563,9 @@ export function exportRecord(config, topline) {
         presentation: { partId: 'presentation', format: parts.presentation.format },
         levels,
         requirements: [
-            ...Object.values(parts).some(part => part.extensions[MAP_DESCRIPTIONS]) ? [MAP_DESCRIPTIONS] : [],
+            ...Object.values(parts).some(part => part.extensions?.[MAP_DESCRIPTIONS]) ? [MAP_DESCRIPTIONS] : [],
             ...Object.keys(parts.global.extensions),
         ],
-        extensions: {},
     };
     const record = {
         format: 'mazes-phase2-session-3',
@@ -649,7 +694,7 @@ function importLevel(part, base) {
     level._nsubroom = rooms.length - level.nroom;
     if (level._nsubroom) level._subrooms.forEach((room, i) => { level.rooms[SUBROOM_BASE + i] = room; });
     for (const room of rooms) room.nsubrooms = room.sbrooms.length;
-    const described = part.extensions[MAP_DESCRIPTIONS]?.descriptions;
+    const described = part.extensions?.[MAP_DESCRIPTIONS]?.descriptions;
     if (described) level.mapdesc = Object.fromEntries(described.map(({ position, ...description }) => [String(position), description]));
     level.bonesinfo = cemetery.dec(part.entities.cemetery, ctx);
     level.damagelist = shopDamage.dec(part.entities.shopDamage, ctx);
@@ -733,6 +778,7 @@ export async function importRecord(record) {
     game.uball = game.u.uball;
     game.uchain = game.u.uchain;
     importKnowledge(global, ctx);
+    importTutorial(global.tutorial, ctx);
     game.levelStore = new Map(manifest.levels.map(({ levelId: id }) => [Number(id.slice(6)), importLevel(parts[id], ctx)]));
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
@@ -866,8 +912,7 @@ function importKnowledge(global, ctx) {
         for (const [column, value] of Object.entries(row)) if (value) game[column][cIndex] = value;
     }
     importObjectTable(staticOverlays);
-    game._disco = {};
-    for (const otyp of knowledge.objectDiscoveries.map(objectKey.dec)) (game._disco[MKOBJ_OC_CLASS[otyp]] ??= []).push(otyp);
+    game._disco = discoveries(knowledge.objectDiscoveries);
     game.quest_status = decode(QUEST, game.quest_status, progress.quest, ctx);
     game._tune = progress.castleTune;
     game.artidisco = progress.artifactDiscoveryOrder.map(artifactKey.dec);
@@ -878,12 +923,7 @@ function importKnowledge(global, ctx) {
         next: progress.delayedKillers.map(killer => decode(DELAYED_KILLER, {}, killer, ctx))
             .reduceRight((next, killer) => Object.assign(killer, { next }), null),
     };
-    game.mvitals = {};
-    for (const [key, mndx] of monsterKey.all()) {
-        const vital = decode(MONSTER_VITALITY, {}, progress.monsterVitality[key], ctx);
-        if (knowledge.eggKnowledge[key]) vital.mvflags |= MV_KNOWS_EGG;
-        if (vital.born || vital.died || vital.mvflags || vital.seen_close || vital.photographed) game.mvitals[mndx] = vital;
-    }
+    game.mvitals = restoreVitality(progress.monsterVitality, knowledge.eggKnowledge, ctx);
     game._artiexist = {};
     for (const [key, index] of artifactKey.all()) {
         const state = decode(ARTIFACT, {}, progress.artifacts[key], ctx);

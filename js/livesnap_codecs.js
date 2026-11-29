@@ -16,7 +16,23 @@ export { registry, schema };
 /** A group of fields sharing a codec, with explicit wire-to-owner paths. */
 export const fields = (codec, paths) => Object.entries(paths).map(([wire, path]) => [wire, path, codec]);
 /** An inline wire vocabulary in the schema, in its declared order. */
-export const schemaChoice = (record, field, values) => choice(schema.$defs[record].properties[field].enum, values);
+export const schemaChoice = (record, field, values) => {
+    const node = schema.$defs[record].properties[field], codec = choice(node.enum, values);
+    return node['x-livesnap-default'] ? withDefault(codec, codec.dec(node.default)) : codec;
+};
+
+/** A field map with scalar types supplied by the schema; tuples name custom codecs. */
+export function mapped(name, paths, booleans = flag) {
+    const properties = schema.$defs[name].properties;
+    return Object.entries(paths).map(([wire, path]) => {
+        if (Array.isArray(path)) return [wire, ...path];
+        const node = properties[wire], ref = node.$ref;
+        const codec = ref === '#/$defs/int64' ? int64 : ref?.startsWith('#/$defs/enum_')
+            ? enumOf(ref.slice(13)) : { integer: int, boolean: booleans, string: text, array: same }[node.type];
+        if (!codec) throw new Error(`livesnap: ${name}.${wire} needs a codec`);
+        return [wire, path, codec];
+    });
+}
 
 const read = (owner, path) => path.split('.').reduce((at, key) => at?.[key], owner);
 function write(owner, path, value) {
@@ -48,7 +64,6 @@ export const int = { enc: v => Number(v ?? 0), dec: v => v };
 export const flag = { enc: v => !!v, dec: w => Number(w) };
 /** An option or flag the port keeps as true or false. */
 export const bool = { enc: v => !!v, dec: w => w };
-export const not = { enc: v => !v, dec: v => !v };
 export const text = { enc: v => v ?? '', dec: v => v };
 /** A C long or unsigned long, as a decimal string. */
 export const int64 = { enc: v => String(BigInt(Math.trunc(Number(v ?? 0)))), dec: v => Number(v) };
@@ -56,17 +71,14 @@ export const int64 = { enc: v => String(BigInt(Math.trunc(Number(v ?? 0)))), dec
 export const same = { enc: v => v, dec: v => v };
 export const constant = value => ({ enc: () => value, dec: () => undefined });
 /** `codec`, with the port's `none` value written as null. */
-export const orNull = (codec, none = 0) => ({
-    enc: (v, ctx, owner) => (v ?? none) === none ? null : codec.enc(v, ctx, owner),
-    dec: (w, ctx, owner) => w === null ? none : codec.dec(w, ctx, owner),
+const nullable = (codec, none) => ({
+    enc: (v, ...args) => v == null || v === none ? null : codec.enc(v, ...args),
+    dec: (w, ...args) => w === null ? none : codec.dec(w, ...args),
 });
+export const orNull = (codec, none = 0) => nullable(codec, none);
+export const orAbsent = codec => nullable(codec, undefined);
 /** `codec`, reading a field the port has not set yet as `initial`. */
 export const withDefault = (codec, initial) => ({ enc: (v, ...rest) => codec.enc(v ?? initial, ...rest), dec: codec.dec });
-/** `codec` for a field the port leaves unset when there is nothing: null on the wire. */
-export const orAbsent = codec => ({
-    enc: (v, ctx, owner) => v == null ? null : codec.enc(v, ctx, owner),
-    dec: (w, ctx, owner) => w === null ? undefined : codec.dec(w, ctx, owner),
-});
 export const listOf = codec => ({
     enc: (v, ctx, owner) => [...v ?? []].map(item => codec.enc(item, ctx, owner)),
     dec: (w, ctx, owner) => w.map(item => codec.dec(item, ctx, owner)),
@@ -93,28 +105,22 @@ export const point = {
  * else the registry's cValue, else its cIndex, else its position.
  */
 export function enumOf(name, values = null) {
-    const toKey = new Map(), toValue = new Map();
-    registry.enums[name].forEach((entry, i) => {
-        const value = values ? values[i] : entry.cValue ?? entry.cIndex ?? i;
-        toKey.set(value, entry.key);
-        toValue.set(entry.key, value);
-    });
+    const entries = registry.enums[name];
+    return choice(entries.map(entry => entry.key),
+        values ? Array.from(values) : entries.map((entry, i) => entry.cValue ?? entry.cIndex ?? i), 0);
+}
+/** An inline vocabulary, in the order of its port values. */
+export function choice(keys, values = keys.map((_, i) => i), initial = values[0]) {
+    const comparable = v => typeof v === 'boolean' ? Number(v) : v;
+    const toKey = new Map(values.map((v, i) => [comparable(v), keys[i]]));
+    const toValue = new Map(keys.map((key, i) => [key, values[i]]));
     return {
-        enc: v => toKey.get(typeof v === 'boolean' ? Number(v) : v ?? 0),
+        enc: v => toKey.get(comparable(v ?? initial)),
         dec: w => {
-            if (!toValue.has(w)) throw new Error(`livesnap: unknown ${name} "${w}"`);
+            if (!toValue.has(w)) throw new Error(`livesnap: unknown enum value "${w}"`);
             return toValue.get(w);
         },
         toKey, toValue,
-    };
-}
-/** An enum this file spells out itself: keys in order of the port's values. */
-export function choice(keys, values = keys.map((_, i) => i)) {
-    const comparable = v => typeof v === 'boolean' ? Number(v) : v;
-    const numbers = values.map(comparable);
-    return {
-        enc: v => keys[numbers.indexOf(comparable(v ?? values[0]))],
-        dec: w => values[keys.indexOf(w)],
     };
 }
 /**
@@ -137,10 +143,10 @@ export const artifactKey = extended(enumOf('artifact'), () => Object.values(ext_
 export const species = orNull(monsterKey, -1);
 export const terrain = enumOf('terrain');
 export const mapSymbol = enumOf('mapSymbol');
-export const alignment = enumOf('alignment', [1, 0, -1, -128]);
+export const alignment = enumOf('alignment');
 /** C's AM_* mask (align.h Amask2align). */
 export const alignMask = enumOf('alignment', [4, 2, 1, 0]);
-export const gender = enumOf('gender', [0, 1, 2, 3]);
+export const gender = enumOf('gender');
 /** Every slot of the object table: object types and appearance-only slots. */
 export const objectSlot = (() => {
     const types = enumOf('object'), looks = enumOf('objectAppearance');
