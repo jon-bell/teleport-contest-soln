@@ -221,7 +221,7 @@ function check_definition(mod) {
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
             && optional(level.waterNames, (names) => names.length > 0 && names.every(({ name }) => /^[a-z][a-z ]{0,29}$/.test(name))));
     if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
-    if (definition.nativeRole !== mod.replaces)
+    if (definition.nativeRole !== (mod.replaces ?? 'sokoban'))
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
 }
 
