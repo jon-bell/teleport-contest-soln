@@ -491,7 +491,7 @@ export async function monkilled_trap(mtmp, fltxt = '', nocorpse = false) {
     await monkilled_dies(mtmp, fltxt, nocorpse);
     if (mtmp.mhp < 1) await ext_monster_hook('monster_killed', mtmp, { how: 'other' });
 }
-async function monkilled_dies(mtmp, fltxt, nocorpse) {
+export async function monkilled_dies(mtmp, fltxt, nocorpse) {
     const g = game;
     /* C mon.c:3376-3418 monkilled(mdef, fltxt, how): fltxt is a non-null string
      * at every caller routed here, so the guard `if (fltxt && cansee(mx,my))` is
