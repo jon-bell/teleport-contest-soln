@@ -21,7 +21,7 @@ import { nh_delay_output } from './animframes.js';
 import { engr_at, rloc_engr } from './engrave.js';
 
 const OPEN_GROUND = [S_STONE_C, S_ROOM_C, S_DARKROOM_C, S_CORR_C, S_LITCORR_C];
-const chain = (first, next) => { const all = []; for (let node = first; node; node = node[next]) all.push(node); return all; };
+export const chain = (first, next) => { const all = []; for (let node = first; node; node = node[next]) all.push(node); return all; };
 const cells = ({ x, y, width, height }) =>
     Array.from({ length: width * height }, (unused, at) => [x + (at % width), y + Math.trunc(at / width)]);
 

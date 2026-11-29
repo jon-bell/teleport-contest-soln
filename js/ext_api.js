@@ -9,11 +9,10 @@ import { game } from './gstate.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import { ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container } from './ext_host.js';
-import { christen_monst } from './do_name.js';
-import { set_malign, makemon, permonstTemplate } from './makemon.js';
+import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
 import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';
-import { mongone } from './mon.js';
+import { mongone, minliquid } from './mon.js';
 import { yn_function, dbase_display_window } from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';
@@ -22,44 +21,38 @@ import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import { obj_extract_self, place_object, mksobj, weight, bless, curse, unbless, uncurse, add_to_migration, add_to_container } from './mkobj.js';
 import { hold_another_object, useup, useupf, update_inventory, freeinv, sobj_at } from './invent.js';
-import { oname } from './do_name.js';
+import { oname, christen_monst } from './do_name.js';
 import { discover_artifact, exist_artifact } from './artifact.js';
-import { ARTILIST, _artiexist, The, aobjnam } from './objnam.js';
+import { _artiexist, The, aobjnam } from './objnam.js';
 import { obfree } from './shk.js';
 import { schedule_goto } from './do.js';
 import { pooleffects } from './hack.js';
-import { place_lregion } from './mkmaze.js';
+import { place_lregion, set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
-import { minliquid } from './mon.js';
 import { tamedog, migrate_to_level } from './dog.js';
 import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
-import { map_background, map_object, map_trap } from './display.js';
+import { map_background, map_object, map_trap, canspotmon, Hallucination, newsym } from './display.js';
 import { cansee, Blind, recalc_block_point, vision_recalc } from './vision.js';
-import { canspotmon, Hallucination, show_glyph_cell, flush_screen, docrt } from './display.js';
 import { acurr } from './attrib.js';
 import { dist2 } from './hacklib.js';
 import { t_at } from './trap.js';
 import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
-import { set_levltyp } from './mkmaze.js';
 import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
     STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, SCORR, POOL, MOAT, IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER,
     FOUNTAIN, THRONE, SINK, ALTAR, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED } from './const.js';
 import * as SPLEV from './sp_lev.js';
-import { find_objtype } from './sp_lev.js';
 import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
 import { OC_NAME } from './oc_name_data.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
-import { ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, OBJ_MINVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF,
+import { ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF,
     ONAME_KNOW_ARTI, MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY,
     GP_AVOID_MONPOS, SVALL, W_NONDIGGABLE, W_NONPASSWALL, BOULDER, ACH_SOKO_PRIZE } from './const.js';
-import { monPmname } from './makemon.js';
-import { newsym } from './display.js';
 import { MATERIAL_NAMES } from './ext_types.js';
-import { permute_rectangles } from './ext_permute.js';
+import { permute_rectangles, chain } from './ext_permute.js';
 
 // ── Views: what a module sees of an object or a monster ───────────────────
 function object_view(obj) {
@@ -80,7 +73,6 @@ function monster_view(mon) {
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
 
-const chain = (first, next) => { const all = []; for (let node = first; node; node = node[next]) all.push(node); return all; };
 const live_monsters = () => chain(game.fmon, 'nmon').filter((mon) => mon.mhp > 0);
 const monster_by_id = (mid) => live_monsters().find((mon) => mon.m_id === mid);
 // A live monster of one of the calling module's own species.
@@ -166,7 +158,7 @@ const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number
 // enchantment and curse state.
 const BUC = { blessed: bless, cursed: curse, uncursed: async (obj) => { await unbless(obj); await uncurse(obj); } };
 async function make_object({ id, quantity, spe, buc }) {
-    const type = ext_types.objects[id], otyp = type ? type.like : find_objtype(id, 0);
+    const type = ext_types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
     if (!otyp || (buc !== undefined && !BUC[buc])) throw new TypeError(`no object "${id}" or curse state "${buc}"`);
     game.ext.making = type?.id;
     const obj = await mksobj(otyp, false, false).finally(() => { delete game.ext.making; });
@@ -418,7 +410,7 @@ const OPERATIONS = {
         if (ext_mon(mndx)?.mod !== mod.id) throw new TypeError(`api.monster.create: ${id} is not a monster of ${mod.id}`);
         on_map(x, y);
         for (const spec of inventory)
-            if (!ext_types.objects[spec.id] && !find_objtype(spec.id, 0)) throw new TypeError(`no object "${spec.id}"`);
+            if (!ext_types.objects[spec.id] && !SPLEV.find_objtype(spec.id, 0)) throw new TypeError(`no object "${spec.id}"`);
         if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             GP_AVOID_MONPOS)) return null;
         const mon = await makemon(mndx, x, y, NO_MINVENT | MM_NOMSG | (peaceful === false ? MM_ANGRY : 0));
