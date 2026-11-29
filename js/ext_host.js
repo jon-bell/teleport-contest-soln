@@ -175,6 +175,8 @@ export async function ext_load() {
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
+            for (const [name, build] of Object.entries(mod.levels ?? {}))
+                if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') throw new Error(`its levels export has a bad level "${name}"`);
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             mod.api = ext_api(mod);
@@ -221,7 +223,7 @@ function check_definition(mod) {
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
             && optional(level.waterNames, (names) => names.length > 0 && names.every(({ name }) => /^[a-z][a-z ]{0,29}$/.test(name))));
     if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
-    if (definition.nativeRole !== mod.replaces)
+    if (definition.nativeRole !== (mod.replaces ?? 'sokoban'))
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
 }
 

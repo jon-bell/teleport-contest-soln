@@ -76,6 +76,7 @@ const MONSTER_COLUMNS = [
 // An engine file with a per-species table of its own adds it here.
 export const ext_monster_column = (table, row) => { MONSTER_COLUMNS.push([table, row]); };
 
+const PLAIN_NAME = /^[ -9;-~]{1,40}$/;   // 1 to 40 printable characters, no ':'
 const within = (value, low, high) => value === undefined || (Number.isInteger(value) && value >= low && value <= high);
 const named = (table, word, what) => {
     if (!(word in table)) throw new Error(`no ${what} "${word}"`);
@@ -93,7 +94,7 @@ function monster_type(mod, spec) {
     if (!within(spec.level, 0, 49) || !within(spec.speed, 0, 60) || !within(spec.ac, -40, 10)
         || !within(spec.magic_resistance, 0, 100) || !within(spec.alignment, -20, 20)
         || !within(spec.weight, 0, 30000) || !within(spec.nutrition, 0, 30000)
-        || !/^[ -9;-~]{1,40}$/.test(type.name) || !/^[ -9;-~]{1,40}$/.test(spec.killer ?? 'x')
+        || !PLAIN_NAME.test(type.name) || !PLAIN_NAME.test(spec.killer ?? 'x')
         || monPmnamesPack.pmnames.some((names) => names.includes(type.name)))
         throw new Error(`${spec.id} has a field out of range or a name in use`);
     row[MONS_ROW.mlevel] = spec.level ?? row[MONS_ROW.mlevel];
@@ -131,7 +132,7 @@ function object_type(mod, spec) {
     if ((oclass === SPBOOK_CLASS && spec.like !== 'novel') || [COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
         throw new Error(`${spec.id} may not be like ${spec.like}`);
     type.box = ['large box', 'chest'].includes(spec.like);
-    if (!within(spec.weight, 0, 30000) || !within(spec.cost, 0, 30000) || !/^[ -9;-~]{1,40}$/.test(type.name)
+    if (!within(spec.weight, 0, 30000) || !within(spec.cost, 0, 30000) || !PLAIN_NAME.test(type.name)
         || OC_NAME.includes(type.name) || (spec.holds === false && !type.box)
         || !/^[ -~]{1,80}$/.test(spec.fixed ?? 'x'))
         throw new Error(`${spec.id} has a field out of range or a name in use`);
@@ -144,7 +145,7 @@ function object_type(mod, spec) {
 function artifact_type(mod, spec, objects) {
     const object = objects[spec.object] ?? named({}, spec.object, 'object type of the module');
     const type = { ...spec, mod, object, index: ARTILIST.length + 1 };
-    if (!/^[ -9;-~]{1,40}$/.test(spec.name) || !within(spec.cost, 0, 100000)
+    if (!PLAIN_NAME.test(spec.name) || !within(spec.cost, 0, 100000)
         || ARTILIST.some((other) => other.name.toLowerCase() === spec.name.toLowerCase()))
         throw new Error(`${spec.id} has a field out of range or a name in use`);
     ARTILIST.push({ name: spec.name, otyp: object.like, mod_id: object.id,
@@ -165,7 +166,7 @@ export function ext_build_types(loaded) {
         };
         for (const spec of objects) ext_types.objects[spec.id] = object_type(mod.id, owned(spec));
         for (const spec of monsters) {
-            const type = monster_type(mod.id, owned(spec)), mndx = monsPack.mons.length;
+            const mndx = monsPack.mons.length, type = { ...monster_type(mod.id, owned(spec)), mndx };
             for (const [table, row] of MONSTER_COLUMNS) table[mndx] = row(type, type.like);
             type.row[MONS_ROW.difficulty] = mstrength(mndx);
             ext_types.monsters[mndx] = type;

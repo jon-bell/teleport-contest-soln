@@ -13,7 +13,7 @@
 // file:line and the missing dependency.  They are NOT thrown: the replay runner
 // of correctly-matched leaves elsewhere.
 
-import { ext_attack_refused } from './ext_host.js';
+import { ext_attack_refused, Is_container } from './ext_host.js';
 import { game } from './gstate.js';
 import { dist2, sgn, strsubst } from './hacklib.js';
 import { rn1 } from './rng.js';
@@ -1702,7 +1702,6 @@ function m_next2m(mtmp) {
 function MON_WEP(mon) { return mon.mw; }
 
 /* C obj.h:337 Is_container(o) = ((o)->otyp >= LARGE_BOX && (o)->otyp <= BAG_OF_TRICKS) */
-function Is_container(o) { return o.otyp >= LARGE_BOX_OTYP && o.otyp <= BAG_OF_TRICKS_OTYP; }
 
 /* C obj.h:340 SchroedingersBox(o) = ((o)->otyp == LARGE_BOX && (o)->spe == 1) */
 function SchroedingersBox(o) { return o.otyp === LARGE_BOX_OTYP && o.spe === 1; }

@@ -3340,11 +3340,6 @@ const _LD_LARGE_BOX = 214, _LD_CHEST = 215, _LD_ICE_BOX = 216,
       _LD_SPE_FIREBALL = 368, _LD_SPE_BOOK_OF_THE_DEAD = 409,
       _LD_FIRE_HORN = 251, _LD_WAN_FIRE = 430, _LD_STATUE = 476;
 const _LD_OBJ_INVENT = 3;
-/* C obj.h:337 Is_container(o) — LARGE_BOX..BAG_OF_TRICKS inclusive. */
-function _ld_Is_container(o) {
-    const t = o.otyp | 0;
-    return t >= _LD_LARGE_BOX && t <= _LD_BAG_OF_TRICKS;
-}
 function _ld_carried(o) { return (o.where | 0) === _LD_OBJ_INVENT; }
 /* C zap.c:5778-5787 destroy_strings[][3] = {singular, plural, killer_reason}.
  * fire_damage uses dindx 1 (boiling potion), 2 (exploding potion / POT_OIL),
@@ -3370,8 +3365,8 @@ async function flooreffects_fire_damage(obj, force, x, y) {
     if ((await catch_lit(obj)))
         return false;
 
-    if (_ld_Is_container(obj) || otyp === _LD_STATUE) {
-        switch (otyp) {
+    if (Is_container(obj) || otyp === _LD_STATUE) {
+        switch (ext_obj(obj) ? 0 : otyp) { /* a module box is neither chest nor large box */
         case _LD_STATUE:
         case _LD_ICE_BOX:
             return false; /* Immune */
@@ -11916,7 +11911,7 @@ function _sortloot_classify_core(obj, discovered) {
     case _SL_TOOL_CLASS:
         if (seen && discovered && (otyp === 220 /*BAG_OF_TRICKS*/ || otyp === 252 /*HORN_OF_PLENTY*/))
             k = 2; /* known pseudo-container */
-        else if (otyp >= 214 && otyp <= 220) /* Is_container */
+        else if (Is_container(obj))
             k = 1; /* regular container or unknown bag of tricks */
         else
             k = _SL_INSTRUMENTS.has(otyp) ? 3 : 4;

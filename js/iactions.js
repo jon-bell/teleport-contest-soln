@@ -18,12 +18,8 @@ import { inhishop as shk_inhishop, shop_keeper as shk_shop_keeper } from './shk.
 import { in_rooms as shk_in_rooms } from './hack.js';
 import { menu_heading_text } from './tty_menu.js';
 import { menucolor_text } from './coloratt.js';
+import { Is_container as _ia_is_container } from './ext_host.js';
 
-/* C obj.h Is_container(o): LARGE_BOX <= otyp <= BAG_OF_TRICKS. */
-function _ia_is_container(o) {
-    const t = o.otyp | 0;
-    return t >= _IA_LARGE_BOX_OTYP && t <= _IA_BAG_OF_TRICKS_OTYP;
-}
 
 // C iactions.c:itemactions_pushkeys. Function-pointer arguments use the same
 // symbolic C identities as cmdq_add_ec and the shared command dispatcher.
@@ -430,7 +426,7 @@ export async function itemactions(otmp, priorWinCol, priorWinRows) {
         add('r', IA_READ_OBJ, `Read this scroll${magic ? ' to activate its magic' : ''}`);
     } else if (oclass === OCLASS_SPBOOK) {
         // C iactions.c:109-120: only blank paper and the tome require discovery.
-        const novel = otyp === SPE_NOVEL_OTYP;
+        const novel = otyp === SPE_NOVEL_OTYP && !otmp.mod_id; /* a module book is no novel here */
         const blank = otyp === _IA_SPE_BLANK_PAPER_OTYP && _ia_known(otyp);
         const tome = otyp === _IA_SPE_BOOK_OF_THE_DEAD_OTYP && _ia_known(otyp);
         add('r', IA_READ_OBJ,

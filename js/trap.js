@@ -1,4 +1,4 @@
-import { ext_branch_name } from './ext_host.js';
+import { ext_branch_name, Is_container as _wd_Is_container, Is_box as _wd_Is_box } from './ext_host.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';
@@ -491,7 +491,7 @@ export async function monkilled_trap(mtmp, fltxt = '', nocorpse = false) {
     await monkilled_dies(mtmp, fltxt, nocorpse);
     if (mtmp.mhp < 1) await ext_monster_hook('monster_killed', mtmp, { how: 'other' });
 }
-async function monkilled_dies(mtmp, fltxt, nocorpse) {
+export async function monkilled_dies(mtmp, fltxt, nocorpse) {
     const g = game;
     /* C mon.c:3376-3418 monkilled(mdef, fltxt, how): fltxt is a non-null string
      * at every caller routed here, so the guard `if (fltxt && cansee(mx,my))` is
@@ -5490,6 +5490,7 @@ export async function water_damage(obj, ostr, force) {
         if (in_invent)
             await pline(`Your ${ostr} ${vtense(ostr, 'fade')}.`);
         obj.otyp = _SPE_BLANK_PAPER_OTYP;
+        delete obj.mod_id; /* a module book that fades is NetHack's blank paper */
         /* C obj.h aliases spestudied to usecount, including after a restore. */
         if (obj.spestudied)
             obj.spestudied = rn2(obj.spestudied | 0);
@@ -5595,14 +5596,6 @@ function _water_damage_Luck() { return (game.u?.uluck | 0) + (game.u?.moreluck |
  */
 const _WD_LARGE_BOX = 214, _WD_CHEST = 215, _WD_ICE_BOX = 216,
       _WD_OILSKIN_SACK = 218, _WD_BAG_OF_TRICKS = 220;
-function _wd_Is_container(o) {
-    const t = o.otyp | 0;
-    return t >= _WD_LARGE_BOX && t <= _WD_BAG_OF_TRICKS;
-}
-function _wd_Is_box(o) {
-    const t = o.otyp | 0;
-    return t === _WD_LARGE_BOX || t === _WD_CHEST;
-}
 function _wd_Waterproof_container(o) {
     const t = o.otyp | 0;
     return t === _WD_OILSKIN_SACK || t === _WD_ICE_BOX || _wd_Is_box(o);

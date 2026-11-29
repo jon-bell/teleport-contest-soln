@@ -148,7 +148,7 @@ import { the } from './objnam.js'; // relocate-fns
 import { Is_container, _Upstart, _sortloot, set_cursor } from './pickup_container.js'; // relocate-fns
 import { dlb_cleanup } from './dlb.js'; // relocate-fns
 import { perm_invent_toggled } from './invent.js'; // relocate-fns
-import { freedynamicdata } from './save.js'; // relocate-fns
+import { freedynamicdata, stored_level } from './save.js'; // relocate-fns
 export { yn_function } from './cmd.js'; // relocate-fns
 export { _yn_prompt }; // relocate-fns
 export { ynq };
@@ -1832,10 +1832,15 @@ function should_query_disclose_option(category) {
 }
 
 /* The containers an extension branch names as its end-of-game stashes: not
- * carried, on this level's floor or buried in it. */
+ * carried, on the floor of this level or of a saved level of the branch, or
+ * buried there. */
 function stashes() {
-    const oids = ext_stash_oids();
-    return [game.fobj, game.level?.buriedobjlist].flatMap((first) => {
+    const oids = ext_stash_oids(), chains = [game.fobj, game.level?.buriedobjlist];
+    for (let dlevel = oids.length && game.dungeons[game.sokoban_dnum].num_dunlevs; dlevel > 0; dlevel--) {
+        const lev = ledger_no({ dnum: game.sokoban_dnum, dlevel }), saved = lev !== ledger_no(game.u.uz) && stored_level(lev);
+        if (saved) chains.push(saved.fobj, saved.level?.buriedobjlist);
+    }
+    return chains.flatMap((first) => {
         const found = [];
         for (let obj = first; obj; obj = obj.nobj) if (oids.includes(obj.o_id) && Is_container(obj)) found.push(obj);
         return found;
