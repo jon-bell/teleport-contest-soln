@@ -3173,7 +3173,8 @@ export async function dochugw(mtmp, chug) {
      * turn in place of NetHack's AI. */
     const owned = chug && ext_mon(mtmp.mnum);
     const replaced = owned && await ext_monster_hook('monster_action', mtmp, { phase: 'before' }) === false;
-    const rd = chug && !replaced ? await dochug(mtmp) : 0;
+    /* a monster its "before" listener let die has had its turn (dochug() returns 1) */
+    const rd = !chug || replaced ? 0 : owned && mtmp.mhp < 1 ? 1 : await dochug(mtmp);
     if (owned && !replaced && mtmp.mhp > 0 && mtmp.mx)
         await ext_monster_hook('monster_action', mtmp, { phase: 'after' });
 

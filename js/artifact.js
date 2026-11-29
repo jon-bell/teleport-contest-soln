@@ -212,7 +212,7 @@ function invoke_ok(obj) {
         || (otyp === FAKE_AMULET_OF_YENDOR_OTYP && !obj.known))
         return GETOBJ_SUGGEST;
 
-    if (otyp === CRYSTAL_BALL_OTYP || ext_obj(obj)?.invokable)
+    if (otyp === CRYSTAL_BALL_OTYP)
         return GETOBJ_SUGGEST;
 
     return GETOBJ_EXCLUDE;
