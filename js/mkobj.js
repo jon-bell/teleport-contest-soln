@@ -841,7 +841,7 @@ const obj_state_names = ['free', 'floor', 'contained', 'invent', 'minvent',
 // Native fmt_ptr() prints an ASLR-dependent address, unavailable in JS. Keep
 // the existing object-ID representation for diagnostics; null is C's %p.
 function sanity_ptr(obj) {
-    return obj ? '0x' + ((obj.o_id ?? obj.m_id) >>> 0).toString(16) : '(nil)';
+    return obj ? '<ptr>' : '<null>';
 }
 function where_name(obj) {
     if (!obj) return 'nowhere';

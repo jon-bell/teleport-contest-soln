@@ -307,7 +307,8 @@ import { closed_door, accessible } from './monmove.js';
 import { lookaround, end_running, avoid_moving_on_trap, avoid_moving_on_liquid, may_dig, movobj } from './hack.js';
 import { floorfood, corpse_floor_xname, doeat, morehungry, is_fainted, reset_faint, init_uhunger, start_tin, opentin, use_tin_opener, set_tin_variety, food_disappears, is_edible } from './eat.js';
 import { tinnable } from './apply.js';
-import { feel_cockatrice, getobj } from './invent.js';
+import { feel_cockatrice, getobj, check_for_puzzling_nonmerge } from './invent.js';
+import { doname_with_cgender, doname_with_price_and_cgender } from './objnam.js';
 import { Align2amask } from "./const.js";
 import { eaten_stat } from './eat.js';
 import { tin_ok as eat_tin_ok } from './eat.js';
@@ -5353,7 +5354,12 @@ async function _pickinv_item_text(obj, hand, with_price, glyphInfo) {
      * str longer than cw->cols - 2 (78) is truncated; "x - " is 4 of those. */
     // C invent.c:3320-3330: format in the shared obuf, then release it after
     // add_menu copies the text.  Retained bytes matter to later object names.
-    const formatted = with_price ? await _doname_with_price(obj) : await doname(obj);
+    /* C invent.c:3260,3366; pickup.c:1082,1143 */
+    const puzzling_count = check_for_puzzling_nonmerge(game.invent);
+    const formatted = !puzzling_count
+        ? (with_price ? await _doname_with_price(obj) : await doname(obj))
+        : (with_price ? await doname_with_price_and_cgender(obj)
+                      : await doname_with_cgender(obj));
     const body = formatted.slice(0, 78 - 4);
     maybereleaseobuf(formatted);
     return `${String.fromCharCode(obj.invlet ?? 97)} - ${menucolor_text(body)}`;
@@ -11470,13 +11476,15 @@ async function _look_here_pile(objCnt = null, pickedSome = false, skipDfeature =
      * supplies every decoration, including wizard weight, exactly once. */
     const objLines = [];
     let feltCockatrice = null;
+    const puzzling_count = check_for_puzzling_nonmerge(head); /* invent.c:4228 */
     for (let o = head; o; o = o.nexthere) {
         if ((o.otyp | 0) === 265 /* CORPSE */ && will_feel_cockatrice(o, false)) {
             feltCockatrice = o;
-            objLines.push(`${await doname(o)}...`);
+            objLines.push(`${puzzling_count ? await doname_with_cgender(o) : await doname(o)}...`);
             break;
         }
-        objLines.push(await _doname_with_price(o));
+        objLines.push(puzzling_count ? await doname_with_price_and_cgender(o)
+                                     : await _doname_with_price(o));
     }
     /* C invent.c:4291-4294 — when there is a dfeature here it is the window's
      * first line, followed by a blank separator line, BEFORE the header:
