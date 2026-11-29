@@ -6471,7 +6471,6 @@ export async function monkilled(mon, msg, adtyp) {
             : adtyp === AD_DCAY && completelyrots(pd) ? 'rot' : null;
         if (rxt) await pline('May %s %s in peace.', noit_mon_nam(mon), rxt);
     }
-    await ext_monster_hook('monster_killed', mon, { how: 'other' });
 }
 
 const AD_RBRE = 242; /* monattk.h:89 */
