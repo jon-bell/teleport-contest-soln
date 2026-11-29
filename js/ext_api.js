@@ -29,6 +29,7 @@ import { obfree } from './shk.js';
 import { schedule_goto } from './do.js';
 import { pooleffects } from './hack.js';
 import { place_lregion } from './mkmaze.js';
+import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
 import { minliquid } from './mon.js';
 import { tamedog, migrate_to_level } from './dog.js';
@@ -509,7 +510,7 @@ const OPERATIONS = {
         return true;
     },
     // Rebuild a square as a wall, bars or a door, unless something is in the way.
-    'map.setStructure': (mod, x, y, kind) => {
+    'map.setStructure': async (mod, x, y, kind) => {
         const loc = on_map(x, y), { u } = game;
         if (!(kind in STRUCTURES)) throw new TypeError(`api.map.setStructure: no kind "${kind}"`);
         const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
@@ -517,7 +518,7 @@ const OPERATIONS = {
         if (![STONE, VWALL, HWALL, SDOOR, DOOR, IRONBARS, ROOM, CORR, POOL, MOAT].includes(loc.typ)
             || (water && (here || occupied || ext_float_at(x, y)))
             || (loc.typ === typ && (loc.flags | 0) === doormask)
-            || (kind !== 'open door' && (here || occupied))) return false;
+            || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
         set_levltyp(x, y, typ);
         loc.flags = doormask;
         const wall = (dx, dy) => isok(x + dx, y + dy) && IS_WALL(game.level.at(x + dx, y + dy).typ);

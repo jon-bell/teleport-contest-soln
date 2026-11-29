@@ -1514,7 +1514,7 @@ function _is_db_wall_stub(x, y) {
     return !!loc && (loc.typ | 0) === DBWALL;
 }
 /* C lock.c:925-952 obstructed() */
-async function _obstructed_stub(x, y, quietly) {
+export async function _obstructed_stub(x, y, quietly) {
     const mtmp = m_at(x, y);
     let objhere = false;
     if (mtmp && M_AP_TYPE(mtmp) !== M_AP_FURNITURE) {
