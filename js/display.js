@@ -4391,9 +4391,9 @@ export function see_monsters() {
     /* loop through level.monsters (aka fmon) */
     let new_warn_obj_cnt = 0;
     for (let mon = game.fmon; mon; mon = mon.nmon) {
-        if (_see_monsters_DEADMONSTER(mon))
+        if (_see_monsters_DEADMONSTER(mon) || PARKEDMONSTER(mon))
             continue;
-        if ((mon.mstate | 0) & 0x100 /* C monst.h: MON_STILL_ARRIVING */)
+        if ((mon.mstate | 0) & MON_STILL_ARRIVING)
             continue;
         newsym(mon.mx, mon.my);
         if (mon.wormno)
@@ -8276,8 +8276,8 @@ export function _statusRows3(pinnedRow) {
     /* C tty_putstatusfield() moves the cursor over the trailing blanks of the
      * inverse title (ESC[nC): they are not painted, so keep the sequence. */
     const row1 = l1.slice(0, ai);
-    /* C wintty.c:4296 threelineorder row 3: LEVELDESC TIME CONDITION WEAPON
-     * ARMOR TERRAIN VERS — the optional fields follow the conditions. */
+    /* C wintty.c:4301 threelineorder row 3: LEVELDESC TIME WEAPON ARMOR
+     * TERRAIN CONDITION VERS — the conditions follow the optional fields. */
     const row2 = `${align} ${p.mid}${p.hunger}`;
     /* C wintty.c:4995-5268: only render_status() advances field positions
      * and finalx. Serializing an earlier more() page must not run the live
@@ -8324,8 +8324,8 @@ function _statusRow3(p, row1, row2, extras) {
         if (fitLen(desc, conds) > 79)
             desc = desc.replace(/^(?:Dlvl|Tutorial):/, 'Dl:');
     }
-    const fields = [['desc', desc], ['time', p.time], ['conditions', conds],
-        ...extras, ...vers];
+    const fields = [['desc', desc], ['time', p.time], ...extras,
+        ['conditions', conds], ...vers];
     const signature = JSON.stringify([row1, row2, fields]);
     if (signature === st.signature && !reset) { st.seq = seq; return st.row; }
     const force = reset || !st.signature;
@@ -8359,18 +8359,23 @@ function _statusRow3(p, row1, row2, extras) {
         for (let i = 0; i < text.length; i++) cattr[x + i] = hl;
     };
     const condWords = String(p.conds || '').split(' ').filter(Boolean);
-    for (const f of measured) {
+    for (const [i, f] of measured.entries()) {
         let x = f.x;
         if (f.redraw) {
             if (f.id === 'conditions' && f.text?.trim()) {
                 /* wintty.c:5048-5056: the hunger field's column is a screen
                  * position, independent of alignment's colour escapes. */
                 const hungerX = _status_plain_len(row2.slice(0, row2.length - p.hunger.length));
-                const start = x < hungerX && hungerX + f.text.length < 78
-                    ? hungerX : x + f.text.length < 78 ? 80 - f.text.length - 1 : x;
+                /* wintty.c:5049-5051: 'version' might follow conditions */
+                const last_col = 80 - (measured[i + 1]?.text.length ?? 0);
+                const start = x < hungerX && hungerX + f.text.length < last_col - 2
+                    ? hungerX : x + f.text.length < 78 ? last_col - f.text.length - 1 : x;
                 if (start > x) { put(x, ' '.repeat(start - x)); x = start; }
                 f.x = x;
             } else if (f.id === 'version') {
+                /* wintty.c:5200-5207: resume where the indented conditions ended */
+                if (measured[i - 1]?.id === 'conditions')
+                    x = measured[i - 1].x + measured[i - 1].text.length;
                 const start = 79 - f.text.length;
                 if (start > x) { put(x, ' '.repeat(start - x)); x = start; }
                 f.x = x;
@@ -8389,7 +8394,7 @@ function _statusRow3(p, row1, row2, extras) {
                 put(x, f.text);
             }
         }
-        finalx = x + f.text.length;
+        finalx = Math.max(finalx, x + f.text.length);
         st.fields[f.id] = { x: f.x, text: f.text };
     }
     /* wintty.c:5251-5255: erase the tail only when finalx shrinks. */
@@ -14595,6 +14600,9 @@ export async function cls() {
     /* C display.c:2197: clearing the map also requests a full status redraw. */
     game.disp ??= {};
     game.disp.botlx = 1;
+    /* termcap.c clear_screen() -> nomux_reset_raw_mode() (recorder patch 006):
+     * the game has taken the screen, so the cursor is the windows' again. */
+    game._rawCursorFrozen = null;
     const display = game?.nhDisplay;
     if (display?.clearScreen)
         display.clearScreen();
@@ -15236,6 +15244,13 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
     if (_urgentNow)
         (game._topl_urgent_marks ||= []).push(String(msg));
     const previousLoneFrame = game._lonePlineFrame;
+    /* topl.c:261-266: text shown by show_topl() (getpos.c:652 autodescribe)
+     * isn't in gt.toplines, so a message is not appended to it.  Only the
+     * fuzzer, whose keys bypass tty_nhgetch(), still finds that line awaiting
+     * --More--; its more() returns at once (topl.c:209) and the message
+     * replaces the line. */
+    if (game.iflags?.debug_fuzzer && prev && game._topl_show_only === prev)
+        prev = '';
     if (prev && prev.length > 0) {
         /* C topl.c:262-265: this pair joins onto gt.toplines only when the
          * combined length fits the CO-1-8 reserve, the incoming line is not
@@ -15281,29 +15296,6 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
         // win/tty/topl.c — each pline()→update_topl() makes an independent
         // fit/more() decision per message, not per "  " in the rendered text.
         _topl_record_join(prev, joined);
-        /* SUPPRESS_HISTORY's show_topl() leaves gt.toplines empty but keeps
-         * cw->curx at the end of the automatic description (getpos.c:652;
-         * wintty.c:2294-2298). update_topl's fit test therefore counts only
-         * this message, while addtopl writes after the physical description.
-         * That write can hard-wrap even though the logical message fits.
-         * Fuzzer more() returns before docorner (topl.c:209-210,237-239),
-         * leaving those overwritten map cells until an actual repaint. */
-        if (game.iflags?.debug_fuzzer && game._topl_show_only === prev
-            && _topl_visualLen(prev) < TOPL_CO - 1
-            && String(msg).length + 3 < TOPL_CO - 8
-            && !String(msg).startsWith('You die')) {
-            const rows = _topl_hardwrap(joined);
-            for (let r = 1; r < rows.length && r <= ROWNO; r++) {
-                for (let x = 1; x < COLNO; x++) {
-                    const loc = game.level.at(x, r - 1);
-                    loc.disp_capture_cell = {
-                        ch: rows[r][x - 1] || ' ', color: NO_COLOR,
-                        dec: false, attr: 0, toplSpill: true,
-                    };
-                }
-                invalidate_map_row(r - 1);
-            }
-        }
         /* pline.c:274 flush_screen() precedes update_topl(), so a more() raised
          * by THIS join freezes the map as of here (drown: "You sink like a
          * rock." pages before the crawl-out teleds moves the hero). */
@@ -16762,7 +16754,7 @@ export function glyph_is_statue(glyph) {
 export function glyph_is_normal_piletop_obj(glyph) {
     const g = glyph | 0;
     return g === GLYPH_OBJ_PILETOP_OFF
-        || (g > GLYPH_OBJ_PILETOP_OFF + 18 - 1 && g < GLYPH_OBJ_PILETOP_OFF + NUM_OBJECTS);
+        || (g >= GLYPH_OBJ_PILETOP_OFF + 18 - 1 && g < GLYPH_OBJ_PILETOP_OFF + NUM_OBJECTS);
 }
 export function glyph_is_normal_object(glyph) {
     const g = glyph | 0;
@@ -17083,7 +17075,7 @@ export const DISP_TETHER = -3;
 export const DISP_FLASH = -4;
 const DISP_ALWAYS = -5;
 export const DISP_CHANGE = -6;
-import { DISP_END } from './const.js';
+import { DISP_END, MON_STILL_ARRIVING, PARKEDMONSTER } from './const.js';
 import { block_point } from './vision.js'; // relocate-fns
 import { Sting_effects } from './artifact.js'; // relocate-fns
 export { Sting_effects, glow_color, glow_verb, retouch_equipment } from './artifact.js'; // relocate-fns
@@ -17096,6 +17088,7 @@ const BACKTRACK = -1;
 const TMP_AT_MAX_GLYPHS = COLNO * 2;
 let tgfirst = {
     saved: new Array(TMP_AT_MAX_GLYPHS),
+    shown_on_map: [],
     sidx: 0,
     style: 0,
     glyph: 0,
@@ -17308,6 +17301,7 @@ export function show_travel_debug(xs, ys, count, warningLevel) {
 
 export function tmp_at(x, y) {
     let tmp;
+    let suppress_show = false;
 
     switch (x) {
     case DISP_BEAM:
@@ -17356,27 +17350,42 @@ export function tmp_at(x, y) {
                 let i;
 
                 /* Erase (reset) from source to end */
-                for (i = 0; i < _tglyph.sidx; i++)
+                for (i = 0; i < _tglyph.sidx; i++) {
                     newsym(_tglyph.saved[i].x, _tglyph.saved[i].y);
+                    _tglyph.shown_on_map[i] = false;
+                }
             } else if (_tglyph.style === DISP_TETHER) {
                 let i;
 
                 if (y === BACKTRACK && _tglyph.sidx > 1) {
                     /* backtrack */
                     for (i = _tglyph.sidx - 1; i > 0; i--) {
-                        newsym(_tglyph.saved[i].x, _tglyph.saved[i].y);
-                        _tmp_show(_tglyph.saved[i - 1].x,
-                                 _tglyph.saved[i - 1].y, _tglyph.glyph);
-                        flush_screen_point(0); /* make sure it shows up */
-                        nh_delay_output();
+                        if (_tglyph.shown_on_map[i]) {
+                            newsym(_tglyph.saved[i].x, _tglyph.saved[i].y);
+                            _tglyph.shown_on_map[i] = false;
+                        }
+                        if (cansee(_tglyph.saved[i - 1].x,
+                                   _tglyph.saved[i - 1].y)) {
+                            _tglyph.shown_on_map[i - 1] = true;
+                            _tmp_show(_tglyph.saved[i - 1].x,
+                                     _tglyph.saved[i - 1].y, _tglyph.glyph);
+                            flush_screen_point(0); /* make sure it shows up */
+                            nh_delay_output();
+                        }
                     }
                     _tglyph.sidx = 1;
                 }
-                for (i = 0; i < _tglyph.sidx; i++)
-                    newsym(_tglyph.saved[i].x, _tglyph.saved[i].y);
+                for (i = 0; i < _tglyph.sidx; i++) {
+                    if (_tglyph.shown_on_map[i])
+                        newsym(_tglyph.saved[i].x, _tglyph.saved[i].y);
+                }
             } else {              /* DISP_FLASH or DISP_ALWAYS */
-                if (_tglyph.sidx) /* been called at least once */
-                    newsym(_tglyph.saved[0].x, _tglyph.saved[0].y);
+                if (_tglyph.sidx) { /* been called at least once */
+                    if (_tglyph.shown_on_map[0]) {
+                        newsym(_tglyph.saved[0].x, _tglyph.saved[0].y);
+                        _tglyph.shown_on_map[0] = false;
+                    }
+                }
             }
             /* tglyph->sidx = 0; -- about to be freed, so not necessary */
             tmp = _tglyph.prev;
@@ -17390,10 +17399,12 @@ export function tmp_at(x, y) {
             if (!isok(x, y))
                 break;
             if (_tglyph.style === DISP_BEAM || _tglyph.style === DISP_ALL) {
-                if (_tglyph.style !== DISP_ALL && !cansee(x, y))
-                    break;
                 if (_tglyph.sidx >= TMP_AT_MAX_GLYPHS)
                     break; /* too many locations */
+                if (_tglyph.style !== DISP_ALL && !cansee(x, y)) {
+                    _tglyph.shown_on_map[_tglyph.sidx] = false;
+                    break;
+                }
                 /* save pos for later erasing */
                 _tglyph.saved[_tglyph.sidx] = { x: x, y: y };
                 _tglyph.sidx += 1;
@@ -17405,23 +17416,33 @@ export function tmp_at(x, y) {
 
                     px = _tglyph.saved[_tglyph.sidx - 1].x;
                     py = _tglyph.saved[_tglyph.sidx - 1].y;
-                    _tmp_show(px, py, tether_glyph(px, py)); /* C display.c:1272 */
+                    _tglyph.shown_on_map[_tglyph.sidx - 1] = cansee(px, py);
+                    if (cansee(px, py))
+                        _tmp_show(px, py, tether_glyph(px, py)); /* C display.c:1294 */
+                    else
+                        suppress_show = true;
                 }
                 /* save pos for later use or erasure */
                 _tglyph.saved[_tglyph.sidx] = { x: x, y: y };
+                _tglyph.shown_on_map[_tglyph.sidx] = cansee(x, y);
+                if (!cansee(x, y))
+                    suppress_show = true;
                 _tglyph.sidx += 1;
             } else { /* DISP_FLASH/ALWAYS */
                 if (_tglyph.sidx) { /* not first call, so reset previous pos */
                     newsym(_tglyph.saved[0].x, _tglyph.saved[0].y);
+                    _tglyph.shown_on_map[0] = false;
                     _tglyph.sidx = 0; /* display is presently up to date */
                 }
-                if (!cansee(x, y) && _tglyph.style !== DISP_ALWAYS)
+                _tglyph.shown_on_map[0] = cansee(x, y) || _tglyph.style === DISP_ALWAYS;
+                if (!_tglyph.shown_on_map[0])
                     break;
                 _tglyph.saved[0] = { x: x, y: y };
                 _tglyph.sidx = 1;
             }
 
-            _tmp_show(x, y, _tglyph.glyph);
+            if (!suppress_show)
+                _tmp_show(x, y, _tglyph.glyph);
             flush_screen_point(0);
             break;
         } /* end switch */
@@ -17435,7 +17456,7 @@ function alloc_display(_size) {
      * as a fixed MEMBER, so the array exists (uninitialised) the moment the
      * struct does; a bare `{}` does not, and tmp_at()'s `tglyph->saved[sidx] =`
      * then throws "Cannot set properties of undefined".  Same shape as tgfirst. */
-    return { saved: new Array(TMP_AT_MAX_GLYPHS), sidx: 0, style: 0, glyph: 0, prev: null };
+    return { saved: new Array(TMP_AT_MAX_GLYPHS), shown_on_map: [], sidx: 0, style: 0, glyph: 0, prev: null };
 }
 
 /* C ref: display.c:1126-1133 tether_glyph(x, y)
@@ -18159,7 +18180,7 @@ export function is_safemon(mtmp) {
     return true;
 }
 
-export const NOMUX_OUT_SIZE = 24 * 256;
+export const NOMUX_OUT_SIZE = (24 * 80 * 32) + (24 * 16) + 1;
 
 /* Decode a frame string (SGR / ESC[nC / SO-SI wire format) into the nomux
  * shadow cells: fg 0..15 with 7 = default, attr bits 1 inverse / 2 bold /
