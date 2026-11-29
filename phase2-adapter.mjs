@@ -186,5 +186,7 @@ export async function importLivesnap(record, config = record?.config, context = 
     checkRecord(record, config);
     await liveSession?.close();
     const session = liveSession = new Session(config, context.storage, record);
-    return { session, observation: await session.settle() };
+    const observation = await session.settle();
+    if (session.crash) throw session.crash;   // a record this engine could not rebuild is refused
+    return { session, observation };
 }
