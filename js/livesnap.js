@@ -443,7 +443,10 @@ function presentationDocument(level, topline, ctx) {
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
             const loc = level.locations[x][y], cell = { ...ctx, loc };
-            const drawn = painted ? drawnDescriptor(painted.get(y * COLNO + x)?.glyph, cell) : drawnGlyph(loc, cell);
+            const held = painted?.get(y * COLNO + x);
+            // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
+            const drawn = held ? drawnDescriptor(held.glyph, cell)
+                : (!painted || loc.disp_ch === ' ') ? drawnGlyph(loc, cell) : { kind: 'unexplored' };
             if (JSON.stringify(drawn) !== JSON.stringify(glyph.enc(loc.remembered_glyph, cell))) drawnGlyphs.push({ x, y, glyph: drawn });
         }
     }
