@@ -1,5 +1,6 @@
 import { discard_minvent, obj_nexto } from './mkobj.js';
 // mon.js — C ref: mon.c.
+import { ext_monster_hook } from './ext_host.js';
 import { obj_resists } from './zap.js';
 import { adjalign } from './attrib.js';
 import { SetVoice, flooreffects_obj_meld, flooreffects_obj_nexto_xy, flooreffects_pudding_merge_message, is_mines_prize, is_soko_prize } from './cmd.js';
@@ -1989,7 +1990,17 @@ export function mlifesaver(mon) {
 /* C mon.c:2839-2884. Called before any death counters, drops or detachment. */
 export async function lifesaved_monster(mon) {
     const amulet = mlifesaver(mon);
-    if (!amulet) return;
+    if (!amulet) {
+        /* mon.c:2857: no amulet.  An extension module's monster_lifesave
+         * listener may save the monster in its place, in its own words. */
+        if (await ext_monster_hook('monster_lifesave', mon) === true) {
+            mon.mcanmove = 1;
+            mon.mfrozen = 0;
+            mon.mhpmax = Math.max(mon.mhpmax | 0, 10);
+            mon.mhp = mon.mhpmax;
+        }
+        return;
+    }
     if (cansee(mon.mx, mon.my)) {
         await pline('But wait...');
         await pline(`${lifesave_s_suffix(Monnam_wm(mon))} medallion begins to glow!`);

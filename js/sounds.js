@@ -1,4 +1,5 @@
 import { game } from './gstate.js';
+import { ext_monster_hook } from './ext_host.js';
 import { canspotmon, map_invisible, glyph_at as displayed_glyph_at, glyph_to_mon } from './display.js';
 import { pline } from './pline.js';
 import { helpless } from './mhitm.js';
@@ -556,7 +557,8 @@ export async function dotalk() {
             xresponse);
         return ECMD_OK;
     }
-    
+    /* sounds.c:1410: an extension module's chat listener may speak for the monster. */
+    if (await ext_monster_hook('chat', mtmp) === true) return ECMD_TIME;
     return domonnoise(mtmp);
 }
 

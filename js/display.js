@@ -1,4 +1,6 @@
 import { nh_qsort } from './nhsort.js';
+import { ext_mon, ext_reflection, ext_reflections } from './ext_host.js';
+import { SYM_PCHAR } from './const.js';
 import { hcolor } from './do_name.js';
 import { decode_mixed } from './windows.js';
 import { mixed_to_utf8 } from './utf8map.js';
@@ -91,7 +93,7 @@ import { On_stairs } from './stairs.js';
 import { nh_snprintf, strNsubst, fuzzymatch, upstart, highc } from './hacklib.js';
 import { Inhell } from './makemon.js';
 import { glyph_to_cmap, glyphmap } from './glyphs.js';
-import { symbol_name, primary_showsym, primary_unicode_symbol, rogue_showsyms, symset_cell, defsym_char, SYM_OFFSETS } from './symbols.js';
+import { symbol_name, primary_showsym, primary_unicode_symbol, rogue_showsyms, symset_cell, defsym_char, SYM_OFFSETS, LOADSYMS } from './symbols.js';
 import { see_wsegs, worm_seg_at, worm_known, detect_wsegs } from './worm.js';
 import { cansee, couldsee, vision_recalc, Blind, unblock_point } from './vision.js';
 import { rloc } from './teleport.js';
@@ -2430,6 +2432,22 @@ export function carry_gbuf_across_level_rebuild(oldLevel, newLevel) {
     }
 }
 // ── show_glyph_cell ──
+/* An extension module's map description (phase2/extensions/API.md,
+ * api.des.map_description): while the described square shows exactly its own
+ * terrain, it is drawn with the description's symbol, and in its colour if it
+ * names one.  `cmap` is the map symbol about to be drawn there, when the
+ * caller knows it.  Returns the cell to draw instead, or undefined. */
+export function map_landmark(loc, x, y, ch, cmap) {
+    const { glyph, color } = game.level.mapdesc?.[`${x},${y}`] ?? {};
+    if (!glyph && !color) return undefined;
+    const own = terrain_glyph(loc, x, y, true);
+    const shown = cmap ?? (ch === own.ch ? own.cmap : S_DARKROOM_C);
+    if (shown !== own.cmap && !(own.cmap === S_ROOM_C && shown === S_DARKROOM_C)) return undefined;
+    const symbol = !glyph ? { ch, dec: own.dec } : glyph.length === 1 ? { ch: glyph, dec: false }
+        : cmap_glyph(LOADSYMS.find((sym) => sym.range === SYM_PCHAR && sym.name === glyph).idx);
+    return { ch: symbol.ch, decgfx: symbol.dec, color: color ? match_str2clr(color, true) : undefined };
+}
+
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
@@ -2444,6 +2462,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     const loc = game.level?.at(x, y);
     if (!loc)
         return;
+    const landmark = cls === GLYPHCLS_CMAP && trapType == null && !isWarning && map_landmark(loc, x, y, ch, cmap);
+    if (landmark) { ch = landmark.ch; decgfx = landmark.decgfx; color = landmark.color ?? color; }
     /* display.h: warning_to_glyph()/glyph_to_warning() retain the level even
      * when several warnings use the same symbol or the symbol is not a digit.
      * Legacy resolved-cell callers supply a default warning character. */
@@ -3727,12 +3747,15 @@ function _render_monster_glyph(x, y, mon, loc, tg, map_memory, worm_tail, detect
      * there is petnum_to_glyph(), which carries GLYPH_PET_OFF like its
      * non-tail sibling, so petAttr below is left alone. */
     const _hallu = _hallucinating_dsp();
+    /* An extension module's species has no glyphs: it is drawn with the glyph
+     * of the species it is like, in the colour it declares, if any. */
+    const modType = _hallu || worm_tail ? undefined : ext_mon((mon.mnum ?? mon.mndx) | 0);
     const mndx = _hallu
         ? rn2_on_display_rng(MON_MCOLOR.length)
-        : (worm_tail ? PM_LONG_WORM_TAIL_DISP : ((mon.mnum ?? mon.mndx) | 0));
+        : (worm_tail ? PM_LONG_WORM_TAIL_DISP : modType ? modType.like : ((mon.mnum ?? mon.mndx) | 0));
     const mlet = (mndx >= 0 && mndx < MON_MLET.length) ? MON_MLET[mndx] : 53; // 53='@' human fallback
     const mch = monster_symbol(mlet);
-    let mcol = (mndx >= 0 && mndx < MON_MCOLOR.length) ? MON_MCOLOR[mndx] : 7;
+    let mcol = modType?.mcolor ?? ((mndx >= 0 && mndx < MON_MCOLOR.length) ? MON_MCOLOR[mndx] : 7);
     /* C display.c:3010-3065: detected, pet and female Rogue glyphs have
      * NO_COLOR; normal male glyphs are yellow. Hallucination randomizes the
      * species, but retains gender and uses a normal/detected glyph for pets
@@ -4034,7 +4057,24 @@ export function mon_overrides_region(mon, mx, my) {
     return game.level?.at(mx, my)?.remembered_glyph?.cls === GLYPHCLS_INVIS;
 }
 // ── newsym ──
+/* An extension module's reflection overlay (phase2/extensions/API.md,
+ * api.map.reflect): the target square (x, y) shows whoever or whatever is on
+ * its source square (the hero, else a monster, else the top object), painted
+ * over what the square shows and never remembered. */
+function show_reflection(x, y, [sx, sy]) {
+    const hero = sx === game.u.ux && sy === game.u.uy && game.level.at(sx, sy);
+    const mon = !hero && _m_at(sx, sy), obj = game.level.levelObjects[sx]?.[sy];
+    const cell = hero ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
+        : mon ? mon_to_glyph(mon) : obj ? _obj_to_glyph(obj) : null;
+    if (cell) show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls);
+}
 export function newsym(x, y, waitForDiagnostic = false) {
+    const result = native_newsym(x, y, waitForDiagnostic);
+    const source = ext_reflection(x, y);
+    if (source) show_reflection(x, y, source);
+    return result;
+}
+function native_newsym(x, y, waitForDiagnostic) {
     /* Diagnostic-only visibility provenance; inert unless explicitly enabled. */
     if (typeof process !== 'undefined' && ENV?.FF_VISION_TRACE === '1') {
         const t = game.__vision_trace_newsym || (game.__vision_trace_newsym = []);
@@ -13803,6 +13843,8 @@ function flush_screen_point(mode) {
     finally { _flush_screen_flushing--; }
 }
 export async function flush_screen(mode, repaint = true) {
+    /* Reflection overlays follow what their source squares hold now. */
+    for (const [target, source] of ext_reflections()) show_reflection(...target, source);
     // pline.c:283-284 blocks inside MSGTYP_STOP before its caller resumes.
     // Synchronous callers (e.g. adjattrib) can leave that pline in flight;
     // finish its more() and clear before flushing or reading the next command.
@@ -17576,6 +17618,7 @@ function _hallucinating_dsp() {
     if (!hp || !(hp.intrinsic | 0)) return false;
     return !(hrp && ((hrp.intrinsic | 0) || (hrp.extrinsic | 0)));
 }
+export { _hallucinating_dsp as Hallucination };
 export function swallowed(first) {
     const g = game;
     const u = g.u || {};

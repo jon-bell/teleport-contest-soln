@@ -26,6 +26,7 @@ import { optfn_suppress_alert_set } from './feature_alert.js';
 import { optfn_number_pad_set, set_misc_menu_command } from './cmd_config.js';
 import { parseautocomplete } from './cmd.js';
 import { config_error_add } from './cfgfiles.js';
+import { ext_mods_option } from './ext_host.js';
 import { nh_basename } from './files.js';
 import { gr as roleGlobals } from './roles.js';
 import { str2role, str2race, str2gend, str2align, setrolefilter, rolefilterstring } from './role.js';
@@ -1351,7 +1352,8 @@ export function parseNethackrc(rc) {
             /* Phase II: which extension modules to enable; interpreted by the
              * extension host (phase2/extensions/API.md, "The mods option"). */
             if (menuname === 'mods') {
-                result.mods = menusep < 0 ? '' : menuopts.slice(menusep + 1);
+                ext_mods_option(menunegated || menusep < 0 ? '' : menuopts.slice(menusep + 1),
+                    (message) => config_error_add('%s', message));
                 continue;
             }
             /* C options.c:688-689 parseoptions(): a name matching no allopt[]

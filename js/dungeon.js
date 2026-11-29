@@ -1,5 +1,6 @@
 // dungeon.js — port of nethack-c/src/dungeon.c (scaffold: functions are added here
 
+import { ext_level_name } from './ext_host.js';
 import { tty_cliparound } from './display.js';
 import { game } from './gstate.js';
 import { In_quest, In_endgame, In_V_tower, Is_knox_level, SHOPBASE, VISITED } from './const.js';
@@ -1257,7 +1258,7 @@ export async function show_overview(why, reason) {
         if (wizard()) {
             const slev = sp_levchn_lookup({ dnum: lev.dnum, dlevel: lev.dlevel });
             if (slev)
-                buf += ` [${slev.proto}]`;
+                buf += ` [${ext_level_name(slev.proto)}]`;
         }
         if (custom)
             buf += ` "${custom}"`;

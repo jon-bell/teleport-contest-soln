@@ -46,6 +46,7 @@ import { an } from './objnam.js';
 import { gr as roleGlobals } from './roles.js';
 import { PORT_ID } from './platform_identity.js';
 import { game } from './gstate.js';
+import { ext_listing, ext_selector_accept } from './ext_host.js';
 import { menu_heading_text } from './tty_menu.js'; // wintty.c:2688
 import { tty_menu_overlay, tty_base_window_prompt, tty_base_window_messages, tty_getlin_prompt, putmsghistory, tty_getlin_history, asknameRowText } from './display.js';
 import { pmatchi } from './strutil.js';
@@ -1724,6 +1725,36 @@ function fillRest(screens, cursors, total) {
 // ══════════════════════════════════════════════════════════════════════════
 
 const K_BS = 8, K_LF = 10, K_CR = 13, K_ESC = 27, K_DEL = 127;
+
+/* The "Game extensions" selector (phase2/extensions/API.md, "Module identity
+ * and loading"): '?' at a character-creation prompt opens a PICK_ANY menu of
+ * the configured modules on a page of its own.  Enter accepts the selection,
+ * Escape leaves it as it was; the caller then repaints its prompt.  Returns
+ * false, showing nothing, when no module is configured. */
+const K_SELECTOR = 63;   // '?'
+async function extSelector(read) {
+    const items = ext_listing().map((mod, index) => ({ ...mod, mark: mod.enabled ? '*' : '-',
+        letter: index < 26 ? String.fromCharCode(97 + index) : ' ' }));
+    while (items.length) {
+        const lines = [{}, { content: 'Selected extensions are enabled for this game.' }, {}];
+        for (const item of items) {
+            lines.push({ content: `${item.letter} ${item.mark} ${item.name}` });
+            if (item.description) lines.push({ content: '    ' + item.description });
+        }
+        lines.push({ content: '(end)' });
+        const menu = renderMenu('Enable which game extensions?', lines, true);
+        const key = await read(menu.screen, menu.cursor);
+        const item = items.find((candidate) => candidate.letter === String.fromCharCode(key));
+        if (item) {
+            item.enabled = !item.enabled;
+            item.mark = item.enabled ? '+' : '-';   // wintty.c:1182 set_item_state
+        } else if (key === K_LF || key === K_CR) {
+            ext_selector_accept(items.filter((candidate) => candidate.enabled).map((candidate) => candidate.id));
+            break;
+        } else if (key === K_ESC) break;
+    }
+    return items.length > 0;
+}
 /* C cmd.c:3225 key2txt (hacklib.c:532 visctrl for the rest). */
 function _yn_key2txt(c) {
     if (c === 32) return '<space>';
@@ -1821,6 +1852,7 @@ export async function playChargen(ctx) {
             const f = frameFor(ct, echoHigh, tryct > 1);
             const key = await read(tryct > 1 ? withAsknameRetryLine(f.screen, f.cursor[1], background) : f.screen,
                                    f.cursor);
+            if (key === K_SELECTOR && !ct && await extSelector(read)) continue;
             if (key === K_LF || key === K_CR || key === K_ESC) {
                 if (key === K_ESC) ct = '';
                 // C: `while (ct == 0)` re-prompts on an empty name.
@@ -1883,6 +1915,7 @@ export async function playChargen(ctx) {
             const prompt = buildPickPrompt(st);
             const key = await read(ctx.baseWindow ? (prompt.length > 79 && (ctx.baseWindow[1] = prompt.slice(79)), tty_base_window_prompt(ctx.baseWindow, 0, prompt.slice(0, 79), []).screen)
                 : (asknameRetried ? withAsknameRetryLine(buildShallIPickFrame(asknameText, prompt), ASKNAME_ROW) : buildShallIPickFrame(asknameText, prompt)), promptCursor(prompt.length));
+            if (key === K_SELECTOR && await extSelector(read)) continue;
             let a = String.fromCharCode(key).toLowerCase();
             /* topl.c tty_yn_function: the answered question is remembered in the
              * ^P history as "<prompt> <answer>" (role.c:2257 yn_function). */

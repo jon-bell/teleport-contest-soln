@@ -10,6 +10,7 @@ import { initRng, enableRngLog, getRngLog, pushRngLogEntry } from './rng.js';
 import { newgame, report_config_errors, moveloop_core, _flushTrailingWorldBlock } from './allmain.js';
 import { FF_FAITHFUL, register_trap_fns } from './fastforward.js';
 import { parseNethackrc, init_fruit_chain } from './options.js';
+import { ext_new_game, ext_load } from './ext_host.js';
 import { sf_init } from './sfbase.js';
 import { reset_commands, update_rest_on_space } from './cmd.js';
 import { set_configfile_for_session } from './cfgfiles.js';
@@ -118,6 +119,7 @@ export class NethackGame {
     }
     async start() {
         const g = resetGame();
+        ext_new_game();
         anim_frames_reset();   /* a fresh C process has no pending frames */
         /* Each segment starts as a fresh C process.  These roots are module
          * state rather than `game` fields, so reset them before the restore
@@ -494,6 +496,7 @@ export class NethackGame {
                 return;
             game._screen_output = '';
         }
+        await ext_load();
         // Run game startup
         await newgame();
     }

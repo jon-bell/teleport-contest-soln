@@ -3,6 +3,7 @@ import { S_HUMAN_MLET } from './const.js';
 // js/monmove.js — Monster movement support: distfleeck + set_apparxy + m_move.
 // C ref: nethack-c/src/monmove.c
 // @ts-nocheck — js sibling imports.
+import { ext_mon, ext_monster_hook } from './ext_host.js';
 import { HALLUC, HALLUC_RES, PROT_FROM_SHAPE_CHANGERS } from "./const.js";
 import { stop_occupation } from './allmain.js';
 import { rn1, pushRngLogEntry } from './rng.js';
@@ -3164,7 +3165,14 @@ export async function dochugw(mtmp, chug) {
     const already_saw_mon = (chug && go.occupation) ? canspotmon(mtmp) : 0;
 
     /* Call dochug if chug=true, else return 0 */
-    const rd = chug ? await dochug(mtmp) : 0;
+    /* monmove.c:690: an extension module's monster_action listeners surround
+     * each turn of one of its own species; false from "before" takes the
+     * turn in place of NetHack's AI. */
+    const owned = chug && ext_mon(mtmp.mnum);
+    const replaced = owned && await ext_monster_hook('monster_action', mtmp, { phase: 'before' }) === false;
+    const rd = chug && !replaced ? await dochug(mtmp) : 0;
+    if (owned && !replaced && mtmp.mhp > 0 && mtmp.mx)
+        await ext_monster_hook('monster_action', mtmp, { phase: 'after' });
 
     /* Check whether hero notices monster and stops current activity.
      * All conditions must be true for stop_occupation() to be called.

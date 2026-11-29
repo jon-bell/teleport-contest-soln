@@ -1,4 +1,5 @@
 import { reroll_menu } from './invent.js';
+import { ext_hook } from './ext_host.js';
 import { tty_cliparound } from './display.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
@@ -2758,6 +2759,18 @@ async function _faithful_turn_over_stale_yn() {
 // does the svm.moves++ INSIDE the head block (C's point) instead of at the
 // multi).  The occupation / multi<0 / multi>0 special loops are deliberately
 // ════════════════════════════════════════════════════════════════════════════
+/* allmain.c:559: NetHack's own end-of-turn callbacks, then the extension
+ * modules' end_turn listeners; with any such listener, the screen is then
+ * brought up to date (phase2/extensions/API.md, "The end of a command"). */
+async function end_turn_callbacks() {
+    await nh_callback_run(NHCB_END_TURN);
+    const listening = ext_hook('end_turn', { timeSpent: !!game.context.move });
+    if (listening) {
+        await listening;
+        await flush_screen(1);
+    }
+}
+
 async function moveloop_core_faithful() {
     const g = game;
     // first movemon topline-overflow and lives until flush_screen pages and drops
@@ -3168,7 +3181,7 @@ async function moveloop_core_faithful() {
         g.u.umoved = false;
         if (g.u.utotype) await deferred_goto();
         if (g.vision_full_recalc) vision_recalc(0);
-        await nh_callback_run(NHCB_END_TURN);
+        await end_turn_callbacks();
         // C allmain.c:197-198: each delayed invocation checks sanity before
         // its world block, including urgent diagnostics after an ESC'd page.
         moveloop_reentry_cleanup(); // C allmain.c:192-195
@@ -3462,7 +3475,7 @@ async function moveloop_core_faithful() {
     // ===================== go.occupation DRIVER — DIG (faithful) =====================
     // C allmain.c:558: end-turn callbacks follow command and vision effects,
     // before the next invocation's occupation/world block.
-    await nh_callback_run(NHCB_END_TURN);
+    await end_turn_callbacks();
     // C ref: allmain.c:543-558 — when gm.multi>=0 and go.occupation is set, C's
     // outer for(;;) re-enters moveloop_core, runs the FULL per-turn world block,
     // then calls (*go.occupation)()  and RETURNS before rhack — NO key is read
@@ -5032,7 +5045,7 @@ async function moveloop_core_faithful() {
             g.context.move = 1;
             if (g.u.utotype) await deferred_goto();
             if (g.vision_full_recalc) vision_recalc(0);
-            await nh_callback_run(NHCB_END_TURN);
+            await end_turn_callbacks();
         }
         if (++countdownGuard >= 4096) break; // safety: never spin on broken multi
     }
@@ -5287,7 +5300,7 @@ async function moveloop_core_faithful() {
             g.context.move = 1;
             if (g.u.utotype) await deferred_goto();
             if (g.vision_full_recalc) vision_recalc(0);
-            await nh_callback_run(NHCB_END_TURN);
+            await end_turn_callbacks();
             break;
         }
         // C ref: allmain.c:582 — lookaround() (RNG-free run-stop predicate). May call
@@ -5430,7 +5443,7 @@ async function moveloop_core_faithful() {
         }
         // Both C action arms join the same tail. Occupation iterations and
         // lookaround's pre-action return never reach it.
-        if (dispatched) await nh_callback_run(NHCB_END_TURN);
+        if (dispatched) await end_turn_callbacks();
         // C ref: allmain.c:584-588 + the run-stop-via-domove arrival turn.  Once the
         // repeat has stopped, decide what svc.context.move the NEXT moveloop_core head
         // sees — and therefore whether C runs ONE more world block before reading the
