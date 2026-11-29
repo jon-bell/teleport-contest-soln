@@ -3,7 +3,7 @@ import { S_HUMAN_MLET } from './const.js';
 // js/monmove.js — Monster movement support: distfleeck + set_apparxy + m_move.
 // C ref: nethack-c/src/monmove.c
 // @ts-nocheck — js sibling imports.
-import { ext_mon, ext_monster_hook } from './ext_host.js';
+import { ext_mon, ext_monster_hook, ext_door } from './ext_host.js';
 import { HALLUC, HALLUC_RES, PROT_FROM_SHAPE_CHANGERS } from "./const.js";
 import { stop_occupation } from './allmain.js';
 import { rn1, pushRngLogEntry } from './rng.js';
@@ -121,6 +121,9 @@ import { mondied } from './mon.js'; // relocate-fns
 import { pline_mon } from './pline.js'; // relocate-fns
 /* C pline.c:126-149,175-190: these messages carry a map location even
  * when the monster cannot be seen. The display pline does not add this prefix. */
+// A door line about the door a monster stands in (door_message).
+const mon_door = (mon, action, print, ...args) => ext_door(mon.mx, mon.my, action, 'monster', print, ...args);
+
 async function monmove_message(mon, text) {
     const x = mon === game.youmonst ? 0 : mon.mx;
     const y = mon === game.youmonst ? 0 : mon.my;
@@ -1681,7 +1684,7 @@ async function postmov_door(mtmp, _didseeit_pm, _mf1_ct, can_tunnel_mv) {
                 /* C monmove.c:1549-1553 — amorphous monsters flow/ooze under
                  * a closed or locked door; the door state is untouched. */
                 if (game.flags?.verbose !== false && canseemon(mtmp))
-                    await monmove_message(mtmp, `${YMonnam(mtmp)} ${(_mndx_d === 106 /* PM_FOG_CLOUD */
+                    await mon_door(mtmp, 'oozed', monmove_message, mtmp, `${YMonnam(mtmp)} ${(_mndx_d === 106 /* PM_FOG_CLOUD */
                         || (_mrow_d && (_mrow_d[0] | 0) === S_LIGHT_MV)) ? 'flows' : 'oozes'} under the door.`);
             } else if ((_dm_d & D_LOCKED_MV)
                 && ((_can_open_d && monhaskey(mtmp, true)) || mtmp.iswiz
@@ -1699,15 +1702,15 @@ async function postmov_door(mtmp, _didseeit_pm, _mf1_ct, can_tunnel_mv) {
                         return MMOVE_DIED_MV;
                 } else if (game.flags?.verbose !== false) {
                     if (canseeit && canspotmon(mtmp))
-                        await monmove_message(mtmp, `${Monnam_dm(mtmp)} unlocks and opens a door.`);
+                        await mon_door(mtmp, 'unlocked', monmove_message, mtmp, `${Monnam_dm(mtmp)} unlocks and opens a door.`);
                     else if (canseeit)
-                        await You_see('a door unlock and open.');
+                        await mon_door(mtmp, 'unlocked', You_see, 'a door unlock and open.');
                     else {
                         const u = game.u || {};
                         const deaf = u.HDeaf || u.EDeaf || u.uprops?.[DEAF]?.intrinsic
                             || u.uprops?.[DEAF]?.extrinsic || u.uroleplay?.deaf;
                         if (!deaf)
-                            await You_hear('a door unlock and open.');
+                            await mon_door(mtmp, 'unlocked', You_hear, 'a door unlock and open.');
                     }
                 }
                 if (_topline_more_pending() && _more_never_dismissed())
@@ -1765,11 +1768,11 @@ async function postmov_door(mtmp, _didseeit_pm, _mf1_ct, can_tunnel_mv) {
                  * pre-message flush is the physical frame a subsequent
                  * width-driven more() freezes. */
                 if (_doorhear)
-                    await You_hear('a door open.');
+                    await mon_door(mtmp, 'opened', You_hear, 'a door open.');
                 else if (_doorsee)
-                    await You_see('a door open.');
+                    await mon_door(mtmp, 'opened', You_see, 'a door open.');
                 else if (_doormon)
-                    await monmove_message(mtmp, _doormsg);
+                    await mon_door(mtmp, 'opened', monmove_message, mtmp, _doormsg);
                 else if (_doormsg)
                     await pline(_doormsg);
                 if (_topline_more_pending() && _more_never_dismissed())
@@ -1797,14 +1800,14 @@ async function postmov_door(mtmp, _didseeit_pm, _mf1_ct, can_tunnel_mv) {
                      * earlier --More--) and paging apply; the old direct
                      * _pending_message write bypassed both. */
                     if (_canseeit_d && canspotmon(mtmp))
-                        await monmove_message(mtmp, `${Monnam_dm(mtmp)} smashes down a door.`);
+                        await mon_door(mtmp, 'crashed_open', monmove_message, mtmp, `${Monnam_dm(mtmp)} smashes down a door.`);
                     else if (_canseeit_d)
-                        await You_see('a door crash open.');
+                        await mon_door(mtmp, 'crashed_open', You_see, 'a door crash open.');
                     else if (!(game.u?.HDeaf || game.u?.EDeaf
                                || game.u?.uprops?.[DEAF]?.intrinsic
                                || game.u?.uprops?.[DEAF]?.extrinsic
                                || game.u?.uroleplay?.deaf))
-                        await You_hear('a door crash open.');
+                        await mon_door(mtmp, 'crashed_open', You_hear, 'a door crash open.');
                 }
                 if (in_rooms(mtmp.mx | 0, mtmp.my | 0, SHOPBASE_MV).length)
                     add_damage(mtmp.mx | 0, mtmp.my | 0, 0);
@@ -3652,9 +3655,9 @@ export function accessible(x, y) {
 export async function mb_trapped(mtmp, canseeit) {
     if (game.flags?.verbose) {
         if (canseeit && !_dig_unaware())
-            await pline_mon(mtmp, "KABOOM!!  You see a door explode.");
+            await mon_door(mtmp, 'exploded', pline_mon, mtmp, "KABOOM!!  You see a door explode.");
         else if (!_dig_deaf())
-            await You_hear(`a ${(mdistu_dig(mtmp) > 7 * 7) ? 'distant' : 'nearby'} explosion.`);
+            await mon_door(mtmp, 'exploded', You_hear, `a ${(mdistu_dig(mtmp) > 7 * 7) ? 'distant' : 'nearby'} explosion.`);
     }
     wake_nearto(mtmp.mx, mtmp.my, 7 * 7);
     mtmp.mstun = 1;

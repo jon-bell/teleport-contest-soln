@@ -316,6 +316,22 @@ export function ext_hook(event, payload) {
     })();
 }
 
+// door_message: `print(...args)` prints one of NetHack's door lines about
+// (x, y), or starts a booby trap's blast, whose first line is the door line.
+// pline() hands that line to ext_door_message(), which gives the listeners'
+// replacement for it.  A line about a box's lock (no x) is not a door line.
+let doorLine = null;
+export async function ext_door(x, y, action, command, print, ...args) {
+    doorLine = loaded.length && x !== undefined ? { x, y, level: ext_level_id(), action, command } : null;
+    try { return await print(...args); } finally { doorLine = null; }
+}
+export const ext_door_pending = () => doorLine !== null;
+export function ext_door_message(message) {
+    const event = { ...doorLine, message };
+    doorLine = null;
+    return ext_hook('door_message', event);
+}
+
 // ── Reflection overlays (api.map.reflect) ─────────────────────────────────
 // The source square reflected onto (x, y), if any; and every overlay of the
 // current level as [[targetX, targetY], [sourceX, sourceY]].

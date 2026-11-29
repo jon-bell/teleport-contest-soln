@@ -36,6 +36,7 @@ import { unblock_point, does_block, Blind, vision_recalc } from './vision.js';
 import { scatter } from './explode.js';
 import { MAY_HIT, Is_stronghold, MM_NOMSG } from './const.js';
 import { b_trapped } from './trap.js';
+import { ext_door } from './ext_host.js';
 import { NO_PART } from './const.js';
 import { acurr, exercise, adjalign } from './attrib.js';
 import { acurrstr } from './dokick.js';
@@ -1260,7 +1261,7 @@ export async function dig() {
             unblock_point(dpx, dpy);
         feel_newsym(dpx, dpy);
         if (digtxt && !d.quiet)
-            await pline(digtxt);
+            await ext_door(/door/.test(digtxt) ? dpx : undefined, dpy, 'broken', 'dig', pline, digtxt);
         if (dmgtxt)
             await pay_for_damage(dmgtxt, false); /* C dig.c:526-527 */
         /* C dig.c:529-532: digging debris can become an elemental or xorn. */
@@ -1272,7 +1273,7 @@ export async function dig() {
         /* C dig.c:534-539 — destroying a trapped door sets off its blast. */
         if (IS_DOOR(lev.typ) && (lev.doormask & D_TRAPPED)) {
             lev.doormask = D_NODOOR;
-            await b_trapped('door', NO_PART);
+            await ext_door(dpx, dpy, 'trapped', 'dig', b_trapped, 'door', NO_PART);
             recalc_block_point(dpx, dpy);
             newsym(dpx, dpy);
         }
@@ -2470,7 +2471,7 @@ export async function zap_dig() {
             if (room.typ === SDOOR)
                 room.typ = DOOR;                    /* C dig.c:1674-1675 */
             else if (cansee(zx, zy))
-                await pline('The door is razed!');  /* C dig.c:1676-1677 */
+                await ext_door(zx, zy, 'razed', 'magic', pline, 'The door is razed!');  /* C dig.c:1676-1677 */
             await watch_dig(null, zx, zy, true);    /* C dig.c:1678 */
             room.doormask = D_NODOOR;               /* C dig.c:1679 */
             recalc_block_point(zx, zy);             /* C dig.c:1680 — vision */

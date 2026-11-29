@@ -104,6 +104,7 @@ import { glyph_is_invisible_at, unmap_object } from './display.js';
 import { NO_COLOR } from './terminal.js';
 import { flush_screen, newsym, feel_newsym, canspotmon, canseemon, _topl_joins_snapshot, _topline_more_pending, _defer_until_more_dismissed, tmp_at, zapdir_to_glyph, map_invisible, unmap_invisible, DISP_BEAM, DISP_CHANGE, DISP_END, DISP_FLASH, newsym_force, _topl_merge_result, shieldeff as shieldeff_real, explode_shield_effect, Deaf as _live_deaf_reading } from './display.js';
 import { pline, Norep } from './pline.js';
+import { ext_door } from './ext_host.js';
 import { topl_park_cursor, _topl_stash_result, flush_pending_messages, _more_never_dismissed } from './display.js';
 import { see_monsters, force_more, GLYPHCLS_INVIS, Unaware } from './display.js';
 import { Sting_effects } from './artifact.js';
@@ -2005,6 +2006,8 @@ const ZT_FIRE = 1;        /* AD_FIRE - 1 */
 const ZT_MAGIC_MISSILE = 0;
 const ZT_COLD = 2, ZT_SLEEP = 3, ZT_DEATH = 4, ZT_LIGHTNING = 5,
       ZT_POISON_GAS = 6, ZT_ACID = 7;
+// door_message: what a ray that breaks a door does to it.
+const DOOR_ZAPPED = { [ZT_FIRE]: 'burned', [ZT_COLD]: 'shattered', [ZT_DEATH]: 'disintegrated', [ZT_LIGHTNING]: 'splintered' };
 /* C zap.c ZT_SPELL(x) / ZT_BREATH(x) macros */
 const ZT_SPELL = (x) => 10 + x, ZT_BREATH = (x) => 20 + x;
 /* C monflag.h G_NOCORPSE/G_UNIQ; objects.h EGG, SPE_CURE_SICKNESS */
@@ -2943,7 +2946,7 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
         recalc_block_point(x, y);
         newsym(x, y);
         if (see_it)
-            await pline(`${yourzap ? 'Your' : 'The'} ${zapverb} reveals a secret door.`);
+            await ext_door(x, y, 'revealed', 'magic', pline, `${yourzap ? 'Your' : 'The'} ${zapverb} reveals a secret door.`);
         else if (Is_rogue_level(game.u?.uz))
             await draft_message(false); /* "You feel a draft." (open doorway) */
     }
@@ -3002,11 +3005,11 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
                        exploding wand since other adjacent locations still get
                        hit */
                     if (exploding_wand_typ)
-                        await pline('The door remains intact.');
+                        await ext_door(x, y, 'absorbed', 'magic', pline, 'The door remains intact.');
                     else
-                        await pline(`The door absorbs ${yourzap ? 'your' : 'the'} ${zapverb}!`);
+                        await ext_door(x, y, 'absorbed', 'magic', pline, `The door absorbs ${yourzap ? 'your' : 'the'} ${zapverb}!`);
                 } else {
-                    await pline((Unaware() ? 'You dream that you feel ' : 'You feel ') + 'vibrations.'); /* You_feel, pline.c:387-400 */
+                    await ext_door(x, y, 'absorbed', 'magic', pline, (Unaware() ? 'You dream that you feel ' : 'You feel ') + 'vibrations.'); /* You_feel, pline.c:387-400 */
                 }
             }
         }
@@ -3021,13 +3024,14 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
             }
             lev.doormask = new_doormask;
             recalc_block_point(x, y); /* vision */
+            const action = DOOR_ZAPPED[damgtype] ?? 'crashed_open';
             if (see_it) {
-                await pline(see_txt);
+                await ext_door(x, y, action, 'magic', pline, see_txt);
                 newsym(x, y);
             } else if (sense_txt) {
-                await pline(`You ${sense_txt}`);
+                await ext_door(x, y, action, 'magic', pline, `You ${sense_txt}`);
             } else if (hear_txt) {
-                await You_hear(hear_txt);
+                await ext_door(x, y, action, 'magic', You_hear, hear_txt);
             }
             if (picking_at(x, y)) {
                 await stop_occupation();
@@ -5056,7 +5060,7 @@ async function _zap_map_probing(x, y, obj) {
         recalc_block_point(x, y);
         newsym(x, y);
         if (cansee(x, y)) {
-            await pline('Probing reveals a secret door.');
+            await ext_door(x, y, 'revealed', 'magic', pline, 'Probing reveals a secret door.');
             learn_it = true;
         } else if (Is_rogue_level(game.u?.uz))
             await draft_message(false);
