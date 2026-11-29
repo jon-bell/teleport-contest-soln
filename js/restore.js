@@ -536,12 +536,14 @@ async function restgamestate(state) {
     game.gb ||= {};
     game.gb.bhitpos = { x: 0, y: 0 };
     game.bhitpos = game.gb.bhitpos;
-    /* C save.c:265-333 does not save youmonst.  The restoring process starts
-     * with decl.c's zeroed struct; restore.c:604,629 rebuild cham and data.
+    /* C savegamestate does not save youmonst, only the hero's disguise
+     * (u.uspare1).  The restoring process starts with decl.c's zeroed struct;
+     * restgamestate rebuilds cham and data.
      * Clear in place so restored light-source references retain its identity. */
     game.youmonst ||= {};
     for (const k of Object.keys(game.youmonst))
-        delete game.youmonst[k];
+        if (k !== 'm_ap_type' && k !== 'mappearance')
+            delete game.youmonst[k];
     game.youmonst.cham = game.u.mcham;
     /* C restore.c:615-617: the saved birthday is local date text (save.c:288)
      * and mktime() re-reads it with the recording moment's tm_isdst (patch 001
@@ -763,18 +765,6 @@ export async function dorecover(save) {
     /* restore_msghistory -> topl.c:701-702: a standing TOPLINE_NEED_MORE becomes
      * NON_EMPTY, so docrt's cls() does not page it; it is only remembered. */
     baseTopline?.finish();
-    /* C restore.c:828-830 savestateinlock() (INSURANCE): with the checkpoint
-     * option on it writes the game state into the lock file, and
-     * savegamestate's save_msghistory -> tty_getmsghistory(TRUE) ->
-     * msghistory_snapshot -> remember_topl() (save.c:326,1039; topl.c:572)
-     * files the standing "Restoring save file..." and empties gt.toplines
-     * (topl.c:186-190: in_checkpoint is 0 here).  A shown welcome hides this
-     * (it would have filed the line anyway); a MSGTYPE=hide welcome leaves
-     * ^P's first recall blank. */
-    if (g.flags?.ins_chkpt ?? true) {
-        g._toplEmptyAfterSuppress = true;
-        g._prevmsg_next = null; /* topl.c:189 cw->maxcol = cw->maxrow */
-    }
     /* The tty base window (copyright banner) stays up until docrt()'s cls(), so
      * the second getlev()'s impossible() pages over it too. */
     if (baseTopline) g._base_topline = baseTopline;
