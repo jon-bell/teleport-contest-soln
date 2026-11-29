@@ -6915,7 +6915,8 @@ export function status_row3_laid_out() {
 export function status_row_finish(base) {
     const v = _painted_version_text();
     const _vlen = v ? v.length + 1 : 0;
-    const _row = fit_status_line_width(`${base}${_statusExtras()}`, 79 - _vlen);
+    const extras = _statusExtras();
+    const _row = fit_status_line_width(`${base}${extras}`, 79 - _vlen, extras);
     /* wintty.c:5185-5210: BL_VERS last in its row is right-justified to the terminal width. */
     /* An unfitted row (truncation_expected) keeps its version word in order and
      * tty_putstatusfield stops at the last column: cut the whole row at 79. */
@@ -8377,8 +8378,7 @@ function _statusRow3(p, row1, row2, extras) {
                 if (measured[i - 1]?.id === 'conditions')
                     x = measured[i - 1].x + measured[i - 1].text.length;
                 const start = 79 - f.text.length;
-                if (start > x) { put(x, ' '.repeat(start - x)); x = start; }
-                f.x = x;
+                if (start > x) { put(x, ' '.repeat(start - x)); x = start; f.x = x; }
             }
             if (f.id === 'conditions' && game.iflags?.hilite_delta) {
                 /* the shrunk words map one-to-one onto p.conds' full names */
@@ -8758,7 +8758,10 @@ let _encCapLast = null; /* the BL_CAP value last sent (botl.c sends a field only
  * even when unencumbered (the empty word), so once a shrink pass has run a
  * lone extra blank (lth 1) sits between the fields before the conditions and
  * the first condition, until BL_CAP is re-sent. */
-function _insertEncSpace(str) {
+/* wintty.c shrink_enc(): BL_CAP becomes " <word>", a lone blank when the hero
+ * is unencumbered; it sits before the conditions, or before the optional
+ * fields (`tail`) when there are none. */
+function _insertEncSpace(str, tail) {
     const encRe = / (?:Burdened|Burden|Brd|Stressed|Stress|Strs|Strained|Strain|Strn|Overtaxed|Overtax|Ovtx|Overloaded|Overload|Ovld)(?= |$)/;
     if (encRe.test(str)) return str;
     const names = ['Grab','Grb','Gr','Stone','Ston','Sto','Slime','Slim','Slm','Strngl','Stngl','Str',
@@ -8768,7 +8771,8 @@ function _insertEncSpace(str) {
         'Parlyz','Para','Par','Zzz','Zz','Slip','Slp','Sl','Submrg','Subm','Sm','Teth','Tth','Te',
         'Trap','Trp','Tr','Out','KO','WLegs','Leg','Lg','UHold','UHld','UHd'];
     const m = new RegExp(` (?:${names.join('|')})(?= |$)`).exec(str);
-    return m ? `${str.slice(0, m.index)} ${str.slice(m.index)}` : str;
+    const at = m ? m.index : str.length - tail.length;
+    return `${str.slice(0, at)} ${str.slice(at)}`;
 }
 /* C botl.c:781-815 conditions[].text[0..2] spellings, long/medium/short (cond_shrinklvl). */
 const _COND_SPELL = [
@@ -8788,7 +8792,7 @@ const _COND_SPELL = [
     ['WLegs', 'Leg', 'Lg'], ['UHold', 'UHld', 'UHd'],
 ];
 let _fitMemo = null; /* repeated identical renders of one frame must not re-run the shrink state */
-export function fit_status_line_width(s, width = 79) {
+export function fit_status_line_width(s, width = 79, tail = '') {
     /* wintty.c:4591-4626,4995: fitting belongs to a status paint. A deferred
      * more() can display an older paint after the next bot() has changed the
      * BL_CAP shrink blank; retain the fitted text with that paint's snapshot. */
@@ -8799,12 +8803,12 @@ export function fit_status_line_width(s, width = 79) {
     if (memo?.has(key)) return memo.get(key);
     let out;
     if (_fitMemo && _fitMemo.s === s && _fitMemo.width === width) out = _fitMemo.out;
-    else out = _fit_status_line_width(s, width);
+    else out = _fit_status_line_width(s, width, tail);
     _fitMemo = { s, width, out };
     memo?.set(key, out);
     return out;
 }
-function _fit_status_line_width(s, width) {
+function _fit_status_line_width(s, width, tail) {
     /* C wintty.c:4571-4573: every BL_CAP the core sends is full length and
      * resets enc_shrinklvl, so a changed encumbrance drops shrink_enc()'s
      * lone blank until the next make_things_fit() needs it again. */
@@ -8829,11 +8833,11 @@ function _fit_status_line_width(s, width) {
         _dlvlField.lastIn = s; /* a changed status flush re-runs make_things_fit, which starts at shrink_dlvl(0) */
         if (_dlvlField.cur !== lm[1])
             s = _dlvlField.cur + s.slice(lm[1].length);
-        if (_encSpace || _dlvlField.encSpace) s = _insertEncSpace(s);
+        if (_encSpace || _dlvlField.encSpace) s = _insertEncSpace(s, tail);
     } else if (_encSpace || _dlvlField?.encSpace) {
         /* named-level rows ("Astral Plane") share the same BL_CAP blank: shrink_enc() set it
          * globally (wintty.c:4860-4868), so an overflowing row keeps it before truncation. */
-        s = _insertEncSpace(s);
+        s = _insertEncSpace(s, tail);
     }
     if (s.length <= width) return s;
     /* C wintty.c make_things_fit() advances cond_shrinklvl globally: it
@@ -8864,7 +8868,7 @@ function _fit_status_line_width(s, width) {
     ];
     let encBase = last;
     if (!_encSpace && !_dlvlField?.encSpace) {
-        encBase = _insertEncSpace(encBase);
+        encBase = _insertEncSpace(encBase, tail);
         if (encBase !== last) {
             _encSpace = true;
             if (_dlvlField) _dlvlField.encSpace = true;
