@@ -148,7 +148,7 @@ import { registerSpLevSomexy } from './sp_lev_loc.js';
 import { reset_xystart_size } from './sp_lev.js';
 /* themerms.lua's 'Pillars' contents callback — lives with the other des.*
  * primitives it uses (sel_set_ter / get_location_coord). */
-import { themerooms_contents_pillars, themerooms_contents_random_dungeon_feature, find_montype, get_location_coord, create_des_coder } from './sp_lev.js';
+import { themerooms_contents_pillars, themerooms_contents_random_dungeon_feature, find_montype, get_location_coord, create_des_coder, lspo_object, lspo_monster } from './sp_lev.js';
 import { mkportal } from './mkmaze.js';
 import { find_level, induced_align } from './dungeon.js';
 import { selection_new, selection_setpoint, selection_getpoint, selection_getbounds, selection_do_grow } from './selvar.js';
@@ -1555,6 +1555,7 @@ const THEMEROOM_FILL_META = [
     { name: 'Ghost of an Adventurer' },
     { name: 'Storeroom' },
     { name: 'Teleportation hub' },
+    { name: 'Meat' },
 ];
 // Themed room metadata — must match C's themerms.lua frequency table exactly.
 // Generated from themeroom_meta.js (31 rooms).
@@ -2229,6 +2230,26 @@ async function themeroom_fill_spider_nest(croom, difficulty) {
         await themeroom_des_trap(WEB, c.x, c.y, spider_on_web);
     }
 }
+/* themerms.lua "Meat" fill; des.object / des.monster place into coder->croom. */
+async function themeroom_fill_meat(croom, difficulty) {
+    const meats = ['meatball', 'meatball', 'meat ring', 'meat stick', 'enormous meatball'];
+    create_des_coder();
+    const coder = game.gc.coder, outer_croom = coder.croom;
+    coder.croom = croom;
+    let i = 0;
+    for (let dice = 0; dice < 5; dice++)
+        i += nhlib_math_random_two_arg(1, 5);
+    while (i > 0) {
+        const meatidx = 1 + rn2(meats.length);
+        await lspo_object(meats[meatidx - 1]);
+        i -= meatidx;
+    }
+    if (difficulty > 8 && nhlib_percent(75)) {
+        const spec = { id: 'flesh golem', waiting: true };
+        await lspo_monster({ type: 'table', get: key => spec[key] ?? null });
+    }
+    coder.croom = outer_croom;
+}
 // C ref: themerms.lua themeroom_fill() lines 1009-1048
 // Reservoir-samples one fill from THEMEROOM_FILL_META using rn2().
 // Called immediately after des.room() creates the room (inside lspo_room in C).
@@ -2683,6 +2704,9 @@ async function themeroom_fill_rng(aroom, difficulty) {
                 // postprocess entry in insertion order.
                 _pendingPostprocess.push({ kind: 'teleport_trap', src: coord });
             }
+        }
+        else if (pick.name === 'Meat') {
+            await themeroom_fill_meat(aroom, difficulty);
         }
     }
 }
