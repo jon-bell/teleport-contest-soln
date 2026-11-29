@@ -117,8 +117,7 @@ const LOCKS = { locked: { olocked: 1, obroken: 0 }, unlocked: { olocked: 0, obro
 // The zone of api.hero(): the special part of the dungeon the hero is in.
 function hero_zone() {
     const { u } = game;
-    const sanctum = game.sanctum_level;
-    return In_endgame(u.uz) ? 'endgame' : u.uz.dnum === sanctum.dnum && u.uz.dlevel === sanctum.dlevel ? 'sanctum'
+    return In_endgame(u.uz) ? 'endgame' : on_level(u.uz, game.sanctum_level) ? 'sanctum'
         : In_W_tower(u.ux, u.uy, u.uz) ? 'wizard_tower'
         : In_sokoban(u.uz) && !ext_branch() ? 'sokoban' : null;
 }
@@ -225,7 +224,9 @@ async function des(name, ...args) {
     }
 }
 
-// A spec that names a module type, as sp_lev knows that type.
+// The module species with the id `id`; and a spec that names a module type,
+// as sp_lev knows that type.
+const monster_named = (id) => Object.values(ext_types.monsters).find((type) => type.id === id);
 const native_spec = (spec, name) => (name === undefined ? spec : { ...spec, id: name });
 
 const DES_PLAIN = ['door', 'engraving', 'exclusion', 'feature', 'ladder', 'level_flags', 'level_init', 'levregion',
@@ -410,7 +411,7 @@ const OPERATIONS = {
     },
 
     'monster.create': async (mod, { id, peaceful, tame, inventory = [] }, x, y) => {
-        const mndx = Number(Object.keys(ext_types.monsters).find((index) => ext_types.monsters[index].id === id));
+        const mndx = monster_named(id)?.mndx;
         if (ext_mon(mndx)?.mod !== mod.id) throw new TypeError(`api.monster.create: ${id} is not a monster of ${mod.id}`);
         on_map(x, y);
         inventory.forEach(object_otyp);
@@ -606,8 +607,7 @@ const OPERATIONS = {
         return view;
     },
     'des.monster': async (mod, spec) => {
-        const type = Object.values(ext_types.monsters).find((candidate) => candidate.id === spec?.id);
-        const made = await des('monster', native_spec(spec, type?.name));
+        const made = await des('monster', native_spec(spec, monster_named(spec?.id)?.name));
         const view = made.mtmp && monster_view(made.mtmp);
         if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
             await spec.inventory(view);
