@@ -206,12 +206,20 @@ function check_definition(mod) {
     const only = (record, fields) => Object.keys(record).every((field) => fields.includes(field));
     const levels = definition.levels ?? [];
     const distinct = (values) => new Set(values).size === values.length;
+    const optional = (value, test) => value === undefined || test(value);
+    const title = (text) => TITLE.test(text), conducts = definition.conducts ?? [];
+    // each state key a level may name: a key, and no two levels the same one
+    const keyed = (field) => { const keys = levels.map((level) => level[field]).filter((key) => key !== undefined);
+        return distinct(keys) && keys.every((key) => STATE_KEY.test(key)); };
     const valid = only(definition, DEFINITION_FIELDS) && BRANCH_ID.test(definition.id)
-        && TITLE.test(definition.displayName) && definition.direction === 'up'
+        && title(definition.displayName) && optional(definition.rulesName, title) && definition.direction === 'up'
         && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
-        && distinct(levels.map((level) => level.completionState))
+        && ['completionState', 'floatState', 'stashState', 'reflectionState'].every(keyed)
+        && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
+        && conducts.every(({ state, text }) => STATE_KEY.test(state) && /^[ -~]{1,60}$/.test(text))
         && levels.every((level) => only(level, LEVEL_FIELDS) && BRANCH_ID.test(level.id)
-            && STATE_KEY.test(level.completionState) && typeof level.build === 'function');
+            && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
+            && optional(level.waterNames, (names) => names.length > 0 && names.every(({ name }) => /^[a-z][a-z ]{0,29}$/.test(name))));
     if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
     if (definition.nativeRole !== mod.replaces)
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
@@ -262,6 +270,9 @@ export const ext_branch_name = (beforeNoun) =>
 export const ext_rules_name = () => ext_branch()?.definition.rulesName;
 export const ext_conducts = () => (ext_branch()?.definition.conducts ?? [])
     .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
+// The objects a branch's levels name as their end-of-game stashes (level.stashState).
+export const ext_stash_oids = () => (ext_branch()?.definition.levels ?? [])
+    .map((level) => branch_state(level.stashState)).filter((oid) => Number.isSafeInteger(oid) && oid >= 1);
 // Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
 export function ext_level_solved(dlevel) {
     const levels = ext_branch()?.definition.levels;

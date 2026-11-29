@@ -3281,8 +3281,7 @@ const TTSZ = TINTXTS.length; /* 16 */
 
 /* C monst.h:283 — ismnum(x) macro: valid monster index. */
 function _ismnum(mnum) {
-    const NUMMONS = 383; /* from js/makemon_mons.json.mons.length */
-    return (mnum | 0) >= LOW_PM && (mnum | 0) < NUMMONS;
+    return (mnum | 0) >= LOW_PM && (mnum | 0) < monsPack.mons.length;
 }
 
 /* C eat.c:1460 — set_tin_variety(struct obj *obj, int forcetype)
