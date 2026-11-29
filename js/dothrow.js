@@ -1,5 +1,6 @@
 // dothrow.js — C ref: dothrow.c.
 import { nh_qsort } from './nhsort.js';
+import { ext_attack_refused } from './ext_host.js';
 import { stop_occupation } from './allmain.js';
 import { nomul } from './hack.js';
 import { acurr, change_luck, exercise } from './attrib.js';
@@ -1876,7 +1877,8 @@ export async function thitmonst(mon, obj) {
 
     } else if ((obj.oclass | 0) === THIT_POTION_CLASS
                && (guaranteed_hit || acurr(u, A_DEX) > rnd(25))) {
-        /* C:2262-2265 */
+        /* C:2262-2265; a module monster that evades the potion lets it fly on */
+        if (await ext_attack_refused(mon, 'projectile', false)) return 0;
         await potionhit(mon, obj, THIT_POTHIT_HERO_THROW);
         return 1;
 

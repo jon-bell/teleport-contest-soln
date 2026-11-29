@@ -4,7 +4,7 @@ import { dropy } from './do.js'; // C read.c:3040-3042; do.c:800-843.
 import { map_menu_cmd } from './options.js';
 import { readchar } from './cmd.js';
 import { compactify, ext_object_used } from './invent.js';
-import { ext_obj, ext_object_hook } from './ext_host.js';
+import { ext_obj, ext_object_hook, ext_attack_refused } from './ext_host.js';
 import { _restrict_name, costly_alteration, _sortloot_within_class, key2txt } from './cmd.js';
 import { ggetobj, fully_identify_obj as fully_identify_obj_cmd, prinv } from './invent.js';
 import { A_WIS, ONAME, has_oname, COST_UNCHRG, COST_DEGRD, COST_DECHNT, COST_UNCURS } from './const.js';
@@ -2184,6 +2184,7 @@ async function seffect_scare_monster(sobjp) {
         if ((mtmp.mhp | 0) < 1)                  /* C DEADMONSTER(mtmp) */
             continue;
         if (cansee(mtmp.mx | 0, mtmp.my | 0)) {
+            if (otyp === SPE_CAUSE_FEAR && await ext_attack_refused(mtmp, 'magic:fear', false)) continue;
             if (confused || scursed) {
                 mtmp.mflee = 0;
                 mtmp.mfrozen = 0;
@@ -2694,6 +2695,7 @@ const ALL_SPELLS = 0x2; /* bitmask for all spells; value doesn't matter since fo
 
 /* C read.c:1044 maybe_tame — monster is hit by scroll of taming's effect */
 async function maybe_tame(mtmp, sobj) {
+    if (sobj.oclass === SPBOOK_CLASS && await ext_attack_refused(mtmp, 'magic:charm', false)) return 0;
     const was_tame = mtmp.mtame;
     const was_peaceful = mtmp.mpeaceful;
 
