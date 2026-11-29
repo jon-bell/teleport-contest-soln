@@ -160,8 +160,9 @@ class Session {
         this.shown = screen;
         // A --More-- page the port shows after the turn went on still belongs to
         // the turn it was raised in, which its frozen frame (_paintedSnapshot) kept.
-        const turn = game._paintedSnapshot?.moves ?? game.moves;
-        return { phase, turn: Math.max(turn | 0, 0), screen, rng, animationFrames };
+        const heldPage = game._inMovemonMore ? game._paintedSnapshot : null;
+        const turn = Math.max((heldPage?.moves ?? game.moves) | 0, 0);
+        return { phase, turn, screen, rng, animationFrames };
     }
 
     async step(key) {
