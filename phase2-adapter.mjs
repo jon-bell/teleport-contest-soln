@@ -134,7 +134,7 @@ class Session {
         });
         this.nhGame._pendingDisplay = display;
         this.history = new History(config.historyLimit);
-        this.count = null;       // the count being typed at a command boundary, as a string
+        this.count = null;       // keys typed at a command boundary so far, while they form a count
         this.branched = false;   // the move being typed began by discarding waiting moves
         this.rngSeen = 0;
         this.framesSeen = 0;
@@ -305,7 +305,7 @@ class Session {
     }
 
     async exportLivesnap() {
-        if (!game.program_state?.command_boundary) throw new Error('phase2-adapter: not at a command boundary');
+        if (this.count !== '') throw new Error('phase2-adapter: not at a command boundary');
         if (!this.history.live) await this.catchUp();
         const topLine = decodeScreen(this.history.point.text).cells[0].map(cell => cell.ch).join('').trimEnd();
         return exportRecord(this.config, topLine);
