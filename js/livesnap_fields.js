@@ -16,6 +16,7 @@ import { remembered_glyph_cell } from './display.js';
 import { cmap_to_glyph } from './region.js';
 import { align_shift_cache } from './makemon.js';
 import { regcomp } from './posixregex.js';
+import { bubbles_state } from './mkmaze.js';
 import { key2txt, bind_key, parseautocomplete } from './cmd.js';
 import { txt2key } from './options.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
@@ -191,6 +192,13 @@ const PUNISHMENT = [
     ['ballUnderlyingGlyph', 'u.bglyph', underGlyph], ['chainUnderlyingGlyph', 'u.cglyph', underGlyph],
 ];
 const members = (head, next = 'next') => { const list = []; for (let at = head; at; at = at[next]) list.push(at); return list; };
+/** A linked list (its head) as an array of `codec` records. */
+function linked(codec, next = 'next') {
+    return {
+        enc: (head, ctx) => members(head, next).map(node => codec.enc(node, ctx)),
+        dec: (w, ctx) => w.map(item => codec.dec(item, ctx)).reduceRight((rest, node) => Object.assign(node, { [next]: rest }), null),
+    };
+}
 /** Codecs defined further down that the hero rows above need. */
 const lazy = {};
 
@@ -562,12 +570,16 @@ const BONES = [
     ['experienceLevelAtDeath', 'deathlevel', int], ['luck', 'luck', int], ['species', 'mnum', monsterKey],
     ['female', 'female', flag], ['demigod', 'demigod', flag], ['crowned', 'crowned', flag],
 ];
+/** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
+function savedTerrain(typ, flags) {
+    return {
+        enc: owner => Object.fromEntries(Object.entries(lazy.terrainFlags.enc(owner[typ], owner[flags]))
+            .filter(([, value]) => value !== null && value !== false)),
+        dec: (w, ctx, owner) => { owner[typ] = terrain.dec(w.terrain); owner[flags] = lazy.terrainFlags.dec(w); },
+    };
+}
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
-const fakeCorridorCell = {
-    enc: cell => ({ position: [cell.fx, cell.fy], state: withoutDefaults(lazy.terrainFlags.enc(cell.ftyp, cell.flags)) }),
-    dec: w => ({ fx: w.position[0], fy: w.position[1], ftyp: terrain.dec(w.state.terrain), flags: lazy.terrainFlags.dec(w.state) }),
-};
-const withoutDefaults = state => Object.fromEntries(Object.entries(state).filter(([, value]) => value !== null && value !== false));
+const fakeCorridorCell = record([['position', '', coord('fx', 'fy')], ['state', '', savedTerrain('ftyp', 'flags')]], Object);
 /** mextra.h FCSIZ: ROWNO + COLNO fake-corridor slots. */
 const FCSIZ = 101;
 const VAULT_GUARD = [
@@ -577,7 +589,7 @@ const VAULT_GUARD = [
     ['witnessFlags', 'witness', int64],
     ['fakeCorridor', '', {
         enc: egd => (egd.fakecorr ?? []).slice(0, egd.fcend | 0).map(fakeCorridorCell.enc),
-        dec: (w, ctx, egd) => { egd.fakecorr = Array.from({ length: FCSIZ }, (_, i) => w[i] ? fakeCorridorCell.dec(w[i]) : { fx: 0, fy: 0, ftyp: 0, flags: 0 }); },
+        dec: (w, ctx, egd) => { egd.fakecorr = Array.from({ length: FCSIZ }, (_, i) => w[i] ? fakeCorridorCell.dec(w[i], ctx) : { fx: 0, fy: 0, ftyp: 0, flags: 0 }); },
     }],
 ];
 const optional = table => ({
@@ -1157,16 +1169,21 @@ const LEVEL_MEMORY_FLAGS = Object.entries({
     valley: 'valley', sanctum: 'msanctum', ludios: 'ludios', rogueLevel: 'roguelevel',
     questSummons: 'quest_summons', questing: 'questing', vibratingSquare: 'vibrating_square',
 }).map(([wire, field]) => [wire, field, flag]);
-export const CEMETERY_ENTRY = [
+/** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
+const CEMETERY_ENTRY = [
     ['who', 'who', text], ['deathReason', 'how', text], ['deathDatetime', 'when', text],
-    ['position', '', coord('frpx', 'frpy')], ['known', 'bonesknown', flag],
+    ['position', '', coord('frpx', 'frpy')], ['known', 'bonesknown', bool],
 ];
+export const cemetery = linked(record(CEMETERY_ENTRY, Object));
+export const shopDamage = linked(record([['createdMove', 'when', int64], ['repairCost', 'cost', int64],
+    ['position', 'place', point], ['originalTerrain', '', savedTerrain('typ', 'flags')]], Object));
 export const LEVEL_MEMORY = [
     ['level', 'lev', levelId],
     ['features', 'feat', record(LEVEL_FEATURES)],
     ['flags', 'flags', record(LEVEL_MEMORY_FLAGS)],
     ['customName', 'custom', orAbsent(text)],
     ['knownBranch', 'br.id', orAbsent(historic('branch'))],
+    ['finalRestingPlaces', 'final_resting_place', cemetery],
     ['rooms', 'msrooms', {
         enc: rooms => (rooms ?? []).flatMap((room, slot) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
@@ -1292,10 +1309,6 @@ const repeatEntry = {
         dirx: w.direction?.dx, diry: w.direction?.dy, dirz: w.direction?.dz, intval: w.value, next: null,
     }),
 };
-const linked = (codec, next = 'next') => ({
-    enc: (head, ctx) => { const list = []; for (let at = head; at; at = at[next]) list.push(codec.enc(at, ctx)); return list; },
-    dec: (w, ctx) => w.map(item => codec.dec(item, ctx)).reduceRight((rest, node) => Object.assign(node, { [next]: rest }), null),
-});
 const NUM_TIPS = 4;
 const tipsShown = {
     enc: tips => String((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)),
@@ -1409,6 +1422,10 @@ export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: {
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });
 
 /** 9.2 — text and remembered are the visible suffixes; `off` characters before them were wiped. */
+const hiddenPrefix = (field, hidden) => ({
+    enc: engr => engr[hidden] > 0 ? ' '.repeat(engr[hidden]) + engr[field] : undefined,
+    dec: (w, ctx, engr) => { engr[hidden] = w === undefined ? 0 : w.length - engr[field].length; },
+});
 export const ENGRAVING = [
     ['id', '', { enc: engr => `engraving:${engr.engr_x}:${engr.engr_y}`, dec: () => {} }],
     ['position', '', coord('engr_x', 'engr_y')],
@@ -1418,7 +1435,28 @@ export const ENGRAVING = [
     ['guardsObjects', 'guardobjects', flag], ['wipeproof', 'nowipeout', flag], ['read', 'eread', flag],
     ['revealed', 'erevealed', flag],
     ['extensions', '', constant({})],
+    // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them
+    ['recoverableText', '', hiddenPrefix('text', 'off')], ['recoverableRememberedText', '', hiddenPrefix('remembered', 'remembered_off')],
 ];
+/** 10.x WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
+export const waterLevel = {
+    enc: (water) => {
+        const { bounds: [xmin, ymin, xmax, ymax], bubbles, hero } = bubbles_state(), id = i => `bubble:${i + 1}`;
+        return {
+            kind: water ? 'water bubbles' : 'air clouds',
+            bounds: { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 },
+            // bm is C's bitmap: width, height, then one row of bits per line
+            bubbles: Object.fromEntries(bubbles.map((b, i) => [id(i), { id: id(i), origin: [b.x, b.y], velocity: { dx: b.dx, dy: b.dy },
+                width: b.bm[0], height: b.bm[1], rows: b.bm.slice(2, 2 + b.bm[1]), extensions: {} }])),
+            order: bubbles.map((b, i) => id(i)), heroSteeringBubble: hero < 0 ? null : id(hero),
+        };
+    },
+    dec: ({ bounds, bubbles, order, heroSteeringBubble }) => bubbles_state({
+        bounds: [bounds.lowX - 1, bounds.lowY - 1, bounds.highX + 1, bounds.highY + 1],
+        bubbles: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),
+        hero: order.indexOf(heroSteeringBubble),
+    }),
+};
 
 /** 9.5 — a timer's target is an object, or a map square packed as (x << 16) | y. */
 const timerAction = enumOf('timerAction'), TIMER_OBJECT = 3;

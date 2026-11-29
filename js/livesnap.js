@@ -9,7 +9,7 @@ import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel } from './const.js';
 import { GameMap } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
@@ -39,7 +39,7 @@ import {
     mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
     QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
-    HISTORY, TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
+    HISTORY, TRAP, TRAP_SHELL, ENGRAVING, cemetery, shopDamage, waterLevel, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS, EXCLUSION_ZONE,
 } from './livesnap_fields.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
@@ -207,7 +207,7 @@ function levelDocument(ledger, view, base) {
             objects: entities(ctx, part, 'o_id', (obj) => object.enc(obj, ctx)),
             traps: keyed(traps), engravings: keyed(engravings), stairs: keyed(stairs), regions: keyed(regions),
             lightSources: keyed(lights), worms: keyed(worms),
-            cemetery: [], shopDamage: [],
+            cemetery: cemetery.enc(level.bonesinfo, ctx), shopDamage: shopDamage.enc(level.damagelist, ctx),
         },
         ordering: {
             monsters: chain('monster', 'nmon').enc(view.fmon),
@@ -218,7 +218,7 @@ function levelDocument(ledger, view, base) {
         },
         exclusions: (view.exclusion_zones ?? []).map(zone => encode(EXCLUSION_ZONE, zone, ctx)),
         heroTrack: encode(HERO_TRACK, view.track, ctx),
-        waterLevel: null,
+        waterLevel: !view.stored && (Is_waterlevel(uz) || Is_airlevel(uz)) ? waterLevel.enc(Is_waterlevel(uz)) : null,
         specialState: { kind: 'none', data: {} },
         extensions: mapDescriptions(level),
     };
@@ -287,7 +287,7 @@ function knowledgeState(ctx) {
         ]),
         levelOverview: Object.fromEntries((game._mapseen_entries ?? []).map(seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, level = `level:${ledger_no(lev)}`;
-            return [level, { ...encode(LEVEL_MEMORY, { ...seen, lev }, ctx), finalRestingPlaces: [] }];
+            return [level, encode(LEVEL_MEMORY, { ...seen, lev }, ctx)];
         })),
         eggKnowledge: Object.fromEntries(monsterKey.all().filter(([, mndx]) =>
             game.mvitals?.[mndx]?.mvflags & MV_KNOWS_EGG).map(([key]) => [key, true])),
@@ -617,6 +617,8 @@ function importLevel(part, base) {
     for (const room of rooms) room.nsubrooms = room.sbrooms.length;
     const described = part.extensions[MAP_DESCRIPTIONS]?.descriptions;
     if (described) level.mapdesc = Object.fromEntries(described.map(({ position, ...description }) => [String(position), description]));
+    level.bonesinfo = cemetery.dec(part.entities.cemetery, ctx);
+    level.damagelist = shopDamage.dec(part.entities.shopDamage, ctx);
     level.doors = part.doors.map(point.dec);
     level.doorindex = level.doors.length;
     decode(LEVEL_FLAGS, level.flags, part.flags, ctx);
@@ -700,6 +702,7 @@ export async function importRecord(record) {
     Object.assign(game._track, view.track);
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
+    if (parts[manifest.currentLevel].waterLevel) waterLevel.dec(parts[manifest.currentLevel].waterLevel);
     worms_rest_snapshot(view.worms);
     regions_rest_snapshot(view.regions, 0, true);
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
