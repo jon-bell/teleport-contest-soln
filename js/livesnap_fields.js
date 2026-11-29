@@ -1003,6 +1003,7 @@ const objectDetail = glyph => glyph.otyp === STATUE
     : { kind: 'appearance', appearance: objectSlot.enc(glyph.otyp) };
 export const glyph = {
     enc: (desc, ctx) => {
+        if (desc?.nothing) return { kind: 'nothing' };
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
         switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
         case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc(ctx.loc.typ === CORR ? S_ENGRCORR : S_ENGROOM) };
@@ -1042,7 +1043,7 @@ export const glyph = {
         case 'monster': return { cls: 'mon', pm: monsterKey.dec(w.species), female: w.gender === 'female', kind: w.presentation };
         case 'invisible monster': return remembered_glyph_cell({ cls: 'invis' });
         case 'warning': return { cls: 'warning', level: w.level };
-        case 'nothing': return { cls: 'nothing', nothing: true, ch: ' ', color: 8, decgfx: false };
+        case 'nothing': return { cls: 'cmap', nothing: true, ch: ' ', color: 8, decgfx: false };
         default: return undefined;
         }
     },

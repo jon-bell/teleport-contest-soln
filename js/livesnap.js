@@ -9,14 +9,17 @@ import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
 import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
-import { GameMap } from './game.js';
+import { GameMap, newobj } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame } from './display.js';
-import { bot, check_gold_symbol } from './botl.js';
+import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom } from './display.js';
+import { timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
+import { reset_customsymbols } from './utf8map.js';
+import { reset_customcolors } from './glyphs.js';
+import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name } from './nhlua.js';
 import {
@@ -579,7 +582,7 @@ function importContext() {
     const made = new Map();
     return {
         game, following: new Set(), partOfEntity: new Map(),
-        entity: (kind, id) => made.get(id) ?? made.set(id, { ...(kind === 'object' ? OBJECT_SHELL : MONSTER_SHELL) }).get(id),
+        entity: (kind, id) => made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...MONSTER_SHELL }).get(id),
         command: name => EXTCMDLIST.find(entry => entry.name === name),
     };
 }
@@ -719,6 +722,7 @@ export async function importRecord(record) {
     for (const table of [[IDENTITY, global.identity], [TIME, global.time], [PLAYER, global.player],
         [GAMEPLAY_FLAGS, global.gameplayFlags], [HERO, global.hero], [COMMAND_CONTEXT, global.commandContext]])
         decode(table[0], game, table[1], ctx);
+    adj_erinys(game.u.ualign.abuse);
     const { monsterAlignmentCacheMove: cachedOn, monsterAlignmentCacheSpecialLevel: special } = global.commandContext;
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) importEntities(part, ctx);
@@ -769,7 +773,10 @@ export async function importRecord(record) {
     const felt = game.u.bc_felt;
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
     assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
+    reset_customsymbols();
+    reset_customcolors();
     check_gold_symbol();
+    reglyph_darkroom();
     vision_reset();
     await docrt();
     for (const [mon, wasSpotted] of spotted) mon.mspotted = wasSpotted;
@@ -846,7 +853,8 @@ function drawGlyph(x, y, loc, wire, ctx) {
 async function showStatusTime(shown) {
     const { moves } = game;
     game.moves = shown;
-    await bot();
+    game.disp.time_botl = true;
+    await timebot();
     game.moves = moves;
 }
 

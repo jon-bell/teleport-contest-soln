@@ -243,10 +243,7 @@ class Session {
         this.rngSeen = log.length;
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
-        // A --More-- page the port shows after the turn went on still belongs to
-        // the turn it was raised in, which its frozen frame (_paintedSnapshot) kept.
-        const heldPage = game._inMovemonMore ? game._paintedSnapshot : null;
-        const turn = Math.max((heldPage?.moves ?? game.moves) | 0, 0);
+        const turn = Math.max(game.moves | 0, 0);
         return { phase, turn, screen: decodeScreen(text, cursor), rng, animationFrames };
     }
 
