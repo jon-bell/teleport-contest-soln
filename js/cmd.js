@@ -235,7 +235,7 @@ import { RLOC_MSG, RLOC_ERR } from './const.js';
 import { ERODE_CRACK, ERODE_BURN, EF_DESTROY, EF_VERBOSE, CONTAINED_TOO } from './const.js';
 import { see_with_infrared, obj_to_glyph, tmp_at, DISP_END, DISP_FLASH, DISP_BEAM, DISP_TETHER, docrt_flags, show_travel_debug } from './display.js';
 import { bot, check_gold_symbol } from './botl.js';
-import { tty_repaint, tty_cliparound } from './display.js';
+import { tty_repaint, tty_cliparound, topline_erased_by_parse } from './display.js';
 import { ECMD_TIME, ECMD_OK, ECMD_CANCEL, ECMD_FAIL, WT_TOOMUCH_DIAGONAL, DIR_W, DIR_NW, DIR_N, DIR_NE, DIR_E, DIR_SE, DIR_S, DIR_SW, DIR_UP, DIR_DOWN, SLT_ENCUMBER, MOD_ENCUMBER, OVERLOADED, TT_PIT, SPIKED_PIT, TT_BEARTRAP, TT_WEB, TT_LAVA, TT_INFLOOR, TT_BURIEDBALL, LADDER, CXN_ARTICLE, CXN_NOCORPSE } from './const.js';
 import { In_endgame, Is_stronghold, Is_knox_level, Is_botlevel, In_sokoban, IS_POOL, DB_MOAT, Is_firelevel as Is_firelevel_cmd } from './const.js';
 import { dunlev, builds_up, endgamelevelname, at_dgn_entrance, describe_level_buf, In_tutorial, on_level } from './dungeon.js';
@@ -1882,6 +1882,7 @@ async function parse(starts_command) {
     g.multi = g.command_count;
     if (g.multi) g.multi--;
     g.cmd_key = foo;
+    if (/^[^\n]*\S/.test(g._screen_output || '')) topline_erased_by_parse();
     g._pending_message = '';
     /* C parse() clear_nhwindow(WIN_MESSAGE): a non-EMPTY topline is erased
      * (wintty.c tty_clear_nhwindow).  tty_nhgetch's reset (js/input.js) does

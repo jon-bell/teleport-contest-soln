@@ -14550,6 +14550,10 @@ function _flush_screen_repaint(mode) {
         if (rows.length === 24 && _flush_had_botlx && _status_plain_len(last) > 0)
             _last_flush_status_end = [_status_plain_len(last), 23];
     }
+    if (mode || _forcedCurs || _last_flush_status_end) {
+        _cursor_moved_topl_seq = game._toplShownSeq | 0;
+        _cursor_homed = false;
+    }
     /* gnew cells printed (display.c:2256) — but not under delay_flushing,
      * where C's flush returned before the print loop (display.c:2225). */
     if (game && !delayHeld) game._docrtGnewPending = false;
@@ -15836,6 +15840,22 @@ export function last_flush_status_end() {
 }
 export function last_flush_forced_cursor() {
     return _last_flush_forced_cursor;
+}
+/* A flush moves the tty cursor only by printing a map cell or a status field
+ * or by curs_on_u(); otherwise it stays where the last write left it, which is
+ * after the message when one was plined since (zap.c:5012 "The bolt bounces!"
+ * before a tmp_at() over glyphs the beam already drew). */
+let _cursor_moved_topl_seq = 0; /* game._toplShownSeq when a flush last moved the cursor */
+let _cursor_homed = false;      /* parse() erased a shown top line since (wintty.c:1048-1056) */
+export function topline_erased_by_parse() {
+    _cursor_moved_topl_seq = game._toplShownSeq | 0;
+    _cursor_homed = true;
+}
+/* Where the cursor stands at a delay_output(), given the frame's top line; null
+ * when the last flush placed it. */
+export function standing_cursor(topline) {
+    if ((game._toplShownSeq | 0) !== _cursor_moved_topl_seq) return [topline.length, 0, 1];
+    return _cursor_homed ? [0, 0, 1] : null;
 }
 
 /* C display.c:2240-2256: the row-major last cell whose buffered paint differs
