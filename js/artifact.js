@@ -22,7 +22,7 @@ import { throwit } from './dothrow.js';
 import { game } from './gstate.js';
 import { depth } from './dungeon.js';
 import { hold_another_object } from './invent.js';
-import { update_inventory } from './invent.js';
+import { update_inventory, ext_object_used } from './invent.js';
 import { spoteffects } from './hack.js';
 import { getdir } from './cmd.js';
 import { Inhell } from './makemon.js';
@@ -379,6 +379,10 @@ export async function arti_invoke(obj) {
     if (!obj) {
         await real_impossible('arti_invoke without obj');
         return ECMD_OK;
+    }
+    if (ext_obj(obj)?.invokable) { /* object_used "invoke" (artifact.c:2140) */
+        if (!await ext_object_used(obj, 'invoke')) await pline("Nothing happens.");
+        return ECMD_TIME;
     }
     const arti = (obj && (obj.oartifact | 0)) || 0;
     const inv_prop = ARTI_INV_PROP[arti] | 0;

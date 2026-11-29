@@ -1,6 +1,7 @@
 // C src/pline.c:impossible. Only qualified callers are migrated here; existing
 // caller-local diagnostic stubs are not silently enabled across the game.
 import { game } from './gstate.js';
+import { ext_door_pending, ext_door_message } from './ext_host.js';
 import { BUFSZ, DEVTEAM_EMAIL, PLINE_NOREPEAT, DUMPLOG_MSG_COUNT } from './const.js';
 import { nh_sprintf } from './display.js';
 import { paniclog } from './files.js';
@@ -152,6 +153,10 @@ export async function pline(msg, ...args) {
         const urgent = !!game._topl_urgent_next;
         game._topl_urgent_next = false;
         return await game._base_topline.put(args.length ? nh_sprintf(String(msg), args) : String(msg), urgent);
+    }
+    if (ext_door_pending()) {
+        const instead = await ext_door_message(args.length ? nh_sprintf(String(msg), args) : String(msg));
+        if (instead) [msg, args] = [instead, []];
     }
     const deferred = args.length === 0 && game._deferredPline;
     if (!deferred || deferred.msg !== String(msg))

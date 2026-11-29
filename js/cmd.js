@@ -316,6 +316,7 @@ import { tin_ok as eat_tin_ok } from './eat.js';
 import { bless as bless_obj, curse as curse_obj, uncurse as uncurse_obj, unbless, copy_oextra, free_omid, unknwn_contnr_contents, is_treefruit, get_mtraits, fixup_oil } from './mkobj.js';
 import { oc_nutrition } from './food_props.js';
 import { bones_include_name, fix_ghostly_obj } from './bones.js';
+import { ext_object_hook } from './ext_host.js';
 import { ledger_no } from './dungeon.js';
 import { engr_reset_text_pointers, shtype_name, mklev, sp_levchn_lookup, can_hide_under_obj, engravings_list } from './mklev.js';
 import { revive_corpse } from './do.js';
@@ -12578,6 +12579,7 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                     }
                 }
             }
+            await ext_object_hook('pickup', _mergeStack || _addedInvNode, { quantity: _liftCount.v });
             // C pickup.c:1884-1885: fix the surviving object's handedness after prinv.
             if ((_mergeStack || _addedInvNode).ghostly) {
                 await fix_ghostly_obj(_mergeStack || _addedInvNode);

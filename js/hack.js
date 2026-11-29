@@ -4362,8 +4362,10 @@ async function domove_core(dx, dy) {
      * reaches the moverock() failure test at hack.c:2843-2848. */
     /* hack.c:2843: test_move(DO_MOVE) refused the step, and has said so; the
      * extension modules' hero_bump listeners hear of it. */
-    const bumped = () => ext_hook('hero_bump',
-        { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext_level_id() });
+    const bumped = async () => {
+        await ext_hook('hero_bump', { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext_level_id() });
+        if (u.utotype) game.context.move = 1; /* a listener's level change spends the turn */
+    };
     game.context.door_opened = false;
     const blocksLoc = game.level?.at(newx, newy);
     const isClosedDoor = blocksLoc && blocksLoc.typ === DOOR &&

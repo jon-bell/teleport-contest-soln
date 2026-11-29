@@ -341,6 +341,23 @@ export const ext_monster_hook = (event, mon, extra) =>
 export const ext_object_hook = (event, obj, extra) =>
     (loaded.length ? ext_hook(event, { ...ext_views.object(obj), ...extra }) : undefined);
 
+// The same hooks, asked only about a module's own monster or object.
+export const ext_own_monster_hook = (event, mon, extra) =>
+    (ext_mon(mon.mnum) ? ext_monster_hook(event, mon, extra) : undefined);
+export const ext_own_object_hook = (event, obj, extra) => (ext_obj(obj) ? ext_object_hook(event, obj, extra) : undefined);
+
+// Whether an attack of `kind` on `mon` is refused: by a module monster's own
+// attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
+export async function ext_attack_refused(mon, kind, hero = true) {
+    return await ext_own_monster_hook('attack_monster', mon, { kind }) === false
+        || (hero && await ext_monster_hook('hero_attack_monster', mon, { kind }) === false);
+}
+
+// pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
+// or on `box` there.
+export const ext_pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_hook('pick_lock', {
+    tool: tool && ext_views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: ext_views.object(box) }) }));
+
 export function ext_listen(mod, event, listener) {
     if (!HOOKS[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
     (mod.listeners[event] ??= []).push(listener);
@@ -357,6 +374,22 @@ export function ext_hook(event, payload) {
             if (HOOKS[event](answer, payload)) return answer;
         }
     })();
+}
+
+// door_message: `print(...args)` prints one of NetHack's door lines about
+// (x, y), or starts a booby trap's blast, whose first line is the door line.
+// pline() hands that line to ext_door_message(), which gives the listeners'
+// replacement for it.  A line about a box's lock (no x) is not a door line.
+let doorLine = null;
+export async function ext_door(x, y, action, command, print, ...args) {
+    doorLine = loaded.length && x !== undefined ? { x, y, level: ext_level_id(), action, command } : null;
+    try { return await print(...args); } finally { doorLine = null; }
+}
+export const ext_door_pending = () => doorLine !== null;
+export function ext_door_message(message) {
+    const event = { ...doorLine, message };
+    doorLine = null;
+    return ext_hook('door_message', event);
 }
 
 // ── Reflection overlays (api.map.reflect) ─────────────────────────────────

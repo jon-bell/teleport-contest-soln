@@ -6429,6 +6429,7 @@ async function _xkilled_adjust_alignment(mtmp, mndx) {
     /* C mon.c:3714-3715 — malign was already adjusted for u.ualign.type and
      * randomization; apply it.  Fires for EVERY kill. */
     adjalign(mtmp.malign | 0);
+    await ext_monster_hook('monster_killed', mtmp, { how: 'hero' });
 }
 
 const A_NONE_U = -128; /* align.h:19 */

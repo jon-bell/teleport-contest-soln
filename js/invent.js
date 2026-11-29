@@ -1,5 +1,6 @@
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
+import { ext_object_hook } from './ext_host.js';
 import { obj_extract_self_general } from './cmd.js';
 import { inv_cnt } from './hack.js';
 import { FUMBLING, MENU_TRADITIONAL, ONAME, ONAME_SKIP_INVUPD, SHRINK_GLOB, Upolyd, W_QUIVER, W_SWAPWEP, W_WEP, has_oname } from './const.js';
@@ -2142,6 +2143,14 @@ export async function display_minventory(mon, title) {
     game._pending_message = ''; /* tty_clear_nhwindow(WIN_MESSAGE), :1940-1942 */
     await _run_pickinv_menu(windowLines, lineItems, new Set(), { pickNone: true });
     return null;
+}
+
+// object_used for an "apply", "dip", "invoke" or book "read" of `obj`: whether
+// a listener handled it; one that answered "used_up" has NetHack use it up.
+export async function ext_object_used(obj, how) {
+    const answer = await ext_object_hook('object_used', obj, { how });
+    if (answer === 'used_up') await useup(obj);
+    return !!answer;
 }
 
 // C ref: invent.c:4745-4755 useup(obj)

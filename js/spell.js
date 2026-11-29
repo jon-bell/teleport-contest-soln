@@ -8,6 +8,7 @@ import { take_gold, rndcurse } from './sit.js';
 import { game } from './gstate.js';
 import { impossible } from './pline.js';
 import { OC_NAME } from './oc_name_data.js';
+import { ext_attack_refused } from './ext_host.js';
 import { MKOBJ_SVB_BASES } from './mkobj_data.js';
 import { PM_WIZARD, PM_VAMPIRE, PM_VAMPIRE_LORD, PM_VLAD_THE_IMPALER } from './pm.generated.js';
 import { P_NONE, P_MASTER, P_GRAND_MASTER, MAX_SPELL_STUDY } from './const.js';
@@ -2832,7 +2833,7 @@ export async function cast_chain_lightning() {
                 const bhitpos = game.gb?.bhitpos || game.bhitpos || { x: 0, y: 0 };
                 (game.gn ||= {}).notonhead = (mon.mx !== bhitpos.x || mon.my !== bhitpos.y);
                 /* C spell.c:1041 BZ_U_SPELL(AD_ELEC - 1) */
-                const dmg = await _zhitm(mon, BZ_U_SPELL(AD_ELEC - 1), 2);
+                const dmg = !await ext_attack_refused(mon, 'magic:lightning', false) && await _zhitm(mon, BZ_U_SPELL(AD_ELEC - 1), 2);
                 if (dmg) {
                     /* C spell.c:1049 xkilled(mon, XKILL_GIVEMSG) */
                     if ((mon.mhp | 0) < 1) await xkilled(mon, XKILL_GIVEMSG);
