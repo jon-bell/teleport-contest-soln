@@ -1368,7 +1368,7 @@ export async function dosinkfall() {
 
 export let _travel_unsure_pending = false;
 export function set__travel_unsure_pending(v) { _travel_unsure_pending = v; }
-stateRoot('hack travel', () => _travel_unsure_pending, set__travel_unsure_pending);
+stateRoot(() => _travel_unsure_pending, set__travel_unsure_pending);
 
 export function nomul(nval) {
     const g = game;

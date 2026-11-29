@@ -20,7 +20,7 @@ let _pending = [];
 let _dismissed = 0;     /* --More-- pages dismissed so far (display.js _topl_more) */
 let _dismissKeys = [];  /* the key that dismissed each page */
 
-stateRoot('animation frames', () => [_pending, _dismissed, _dismissKeys],
+stateRoot(() => [_pending, _dismissed, _dismissKeys],
     saved => { [_pending, _dismissed, _dismissKeys] = saved; });
 
 export function anim_more_dismissed(key) {

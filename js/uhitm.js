@@ -1093,7 +1093,7 @@ export function hmon_hitmon_knockback(mon) {
 /* hitum_cleave's `static boolean clockwise` (uhitm.c:660) — BSS, so FALSE
  * at every process start (each restored segment), never saved. */
 let _cleave_clockwise = false;
-stateRoot('uhitm cleave', () => _cleave_clockwise, saved => { _cleave_clockwise = saved; });
+stateRoot(() => _cleave_clockwise, saved => { _cleave_clockwise = saved; });
 
 /* C uhitm.c:431-443 force_attack — temporarily override 'safepet' (fake the
  * 'F' prefix) for hostiles/peacefuls, and for pets only when pets_too. */

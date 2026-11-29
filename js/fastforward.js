@@ -1084,7 +1084,7 @@ export async function ff_movemon_phase() {
 }
 
 let mvl_wtcap = 0;
-stateRoot('moveloop wtcap', () => mvl_wtcap, saved => { mvl_wtcap = saved; });
+stateRoot(() => mvl_wtcap, saved => { mvl_wtcap = saved; });
 export async function ff_head_phase_pre() {
     /* C allmain.c:274-281 — reallocate movement rations: one rn2(12) per live mon. */
     await fmon_mcalcmove();

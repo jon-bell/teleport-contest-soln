@@ -43,7 +43,7 @@ let svm = { moves: 0 };
 // C ref: decl.h — gg.gas_cloud_diss_within / gg.gas_cloud_diss_seen, the
 // per-turn dissipation-message accumulators reset and drained by run_regions().
 let gg = { gas_cloud_diss_within: false, gas_cloud_diss_seen: 0 };
-stateRoot('region', () => [svn, gr, gm, svm, gg], saved => { [svn, gr, gm, svm, gg] = saved; });
+stateRoot(() => [svn, gr, gm, svm, gg], saved => { [svn, gr, gm, svm, gg] = saved; });
 
 // C ref: region.c:13 — #define NO_CALLBACK (-1), and region.c:45-50 the
 // `callbacks[]` table.  A region stores an INDEX into that table (short

@@ -5212,7 +5212,7 @@ const HAND_D = 6; /* body_part.h HAND */
  * list; that is exactly what minimal_xname's own comment at :1060 says. */
 let _xname_bpoff = 80;
 let _xname_ptr = 0;
-stateRoot('objnam buffers', () => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
+stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
 function _xname_flags_body(obj, cxn_flags, side_effects) {
     const ptr = nextobuf();
     obufWrite(ptr + PREFIX, '');

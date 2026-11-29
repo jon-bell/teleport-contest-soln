@@ -498,7 +498,7 @@ import { BlindedTimeout as BlindedTimeout_mu, dobuzz, exclam as exclam_mu, hit a
 let _mtoss_do_not_annoy = 0;
 /* Each recorded segment is a fresh C process (statics.js), so the static
  * starts again at its initialiser of 0. */
-stateRoot('mthrowu', () => _mtoss_do_not_annoy, saved => { _mtoss_do_not_annoy = saved; });
+stateRoot(() => _mtoss_do_not_annoy, saved => { _mtoss_do_not_annoy = saved; });
 
 /* je_Monnam (mcastu.js Monnam) and VENOM_CLASS_MU are ALREADY bound in this
  * file (:66 and :1369) — re-importing either is a duplicate-declaration

@@ -1,10 +1,10 @@
 // state.js — the whole mutable state of a game as one value.
 //
-//   stateRoot(name, get, set)  a module declares state it keeps outside `game`
-//   stateShared(...objects)    a module declares objects no snapshot may copy
-//   captureState()             snapshot: an independent deep copy of `game` and every root
-//   applyState(snapshot)       make the live state a copy of the snapshot (reusable afterwards)
-//   resetState()               every root back to its module-load value, as in a fresh process
+//   stateRoot(get, set)      a module declares state it keeps outside `game`
+//   stateShared(...objects)  a module declares objects no snapshot may copy
+//   captureState()           snapshot: an independent deep copy of `game` and every root
+//   applyState(snapshot)     make the live state a copy of the snapshot (reusable afterwards)
+//   resetState()             every root back to its module-load value, as in a fresh process
 //
 // Undo frames, Livesnap import and the reset between sessions all go through
 // these.  Code running across an applyState() would keep references into the
@@ -18,8 +18,8 @@ let pristine = null;
 
 /** Declare module-level state.  A container that is never reassigned needs no
  *  `set`: it keeps its identity and is refilled in place. */
-export function stateRoot(name, get, set) {
-    roots.push({ name, get, set });
+export function stateRoot(get, set) {
+    roots.push({ get, set });
 }
 
 /** Declare objects whose identity matters and whose content is not game state

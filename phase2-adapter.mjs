@@ -73,7 +73,7 @@ let liveSession = null;
 // NethackGame carries from one terminal capture to the next, and the host's
 // storage, kept as the number of journalled writes to take back.
 const CAPTURE_FIELDS = ['_nomuxSpill', '_nomuxAnim', '_nhgetchCount', '_lastRngIdx'];
-stateRoot('session', () => liveSession && {
+stateRoot(() => liveSession && {
     capture: Object.fromEntries(CAPTURE_FIELDS.map(field => [field, liveSession.nhGame[field]])),
     writes: liveSession.journal.length,
 }, saved => {

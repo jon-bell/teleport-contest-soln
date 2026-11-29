@@ -708,8 +708,8 @@ function dealloc_ttentry(ttent) { /* no-op */ }
 /* C topten.c:911: NHW_TEXT display blocks for acknowledgement before teardown. */
 const _TT_WINDOWS = new Map();
 let _tt_next_window = 1;
-stateRoot('topten windows', () => _TT_WINDOWS);
-stateRoot('topten window ids', () => _tt_next_window, saved => { _tt_next_window = saved; });
+stateRoot(() => _TT_WINDOWS);
+stateRoot(() => _tt_next_window, saved => { _tt_next_window = saved; });
 function create_nhwindow(type) {
     const id = _tt_next_window++;
     _TT_WINDOWS.set(id, { type, lines: [] });

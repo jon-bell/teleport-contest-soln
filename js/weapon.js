@@ -304,7 +304,7 @@ const SCREEN_ROWS = 24;
  * followed by the item string, i.e. a one-column left margin. */
 /* Geometry of the overlay window enhance_menu last left up (null: full-screen). */
 let enhance_overlay = null;
-stateRoot('weapon enhance menu', () => enhance_overlay, saved => { enhance_overlay = saved; });
+stateRoot(() => enhance_overlay, saved => { enhance_overlay = saved; });
 
 async function enhance_menu(items, prompt, pickOne) {
     const g = game;

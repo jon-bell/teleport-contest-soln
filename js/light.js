@@ -54,7 +54,7 @@ const LSF_NEEDS_FIXUP = 0x2;    /* need oid fixup */
 // C ref: decl.h:539 light_source *light_base; (gl.light_base) — singly
 // linked list of mobile light sources.
 let light_base = null;
-stateRoot('light', () => light_base, saved => { light_base = saved; });
+stateRoot(() => light_base, saved => { light_base = saved; });
 
 // C ref: light.c:373 `#define mon_is_local(mon) ((mon)->mx > 0)`
 // (mon->mx == 0 implies migrating).

@@ -466,7 +466,7 @@ let alignShiftLev = null;
  * process C never rebuilds mongen_order — `mongen_order_init` is a one-shot —
  * so an adj_erinys() during play leaves C's order stale for the rest of that
  * game, and rebuilding here would be a fix C does not have (Cardinal Rule 1). */
-stateRoot('makemon', () => [mongenOrder, mclassMaxf, alignShiftOldmoves, alignShiftLev], saved => {
+stateRoot(() => [mongenOrder, mclassMaxf, alignShiftOldmoves, alignShiftLev], saved => {
     [mongenOrder, mclassMaxf, alignShiftOldmoves, alignShiftLev] = saved;
 });
 /** @param {MonRow} row */

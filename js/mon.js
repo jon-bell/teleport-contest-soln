@@ -4386,7 +4386,7 @@ export function adj_erinys(abuse) {
         if (adjust(snap.fmon)) game.levelStore.set(ledger, { ...snap });
 }
 /* adj_erinys() rewrites the erinys rows of the static tables, so they are game state. */
-stateRoot('mon erinys rows', () => {
+stateRoot(() => {
     const row = pmErinys();
     return row < 0 ? null : [monsPackAt.mons[row].slice(), monMattkPackAt.mattk[row].map(attack => ({ ...attack }))];
 }, saved => {
@@ -5374,7 +5374,7 @@ import { wormgone } from './worm.js'; // relocate-fns
 import { mon_adjust_speed } from './worn.js'; // relocate-fns
 export let msgmv = 0;
 export function set_msgmv(v) { msgmv = v; }
-stateRoot('mon msgmv', () => msgmv, set_msgmv);
+stateRoot(() => msgmv, set_msgmv);
 
 export async function elemental_clog(mon) {
     const u = game.u || {};

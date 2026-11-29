@@ -124,7 +124,7 @@ const cs_rmax0 = new Int16Array(ROWNO);
 const cs_rmin1 = new Int16Array(ROWNO);
 const cs_rmax1 = new Int16Array(ROWNO);
 for (const table of [viz_clear, left_ptrs, right_ptrs, cs_buf0, cs_buf1, cs_rmin0, cs_rmax0, cs_rmin1, cs_rmax1]) {
-    stateRoot('vision tables', () => table);
+    stateRoot(() => table);
 }
 function mark_visible_range(row, left, right, markMin = true, markMax = true) {
     if (left > right)

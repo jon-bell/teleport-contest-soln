@@ -6912,7 +6912,7 @@ export function redraw_cmd(c) {
  * lifetime in C, so they are reset per segment like every other C static. */
 let _randomkey_i = 0;
 let _randomkey_last_c = 0;
-stateRoot('cmd randomkey', () => [_randomkey_i, _randomkey_last_c], saved => { [_randomkey_i, _randomkey_last_c] = saved; });
+stateRoot(() => [_randomkey_i, _randomkey_last_c], saved => { [_randomkey_i, _randomkey_last_c] = saved; });
 
 export function randomkey() {
     /* give ^A and ^P a high probability of being repeated */
@@ -9610,8 +9610,8 @@ function plur(x) {
  * build_window_screen() directly. */
 const _WINDOWS = new Map();
 let _win_next_id = 1;
-stateRoot('cmd windows', () => _WINDOWS);
-stateRoot('cmd window ids', () => _win_next_id, saved => { _win_next_id = saved; });
+stateRoot(() => _WINDOWS);
+stateRoot(() => _win_next_id, saved => { _win_next_id = saved; });
 function create_nhwindow(type) {
     const id = _win_next_id++;
     _WINDOWS.set(id, { type, lines: [] });
@@ -15150,7 +15150,7 @@ const _GLOC_MONS = 0, _GLOC_OBJS = 1, _GLOC_DOOR = 2, _GLOC_EXPLORE = 3,
  * over the map; unlike the cursor-cycle path it consumes an accelerator (or a
  * dismiss key) and returns the selected gathered coordinate. */
 let _getpos_menu_shown = false;
-stateRoot('cmd getpos menu', () => _getpos_menu_shown, saved => { _getpos_menu_shown = saved; });
+stateRoot(() => _getpos_menu_shown, saved => { _getpos_menu_shown = saved; });
 async function _getpos_menu(gloc) {
     const g = game;
     _getpos_menu_shown = true;

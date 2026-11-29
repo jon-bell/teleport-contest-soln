@@ -27,7 +27,7 @@ import { mcalcmove } from './mon.js';
 let wheads = new Array(MAX_NUM_WORMS).fill(null);
 let wtails = new Array(MAX_NUM_WORMS).fill(null);
 let wgrowtime = new Array(MAX_NUM_WORMS).fill(0);
-stateRoot('worm', () => [wheads, wtails, wgrowtime], saved => { [wheads, wtails, wgrowtime] = saved; });
+stateRoot(() => [wheads, wtails, wgrowtime], saved => { [wheads, wtails, wgrowtime] = saved; });
 
 /* C save.c:543 save_worm() / restore.c:getlev -> rest_worm().  Segment roots
  * and growth deadlines are module state, so a detached whole-save graph must

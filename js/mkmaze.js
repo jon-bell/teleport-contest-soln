@@ -840,8 +840,7 @@ export function bubbles_up(up = _bubbles_up) { return (_bubbles_up = up); }
 /* C mkmaze.c:1530 — `static struct bubble *hero_bubble`, the bubble the hero is
  * in.  Water-only (only the CONS_HERO arm sets it); tracked for faithfulness. */
 let _hero_bubble = null;
-stateRoot('mkmaze water level',
-    () => [_wl_xmin, _wl_ymin, _wl_xmax, _wl_ymax, _bbubbles, _ebubbles, _wportal, _bubbles_up, _hero_bubble],
+stateRoot(() => [_wl_xmin, _wl_ymin, _wl_xmax, _wl_ymax, _bbubbles, _ebubbles, _wportal, _bubbles_up, _hero_bubble],
     saved => { [_wl_xmin, _wl_ymin, _wl_xmax, _wl_ymax, _bbubbles, _ebubbles, _wportal, _bubbles_up, _hero_bubble] = saved; });
 
 export function bubbles_clear_level() {

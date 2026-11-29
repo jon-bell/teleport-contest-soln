@@ -2629,8 +2629,8 @@ export const decgraphics = [
 export const gs = { showsyms: null, symset: [{ name: null, handling: 0, nocolor: 0 }, { name: null, handling: 0, nocolor: 0 }] };
 export const gp = { primary_syms: null, pl_race: null, plinemsg_types: null };
 
-stateRoot('const gs', () => gs);
-stateRoot('const gp', () => gp);
+stateRoot(() => gs);
+stateRoot(() => gp);
 
 // init_symbols, init_showsyms, init_primary_symbols, init_rogue_symbols:
 // Canonical versions in drawing.js. These were autotranslated duplicates

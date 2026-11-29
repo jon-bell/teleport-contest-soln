@@ -1500,7 +1500,7 @@ export function Popeye(threat) {
     }
 }
 let _ate_brains = 0;
-stateRoot('eat ate_brains', () => _ate_brains, saved => { _ate_brains = saved; });
+stateRoot(() => _ate_brains, saved => { _ate_brains = saved; });
 /* C eat.c CANNIBAL_ALLOWED(): Caveman role or Orc race. */
 function _cannibal_allowed() {
     const g = game;

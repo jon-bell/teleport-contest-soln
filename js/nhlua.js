@@ -36,7 +36,7 @@ export function get_lua_version() {
 }
 export function nhl_lua_ver() { return lua_ver; }
 export function nhl_lua_copyright() { return lua_copyright; }
-stateRoot('nhlua version', () => [lua_ver, lua_copyright], saved => { [lua_ver, lua_copyright] = saved; });
+stateRoot(() => [lua_ver, lua_copyright], saved => { [lua_ver, lua_copyright] = saved; });
 
 export const NHCORE_START_NEW_GAME = 0, NHCORE_RESTORE_OLD_GAME = 1,
     NHCORE_MOVELOOP_TURN = 2, NHCORE_GAME_EXIT = 3, NHCORE_GETPOS_TIP = 4,

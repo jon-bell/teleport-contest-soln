@@ -837,7 +837,7 @@ function sgn_mklev(n) {
 }
 // C ref: engrave.c — minimal engraving storage for wipe_engr_at
 const _engr_map = new Map();
-stateRoot('mklev engravings', () => _engr_map);
+stateRoot(() => _engr_map);
 
 // C ref: rumors.c get_rnd_line — pick a line from a pre-built section by random byte offset.
 // lines: array of decoded text lines, offsets: cumulative byte offset array (len = lines.length+1),
@@ -5990,7 +5990,7 @@ function _ofield(o, name) {
 /* C ref: mklev.c:2046 mktrap — general trap placement entry (num, flags, croom, tm).
    Reuses existing maketrap, mktrap_room, mktrap_victim. */
 let mktrap_err = 0; // C mklev.c:2036: diagnostic only on the first invalid call.
-stateRoot('mklev mktrap_err', () => mktrap_err, saved => { mktrap_err = saved; });
+stateRoot(() => mktrap_err, saved => { mktrap_err = saved; });
 export async function mktrap(num, mktrapflags, croom, tm) {
     const lvl = level_difficulty();
     /* C mklev.c:2055-2066 — argument-validation paniclog path; non-fatal */

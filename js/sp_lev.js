@@ -2274,7 +2274,7 @@ const container_obj = new Array(MAX_CONTAINMENT).fill(null);
  * create_monster (CUSTOM_INVENT branch), read by create_object's containment
  * check, reset by spo_end_moninvent. */
 let invent_carrying_monster = null;
-stateRoot('sp_lev', () => [container_idx, container_obj.slice(), invent_carrying_monster, splev_init_present, icedpools], saved => {
+stateRoot(() => [container_idx, container_obj.slice(), invent_carrying_monster, splev_init_present, icedpools], saved => {
     container_obj.splice(0, MAX_CONTAINMENT, ...saved[1]);
     [container_idx, , invent_carrying_monster, splev_init_present, icedpools] = saved;
 });
