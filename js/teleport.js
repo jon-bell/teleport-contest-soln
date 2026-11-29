@@ -1,6 +1,7 @@
 // @ts-nocheck
 // teleport.c — collect_coords, enexto_core (C ref: teleport.c:86-275, 578-713).
 // @ts-nocheck — js sibling imports.
+import { ext_level_name } from './ext_host.js';
 import { BOULDER } from './const.js';
 import { pushRngLogEntry } from './rng.js';
 import { rn2, rnd } from './rnd.js';
@@ -10,6 +11,7 @@ import { db_under_typ } from './dbridge.js';
 /* C ref: dungeon.c on_level/In_tutorial — domagicportal's landed-from-another-
  * portal check and its tutorial-exit arm. */
 import { on_level, In_tutorial, assign_level } from './dungeon.js';
+import { find_level } from './dungeon.js';
 import { ledger_no } from './dungeon.js';
 /* C ref: potion.c:106 make_stunned — domagicportal's dizzy-on-arrival stun. */
 import { make_stunned } from './potion.js';
@@ -2609,7 +2611,7 @@ async function print_dungeon_menu() {
         for (const slev of spLevchn) {
             if (slev.dlevel.dnum !== i) continue;
             print_branch(0, i, last_level, slev.dlevel.dlevel, true, tport_menu, branches, dungeonsFull, null);
-            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${slev.proto}: ${_pd_depth(slev.dlevel, dungeonsFull)}`;
+            let lbuf = `${_pd_chr_u_on_lvl(slev.dlevel)} ${ext_level_name(slev.proto)}: ${_pd_depth(slev.dlevel, dungeonsFull)}`;
             if (Is_stronghold(slev.dlevel))
                 lbuf += ` (tune ${g._tune || ''})`;
             tport_menu(lbuf, slev.dlevel, _pd_unreachable_level(slev.dlevel, unplaced));
@@ -2980,6 +2982,16 @@ export async function level_tele() {
             if (buf === '\x1b') {
                 /* C level_tele() is void; the ^V handler's ECMD_OK maps to move=0 in rhack */
                 return;
+            }
+            // dungeon.c:312 find_level_substr(): a level's proto name ("medusa"),
+            // or a quest level's without its role prefix ("strt")
+            const protolev = wizard()
+                && (find_level(buf) || find_level(`${g.urole.filecode}-${buf}`));
+            if (protolev) {
+                menuNewlevel = { ...protolev.dlevel };
+                newlev = depth(u.uz);
+                force_dest = true;
+                break;
             }
             // C teleport.c:1221 — if (wizard && !strcmp(buf, "?")) → levTport_menu.
             // print_dungeon(TRUE, &destlev, &destdnum); if !newlev return.

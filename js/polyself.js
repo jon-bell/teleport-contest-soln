@@ -324,6 +324,10 @@ function polysense(mndx) {
     }
 }
 
+/* C polyself.c:34 — serial of the hero-form installations; a caller whose
+ * saved value no longer matches has been re-entered by another form change. */
+let uasmon_generation = 0;
+
 // ── C polyself.c:38 set_uasmon() — set youmonst.data to the new form. ─────────
 // RNG-free (float_vs_flight/polysense draw none on this path).
 export function set_uasmon() {
@@ -455,8 +459,26 @@ export function set_uasmon() {
     // set_uasmon (break_armor's) freezes its --More-- frame on that paint.
     if (VIA_WINDOWPORT()) status_reassess();
 
+    uasmon_generation++;
     g.gw = g.gw || {};
     g.gw.were_changes = 0;
+}
+
+/* C polyself.c:206 uasmon_light(old_light) — move the hero's light source to
+ * the form set_uasmon() has just installed. */
+function uasmon_light(old_light) {
+    const youmonst = game.youmonst;
+    let new_light = emits_light(youmonst.data);
+
+    if (old_light !== new_light) {
+        if (old_light)
+            del_light_source(LS_MONSTER, monst_to_any(youmonst));
+        if (new_light === 1)
+            ++new_light; /* otherwise it's undetectable */
+        if (new_light)
+            new_light_source(game.u.ux, game.u.uy, new_light, LS_MONSTER,
+                             monst_to_any(youmonst));
+    }
 }
 
 // ── C polyself.c:735 polymon(mntmp) — make a mntmp monster of the player. ──────
@@ -569,8 +591,11 @@ export async function polymon(mntmp) {
 
     // C polyself.c:813 — u.mtimedone = rn1(500, 500).
     u.mtimedone = rn1(500, 500);
+    const old_light = emits_light(g.youmonst.data);
     u.umonnum = mntmp;
     set_uasmon();
+    uasmon_light(old_light);
+    const my_generation = uasmon_generation;
 
     // C polyself.c:818-833 — newMaxStr; strongmonst sets ABASE=AMAX, else cap.
     const newMaxStr = uasmon_maxStr(mntmp, ptr);
@@ -643,6 +668,11 @@ export async function polymon(mntmp) {
     }
     await break_armor();
     await drop_weapon(1);
+    /* C polyself.c:916-927: the calls from here on can re-enter a form change
+     * (rehumanize() through losehp(), polymon() through petrification); stop
+     * at each such boundary rather than configure a form the hero has lost. */
+    if (uasmon_generation !== my_generation)
+        return 1;
     find_ac();
     // C polyself.c:892-894 — recheck hiding under objects with the new body;
     // don't auto-hide a hero who wasn't already hiding under something.
@@ -671,7 +701,6 @@ export async function polymon(mntmp) {
         learn_egg_type(u.umonnum);
         learn_egg_type(egg_type_from_parent(u.umonnum, true));
     }
-    ptr = g.youmonst.data; /* break_armor() can have rehumanized the hero. */
 
     /* C polyself.c:914-953 — changing shape can invalidate an engulfment or
      * hold.  Keep this synchronous state transition inside polymon: expels()
@@ -691,6 +720,8 @@ export async function polymon(mntmp) {
                 await pline(`${canspotmon(swallower) ? Monnam(swallower) : ustuckNam} can no longer contain you.`);
             await expels_gu(swallower, swallower.data?.pmidx, !newUnsolid);
             was_expelled = true;
+            if (uasmon_generation !== my_generation)
+                return 1;
         }
     } else if (u.ustuck && !sticking
                && (sticks(ptr) || ((ptr.mflags1 & 0x00100000) !== 0))) {
@@ -716,6 +747,8 @@ export async function polymon(mntmp) {
     }
     if (u.usteed && !_can_ride_poly(ptr, u.usteed))
         await dismount_steed_real(DISMOUNT_POLY);
+    if (uasmon_generation !== my_generation)
+        return 1;
 
     // C polyself.c:967 find_ac() (repeated).
     find_ac();
@@ -726,8 +759,11 @@ export async function polymon(mntmp) {
     const flying = (fly?.intrinsic || fly?.extrinsic || (steedData?.mflags1 & M1_FLY)) && !fly?.blocked;
     const swimming = swim?.intrinsic || swim?.extrinsic || (steedData?.mflags1 & M1_SWIM);
     if (((!levitating && !u.ustuck && !flying && is_pool_or_lava(u.ux, u.uy))
-         || (u.uinwater && !swimming)) && !was_expelled)
+         || (u.uinwater && !swimming)) && !was_expelled) {
         await spoteffects(true);
+        if (uasmon_generation !== my_generation)
+            return 1;
+    }
     const ydat = g.youmonst.data;
     const newUnsolid = (ydat.mflags1 & 0x00100000) !== 0; /* M1_UNSOLID */
     const newWhirly = _is_whirly(ydat);
@@ -785,6 +821,8 @@ export async function polymon(mntmp) {
     // losing stone resistance while wielding a cockatrice corpse can petrify
     // the hero (or life-saving can unwield it).
     await retouch_equipment(2);
+    if (uasmon_generation !== my_generation)
+        return 1;
     if (!u.uarmg)
         await selftouch(NO_LONGER_PETRIFY_RESISTANT);
 
@@ -857,6 +895,7 @@ async function break_armor() {
     const g = game;
     const u = g.u;
     const uptr = g.youmonst.data;
+    const my_generation = uasmon_generation;
 
     if (breakarm(uptr)) {
         let otmp = u.uarm;
@@ -950,6 +989,10 @@ async function break_armor() {
             await Gloves_off(); /* C polyself.c:1255; its encumber_msg (do_wear.c:675) fires while the gloves are still in invent */
             await dropp(otmp);
         }
+        /* C polyself.c:1306-1315: drop_weapon() can end an invoked levitation
+         * and revert the form; every test below asks about the lost 'uptr'. */
+        if (uasmon_generation !== my_generation)
+            return;
         otmp = u.uarms;
         if (otmp) {
             await pline('You can no longer hold your shield!');
@@ -965,6 +1008,8 @@ async function break_armor() {
             await dropp(otmp);
         }
     }
+    if (uasmon_generation !== my_generation)
+        return;
     if (_nohands(uptr) || _verysmall(uptr) || _slithy(uptr) || (uptr.mlet | 0) === S_CENTAUR) {
         const otmp = u.uarmf;
         if (otmp) {
@@ -978,6 +1023,8 @@ async function break_armor() {
         }
     }
     /* eyewear shouldn't stay worn without a head to wear it on */
+    if (uasmon_generation !== my_generation)
+        return; /* Boots_off() -> spoteffects() is another re-entrant boundary */
     if (u.ublindf && !_has_head(uptr)) {
         const eyewearObj = u.ublindf;
         let eyewear = simpleonames(eyewearObj);
@@ -1183,6 +1230,7 @@ async function polyman(msg) {
     /* C you.h:554 — #define Upolyd (u.umonnum != u.umonster).  Was
      * (u.mtimedone > 0), which is you.h:422, the poly TIMER, a different field. */
     const Upolyd = (u.umonnum | 0) !== (u.umonster | 0);
+    const old_light = emits_light(g.youmonst.data);
     if (Upolyd) {
         // C: restore old attribs / umonnum / gender saved by polymon.
         if (u.macurr) u.acurr = { a: u.macurr.a.slice() };
@@ -1191,6 +1239,7 @@ async function polyman(msg) {
         if (g.flags) g.flags.female = !!u.mfemale;
     }
     set_uasmon();
+    uasmon_light(old_light);
     u.mh = u.mhmax = 0;
     u.mtimedone = 0;
     await skinback(false);
@@ -1303,11 +1352,6 @@ export async function rehumanize() {
         }
     }
 
-    /* C:1393-1394 emits_light/del_light_source — delete_ls sets
-     * vision_full_recalc (light.c:160), so polyman's urgent_pline recalcs
-     * vision before its --More-- frame (pline.c:266). */
-    if (emits_light(g.youmonst.data))
-        del_light_source(LS_MONSTER, monst_to_any(g.youmonst));
     await polyman(`You return to ${g.urace?.adj || 'human'} form!`);
 
     if ((u.uhp | 0) < 1) {
@@ -1538,30 +1582,7 @@ const POLY_MONSTER = 0x02;
 const POLY_REVERT = 0x04;
 const POLY_LOW_CTRL = 0x08;
 
-/* C polyself.c:472,497,720-730 — old_light is sampled once the uncontrolled
- * system-shock roll is past; `made_change` then moves the hero's light source
- * to match the new form.  A yellow light (emits_light 1) is given radius 2
- * ("otherwise it's undetectable"). */
 export async function polyself(psflags) {
-    const st = { old_light: null };
-    await polyself_body(psflags, st);
-    if (st.old_light === null)
-        return; /* failed / aborted before the form could change */
-    const youmonst = game.youmonst;
-    const old_light = st.old_light;
-    let new_light = emits_light(youmonst.data);
-    if (old_light !== new_light) {
-        if (old_light)
-            del_light_source(LS_MONSTER, monst_to_any(youmonst));
-        if (new_light === 1)
-            ++new_light;
-        if (new_light)
-            new_light_source(game.u.ux, game.u.uy, new_light, LS_MONSTER,
-                             monst_to_any(youmonst));
-    }
-}
-
-async function polyself_body(psflags, st) {
     const g = game;
     const u = g.u;
     psflags = psflags | 0;
@@ -1620,7 +1641,6 @@ async function polyself_body(psflags, st) {
         }
     }
 
-    st.old_light = emits_light(g.youmonst?.data); /* C polyself.c:497 */
     let mntmp = -1; /* NON_PM */
     let gvariant = NEUTRAL; /* C polyself.c:472,535,684 */
     // C's controlled-poly wizard-revert jumps directly to made_change after
@@ -1710,7 +1730,6 @@ async function polyself_body(psflags, st) {
                 // C tty/topl.c:545-550 leaves this single-row prompt visible
                 // when polyself returns without announcing a new form.
                 g._topl_sticky = `${query} [yn] (n)`;
-                st.old_light = null;
                 return;
             }
         }
@@ -1750,7 +1769,7 @@ async function polyself_body(psflags, st) {
             buf = mungspaces(buf);
             // C polyself.c:521-528 — ESC cancels (wizard #polyself → "Never mind.").
             if (buf.charCodeAt(0) === 27 /* '\033' */) {
-                if (effectiveForcecontrol) { await pline('Never mind.'); st.old_light = null; return; }
+                if (effectiveForcecontrol) { await pline('Never mind.'); return; }
                 buf = '*';
             }
             // C polyself.c:529-533 — explicit random request.
@@ -1904,7 +1923,6 @@ async function polyself_body(psflags, st) {
                 if (answer !== 'y') {
                     if (!g.gi?.in_doagain)
                         g._topl_sticky = `${query} [yn] (n)`;
-                    st.old_light = null;
                     return;
                 }
             }
@@ -1952,10 +1970,8 @@ async function polyself_body(psflags, st) {
     // sex_change_ok and all target selection.  The current JS rehumanize body
     // performs the state and display work itself; returning preserves that
     // control flow and, crucially, avoids drawing RNG for a second transform.
-    if (directRevert) {
-        st.old_light = 0; /* C polyself.c:581 rehumanize() extinguishes the light */
+    if (directRevert)
         return;
-    }
 
     // C polyself.c:698-706 — random "ordinary" monster pick loop (only if no form yet).
     if (mntmp < LOW_PM) {

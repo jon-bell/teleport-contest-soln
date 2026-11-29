@@ -62,7 +62,8 @@ import { restrap, mcalcdistress, hideunder as hideunder_ff } from './mon.js';
  * import fastforward.js, so this static edge introduces no cycle (same rule
  * as the mklev/monmove imports above). */
 import { movebubbles, fumaroles } from "./mkmaze.js";
-import { dmonsfree } from './mon.js';
+import { dmonsfree, run_pending_terrain_effects } from './mon.js';
+import { mon_offmap } from './const.js';
 import { vision_recalc, Blind } from "./vision.js";
 import { any_light_source } from "./light.js";
 /* C prop.h:44 I_SPECIAL — mon.c:1269 borrows the bit in misc_worn_check as the
@@ -391,12 +392,15 @@ export async function ff_movemon_one_pass() {
                 await gd_move(m);
                 m.mlstmv = game.moves | 0;
             }
+            m.movement = 0;
             continue;
         }
-        if ((m.mstate | 0) !== 0) continue;
-        if ((m.mhp | 0) <= 0)
-            continue; /* C mon.c:1223 DEADMONSTER(mtmp) — no RNG (also skips a
-                       * monster killed earlier in this same pass) */
+        /* C mon.c:1243-1252 — a dead monster (possibly killed earlier in this
+         * same pass) or one no longer on this map banks no movement. */
+        if ((m.mhp | 0) <= 0 || mon_offmap(m)) {
+            m.movement = 0;
+            continue;
+        }
         m_everyturn_effect(m);
         if (m.movement == null)
             m.movement = 0;
@@ -548,6 +552,7 @@ export async function fmon_dochug_dispatch() {
     /* FF_MLTRACE: pass index for the per-monster marker (RNG-neutral; see
      * ff_movemon_one_pass).  Reset at the dispatch entry, bumped per pass. */
     game._ffMlPass = 0;
+    await run_pending_terrain_effects();
     do {
         somebody_can_move = await ff_movemon_one_pass();
         if (++guard >= 64)

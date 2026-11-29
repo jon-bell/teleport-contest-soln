@@ -10,7 +10,7 @@
 // The probe then replays, in C, the three filters doset() applies:
 //   * options.c:8836-8845  is_wc_option(name) && !wc_supported(name), and the
 //     wc2_ equivalent, against win/tty/wintty.c:98-125 tty_procs.wincap /
-//     wincap2 (this is why ascii_map and perm_invent are absent);
+//     wincap2 (this is why ascii_map is absent);
 //   * options.c:8830-8834  startpass = set_gameview, endpass = set_in_game
 //     (not wizard mode);
 //   * options.c:8838-8842  addr == 0, &flags.female, set_wizonly, set_wiznofuz.
@@ -38,12 +38,13 @@ import { def_oc_syms_chars } from './drawing.js';
 import { oc_to_str } from './options.js';
 import { menutype } from './menustyle.js';
 import { feature_notice_version } from './feature_alert.js';
-import { BURDENTYPE, cond_enabled_count } from './options.js';
+import { BURDENTYPE, cond_enabled_count, perminv_mode_val } from './options.js';
 import { count_status_hilites } from './botl.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { clr2colorname, attr2attrname, color_attr_to_str, count_menucolors } from './coloratt.js';
 import { _threeStatusLines } from './display.js';
 import { count_bind_keys } from './cmd.js'; // relocate-fns
+import { mdlib_version_string } from './mdlib.js';
 
 /* C ref: src/symbols.c:376 known_handling[] */
 const KNOWN_HANDLING = ['UNKNOWN', 'IBM', 'DEC', 'CURS', 'MAC', 'UTF8'];
@@ -128,6 +129,7 @@ export const DOSET_BOOLS = [
     { name: "monpolycontrol", pass: 1, term: "Term_False", init: false, box: "iflags", fld: "monpolycontrol", wizardOnly: true },
     { name: "montelecontrol", pass: 1, term: "Term_False", init: false, box: "iflags", fld: "montelecontrol", wizardOnly: true },
     { name: "null", pass: 1, term: "Term_False", init: true, box: "flags", fld: "null" },
+    { name: "perm_invent", pass: 1, term: "Term_Off", init: false, box: "iflags", fld: "perm_invent" },
     { name: "pickup_stolen", pass: 1, term: "Term_False", init: true, box: "flags", fld: "pickup_stolen" },
     { name: "pickup_thrown", pass: 1, term: "Term_False", init: true, box: "flags", fld: "pickup_thrown" },
     { name: "price_quotes", pass: 1, term: "Term_False", init: false, box: "iflags", fld: "pricequotes" },
@@ -155,6 +157,7 @@ export const DOSET_BOOLS = [
     { name: "toptenwin", pass: 1, term: "Term_False", init: false, box: "iflags", fld: "toptenwin" },
     { name: "travel", pass: 1, term: "Term_False", init: true, box: "flags", fld: "travelcmd" },
     { name: "travel_debug", pass: 1, term: "Term_False", init: false, box: "iflags", fld: "trav_debug", wizardOnly: true },
+    { name: "undo", pass: 1, term: "Term_False", init: true, box: "iflags", fld: "undo" },
     { name: "use_inverse", pass: 1, term: "Term_False", init: true, box: "iflags", fld: "wc_inverse" },
     { name: "verbose", pass: 1, term: "Term_False", init: true, box: "flags", fld: "verbose" },
     { name: "weaponstatus", pass: 1, term: "Term_False", init: false, box: "flags", fld: "weaponstatus" },
@@ -237,6 +240,7 @@ export const DOSET_COMPOUNDS = [
     { name: "packorder", sel: true, hasHandler: false, val: () => oc_to_str((F().inv_order || [12, 5, 2, 3, 7, 9, 10, 8, 4, 11, 6, 13, 14, 15, 16]).map(oc => def_oc_syms_chars[oc])) },
     /* C: options.c:3021 — flags.paranoia_bits init PARANOID_PRAY|PARANOID_TRAP|PARANOID_SWIM */
     { name: "paranoid_confirmation", sel: true, hasHandler: true, val: () => "pray trap swim" },
+    { name: "perminv_mode", sel: true, hasHandler: true, val: () => perminv_mode_val(true) },
     /* C: options.c:3177 attr2attrname(iflags.wc2_petattr); init ATR_INVERSE */
     { name: "petattr", sel: true, hasHandler: true, val: () => "inverse" },
     /* C: options.c:3297 burdentype[flags.pickup_burden]; init MOD_ENCUMBER -> "stressed".
@@ -302,8 +306,8 @@ export const DOSET_COMPOUNDS = [
             v += ', active';
         if (set.handling) v += ', handler=' + KNOWN_HANDLING[set.handling];
         return v;
-    } },    /* C: options.c:4517 — flags.versinfo 1 (VI_NUMBER), status_version() "5.0.0" */
-    { name: "versinfo", sel: true, hasHandler: true, val: () => { const v = F().versinfo ?? 1; return v + ": " + ((v & 2) ? "name" : "") + ((v & 4) && (v & 2) ? "+" : "") + ((v & 4) ? "branch" : "") + ((v & 1) && (v & 6) ? "+" : "") + ((v & 1) ? "number" : "") + " (" + [(v & 2) ? "nethack" : "", ((v & 1) || !(v & 2)) ? "5.0.0" : ""].filter(Boolean).join(" ") + ")"; } },
+    } },    /* C: options.c:4517 — flags.versinfo 1 (VI_NUMBER), status_version() "5.0.1-0" */
+    { name: "versinfo", sel: true, hasHandler: true, val: () => { const v = F().versinfo ?? 1; return v + ": " + ((v & 2) ? "name" : "") + ((v & 4) && (v & 2) ? "+" : "") + ((v & 4) ? "branch" : "") + ((v & 1) && (v & 6) ? "+" : "") + ((v & 1) ? "number" : "") + " (" + [(v & 2) ? "nethack" : "", ((v & 1) || !(v & 2)) ? mdlib_version_string : ""].filter(Boolean).join(" ") + ")"; } },
     /* C: options.c:4732 — iflags.getpos_coords GPCOORDS_NONE */
     { name: "whatis_coord", sel: true, hasHandler: true, val: () => ({ m: "map", c: "compass", f: "full compass", s: "screen" })[game.iflags?.getpos_coords] || "none" },
     /* C: options.c:4783 — iflags.getloc_filter GFILTER_NONE */

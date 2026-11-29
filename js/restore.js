@@ -22,8 +22,8 @@ import { init_rect } from './rect.js';
 import { align_str } from './insight.js';
 import { setuwep } from './wield.js';
 import { rnd } from './rnd.js';
-import { obj_no_longer_held } from './do.js';
-import { _gm_migrating } from './mklev.js';
+import { clear_no_charge_outside_shop } from './mkobj.js';
+import { _gm_migrating, level_status_init, engr_reset_text_pointers } from './mklev.js';
 import { rest_engravings } from './engrave.js';
 import { In_hell, Is_branchlev, on_level, assign_level, ledger_no } from './dungeon.js';
 import { deltrap } from './trap.js';
@@ -50,7 +50,8 @@ const _I_SPECIAL = 0x20000000, _SPFX_HALRES = 0x00000800;
  * open_savefile() cannot read it, so restore_saved_game() finds no game. */
 export const SAVE_MODE0 = 'NHSAVE MODE 0000\n';
 import { HALLUC, HALLUC_RES, OBJ_FREE, W_BALL, W_CHAIN, MAXNROFROOMS, MAGIC_PORTAL, BR_STAIR, BR_NO_END1, BR_NO_END2, BR_PORTAL, Is_rogue_level, REST_GSTATE, REST_LEVELS, REST_CURRENT_LEVEL } from './const.js';
-import { set_residency, restshk } from './shk.js';
+import { TERRAIN_FALLOUT_MASK } from './const.js';
+import { set_residency, restshk, costly_spot } from './shk.js';
 import { setworn } from './worn.js';
 import { PM_MONK } from './pm.generated.js';
 import { ugenocided, udeadinside, set_uasmon } from './polyself.js';
@@ -65,17 +66,6 @@ const M1_CONCEAL = 0x00000080; /* C monflag.h:101 */
 
 function hides_under(ptr) {
     return (((ptr?.mflags1) | 0) & M1_CONCEAL) !== 0;
-}
-
-function find_lev_obj_clear_no_charge(level) {
-    const objs = level?.levelObjects;
-    if (!objs) return;
-    for (const col of objs) {
-        if (!col) continue;
-        for (let y = 0; y < col.length; y++)
-            for (let o = col[y]; o; o = o.nexthere)
-                if (o.no_charge) o.no_charge = 0;
-    }
 }
 
 function restobjchn_clear_bypass(ochain, shift = 0) {
@@ -107,22 +97,6 @@ function restobjchn_clear_level_bypass(fmon, fobj, buried, billobjs, shift = 0) 
  * svl.level.damagelist while savedamage() wrote the list head -> tail, so
  * every level read reverses the pending shop-repair chain (which damage a
  * shopkeeper repairs first, via find_damage()). */
-/* C restore.c:1149-1160 — getlev() rebuilds gf.ftrap by PREPENDING each trap
- * as savetrapchn (save.c:918) wrote it head -> tail, so every save/restore
- * round trip reverses the chain (same as rest_stairs, below).  t_at() reads
- * game.level.traps, so only ftrap walkers (display_trap_map's sense_trap
- * order, see_traps, ...) can tell. */
-function rest_trapchn_reverse(head) {
-    let prev = null, cur = head;
-    while (cur) {
-        const nxt = cur.ntrap ?? null;
-        cur.ntrap = prev;
-        prev = cur;
-        cur = nxt;
-    }
-    return prev;
-}
-
 function restdamage_reverse(level, shift = 0) {
     let prev = null, cur = level?.damagelist || null;
     while (cur) {
@@ -192,45 +166,20 @@ function loadfruitchn(head) {
     return restored;
 }
 
-/* C restore.c:1131-1138 and mkroom.c:875-907: every getlev() reads
- * fresh room records, reconstructs the subroom preorder and recomputes the
- * door count from the last top-level room.  dorecover() reads the current
- * level twice and each inactive level once; graph copies need the same pass.
+/* C restore.c getlev() and mkroom.c rest_rooms(): every getlev() reads fresh
+ * room records, each subroom into the slot it was created in, forgets the
+ * residents and recomputes the door count from the last top-level room.
+ * dorecover() reads the current level twice and each inactive level once.
  * In particular, doors added after that last room (for example a niche door)
  * remain in doors[] but fall outside doorindex after a read, just as in C. */
 function rest_rooms(level) {
-    // C mkroom.c:851-918 save_room/rest_room: subrooms are written by
-    // parent-room traversal, then assigned consecutive slots on restore.
-    // levl[].roomno is NOT renumbered, even when that changes its room type.
-    const records = [];
-    const saveRoom = (room) => {
-        records.push({ ...room, sbrooms: [...(room.sbrooms || [])] });
-        for (let i = 0; i < (room.nsubrooms | 0); i++) saveRoom(room.sbrooms[i]);
+    const rest_room = (room) => {
+        room.resident = null;
+        for (let i = 0; i < (room.nsubrooms | 0); i++)
+            rest_room(room.sbrooms[i]);
     };
-    for (let i = 0; i < (level.nroom | 0); i++) saveRoom(level.rooms[i]);
-    const subrooms = [];
-    let record = 0, nsubroom = 0;
-    const readRoom = (room) => {
-        Object.assign(room, records[record++]);
-        for (let i = 0; i < (room.nsubrooms | 0); i++) {
-            const child = subrooms[nsubroom] ||= {};
-            room.sbrooms[i] = child;
-            readRoom(child);
-            (subrooms[nsubroom++] ||= {}).resident = null;
-        }
-    };
-    for (let i = 0; i < (level.nroom | 0); i++) {
-        readRoom(level.rooms[i]);
-        level.rooms[i].resident = null;
-    }
-    level._nsubroom = nsubroom;
-    subrooms[nsubroom] = { hx: -1 };
-    level._subrooms = subrooms;
-    level.rooms.length = MAXNROFROOMS + 1;
-    for (let i = 0; i < subrooms.length; i++) {
-        subrooms[i].roomnoidx = MAXNROFROOMS + 1 + i;
-        level.rooms[MAXNROFROOMS + 1 + i] = subrooms[i];
-    }
+    for (let i = 0; i < (level.nroom | 0); i++)
+        rest_room(level.rooms[i]);
     /* C restore.c:1132-1139 — gd.doorindex is recomputed from the last room
      * rather than restored, because rest_rooms does not carry it. */
     if (level) {
@@ -253,6 +202,11 @@ export async function getlev(lev, restoreFloor = null) {
     }
     // C restore.c:1064,1305: suppress vision and map updates throughout the read.
     (g.program_state ||= {}).in_getlev = 1;
+    level_status_init();
+    g.level_status.loading = 1;
+    const ghostly = !!g.program_state.reading_bonesfile;
+    /* C: elapsed = svm.moves - svo.omoves. */
+    const elapsed = (g.moves | 0) - (snap.omoves | 0);
 
     /* restore.c:1073 rest_levl + 1076-1080 lastseentyp + 1088 rest_stairs +
      * 1090-1091 updest/dndest + 1092 level flags + 1100-1109 doors +
@@ -276,50 +230,32 @@ export async function getlev(lev, restoreFloor = null) {
             restoreDestination(trap.dst);
         snap.saved_uz = { ...u.uz };
     }
-    /* C restore.c:1117,1314-1318 rest_adjust_levelflags(): restore stasis_until
-     * from its relative offset stored by save_adjust_levelflags(). */
-    if (g.level?.flags)
+    /* C rest_adjust_levelflags(elapsed, ghostly): stasis_until was stored
+     * relative to the level's timestamp; a bones level's restarts from now. */
+    if (g.level?.flags) {
         g.level.flags.stasis_until = (g.level.flags.stasis_until | 0) + (g.moves | 0);
-    rest_rooms(g.level);
-    restdamage_reverse(g.level, g.program_state?.reading_bonesfile
-        ? (g.moves | 0) - (snap.omoves | 0) : 0);
-    find_lev_obj_clear_no_charge(g.level);
-    {
-        let prev = null, cur = snap.stairs;
-        while (cur) {
-            const nxt = cur.next;
-            cur.next = prev;
-            prev = cur;
-            cur = nxt;
-        }
-        g.stairs = prev;
-        /* The level store holds this chain by reference (js/save.js savelev
-         * stores `stairs: g.stairs`), so the reversal just invalidated its head
-         * pointer.  Re-point it at the new head: C's file copy is consumed by
-         * the read, and the next savelev() for this ledger rewrites the entry
-         * anyway, but leaving a stale head here would hand a second getlev()
-         * the old tail. */
-        snap.stairs = prev;
+        if (!ghostly)
+            g.level.flags.stasis_until -= elapsed;
     }
+    rest_rooms(g.level);
+    restdamage_reverse(g.level, ghostly ? elapsed : 0);
+    g.stairs = snap.stairs;
     g.fmon = snap.fmon;
     restmonchn_data(g.fmon);
     for (let mon = g.fmon; mon; mon = mon.nmon)
         if (mon.isshk) restshk(mon, !!g.program_state.reading_bonesfile);
     /* C restore.c:1136 restmonchn -> restmon:354-356 */
-    rest_edog_times(g.fmon, (g.moves | 0) - (snap.omoves | 0));
+    rest_edog_times(g.fmon, elapsed);
     g.fobj = snap.fobj;
-    // C has already installed this level's map when find_lev_obj runs.
     if (restoreFloor)
         await restoreFloor();
-    else if (!g.program_state?.reading_bonesfile)
-        await find_lev_obj_no_longer_held(g.fobj);
     g.billobjs = snap.billobjs ?? null;
     /* C restore.c:281-282 — every chain this read brings back (fobj :1166,
      * buriedobjlist :1172, billobjs :1173, each monster's minvent :421) has
      * its objects' bypass bit cleared by restobjchn(). */
     restobjchn_clear_level_bypass(g.fmon, g.fobj, g.level?.buriedobjlist,
-                                  g.billobjs, (g.moves | 0) - (snap.omoves | 0));
-    g.ftrap = snap.ftrap = rest_trapchn_reverse(snap.ftrap);
+                                  g.billobjs, elapsed);
+    g.ftrap = snap.ftrap;
     g.updest = snap.updest;
     g.dndest = snap.dndest;
     g.smeq = snap.smeq;
@@ -328,7 +264,7 @@ export async function getlev(lev, restoreFloor = null) {
     rest_engravings(snap.engravings);
     // C rest_regions restores this level's clouds and ages them by the saved
     // timestamp. Unexpired clouds must block sight on the arrival frame.
-    regions_rest_snapshot(snap.regions, (g.moves | 0) - (snap.omoves | 0));
+    regions_rest_snapshot(snap.regions, elapsed);
     // C restores worm records before placing the body segments.
     worms_rest_snapshot(snap.worms);
     /* C restore.c:1161 restore_light_sources(nhfp) — put this level's mobile
@@ -343,8 +279,7 @@ export async function getlev(lev, restoreFloor = null) {
      * run_timers() goto_level makes after losedogs() (C do.c:1823). */
     // C restore.c:1111,1144 and timeout.c:2723-2724: bones timers retain
     // their remaining delay across the old and new heroes' turn counters.
-    restore_timers_level(snap.timers, g.program_state?.reading_bonesfile
-        ? (g.moves | 0) - (snap.omoves | 0) : 0);
+    restore_timers_level(snap.timers, ghostly ? elapsed : 0);
     if (snap.track && g._track) {
         g._track.utcnt = snap.track.utcnt | 0;
         g._track.utpnt = snap.track.utpnt | 0;
@@ -354,19 +289,23 @@ export async function getlev(lev, restoreFloor = null) {
         }
     }
 
-    /* C restore.c:1085-1086 — elapsed = svm.moves - svo.omoves. */
-    const elapsed = (g.moves | 0) - (snap.omoves | 0);
-
     /* C restore.c:1176-1195: clear the worm occupancy grid, then place
      * segments from the chains restored for this level. */
-    const ghostly = !!(g.program_state?.reading_bonesfile);
     /* C restore.c:1177-1180 — the grid clear, ahead of the fmon loop. */
     worm_seg_clear_level();
     const grid = new Map();
     for (let mon = g.fmon; mon; mon = mon.nmon)
         mon._mapRemoved = true;
+    /* find_lev_obj() needs set_residency() for shop_keeper() */
+    for (let mtmp = g.fmon; mtmp; mtmp = mtmp.nmon)
+        if (mtmp.isshk) set_residency(mtmp, false);
+    g.level_status.shkready = 1;
+    await find_lev_obj(g.fobj);
     for (let mtmp = g.fmon; mtmp; mtmp = mtmp.nmon) {
-        if (mtmp.isshk) set_residency(mtmp, false); // C restore.c:1183
+        g.pending_terrain_effects |= mtmp.mstate & TERRAIN_FALLOUT_MASK;
+        /* set some monst fields to sane values when coming from a bones file */
+        if (ghostly)
+            mtmp.movement = 0;
         if (mtmp.m_id === u.usteed_mid) {
             // C restore.c:1184-1187: a recovered steed remains off the map.
             u.usteed = mtmp;
@@ -414,6 +353,9 @@ export async function getlev(lev, restoreFloor = null) {
             }
             set_malign(mtmp);
         } else if (elapsed > 0) {
+            /* restmon() based hunger on now; account for time away */
+            if (mtmp.mextra?.edog)
+                mtmp.mextra.edog.hungrytime -= elapsed;
             mon_catchup_elapsed_time(mtmp, elapsed);
         }
         /* restore.c:1216 — update shape-changers in case protection against
@@ -428,7 +370,7 @@ export async function getlev(lev, restoreFloor = null) {
     }
     // C restores bubbles after level contents and prepends exclusions.
     await bubbles_rest_snapshot(snap.bubbles);
-    g.exclusion_zones = (snap.exclusion_zones ?? []).slice().reverse();
+    g.exclusion_zones = snap.exclusion_zones ?? [];
 
     /* C restore.c:1230-1291 — a bones level's stairs and portals are the dead
      * hero's; re-aim them at this game's dungeon. */
@@ -476,6 +418,7 @@ export async function getlev(lev, restoreFloor = null) {
             }
         }
     }
+    g.level_status.loading = 0, g.level_status.ready = 1;
     g.program_state.in_getlev = 0;
 }
 
@@ -594,12 +537,14 @@ async function restgamestate(state) {
     game.gb ||= {};
     game.gb.bhitpos = { x: 0, y: 0 };
     game.bhitpos = game.gb.bhitpos;
-    /* C save.c:265-333 does not save youmonst.  The restoring process starts
-     * with decl.c's zeroed struct; restore.c:604,629 rebuild cham and data.
+    /* C savegamestate does not save youmonst, only the hero's disguise
+     * (u.uspare1).  The restoring process starts with decl.c's zeroed struct;
+     * restgamestate rebuilds cham and data.
      * Clear in place so restored light-source references retain its identity. */
     game.youmonst ||= {};
     for (const k of Object.keys(game.youmonst))
-        delete game.youmonst[k];
+        if (k !== 'm_ap_type' && k !== 'mappearance')
+            delete game.youmonst[k];
     game.youmonst.cham = game.u.mcham;
     /* C restore.c:615-617: the saved birthday is local date text (save.c:288)
      * and mktime() re-reads it with the recording moment's tm_isdst (patch 001
@@ -741,17 +686,15 @@ async function first_getlev_place_monsters(chain, worms) {
 // level, and when dorecover's REST_LEVELS pass reads it (restore.c:873).
 export { first_getlev_place_monsters as restmonchn_place_diagnostics };
 
-export async function find_lev_obj_no_longer_held(fobj, restoreWorn = true) {
+/* C restore.c find_lev_obj(): put the floor objects back, last of the chain
+ * first, through place_object()'s shop and ball-and-chain fixups. */
+async function find_lev_obj(fobj) {
     const chain = [];
-    for (let o = fobj; o; o = o.nobj) chain.push(o);
-    for (let i = chain.length - 1; i >= 0; i--) {
-        const obj = chain[i], where = obj.where;
-        // C restore.c:88: each object is free while place_object processes it.
-        obj.where = OBJ_FREE;
-        try { await obj_no_longer_held(obj); }
-        finally { obj.where = where; }
-        // while reading the hero's current level.
-        if (restoreWorn && game.u.uz?.dlevel && (obj.owornmask & (W_BALL | W_CHAIN)))
+    for (let obj = fobj; obj; obj = obj.nobj) chain.push(obj);
+    for (const obj of chain.reverse()) {
+        if (obj.no_charge && !costly_spot(obj.ox, obj.oy))
+            await clear_no_charge_outside_shop(obj, obj.ox, obj.oy);
+        if (game.u.uz?.dlevel && (obj.owornmask & (W_BALL | W_CHAIN)))
             await setworn(obj, obj.owornmask);
     }
 }
@@ -765,14 +708,11 @@ export async function dorecover(save) {
     g.program_state.restoring = REST_GSTATE;
     // C first reads the current level before restoring the saved globals.
     // restore.c:811 allocates a first copy; :893-898 rewinds and reads the
-    // original save again. Effects of that first read (for example a fixed
-    // crysknife reverting in find_lev_obj) must not alter the final read.
+    // original save again.
     const firstLevel = saved_state_for(save.body);
     g.program_state.in_getlev = 1;
     rest_rooms(firstLevel.level);
     restmonchn_data(firstLevel.fmon);
-    await find_lev_obj_no_longer_held(firstLevel.fobj);
-    // draws must precede any monster-placement diagnostic's input wait.
     await first_getlev_place_monsters(firstLevel.fmon, firstLevel.__worms);
     const baseTopline = g._base_topline; /* restgamestate copies saved keys over game */
     delete g._base_topline;
@@ -826,18 +766,6 @@ export async function dorecover(save) {
     /* restore_msghistory -> topl.c:701-702: a standing TOPLINE_NEED_MORE becomes
      * NON_EMPTY, so docrt's cls() does not page it; it is only remembered. */
     baseTopline?.finish();
-    /* C restore.c:828-830 savestateinlock() (INSURANCE): with the checkpoint
-     * option on it writes the game state into the lock file, and
-     * savegamestate's save_msghistory -> tty_getmsghistory(TRUE) ->
-     * msghistory_snapshot -> remember_topl() (save.c:326,1039; topl.c:572)
-     * files the standing "Restoring save file..." and empties gt.toplines
-     * (topl.c:186-190: in_checkpoint is 0 here).  A shown welcome hides this
-     * (it would have filed the line anyway); a MSGTYPE=hide welcome leaves
-     * ^P's first recall blank. */
-    if (g.flags?.ins_chkpt ?? true) {
-        g._toplEmptyAfterSuppress = true;
-        g._prevmsg_next = null; /* topl.c:189 cw->maxcol = cw->maxrow */
-    }
     /* The tty base window (copyright banner) stays up until docrt()'s cls(), so
      * the second getlev()'s impossible() pages over it too. */
     if (baseTopline) g._base_topline = baseTopline;
@@ -847,69 +775,29 @@ export async function dorecover(save) {
     // getlev() reloads the map but leaves this fresh allocator in place.
     init_rect();
     g.program_state.in_getlev = 1;
+    level_status_init();
+    g.level_status.loading = 1;
     rest_rooms(g.level);
     restdamage_reverse(g.level);
-    find_lev_obj_clear_no_charge(g.level);
-    // C restore.c:811,898 reads the original saved current level twice;
-    // each rest_stairs (:955-984) prepends records in save_stairs order.
-    // The final chain is therefore the reverse of the saved chain.
-    {
-        let prev = null, cur = g.stairs;
-        while (cur) {
-            const next = cur.next;
-            cur.next = prev;
-            prev = cur;
-            cur = next;
-        }
-        g.stairs = prev;
-    }
-    // Same for the trap chain (restore.c:1159-1160).
-    g.ftrap = rest_trapchn_reverse(g.ftrap);
     // Inactive level records are read/written in ledger order; C then rereads
     // the original current level. Bubble initial movement belongs to each read.
     const current = (g.dungeons?.[g.u.uz.dnum]?.ledger_start | 0) + g.u.uz.dlevel;
     g.program_state.restoring = REST_LEVELS; // C restore.c:835
     for (const [lev, snap] of [...(g.levelStore ?? [])].sort((a, b) => a[0] - b[0])) {
         if (lev === current) continue;
-        /* C restore.c:873-875 — each inactive level goes through getlev()
-         * (REST_LEVELS: monster catch-up skipped, :1201) and straight back out
-         * through restlevelfile() -> savelev(), which stamps it with the
-         * restored svm.moves (save.c:516).  rest_regions (region.c:813) ages
-         * its regions by the old stamp during that read.  So a revisit after
-         * restore measures elapsed from the SAVE, not from when it was left. */
+        /* C dorecover — each inactive level goes through getlev()
+         * (REST_LEVELS: monster catch-up skipped) and straight back out
+         * through restlevelfile() -> savelev(), which keeps its timestamp. */
         rest_rooms(snap.level);
-        const aged = (g.moves | 0) - (snap.omoves | 0);
-        for (let i = 0; i < (snap.regions?.n_regions | 0); i++) {
-            const reg = snap.regions.regions[i];
-            if (reg.ttl >= 0) reg.ttl = Math.max(0, reg.ttl - aged);
-        }
         /* that getlev()'s restobjchn reads (restore.c:281-282) clear this
          * snapshot's bypass bits before restlevelfile() writes it back */
         restobjchn_clear_level_bypass(snap.fmon, snap.fobj,
-                                      snap.level?.buriedobjlist, snap.billobjs, aged);
-        /* the same read's restmon() re-bases each pet's edog times */
-        rest_edog_times(snap.fmon, aged);
+                                      snap.level?.buriedobjlist, snap.billobjs);
         restmonchn_data(snap.fmon);
         for (let mon = snap.fmon; mon; mon = mon.nmon)
             if (mon.isshk) restshk(mon, false);
-        snap.omoves = g.moves | 0;
-        /* that getlev() also re-prepends the stairway and trap chains
-         * (restore.c:978, 1159-1160) before restlevelfile() writes them back */
-        {
-            let prev = null, cur = snap.stairs;
-            while (cur) {
-                const next = cur.next;
-                cur.next = prev;
-                prev = cur;
-                cur = next;
-            }
-            snap.stairs = prev;
-        }
-        snap.ftrap = rest_trapchn_reverse(snap.ftrap);
         if (snap.timers) restore_timer_order(snap.timers);
         restdamage_reverse(snap.level);
-        find_lev_obj_clear_no_charge(snap.level);
-        await find_lev_obj_no_longer_held(snap.fobj, false); /* C restore.c:873 -> 1168 -> 93-97 */
         // REST_LEVELS skips catch-up and shape changes at :1201, after the
         // placement loop. Overlaps on an inactive level still report here.
         await first_getlev_place_monsters(snap.fmon, snap.worms);
@@ -917,7 +805,6 @@ export async function dorecover(save) {
         snap.bubbles = await bubbles_copy_snapshot(snap.bubbles, snap.level);
     }
     g.program_state.restoring = REST_CURRENT_LEVEL; // C restore.c:896
-    await find_lev_obj_no_longer_held(g.fobj);
     // The final current-level read rebuilds its worm occupancy as getlev does.
     // Worm chain roots survive serialization; the module's derived grid does not.
     // C restore.c:1196-1217 — that read (REST_CURRENT_LEVEL, so the
@@ -937,9 +824,13 @@ export async function dorecover(save) {
     for (let mon = g.fmon; mon; mon = mon.nmon) {
         if (mon.isshk) {
             restshk(mon, false);
-            // C restore.c:1182-1183: rest_rooms cleared the resident slot.
+            // C getlev: rest_rooms cleared the resident slot.
             set_residency(mon, false);
         }
+    }
+    g.level_status.shkready = 1;
+    await find_lev_obj(g.fobj);
+    for (let mon = g.fmon; mon; mon = mon.nmon) {
         if (mon !== g.u?.usteed) {
             const key = (mon.mx | 0) * 256 + (mon.my | 0);
             const othermon = worm_seg_at(mon.mx, mon.my) || grid.get(key);
@@ -962,6 +853,7 @@ export async function dorecover(save) {
         await restore_cham(mon);
     }
     await bubbles_rest_snapshot(save.state.__bubbles);
+    g.level_status.loading = 0, g.level_status.ready = 1;
     g.program_state.in_getlev = 0;
     g.program_state.something_worth_saving = 1;
     // C restore.c:905-908: initialize this process's graphics and rank width.
@@ -985,6 +877,9 @@ export async function dorecover(save) {
     g.vision_full_recalc = 1;
     await run_timers();
     g.program_state.restoring = 0;
+    /* C dorecover: save_currentstate(), the restored session's first
+     * checkpoint; its savelev(WRITING) rewinds the engraving texts. */
+    if (g.flags.ins_chkpt ?? true) engr_reset_text_pointers();
     // C restore.c:933-939: preserve startup diagnostics until the player
     // acknowledges the pending raw output, before docrt clears the screen.
     if (g.early_raw_messages && !g.program_state.beyond_savefile_load) {

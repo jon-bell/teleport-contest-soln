@@ -11,6 +11,7 @@ import { game } from './js/gstate.js';
 import { getRngLog } from './js/rng.js';
 import { frameTextUtf8 } from './js/frame_utf8.js';
 import { exportRecord, checkRecord, prepareImport, importRecord } from './js/livesnap.js';
+import { ext_configure, ExtensionError } from './js/ext_host.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -72,6 +73,7 @@ class Session {
     constructor(config, storage, record = null) {
         this.config = config;
         this.record = record;
+        ext_configure(config.jsModules);
         this.nhGame = new NethackGame({
             seed: config.seed,
             datetime: config.datetime,
@@ -175,7 +177,9 @@ class Session {
 export async function createSession(config, context = {}) {
     await liveSession?.close();   // the port holds one game per module graph
     const session = liveSession = new Session(config, context.storage);
-    return { session, observation: await session.settle() };
+    const observation = await session.settle();
+    if (session.crash instanceof ExtensionError) throw session.crash;   // a module refused when loaded
+    return { session, observation };
 }
 
 export async function importLivesnap(record, config = record?.config, context = {}) {

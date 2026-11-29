@@ -1,4 +1,5 @@
 import { reroll_menu } from './invent.js';
+import { ext_hook } from './ext_host.js';
 import { tty_cliparound, topline_started } from './display.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
@@ -30,7 +31,7 @@ import * as PROPS from './const.js';
 import { mklev, l_nhcore_init, engr_reset_text_pointers } from './mklev.js';
 import { u_on_upstairs } from './stairs.js';
 import { upstart } from './hacklib.js';
-import { mon_sanity_check, restartcham, dmonsfree } from './mon.js';
+import { mon_sanity_check, restartcham, dmonsfree, run_pending_terrain_effects } from './mon.js';
 import { l_nhcore_call, NHCORE_START_NEW_GAME, NHCORE_MOVELOOP_TURN,
     nh_callback_run, NHCB_END_TURN } from './nhlua.js';
 import { sink_into_lava } from './trap.js';
@@ -252,6 +253,7 @@ export async function report_config_errors() {
             /* raw_printf+wait_synch sites only (cmd.c:3289): config_error_done()
              * has no count to report, and each row already waited for a key. */
             g._config_errors = [];
+            g._rawCursorFrozen = null;
             return;
         }
         raw_print('');
@@ -273,8 +275,10 @@ export async function report_config_errors() {
             if (c === 10 || c === 13 || c === undefined || c < 0)
                 break;
         }
+        /* init_nhwindows() then clears the screen, which ends raw mode
+         * (recorder patch 006: clear_screen() -> nomux_reset_raw_mode()). */
+        g._rawCursorFrozen = null;
     } else if (cfgerrs && cfgerrs.length) {
-        g._rawCursorFrozen = [0, cfgerrs.length, 1];
         g._config_errors = [];
     }
 }
@@ -288,6 +292,10 @@ function wizkit_host_readable(path) {
 
 export async function newgame() {
     const g = game;
+    /* C options.c:7352 — the rc file's mention_decor is deferred until the
+     * tutorial query is settled (allmain.c:576-599). */
+    const rc_mention_decor = g.flags.mention_decor;
+    g.flags.mention_decor = false;
     await report_config_errors();
     // C ref: allmain.c newgame():845 — SET_BOTLX() fires before any init
     // functions (notice_mon_off(); SET_BOTLX(); ...).
@@ -1019,6 +1027,10 @@ export async function newgame() {
             g.iflags.nofollowers = false;
         }
     }
+    if (rc_mention_decor) {
+        g.flags.mention_decor = true;
+        g.iflags.prev_decor = PROPS.STONE;
+    }
 }
 // C ref: hack.c:4161 nomul(nval) — cancel running and queued commands,
 // or set a negative multi-turn delay without shortening an existing delay.
@@ -1432,6 +1444,7 @@ async function faithful_moveloop_turn() {
         // the field means what its C counterpart means.
         if (!g.context) g.context = {};
         g.context.mon_moving = true;
+        await run_pending_terrain_effects();
         /* C allmain.c:251 — snapshot hero HP before the monster loop for
          * saving_grace().  `gu` is a global C struct, so retain the same
          * per-turn container rather than reading an unwritten alias. */
@@ -2750,6 +2763,18 @@ async function _faithful_turn_over_stale_yn() {
 // does the svm.moves++ INSIDE the head block (C's point) instead of at the
 // multi).  The occupation / multi<0 / multi>0 special loops are deliberately
 // ════════════════════════════════════════════════════════════════════════════
+/* allmain.c:559: NetHack's own end-of-turn callbacks, then the extension
+ * modules' end_turn listeners; with any such listener, the screen is then
+ * brought up to date (phase2/extensions/API.md, "The end of a command"). */
+async function end_turn_callbacks() {
+    await nh_callback_run(NHCB_END_TURN);
+    const listening = ext_hook('end_turn', { timeSpent: !!game.context.move });
+    if (listening) {
+        await listening;
+        await flush_screen(1);
+    }
+}
+
 async function moveloop_core_faithful() {
     const g = game;
     // first movemon topline-overflow and lives until flush_screen pages and drops
@@ -3160,7 +3185,7 @@ async function moveloop_core_faithful() {
         g.u.umoved = false;
         if (g.u.utotype) await deferred_goto();
         if (g.vision_full_recalc) vision_recalc(0);
-        await nh_callback_run(NHCB_END_TURN);
+        await end_turn_callbacks();
         // C allmain.c:197-198: each delayed invocation checks sanity before
         // its world block, including urgent diagnostics after an ESC'd page.
         moveloop_reentry_cleanup(); // C allmain.c:192-195
@@ -3454,7 +3479,7 @@ async function moveloop_core_faithful() {
     // ===================== go.occupation DRIVER — DIG (faithful) =====================
     // C allmain.c:558: end-turn callbacks follow command and vision effects,
     // before the next invocation's occupation/world block.
-    await nh_callback_run(NHCB_END_TURN);
+    await end_turn_callbacks();
     // C ref: allmain.c:543-558 — when gm.multi>=0 and go.occupation is set, C's
     // outer for(;;) re-enters moveloop_core, runs the FULL per-turn world block,
     // then calls (*go.occupation)()  and RETURNS before rhack — NO key is read
@@ -5024,7 +5049,7 @@ async function moveloop_core_faithful() {
             g.context.move = 1;
             if (g.u.utotype) await deferred_goto();
             if (g.vision_full_recalc) vision_recalc(0);
-            await nh_callback_run(NHCB_END_TURN);
+            await end_turn_callbacks();
         }
         if (++countdownGuard >= 4096) break; // safety: never spin on broken multi
     }
@@ -5279,7 +5304,7 @@ async function moveloop_core_faithful() {
             g.context.move = 1;
             if (g.u.utotype) await deferred_goto();
             if (g.vision_full_recalc) vision_recalc(0);
-            await nh_callback_run(NHCB_END_TURN);
+            await end_turn_callbacks();
             break;
         }
         // C ref: allmain.c:582 — lookaround() (RNG-free run-stop predicate). May call
@@ -5422,7 +5447,7 @@ async function moveloop_core_faithful() {
         }
         // Both C action arms join the same tail. Occupation iterations and
         // lookaround's pre-action return never reach it.
-        if (dispatched) await nh_callback_run(NHCB_END_TURN);
+        if (dispatched) await end_turn_callbacks();
         // C ref: allmain.c:584-588 + the run-stop-via-domove arrival turn.  Once the
         // repeat has stopped, decide what svc.context.move the NEXT moveloop_core head
         // sees — and therefore whether C runs ONE more world block before reading the

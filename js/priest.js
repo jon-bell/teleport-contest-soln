@@ -862,13 +862,12 @@ export async function ghod_hitsu(priest) {
     case 1: await pline(`${s_suffix(god)} voice booms:  "How darest thou harm my servant!"`); break;
     default: await pline(`${god} roars:  "Thou dost profane my shrine!"`); break;
     }
-    const oldWand = game.gc_current_wand;
+    /* leave current_wand alone: maybe_destroy_item() clears it when the
+       bolt destroys the wand the hero is zapping */
     const oldBuzzer = game.gb?.buzzer;
-    game.gc_current_wand = 0;
     if (game.gb) game.gb.buzzer = 0;
     await buzz(BZ_M_SPELL(BZ_OFS_AD(AD_ELEC)), 6, x, y, Math.sign(game.gt?.tbx || 0), Math.sign(game.gt?.tby || 0));
     if (game.gb) game.gb.buzzer = oldBuzzer;
-    game.gc_current_wand = oldWand;
     exercise(A_WIS, false);
 }
 

@@ -31,6 +31,8 @@ import { build_window_screen, menu_search_case, tty_window_offx, menu_search_cor
 import { _topl_joins_committed, docorner_blank_utf8_captures, docrt, flush_screen, obj_to_glyph, status_r1_menu_docrt, use_last_flush_snapshot } from './display.js'; // relocate-fns
 import { nhgetch } from './input.js'; // relocate-fns
 import { doname_with_price, not_fully_identified } from './objnam.js'; // relocate-fns
+import { doname_with_cgender, doname_with_price_and_cgender, puzzling_index } from './objnam.js';
+import { CORPSTAT_MALE, CORPSTAT_FEMALE, ismnum } from './const.js';
 import { map_menu_cmd } from './options.js'; // relocate-fns
 import { set_cursor, topline_more_loop } from './read.js'; // relocate-fns
 import { menu_heading_text } from './tty_menu.js'; // relocate-fns
@@ -69,7 +71,7 @@ export const GOLD_SYM = 0x24;
 
 /* objects.h otyps. */
 const CORPSE = 265, CRYSKNIFE = 43;
-import { LOADSTONE } from './cmd.js';
+import { LOADSTONE, Is_box } from './cmd.js';
 import { suppress_map_output } from './display.js'; // relocate-fns
 import { shim_update_inventory, tty_update_inventory } from './inventory_refresh.js'; // relocate-fns
 import { Has_contents, OBJ_CONTAINED, OBJ_FLOOR } from './const.js'; // relocate-fns
@@ -608,6 +610,39 @@ function count_unidentified(chain) {
     return n;
 }
 
+/* C invent.c:2701 check_for_puzzling_nonmerge() — mark the puzzling items:
+ * inventory letters whose corpses share a species but not a gender. */
+export function check_for_puzzling_nonmerge(objchn) {
+    const mnums = new Array(invlet_basic + 1).fill(0), gndr = mnums.slice(),
+        puzzling_ilets = mnums.slice();
+    let puzzling_cnt = 0, at_least_one = false;
+
+    for (let obj = objchn; obj; obj = obj.nobj) {
+        if (obj.otyp === _CORPSE_OTYP && ismnum(obj.corpsenm)) {
+            const idx = puzzling_index(obj.invlet);
+            if (idx < invlet_basic) {
+                mnums[idx] = obj.corpsenm;
+                gndr[idx] = (obj.spe & CORPSTAT_MALE) ? CORPSTAT_MALE
+                                                      : CORPSTAT_FEMALE;
+                at_least_one = true;
+            }
+        }
+    }
+    if (at_least_one) {
+        for (let i = 0; i < invlet_basic; ++i) {
+            for (let k = i + 1; k < invlet_basic; ++k) {
+                if (mnums[k] === mnums[i] && gndr[k] !== gndr[i]) {
+                    ++puzzling_cnt;
+                    puzzling_ilets[i] = puzzling_ilets[k] = 1;
+                }
+            }
+        }
+    }
+    /* C's gp.puzzling_criteria == 411 is "puzzling_ilets is set" here */
+    (game.gp ||= {}).puzzling_ilets = puzzling_cnt ? puzzling_ilets : null;
+    return puzzling_cnt;
+}
+
 /* C ref: invent.c:2637 fully_identify_obj(otmp) — the single port is
  * js/cmd.js's fully_identify_obj (imported above); no local copy. */
 
@@ -815,10 +850,12 @@ async function _identify_objlist_menu_body(promptText) {
      * type names), not the appearance-only partial namer, so the menu width
      * and hence offx match C.  Names are built once in class order; a toggle
      * cannot change them. */
+    const puzzling_count = check_for_puzzling_nonmerge(game.invent);
     for (const oc of classOrder)
         for (const e of entries)
             if ((e.obj.oclass | 0) === oc)
-                e.name = await doname_with_price(e.obj);
+                e.name = puzzling_count ? await doname_with_price_and_cgender(e.obj)
+                                        : await doname_with_price(e.obj);
 
     const LETTERSET = new Map(entries.map(e => [e.obj.invlet | 0, e]));
     let escaped = false;
@@ -1124,6 +1161,7 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
     }
 
     let otmp = g.level?.levelObjects?.[x]?.[y] ?? null;
+    const puzzling_count = check_for_puzzling_nonmerge(otmp);
     const df = _dfeature_at(x, y);
     let dfeature = df ? df.text : null;
     /* C invent.c:4180-4181 — Underwater suppresses "pool of water". */
@@ -1221,10 +1259,12 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
         for (; o; o = o.nexthere) {
             if ((o.otyp | 0) === _CORPSE_OTYP && will_feel_cockatrice(o, false)) {
                 felt = true;
-                lines.push(`${(await doname(o))}...`);
+                lines.push(`${puzzling_count ? await doname_with_cgender(o)
+                                             : await doname(o)}...`);
                 break;
             }
-            lines.push((await doname_with_price(o)));
+            lines.push(puzzling_count ? await doname_with_price_and_cgender(o)
+                                      : await doname_with_price(o));
         }
         await displayLookWindow(lines);
         if (felt) await _feel_cockatrice_lk(o, false); /* C reuses the loop var itself */
@@ -1966,7 +2006,11 @@ async function inventory_query_objects(title, items, sorted) {
 // C invent.c:5390: probing temporarily includes the container's trap in its name.
 async function cinv_doname(obj) {
     let result = await doname(obj);
-    if (obj.otrapped && result.length + 'trapped '.length + 1 <= QBUFSZ_CMD) {
+    /* doname() includes "trapped" when the trap status is known; only
+       insert it here when doname() couldn't, to avoid "trapped trapped" */
+    if (obj.otrapped
+        && !(Is_box(obj) && obj.tknown && obj.dknown)
+        && result.length + 'trapped '.length + 1 <= QBUFSZ_CMD) {
         const lower = result.toLowerCase();
         const p = lower.indexOf(' locked'), q = lower.indexOf(' unlocked');
         if (p >= 0 && (q < 0 || p < q))
@@ -2708,11 +2752,7 @@ export async function reroll_menu() {
     m.end_menu('Reroll this character?');
     const { count, picks } = await m.select_menu(PICK_ONE);
     const option = count > 0 ? picks[0] : await yn_function('Reroll this character?', 'yn', 'n');
-    if (option === 'y') {
-        g.u.uroleplay.numrerolls = (g.u.uroleplay.numrerolls || 0) + 1;
-        return true;
-    }
-    return false;
+    return option === 'y';
 }
 
 /* C invent.c:1671,2133-2145 — shared selection predicates. */
@@ -4379,7 +4419,7 @@ const currencies = [
     "cirbozoid",             /* Starslip */
     "credit chit",           /* Deus Ex */
     "cubit",                 /* Battlestar Galactica */
-    "Flanian Pobble Bead",   /* The Hitchhiker's Guide to the Galaxy */
+    "Flainian Pobble Bead",  /* The Hitchhiker's Guide to the Galaxy */
     "fretzer",               /* Jules Verne */
     "imperial credit",       /* Star Wars */
     "Hong Kong Luna Dollar", /* The Moon is a Harsh Mistress */

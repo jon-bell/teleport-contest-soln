@@ -20,6 +20,7 @@ import { BEAR_TRAP, BOLT_LIM, BUFSZ, CMDQ_KEY, COLNO, CORR, CQ_CANNED, DEBUGHELP
 import { checkfile_entries, checkfile_lookup, dbase_entry_lines } from './data_base.js'; // relocate-fns
 import { is_lava, is_pool } from './dbridge.js'; // relocate-fns
 import { DEFSYM_EXPLANATION } from './defsym_data.js'; // relocate-fns
+import { ext_notices } from './ext_host.js';
 import { HELP, HISTORY, KEYHELP, LICENSE, OPTIONFILE, OPTMENUHELP, SHELP, USAGEHELP, dlb_file_lines } from './dispfile.js'; // relocate-fns
 import { GLYPHCLS_CMAP, _threeStatusLines, _topline_more_pending, await_menu_key, await_topl_more_dismiss, canspotself, collectScreenDescriptionClasses, dec_mode, docorner_blank_utf8_captures, docrt, flush_screen, force_more, glyph_is_warning_at, msgtype_suppressed, msgtype_is_stop, pager_boulder_symbol, pager_glyph_prefix, pager_mixed_text, pager_showsyms, pager_text_glyph, use_last_flush_snapshot } from './display.js'; // relocate-fns
 import { sticks } from './dog.js'; // relocate-fns
@@ -331,7 +332,11 @@ export async function dohelp() {
     helpLines.push(menu_heading_text('Select one item:')); /* wintty.c:2688 tty_menu_promptstyle */
     helpLines.push('');
     let nextLetter = 0x61;                /* 'a' */
-    for (const item of HELP_MENU_ITEMS) {
+    /* The enabled extension modules' license notices follow NetHack's own
+     * license, and are shown as it is (phase2/extensions/API.md, "notices"). */
+    const license = HELP_MENU_ITEMS.findIndex((item) => item.f === 'dispfile_license') + 1;
+    const items = [...HELP_MENU_ITEMS.slice(0, license), ...ext_notices(), ...HELP_MENU_ITEMS.slice(license)];
+    for (const item of items) {
         if (!wiz && item.f === 'dispfile_debughelp')
             continue;
         if (hideusage && item.f === 'dispfile_usagehelp')
@@ -480,7 +485,7 @@ export async function dohelp() {
             dispfile_debughelp: DEBUGHELP,
         };
         const dispfile = picked && DISPFILE_TOPICS[picked.f];
-        const filelines = dispfile ? dlb_file_lines(dispfile) : null;
+        const filelines = picked?.lines ?? (dispfile ? dlb_file_lines(dispfile) : null);
         if (picked && picked.f === 'hmenu_doextversion') {
             if (!fullScreen) g._pending_message = '';
             await display_text_window(doextversion());
@@ -1178,15 +1183,17 @@ async function look_engrs(nearby) {
                 lookbuf = strsubst(lookbuf, '(engraving with ', '');
                 lookbuf = strsubst(lookbuf, '(engraving ', 'engraving ');
             }
-            let glyph = _glyph_at(x, y);
+            let glyph = _glyph_at(x, y), obscbuf = '';
             /* C pager.c:2183-2184 also accepts the S_grave cmap glyph. */
             if (glyph && (glyph.cls === 'engr'
                           || (glyph.cls === GLYPHCLS_CMAP && glyph.cmap === S_grave))) {
                 /* engraving or grave+headstone shown on the map */
                 ++count;
             } else {
-                /* engraving or grave covered by object(s) */
-                lookbuf += `, obscured by ${_encglyph(glyph)}`;
+                /* engraving or grave covered by object(s); kept separate
+                   from lookbuf so that truncating the engraving text can't
+                   cut the encoded glyph in half */
+                obscbuf = `, obscured by ${_encglyph(glyph)}`;
                 /* C pager.c:2191-2192: retain cmap identity so putmixed
                  * resolves the active symbol, independently of map paint. */
                 glyph = { cmap: is_headstone ? S_grave
@@ -1205,7 +1212,10 @@ async function look_engrs(nearby) {
                  * note ONE trailing space here, unlike look_all/look_traps
                  * (pager.c:2219). */
                 const outbuf = `${_coord_field(coord_desc(x, y, cmode), cmode)}  ${_encglyph(glyph)} `;
-                lines.push(outbuf + pager_mixed_text(lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN)));
+                /* guard against potential overflow; C counts each glyph encoded */
+                const obsclen = obscbuf ? obscbuf.length + ENCGLYPH_LEN - 1 : 0;
+                lookbuf = lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN - obsclen);
+                lines.push(outbuf + pager_mixed_text(lookbuf + obscbuf));
             }
         }
     }

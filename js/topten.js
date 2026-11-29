@@ -774,7 +774,7 @@ export async function topten(how, when) {
      * version-tagged format. */
     t0.ver_major = 5;
     t0.ver_minor = 0;
-    t0.patchlevel = 0;
+    t0.patchlevel = 1;
     t0.points = clong(gs.u?.urexp);
     t0.deathdnum = gs.u && gs.u.uz ? gs.u.uz.dnum : 0;
     t0.deathlev = observable_depth(gs.u ? gs.u.uz : null);
