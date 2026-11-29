@@ -148,6 +148,7 @@ class Session {
         this.rngSeen = log.length;
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
+        this.shown = screen;
         return { phase, turn: Math.max(game.moves | 0, 0), screen, rng, animationFrames };
     }
 
@@ -160,7 +161,7 @@ class Session {
 
     async exportLivesnap() {
         if (!game.program_state?.command_boundary) throw new Error('phase2-adapter: not at a command boundary');
-        return exportRecord(this.config);
+        return exportRecord(this.config, this.shown.cells[0].map(cell => cell.ch).join('').trimEnd());
     }
 
     async close() {

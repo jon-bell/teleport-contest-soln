@@ -9,6 +9,7 @@ import {
     levelId, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
+import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell } from './display.js';
 
@@ -361,7 +362,11 @@ export const GAMEPLAY_FLAGS = [
     ['discoverySort', 'flags.discosort', withDefault(enumOf('discoverySort', 'osca'), 'o')],
     ['lootSort', 'flags.sortloot', enumOf('lootSort', 'nlf')],
     ['inventoryClassOrder', 'flags.inv_order', listOf(objectClass)],
-    ['pickupClasses', 'flags.pickup_types', listOf(objectClass)],
+    // the port keeps pickup_types as the classes' symbols
+    ['pickupClasses', 'flags.pickup_types', {
+        enc: symbols => [...symbols ?? ''].map(symbol => objectClass.enc(def_oc_syms_chars.indexOf(symbol))),
+        dec: w => w.map(key => def_oc_syms_chars[objectClass.dec(key)]).join(''),
+    }],
     ['menuStyle', 'flags.menu_style', enumOf('menuStyle')],
     ['lootLetterStyle', '', { enc: g => option('lootabc').enc(g) ? 'a/b/c' : 'object/inventory/both',
         dec: (w, ctx, g) => option('lootabc').dec(w === 'a/b/c', ctx, g) }],
@@ -502,7 +507,7 @@ const SHOPKEEPER = [
         },
     }],
     ['occupancyRecheckPending', 'bill_p', { enc: v => v === BILL_RECHECK, dec: w => w ? BILL_RECHECK : 0 }],
-    ['breakSequence', 'break_seq', int64], ['sequenceWasPeaceful', 'seq_peaceful', flag],
+    ['breakSequence', 'break_seq', int], ['sequenceWasPeaceful', 'seq_peaceful', flag],
     ['visitCount', 'visitct', int], ['customerName', 'customer', text], ['shopkeeperName', 'shknam', text],
 ];
 const BONES = [
@@ -1244,7 +1249,7 @@ export const COMMAND_CONTEXT = [
     ['lastShopkeeperPickComplaintMove', 'pickmovetime', int64],
     ['deferredDecorPending', 'gd.decor_fumble_override', flag],
     ['monsterAlignmentCacheMove', '', constant('0')], ['monsterAlignmentCacheSpecialLevel', '', constant(null)],
-    ['lastReportedBurden', '_oldcap', enumOf('burden')],
+    ['lastReportedBurden', 'u._oldcap', enumOf('burden')],
     ['inventoryLetterCursor', '_lastinvnr', int],
     ['rememberedTravelTarget', 'iflags.travelcc', { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: w => w ? point.dec(w) : { x: 0, y: 0 } }],
     ['unsafeWaitWarningCount', 'unsafe_wait_count', int], ['unsafeSearchWarningCount', 'unsafe_search_count', int],

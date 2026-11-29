@@ -58,7 +58,7 @@ export const orAbsent = codec => ({
     dec: (w, ctx, owner) => w === null ? undefined : codec.dec(w, ctx, owner),
 });
 export const listOf = codec => ({
-    enc: (v, ctx, owner) => (v ?? []).map(item => codec.enc(item, ctx, owner)),
+    enc: (v, ctx, owner) => [...v ?? []].map(item => codec.enc(item, ctx, owner)),
     dec: (w, ctx, owner) => w.map(item => codec.dec(item, ctx, owner)),
 });
 /** A nested record whose fields are `table` rows read from the same owner. */

@@ -34,7 +34,7 @@ import {
     mapCell, MAP_DEFAULTS, glyph, drawnGlyph, LEVEL_FLAGS, arrivalDestination, ROOM, STAIRWAY, HERO_TRACK,
     DUNGEON, BRANCH, SPECIAL_LEVEL, LEVEL_ANCHORS, DUNGEON_NUMBERS, LEVEL_MEMORY, OBJECT_KNOWLEDGE,
     QUEST, ARTIFACT, MONSTER_VITALITY, KILLER, DELAYED_KILLER, objectDirection, ZAP_DIRECTIONS, COMMAND_CONTEXT, GAME_LOG_ENTRY,
-    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region,
+    TRAP, TRAP_SHELL, ENGRAVING, TIMER, lightSource, wormSegments, region, MAP_WINDOW, DISPLAY_OPTIONS,
 } from './livesnap_fields.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
@@ -161,7 +161,10 @@ function levelDocument(ledger, view, base) {
     const stairs = members(view.stairs, 'next').map(stair => encode(STAIRWAY, stair, ctx));
     const traps = members(view.ftrap, 'ntrap').map(trap => encode(TRAP, trap, ctx));
     // the port's engraving table is in creation order; C's chain has the newest first
-    const engravings = [...(view.engravings?.values() ?? [])].reverse().map(engr => encode(ENGRAVING, engr, ctx));
+    const engravings = [...view.engravings ?? []].reverse().map(([at, engr]) => {
+        const [engr_x, engr_y] = at.split(',').map(Number);
+        return encode(ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
+    });
     const lights = ctx.lights.filter(light => light.part === part).map(light => light.record);
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
         id: `worm:${n}`, monster: ref('monster').enc(members(view.fmon, 'nmon').find(mon => mon.wormno === n), ctx),
@@ -362,8 +365,33 @@ function globalDocument(ctx) {
     };
 }
 
+/** 14: what the terminal shows that the game state does not say. `topline` is screen row 0. */
+function presentationDocument(level, topline, ctx) {
+    const drawnGlyphs = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
+    for (let y = 0; y < ROWNO; y++) {
+        for (let x = 1; x < COLNO; x++) {
+            const loc = level.locations[x][y], cell = { ...ctx, loc };
+            const drawn = drawnGlyph(loc, cell);
+            if (JSON.stringify(drawn) !== JSON.stringify(glyph.enc(loc.remembered_glyph, cell))) drawnGlyphs.push({ x, y, glyph: drawn });
+        }
+    }
+    return {
+        format: 'nethack-livesnap-presentation-1', schemaVersion: 1, partId: 'presentation',
+        terminal: { columns: COLNO, rows: ROWNO + 3 },
+        messageWindow: {
+            currentMessages: topline ? [topline] : [], requiresAcknowledgement: !!topline && topline === standing,
+            stagedMessages: standing ? [standing] : [],
+        },
+        mapWindow: encode(MAP_WINDOW, game, ctx),
+        displayOptions: { ...encode(DISPLAY_OPTIONS, game, ctx), primarySymbolSet: game.gs.symset[0].name ?? null },
+        drawnGlyphs,
+        statusTimeShown: game.flags.time && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
+        extensions: {},
+    };
+}
+
 /** The record of the running game, which must stand at a command boundary. */
-export function exportRecord(config) {
+export function exportRecord(config, topline) {
     const currentLevel = `level:${ledger_no(game.u.uz)}`;
     const ctx = { game, part: 'global', partOf: new Map(), gameId: `game:${config.seed}:${config.datetime}` };
     const views = ctx.views = levelViews();
@@ -396,6 +424,7 @@ export function exportRecord(config) {
         levels.push({ levelId: part.partId, part: { partId: part.partId, format: part.format }, roomOrder: part.roomOrder });
     }
     levels.sort((a, b) => a.levelId < b.levelId ? -1 : 1);
+    parts.presentation = presentationDocument(game.level, topline, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
     const moves = int64.enc(game.moves);
     const manifest = {
         format: 'nethack-livesnap-manifest-1', schemaVersion: 1, profile: 'continuous', ruleset: RULESET,
@@ -403,6 +432,7 @@ export function exportRecord(config) {
         checkpoint: { kind: 'top-level-command-boundary', moves, inputSequence: moves, turnSequence: moves },
         currentLevel,
         global: { partId: 'global', format: parts.global.format },
+        presentation: { partId: 'presentation', format: parts.presentation.format },
         levels,
         requirements: [],
         extensions: {},
@@ -454,11 +484,10 @@ export function prepareImport(record) {
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
 const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null };
 function importContext() {
-    const made = new Map(), rooms = new Map();
+    const made = new Map();
     return {
         game, following: new Set(), partOfEntity: new Map(),
         entity: (kind, id) => made.get(id) ?? made.set(id, { ...(kind === 'object' ? OBJECT_SHELL : MONSTER_SHELL) }).get(id),
-        room: id => rooms.get(id) ?? rooms.set(id, {}).get(id),
         command: name => EXTCMDLIST.find(entry => entry.name === name),
     };
 }
@@ -496,7 +525,8 @@ function importEntities(part, ctx) {
 
 /** A level part as the bundle savelev() files (see levelViews). */
 function importLevel(part, base) {
-    const ctx = { ...base, part: part.partId }, level = new GameMap(), { map } = part;
+    const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
+    const ctx = { ...base, part: part.partId, room }, level = new GameMap(), { map } = part;
     const column = (group, field, initial) => group[field] ?? Array(COLNO * ROWNO).fill(initial);
     for (let y = 0, at = 0; y < ROWNO; y++) {
         for (let x = 0; x < COLNO; x++, at++) {
@@ -590,9 +620,9 @@ export async function importRecord(record) {
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
-    importHistory(global.history);
     vision_reset();
     await docrt();
+    importHistory(global.history, parts.presentation?.messageWindow);
     return () => {
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
@@ -648,13 +678,16 @@ function importObjectTable({ objectDefinitions, appearanceDefinitions }) {
     });
 }
 
-function importHistory(history) {
-    const lines = [...history.messages, ...history.pendingMessage ? [history.pendingMessage] : []];
+// A line still on screen goes back as the port's shown-but-unfiled message:
+// the next key read files it into the ^P history, as it did for the exporter.
+function importHistory(history, messageWindow) {
+    const shown = messageWindow?.currentMessages.join('\n') ?? '', standing = history.pendingMessage;
+    const lines = [...history.messages, ...standing && standing.text !== shown ? [standing] : []];
     game._msg_history = lines.map(line => line.text);
     game._msg_moves = lines.map(line => orNull(int64, null).dec(line.move));
-    game._topl_move = game._msg_moves.at(-1) ?? null;
+    game._topl_move = orNull(int64, null).dec(standing?.move ?? null);
     game._toplEmptyAfterSuppress = !history.pendingMessage;
     game._prevmsg = history.repeatSuppressionMessage;
     game.gamelog = history.gameLog.map(entry => decode(GAME_LOG_ENTRY, {}, entry, {}));
-    game._pending_message = '';
+    game._pending_message = shown;
 }
