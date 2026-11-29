@@ -1,4 +1,5 @@
 import { sortloot_objs, SORTLOOT_LOOT, SORTLOOT_INVLET, SORTLOOT_PACK } from './cmd.js';
+import { stateRoot } from './state.js';
 import { body_part } from './polyself.js';
 // @ts-nocheck
 // pickup_container.js — use_container() take-out / put-in menu.
@@ -380,6 +381,7 @@ function _invert_test(mode, skipinvert, is_selected) {
  * (botl.c:259-268,1670-1672); retain the paint sequence with the geometry. */
 let _priorPickMenu = null;
 let _lastPickGeom = null;
+stateRoot('pickup menu', () => [_priorPickMenu, _lastPickGeom], saved => { [_priorPickMenu, _lastPickGeom] = saved; });
 /* tty_dismiss_nhwindow -> erase_menu_or_text -> docorner(cw->offx, cw->maxrow + 1)
  * (wintty.c:982): the dismissed overlay's cl_end() blanks the terminal cells it
  * covered, so a UTF8 cell never re-painted since a pet stood there loses the pet. */

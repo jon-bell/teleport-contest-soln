@@ -2,6 +2,7 @@
 // Lua execution belongs to the authored interpreter; callback bodies remain
 // the actual dat/nhcore.lua / nhlib.lua functions, not JS approximations.
 import { game } from './gstate.js';
+import { stateRoot } from './state.js';
 import { createLevelLuaState } from './lua/nh_state.js';
 import { LuaTable } from './lua/interp.js';
 import { tokenize } from './lua/lexer.js';
@@ -11,7 +12,6 @@ import { impossible } from './pline.js';
 import { TtyMenu, PICK_NONE } from './tty_menu.js';
 import { l_obj_gc } from './nhlobj.js';
 import { nhlib_load_toplevel_rng } from './nhlib.js';
-import { registerStaticReset } from './statics.js';
 import { AIR, BLCORNER, BRCORNER, CLOUD, CORR, CROSSWALL, DBWALL, DOOR, FOUNTAIN, HWALL, ICE, INVALID_TYPE, IRONBARS, LAVAPOOL, LAVAWALL, MATCH_WALL, MAX_TYPE, MOAT, POOL, ROOM, SCORR, SDOOR, SINK, STONE, TDWALL, THRONE, TLCORNER, TLWALL, TRCORNER, TREE, TRWALL, TUWALL, VWALL, WATER } from './const.js'; // relocate-fns
 import { get_coord } from './sp_lev.js'; // relocate-fns
 import { freeinv, useupall } from './invent.js'; // relocate-fns
@@ -39,8 +39,7 @@ export function get_lua_version() {
 }
 export function nhl_lua_ver() { return lua_ver; }
 export function nhl_lua_copyright() { return lua_copyright; }
-export function nhl_reset_lua_version() { lua_ver = ''; lua_copyright = ''; }
-registerStaticReset('nhlua.js: gl.lua_ver / gl.lua_copyright', nhl_reset_lua_version);
+stateRoot('nhlua version', () => [lua_ver, lua_copyright], saved => { [lua_ver, lua_copyright] = saved; });
 
 export const NHCORE_START_NEW_GAME = 0, NHCORE_RESTORE_OLD_GAME = 1,
     NHCORE_MOVELOOP_TURN = 2, NHCORE_GAME_EXIT = 3, NHCORE_GETPOS_TIP = 4,

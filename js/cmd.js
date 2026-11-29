@@ -1,4 +1,5 @@
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
+import { stateRoot, stateShared } from './state.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -49,7 +50,6 @@ import { NODIAG, spoteffects } from './hack.js';
 // Minimal skeleton: only hjklyubn movement is implemented.
 // wear, wield, drop, throw, pray, cast, and all other commands.
 import { game, wizard, discover, questStatusStruct } from './gstate.js';
-import { registerStaticReset } from './statics.js';
 import { clong } from './integer.js';
 import { getpos_refresh, getpos_hilite_state, HiliteNormalMap, HiliteGoodposSymbol, HiliteBackground } from './getpos.js';
 import { newuexp } from './exper.js';
@@ -572,6 +572,7 @@ import { randrole } from './role.js';
 import { ext_cmd_from_key, visctrl as _binds_visctrl, set_binding_config_error_handler } from './cmd_binds.js';
 set_binding_config_error_handler(config_error_add_cmd);
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
+stateShared(...EXTCMDLIST);
 import { toggle_bool_option } from './options.js';
 import { reassign, update_inventory, NOINVSYM } from './invent.js';
 import { skill_name, skill_level_name, P_SKILL } from './skills.js';
@@ -6883,10 +6884,7 @@ export function redraw_cmd(c) {
  * lifetime in C, so they are reset per segment like every other C static. */
 let _randomkey_i = 0;
 let _randomkey_last_c = 0;
-registerStaticReset('cmd.randomkey statics (cmd.c:3519-3520)', () => {
-    _randomkey_i = 0;
-    _randomkey_last_c = 0;
-});
+stateRoot('cmd randomkey', () => [_randomkey_i, _randomkey_last_c], saved => { [_randomkey_i, _randomkey_last_c] = saved; });
 
 export function randomkey() {
     /* give ^A and ^P a high probability of being repeated */
@@ -9584,6 +9582,8 @@ function plur(x) {
  * build_window_screen() directly. */
 const _WINDOWS = new Map();
 let _win_next_id = 1;
+stateRoot('cmd windows', () => _WINDOWS);
+stateRoot('cmd window ids', () => _win_next_id, saved => { _win_next_id = saved; });
 function create_nhwindow(type) {
     const id = _win_next_id++;
     _WINDOWS.set(id, { type, lines: [] });
@@ -15048,8 +15048,7 @@ function _getpos_symbol_search(c, cx, cy) {
     return null;
 }
 
-import { getpos_hilitefunc, getpos_getvalid, getpos_reset_process_state, set_getpos_hilitefunc, set_getpos_getvalid } from './getpos.js';
-export { getpos_reset_process_state };
+import { getpos_hilitefunc, getpos_getvalid, set_getpos_hilitefunc, set_getpos_getvalid } from './getpos.js';
 
 
 
@@ -15104,6 +15103,7 @@ const _GLOC_MONS = 0, _GLOC_OBJS = 1, _GLOC_DOOR = 2, _GLOC_EXPLORE = 3,
  * over the map; unlike the cursor-cycle path it consumes an accelerator (or a
  * dismiss key) and returns the selected gathered coordinate. */
 let _getpos_menu_shown = false;
+stateRoot('cmd getpos menu', () => _getpos_menu_shown, saved => { _getpos_menu_shown = saved; });
 async function _getpos_menu(gloc) {
     const g = game;
     _getpos_menu_shown = true;

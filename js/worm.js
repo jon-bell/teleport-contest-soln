@@ -1,6 +1,7 @@
 // worm.js — port of nethack-c/src/worm.c (scaffold: functions are added here
 
 import { MAX_NUM_WORMS, NON_PM, MCORPSENM, NORMAL_SPEED, MHPMAX } from './const.js';
+import { stateRoot } from './state.js';
 import { PM_LONG_WORM, PM_LONG_WORM_TAIL, NUMMONS } from './pm.generated.js';
 import { HALLUC, HALLUC_RES } from './const.js';
 import { rnd_nextto_goodpos } from './trap.js';
@@ -26,6 +27,7 @@ import { mcalcmove } from './mon.js';
 let wheads = new Array(MAX_NUM_WORMS).fill(null);
 let wtails = new Array(MAX_NUM_WORMS).fill(null);
 let wgrowtime = new Array(MAX_NUM_WORMS).fill(0);
+stateRoot('worm', () => [wheads, wtails, wgrowtime], saved => { [wheads, wtails, wgrowtime] = saved; });
 
 /* C save.c:543 save_worm() / restore.c:getlev -> rest_worm().  Segment roots
  * and growth deadlines are module state, so a detached whole-save graph must

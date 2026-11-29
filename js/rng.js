@@ -2,10 +2,13 @@
 // rng.js — PRNG wrappers around ISAAC64.
 // C ref: rng.c — three RNG contexts: core, display, lua.
 import { isaac64_init, isaac64_next_uint64 } from './isaac64.js';
+import { stateRoot } from './state.js';
 import { game } from './gstate.js';
 import { ENV } from './hostenv.js';
 let _rngLog = [];
 let _rngLogEnabled = false;
+// Positions in the log are kept in game state (display.js rngMark), so its length is state.
+stateRoot('rng log length', () => _rngLog.length, saved => { _rngLog.length = saved; });
 //
 // _rngTape (pre-mod): see installRngTape() near the bottom of this file.
 // When set, RND(N) pops the next value and applies `% N` at the call

@@ -1,4 +1,5 @@
 import { nh_qsort } from './nhsort.js';
+import { stateRoot } from './state.js';
 import { xname } from './do_wear.js';
 import { nh_delay_output } from './animframes.js';
 import { WAND_CLASS } from './const.js';
@@ -187,7 +188,6 @@ import { init_rect, rnd_rect, get_rect, split_rects, within_bounded_area } from 
 import { insert_branch } from './dungeon.js';
 import { consumeDungeonInitRng } from './dungeon_rng.js';
 import { paniclog } from './files.js';
-import { registerStaticReset } from './statics.js';
 import { PM_LEPRECHAUN, PM_DWARF, PM_GNOME } from './pm.generated.js';
 import { distmin, dist2 } from './hacklib.js';
 import { depth as depth_of_level } from './dungeon.js';
@@ -836,6 +836,7 @@ function sgn_mklev(n) {
 }
 // C ref: engrave.c — minimal engraving storage for wipe_engr_at
 const _engr_map = new Map();
+stateRoot('mklev engravings', () => _engr_map);
 
 // C ref: rumors.c get_rnd_line — pick a line from a pre-built section by random byte offset.
 // lines: array of decoded text lines, offsets: cumulative byte offset array (len = lines.length+1),
@@ -5965,7 +5966,7 @@ function _ofield(o, name) {
 /* C ref: mklev.c:2046 mktrap — general trap placement entry (num, flags, croom, tm).
    Reuses existing maketrap, mktrap_room, mktrap_victim. */
 let mktrap_err = 0; // C mklev.c:2036: diagnostic only on the first invalid call.
-registerStaticReset('mklev.mktrap_err', () => { mktrap_err = 0; });
+stateRoot('mklev mktrap_err', () => mktrap_err, saved => { mktrap_err = saved; });
 export async function mktrap(num, mktrapflags, croom, tm) {
     const lvl = level_difficulty();
     /* C mklev.c:2055-2066 — argument-validation paniclog path; non-fatal */

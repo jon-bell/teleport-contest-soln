@@ -1,4 +1,5 @@
 import { nh_qsort } from './nhsort.js';
+import { stateRoot } from './state.js';
 import { hcolor } from './do_name.js';
 import { decode_mixed } from './windows.js';
 import { mixed_to_utf8 } from './utf8map.js';
@@ -8782,6 +8783,8 @@ const _COND_SPELL = [
     ['WLegs', 'Leg', 'Lg'], ['UHold', 'UHld', 'UHd'],
 ];
 let _fitMemo = null; /* repeated identical renders of one frame must not re-run the shrink state */
+stateRoot('display status fit', () => [_dlvlField, _encSpace, _encCapLast, _fitMemo],
+    saved => { [_dlvlField, _encSpace, _encCapLast, _fitMemo] = saved; });
 export function fit_status_line_width(s, width = 79) {
     /* wintty.c:4591-4626,4995: fitting belongs to a status paint. A deferred
      * more() can display an older paint after the next bot() has changed the
@@ -15758,6 +15761,9 @@ let _last_flush_forced_cursor = false;
 let _flush_ran_bot = false;
 let _flush_had_botlx = false;
 let _last_flush_status_end = null;
+stateRoot('display flush',
+    () => [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end],
+    saved => { [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end] = saved; });
 /* [col,row] where the LAST flush_screen(0)'s bot() left the tty cursor, or null. */
 export function last_flush_status_end() {
     return _last_flush_status_end;
@@ -17108,6 +17114,7 @@ let tgfirst = {
  * pre-initialized to tgfirst, which sent the very first call down the alloc() arm —
  * and alloc() throws here.  Any live tmp_at() caller would have crashed. */
 let _tglyph = null;
+stateRoot('display tmp_at', () => [tgfirst, _tglyph], saved => { [tgfirst, _tglyph] = saved; });
 
 /* ── zap-beam glyph rendering (C display.c mapglyph() zap branch) ──────────────
  * C keeps a single integer glyph number; this port's display cell carries the

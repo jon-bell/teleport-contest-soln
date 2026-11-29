@@ -1,4 +1,5 @@
 import { msgtype_type } from './options.js';
+import { stateRoot } from './state.js';
 import { nh_delay_output } from './animframes.js';
 import { fixup_oil, get_mtraits, free_omid, free_omonst, recreate_pile_at, replace_object, stone_object_type, stone_furniture_type, corpse_revive_type } from './mkobj.js';
 import { POT_OIL } from './const.js';
@@ -6310,6 +6311,8 @@ export async function dozap() {
 const MAX_WISH_HISTORY = 20;
 const wish_history = new Array(MAX_WISH_HISTORY).fill(null);
 let wish_history_idx = 0;
+stateRoot('zap wish history', () => [wish_history.slice(), wish_history_idx],
+    saved => { wish_history.splice(0, MAX_WISH_HISTORY, ...saved[0]); wish_history_idx = saved[1]; });
 
 /* C zap.c:6226-6256 wish_history_add (DEBUG is defined in patchlevel.h:36). */
 export function wish_history_add(buf) {

@@ -1,5 +1,6 @@
 // hack.js — C ref: hack.c.
 import { nh_qsort } from './nhsort.js';
+import { stateRoot } from './state.js';
 import './allmain.js';
 import { pooleffects_is_flyer } from './cmd.js';
 import { set_msg_xy } from './pline.js';
@@ -1365,6 +1366,7 @@ export async function dosinkfall() {
 
 export let _travel_unsure_pending = false;
 export function set__travel_unsure_pending(v) { _travel_unsure_pending = v; }
+stateRoot('hack travel', () => _travel_unsure_pending, set__travel_unsure_pending);
 
 export function nomul(nval) {
     const g = game;

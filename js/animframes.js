@@ -13,17 +13,15 @@
 // between two input markers under the later step (the step whose key caused
 // it), and the hook takes the pending list at exactly that boundary.
 import { game } from './gstate.js';
+import { stateRoot } from './state.js';
 import { anim_frame_info } from './display.js';
 
 let _pending = [];
 let _dismissed = 0;     /* --More-- pages dismissed so far (display.js _topl_more) */
 let _dismissKeys = [];  /* the key that dismissed each page */
 
-export function anim_frames_reset() {
-    _pending = [];
-    _dismissed = 0;
-    _dismissKeys = [];
-}
+stateRoot('animation frames', () => [_pending, _dismissed, _dismissKeys],
+    saved => { [_pending, _dismissed, _dismissKeys] = saved; });
 
 export function anim_more_dismissed(key) {
     _dismissKeys[_dismissed++] = key;
