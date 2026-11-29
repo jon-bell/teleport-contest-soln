@@ -23,7 +23,7 @@ import { align_str } from './insight.js';
 import { setuwep } from './wield.js';
 import { rnd } from './rnd.js';
 import { clear_no_charge_outside_shop } from './mkobj.js';
-import { _gm_migrating, level_status_init } from './mklev.js';
+import { _gm_migrating, level_status_init, engr_reset_text_pointers } from './mklev.js';
 import { rest_engravings } from './engrave.js';
 import { In_hell, Is_branchlev, on_level, assign_level, ledger_no } from './dungeon.js';
 import { deltrap } from './trap.js';
@@ -877,6 +877,9 @@ export async function dorecover(save) {
     g.vision_full_recalc = 1;
     await run_timers();
     g.program_state.restoring = 0;
+    /* C dorecover: save_currentstate(), the restored session's first
+     * checkpoint; its savelev(WRITING) rewinds the engraving texts. */
+    if (g.flags.ins_chkpt ?? true) engr_reset_text_pointers();
     // C restore.c:933-939: preserve startup diagnostics until the player
     // acknowledges the pending raw output, before docrt clears the screen.
     if (g.early_raw_messages && !g.program_state.beyond_savefile_load) {
