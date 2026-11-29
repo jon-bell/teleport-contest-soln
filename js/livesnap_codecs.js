@@ -5,12 +5,18 @@
 // and decode() below are the only two walkers.  An empty ownerPath hands the
 // codec the owner itself, for records whose fields live side by side in C.
 // Enum and bitset vocabularies come from the kit's ruleset registry.
+import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no } from './dungeon.js';
 import { ext_types, ext_branch } from './ext_host.js';
 
-export { registry };
+export { registry, schema };
+
+/** A group of fields sharing a codec, with explicit wire-to-owner paths. */
+export const fields = (codec, paths) => Object.entries(paths).map(([wire, path]) => [wire, path, codec]);
+/** An inline wire vocabulary in the schema, in its declared order. */
+export const schemaChoice = (record, field, values) => choice(schema.$defs[record].properties[field].enum, values);
 
 const read = (owner, path) => path.split('.').reduce((at, key) => at?.[key], owner);
 function write(owner, path, value) {

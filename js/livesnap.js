@@ -5,7 +5,6 @@
 // of livesnap_fields.js; this file holds what is not a field of one record:
 // the envelope and manifest, which entity belongs to which part, the ordered
 // chains, and the rebuild steps of an import.
-import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
@@ -19,7 +18,7 @@ import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_g
 import { bot } from './botl.js';
 import { nhl_callback, nhcb_name } from './nhlua.js';
 import {
-    encode, decode, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
+    encode, decode, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
     artifactKey, moduleKey, mapSymbol, enumOf,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';

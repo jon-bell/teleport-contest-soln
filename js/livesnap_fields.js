@@ -1,10 +1,11 @@
 // livesnap_fields.js — the Livesnap field tables (phase2/state/FIELDS.md).
 //
 // Each row is [wire name, path into the port's owner object, codec].  The same
-// rows drive export and import (livesnap_codecs.js encode/decode).  Section
+// rows drive export and import (livesnap_codecs.js encode/decode).  fields()
+// groups rows sharing a codec as explicit wire-to-owner mappings. Section
 // numbers refer to FIELDS.md.
 import {
-    encode, decode, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
+    encode, decode, fields, schema, schemaChoice, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
     enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
     levelId, dungeonName, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
@@ -46,7 +47,9 @@ const attributeSet = {
 };
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
-const PROPERTY = [['intrinsic', 'intrinsic', int64], ['extrinsic', 'extrinsic', int64], ['blocked', 'blocked', int64]];
+const PROPERTY = fields(int64, {
+    intrinsic: 'intrinsic', extrinsic: 'extrinsic', blocked: 'blocked',
+});
 /** C's one HDeaf is two words in the port: u.uprops[DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const DEAF = 16;
 const properties = {
@@ -80,8 +83,8 @@ const sicknessKinds = {
     enc: v => SICK_KINDS.filter(([, bit]) => v & bit).map(([name]) => name),
     dec: w => SICK_KINDS.reduce((mask, [name, bit]) => mask | (w.includes(name) && bit), 0),
 };
-const HUNGER = choice(['satiated', 'not hungry', 'hungry', 'weak', 'fainting', 'fainted', 'starved']);
-const objectRef = ref('object'), monsterRef = ref('monster');
+const HUNGER = schemaChoice('hungerState', 'category');
+const objectRef = ref('object'), monsterRef = ref('monster'), emptyExtensions = constant({});
 const skill = enumOf('skill');
 
 const EXPERIENCE = [
@@ -89,34 +92,36 @@ const EXPERIENCE = [
     ['highestLevelEver', 'ulevelpeak', int], ['experiencePoints', 'uexp', int64],
     ['scoreExperience', 'urexp', int64], ['levelHpGains', 'uhpinc', same], ['levelEnergyGains', 'ueninc', same],
 ];
-const HEALTH = [['current', 'uhp', int], ['maximum', 'uhpmax', int], ['peakMaximum', 'uhppeak', int]];
-const ENERGY = [['current', 'uen', int], ['maximum', 'uenmax', int], ['peakMaximum', 'uenpeak', int]];
+const HEALTH = fields(int, {
+    current: 'uhp', maximum: 'uhpmax', peakMaximum: 'uhppeak',
+});
+const ENERGY = fields(int, {
+    current: 'uen', maximum: 'uenmax', peakMaximum: 'uenpeak',
+});
 const ALIGNMENT = [
     ['type', 'ualign.type', alignment], ['record', 'ualign.record', int], ['abuse', 'ualign.abuse', int],
     ['baseCurrent', 'ualignbase.0', alignment], ['baseOriginal', 'ualignbase.1', alignment],
 ];
-const COMBAT = [
-    ['toHit', 'uhitinc', int], ['damage', 'udaminc', int], ['armorClass', 'uac', int],
-    ['spellProtection', 'uspellprot', int], ['spellProtectionRemaining', 'usptime', int],
-    ['spellProtectionInterval', 'uspmtime', int],
-];
+const COMBAT = fields(int, {
+    toHit: 'uhitinc', damage: 'udaminc', armorClass: 'uac', spellProtection: 'uspellprot',
+    spellProtectionRemaining: 'usptime', spellProtectionInterval: 'uspmtime',
+});
 const PRAYER = [
     ['godAnger', 'ugangr', int], ['artifactGifts', 'ugifts', int], ['blessing', 'ublessed', int],
     ['blessingCooldown', 'ublesscnt', int], ['invulnerable', 'uinvulnerable', bool], ['demigodTurns', 'udg_cnt', int],
 ];
-const ROOMS = [
-    ['currentRooms', 'urooms', roomString], ['previousRooms', 'urooms0', roomString],
-    ['enteredRooms', 'uentered', roomString], ['currentShops', 'ushops', roomString],
-    ['previousShops', 'ushops0', roomString], ['enteredShops', 'ushops_entered', roomString],
-    ['leftShops', 'ushops_left', roomString],
-];
-const EQUIPMENT = [
-    ['primaryWeapon', 'uwep'], ['secondaryWeapon', 'uswapwep'], ['quiver', 'uquiver'], ['armor', 'uarm'],
-    ['cloak', 'uarmc'], ['helmet', 'uarmh'], ['shield', 'uarms'], ['gloves', 'uarmg'], ['boots', 'uarmf'],
-    ['shirt', 'uarmu'], ['amulet', 'uamul'], ['leftRing', 'uleft'], ['rightRing', 'uright'],
-    ['facewear', 'ublindf'], ['skin', 'uskin'],
-].map(([wire, field]) => [wire, field, objectRef]);
-const SKILL = [['current', 'skill', int], ['maximum', 'max_skill', int], ['advance', 'advance', int]];
+const ROOMS = fields(roomString, {
+    currentRooms: 'urooms', previousRooms: 'urooms0', enteredRooms: 'uentered', currentShops: 'ushops',
+    previousShops: 'ushops0', enteredShops: 'ushops_entered', leftShops: 'ushops_left',
+});
+const EQUIPMENT = fields(objectRef, {
+    primaryWeapon: 'uwep', secondaryWeapon: 'uswapwep', quiver: 'uquiver', armor: 'uarm', cloak: 'uarmc',
+    helmet: 'uarmh', shield: 'uarms', gloves: 'uarmg', boots: 'uarmf', shirt: 'uarmu', amulet: 'uamul',
+    leftRing: 'uleft', rightRing: 'uright', facewear: 'ublindf', skin: 'uskin',
+});
+const SKILL = fields(int, {
+    current: 'skill', maximum: 'max_skill', advance: 'advance',
+});
 const skillMap = {
     enc: (skills, ctx) => Object.fromEntries(registry.enums.skill.map(({ key, cIndex }) =>
         [key, record(SKILL).enc(skills?.[cIndex], ctx)])),
@@ -130,13 +135,13 @@ const SKILLS = [
     }],
     ['skills', 'weapon_skills', skillMap], ['twoWeaponing', 'twoweap', flag],
 ];
-const CONDUCT = [
-    ['animalFood', 'unvegetarian'], ['animalProduct', 'unvegan'], ['food', 'food'], ['gnostic', 'gnostic'],
-    ['weaponHits', 'weaphit'], ['kills', 'killer'], ['literate', 'literate'], ['objectPolymorphs', 'polypiles'],
-    ['selfPolymorphs', 'polyselfs'], ['wishes', 'wishes'], ['artifactWishes', 'wisharti'],
-    ['historicElbereth', 'hf_reserved1'], ['sokobanCheats', 'sokocheat'], ['petsObtained', 'pets'],
-    ['reserved1', 'reserved1'], ['reserved2', 'reserved2'], ['reserved3', 'reserved3'], ['reserved4', 'reserved4'],
-].map(([wire, field]) => [wire, field, int]);
+const CONDUCT = fields(int, {
+    animalFood: 'unvegetarian', animalProduct: 'unvegan', food: 'food', gnostic: 'gnostic',
+    weaponHits: 'weaphit', kills: 'killer', literate: 'literate', objectPolymorphs: 'polypiles',
+    selfPolymorphs: 'polyselfs', wishes: 'wishes', artifactWishes: 'wisharti',
+    historicElbereth: 'hf_reserved1', sokobanCheats: 'sokocheat', petsObtained: 'pets', reserved1: 'reserved1',
+    reserved2: 'reserved2', reserved3: 'reserved3', reserved4: 'reserved4',
+});
 const ROLEPLAY = [
     ['blind', 'blind', bool], ['nudist', 'nudist', bool], ['deaf', 'deaf', bool], ['pauper', 'pauper', bool],
     ['rerollEnabled', 'reroll', bool], ['bonesFilesLoaded', 'numbones', int], ['rerollsUsed', 'numrerolls', int],
@@ -149,10 +154,9 @@ const EVENTS = [
     ['handOfElbereth', 'uhand_of_elbereth', int], ['demigod', 'udemigod', flag],
     ['vibratingSquare', 'uvibrated', flag], ['ascended', 'ascended', flag], ['amuletWish', 'amulet_wish', flag],
 ];
-const POSSESSIONS = [
-    ['amulet', 'amulet', flag], ['bell', 'bell', flag], ['book', 'book', flag],
-    ['candelabrum', 'menorah', flag], ['questArtifact', 'questart', flag],
-];
+const POSSESSIONS = fields(flag, {
+    amulet: 'amulet', bell: 'bell', book: 'book', candelabrum: 'menorah', questArtifact: 'questart',
+});
 /** Learned spells: spl_book[] up to its first empty (NO_SPELL) slot. */
 const SPELL = [['spell', 'sp_id', objectKey], ['level', 'sp_lev', int], ['knowledge', 'sp_know', int]];
 export const spells = {
@@ -268,7 +272,7 @@ export const HERO = [
     ['buried', 'u.uburied', flag],
     ['undetected', 'u.uundetected', flag],
     ['handedness', 'u.uhandedness', choice(['right-handed', 'left-handed'])],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
@@ -338,10 +342,10 @@ const BOOLEAN_OPTIONS = Object.entries({
 }).map(([wire, name]) => [wire, '', option(name)]);
 
 const objectClass = enumOf('objectClass');
-const DISCLOSE = choice(['never', 'always', 'prompt yes', 'prompt no', 'always choose order', 'prompt choose order'],
+const DISCLOSE = schemaChoice('disclosurePolicy', 'inventory',
     ['-', '+', 'y', 'n', '#', '?']);
 /** flags.end_disclose: one character each for C's disclosure_options "iavgco"; 'none' is all '-'. */
-const DISCLOSURES = ['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview'];
+const DISCLOSURES = Object.keys(schema.$defs.disclosurePolicy.properties);
 const disclosurePolicy = {
     enc: policy => Object.fromEntries(DISCLOSURES.map((wire, i) =>
         [wire, DISCLOSE.enc(policy === 'none' ? '-' : policy?.[i] ?? 'n')])),
@@ -352,8 +356,7 @@ const suppressAlert = {
     enc: v => v ? `${v >>> 24}.${(v >> 16) & 0xff}.${(v >> 8) & 0xff}` : '',
     dec: w => w ? w.split('.').reduce((packed, part, i) => packed | (part << (24 - 8 * i)), 0) : 0,
 };
-const KEY_LAYOUTS = ['vi', 'vi with y-z swap', 'numeric keypad', 'numeric keypad with pc compatibility',
-    'phone keypad', 'phone keypad with pc compatibility'];
+const KEY_LAYOUTS = schema.$defs.gameplayFlags.properties.directionKeyLayout.enum;
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
     enc: iflags => KEY_LAYOUTS[iflags.num_pad ? 2 + (iflags.num_pad_mode | 0) : (iflags.num_pad_mode | 0)],
@@ -424,10 +427,8 @@ export const GAMEPLAY_FLAGS = [
     ['runDisplayMode', 'flags.runmode', enumOf('runDisplayMode')],
     ['disclosurePolicy', 'flags.end_disclose', disclosurePolicy],
     ['directionKeyLayout', 'iflags', directionKeyLayout],
-    ['menuInvertBehavior', 'iflags.menuinvertmode', withDefault(choice(['toggle every row',
-        'skip protected rows when selecting', 'never toggle protected rows']), 0)],
-    ['previousMessageDisplay', 'iflags.prevmsg_window', withDefault(choice(['single message',
-        'combination', 'full history', 'reversed history'], [...'scfr']), 's')],
+    ['menuInvertBehavior', 'iflags.menuinvertmode', withDefault(schemaChoice('gameplayFlags', 'menuInvertBehavior'), 0)],
+    ['previousMessageDisplay', 'iflags.prevmsg_window', withDefault(schemaChoice('gameplayFlags', 'previousMessageDisplay', [...'scfr']), 's')],
     ['autopickupExceptions', 'apelist', emptyAsNull(listOf(record(AUTOPICKUP_EXCEPTION, Object)))],
     ['messageRules', 'msgtypes', listOf(messageRule)],
     ['commandBindings', '', commandBindings], ['commandAutocompletions', '', commandAutocompletions],
@@ -487,16 +488,15 @@ const MIGRATION = [
         enc: mon => !!(mon.mtrack[0].y & 2), dec: (w, ctx, mon) => { mon.mtrack[0].y |= w && 2; },
     })],
 ];
-const STATUSES = [
-    ['female', 'female'], ['invisible', 'minvis'], ['invisibilityBlocked', 'invis_blkd'],
-    ['intrinsicallyInvisible', 'perminvis'], ['cancelled', 'mcan'], ['buried', 'mburied'],
-    ['undetected', 'mundetected'], ['canSee', 'mcansee'], ['revived', 'mrevived'], ['cloned', 'mcloned'],
-    ['vengeful', 'mavenge'], ['fleeing', 'mflee'], ['sleeping', 'msleeping'], ['stunned', 'mstun'],
-    ['canMove', 'mcanmove'], ['confused', 'mconf'], ['peaceful', 'mpeaceful'], ['trapped', 'mtrapped'],
-    ['leashed', 'mleashed'], ['shopkeeper', 'isshk'], ['minion', 'isminion'], ['vaultGuard', 'isgd'],
-    ['priest', 'ispriest'], ['wizard', 'iswiz'], ['temporarilyLit', 'mtemplit'], ['everSeen', 'meverseen'],
-    ['currentlySpotted', 'mspotted'], ['wandExperienced', 'mwandexp'], ['generatedWithLevel', 'mgenmklev'],
-].map(([wire, field]) => [wire, field, flag]);
+const STATUSES = fields(flag, {
+    female: 'female', invisible: 'minvis', invisibilityBlocked: 'invis_blkd',
+    intrinsicallyInvisible: 'perminvis', cancelled: 'mcan', buried: 'mburied', undetected: 'mundetected',
+    canSee: 'mcansee', revived: 'mrevived', cloned: 'mcloned', vengeful: 'mavenge', fleeing: 'mflee',
+    sleeping: 'msleeping', stunned: 'mstun', canMove: 'mcanmove', confused: 'mconf', peaceful: 'mpeaceful',
+    trapped: 'mtrapped', leashed: 'mleashed', shopkeeper: 'isshk', minion: 'isminion', vaultGuard: 'isgd',
+    priest: 'ispriest', wizard: 'iswiz', temporarilyLit: 'mtemplit', everSeen: 'meverseen',
+    currentlySpotted: 'mspotted', wandExperienced: 'mwandexp', generatedWithLevel: 'mgenmklev',
+});
 
 const M_AP_FURNITURE = 1, M_AP_OBJECT = 2, M_AP_MONSTER = 3, M_AP_TYPMASK = 7, M_AP_F_DKNOWN = 8;
 const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
@@ -668,7 +668,7 @@ export const MONSTER = [
         enc: (mon, ctx) => encode(EXTRA, mon, { ...ctx, monsterId: `monster:${mon.m_id}` }),
         dec: (w, ctx, mon) => decode(EXTRA, mon, w, ctx),
     }],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 
 // ── 7 Object ───────────────────────────────────────────────────────────────
@@ -839,12 +839,12 @@ const OBJECT_EXTRA = [
         dec: (w, ctx, obj) => { if (w) (obj.oextra ??= {}).omid = w; },
     }],
 ];
-const OBJECT_FLAGS = [
-    ['knownExact', 'known'], ['knownDescription', 'dknown'],
-    ['knownBuc', 'bknown'], ['knownErosionProof', 'rknown'], ['knownContents', 'cknown'], ['knownLock', 'lknown'],
-    ['knownTrap', 'tknown'], ['unpaid', 'unpaid'], ['noCharge', 'no_charge'], ['lit', 'lamplit'],
-    ['greased', 'greased'], ['globby', 'globby'], ['pickedUpPreviously', 'pickup_prev'], ['ghostly', 'ghostly'],
-].map(([wire, field]) => [wire, field, flag]);
+const OBJECT_FLAGS = fields(flag, {
+    knownExact: 'known', knownDescription: 'dknown', knownBuc: 'bknown', knownErosionProof: 'rknown',
+    knownContents: 'cknown', knownLock: 'lknown', knownTrap: 'tknown', unpaid: 'unpaid', noCharge: 'no_charge',
+    lit: 'lamplit', greased: 'greased', globby: 'globby', pickedUpPreviously: 'pickup_prev',
+    ghostly: 'ghostly',
+});
 const SADDLE = objectKey.dec('saddle');
 const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
 
@@ -975,11 +975,8 @@ export const mapCell = {
     }),
 };
 /** MapColumns defaults, for cells and for leaving out constant columns. */
-export const MAP_DEFAULTS = {
-    terrain: 'stone', orientation: null, wallMode: null, doorState: null, drawbridgeDirection: null,
-    drawbridgeSubstrate: null, ladderDirection: null, iceOrigin: null, altarAlignment: null,
-    roomMembershipSearch: null, room: null, terrainTransitionResidue: 0, seenDirections: 0,
-};
+export const MAP_DEFAULTS = Object.fromEntries(Object.entries(schema.$defs.mapColumns.properties)
+    .map(([field, column]) => [field, column['x-livesnap-columnDefault']]));
 
 // ── remembered and drawn glyphs ────────────────────────────────────────────
 // The port keeps a glyph as a descriptor {cls, cmap | otyp, corpsenm, female,
@@ -1062,7 +1059,7 @@ export const drawnGlyph = (loc, ctx) => loc.disp_cls === 'swallow'
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
 export const LEVEL_FLAGS = [
     ['fountainCount', 'nfountains', int], ['sinkCount', 'nsinks', int],
-    ...Object.entries({
+    ...fields(bool, {
         hasShop: 'has_shop', hasVault: 'has_vault', hasZoo: 'has_zoo', hasCourt: 'has_court', hasMorgue: 'has_morgue',
         hasBeehive: 'has_beehive', hasBarracks: 'has_barracks', hasTemple: 'has_temple', hasSwamp: 'has_swamp',
         noTeleport: 'noteleport', hardFloor: 'hardfloor', noMagicMapping: 'nommap', heroMemory: 'hero_memory',
@@ -1070,7 +1067,7 @@ export const LEVEL_FLAGS = [
         maze: 'is_maze_lev', cavernous: 'is_cavernous_lev', arboreal: 'arboreal', hasTown: 'has_town',
         wizardBones: 'wizard_bones', corridorMaze: 'corrmaze', randomMonsterGeneration: 'rndmongen',
         deathDrops: 'deathdrops', noAutoSearch: 'noautosearch', fumaroles: 'fumaroles', stormy: 'stormy',
-    }).map(([wire, field]) => [wire, field, bool]),
+    }),
     ['temperature', 'temperature', int], ['stasisUntilMove', 'stasis_until', int64],
 ];
 const rectangle = (lx, hx, ly, hy) => record([['lowX', lx, int], ['highX', hx, int], ['lowY', ly, int], ['highY', hy, int]]);
@@ -1097,7 +1094,7 @@ export const STAIRWAY = [
     ['position', '', coord('sx', 'sy')],
     ['up', 'up', flag], ['ladder', 'isladder', flag],
     ['destinationLevel', 'tolev', levelId], ['traversedByHero', 'u_traversed', flag],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 export const HERO_TRACK = [
     ['capacity', 'utrack.length', int], ['count', 'utcnt', int], ['nextIndex', 'utpnt', int],
@@ -1107,8 +1104,10 @@ export const HERO_TRACK = [
 // ── 11.1 DungeonState ──────────────────────────────────────────────────────
 const dungeonKey = { enc: dungeonName, dec: (w, ctx) => ctx.game.dungeons.findIndex((dungeon, dnum) => dungeonName(dnum) === w) };
 const bonesKey = { enc: code => code ? String.fromCharCode(code) : '', dec: w => w.charCodeAt(0) || 0 };
-const DUNGEON_FLAGS = [['hellish', 'flags.hellish', bool], ['mazeLike', 'flags.maze_like', bool],
-    ['rogueLike', 'flags.rogue_like', bool], ['unconnected', 'flags.unconnected', bool]];
+const DUNGEON_FLAGS = fields(bool, {
+    hellish: 'flags.hellish', mazeLike: 'flags.maze_like', rogueLike: 'flags.rogue_like',
+    unconnected: 'flags.unconnected',
+});
 export const DUNGEON = [
     ['displayName', '', { enc: (dungeon, ctx) => dungeonName(ctx.game.dungeons.indexOf(dungeon)), dec: () => {} }], ['prototype', 'proto', text], ['bonesKey', 'boneid', bonesKey],
     ['fillLevel', 'fill_lvl', text], ['themedRooms', 'themerms', text],
@@ -1157,18 +1156,18 @@ export const DUNGEON_NUMBERS = [
 // ── 11.2 KnowledgeState ────────────────────────────────────────────────────
 const shopType = { enc: v => v === 13 ? 'untended' : roomType.enc(v), dec: w => w === 'untended' ? 13 : roomType.dec(w) };
 const LEVEL_FEATURES = [
-    ...Object.entries({ fountains: 'nfount', sinks: 'nsink', altars: 'naltar', thrones: 'nthrone', graves: 'ngrave',
+    ...fields(int, { fountains: 'nfount', sinks: 'nsink', altars: 'naltar', thrones: 'nthrone', graves: 'ngrave',
         trees: 'ntree', water: 'water', lava: 'lava', ice: 'ice', shops: 'nshop', temples: 'ntemple',
-    }).map(([wire, field]) => [wire, field, int]),
+    }),
     ['altarAlignment', 'msalign', orNull(choice([null, 'chaotic', 'neutral', 'lawful']))],
     ['shopType', 'shoptype', orNull(shopType)],
 ];
-const LEVEL_MEMORY_FLAGS = Object.entries({
+const LEVEL_MEMORY_FLAGS = fields(flag, {
     notReachable: 'unreachable', forgotten: 'forgot', knownBones: 'knownbones', oracle: 'oracle',
     sokobanSolved: 'sokosolved', bigRoom: 'bigroom', castle: 'castle', castleTuneKnown: 'castletune',
     valley: 'valley', sanctum: 'msanctum', ludios: 'ludios', rogueLevel: 'roguelevel',
     questSummons: 'quest_summons', questing: 'questing', vibratingSquare: 'vibrating_square',
-}).map(([wire, field]) => [wire, field, flag]);
+});
 /** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
 const CEMETERY_ENTRY = [
     ['who', 'who', text], ['deathReason', 'how', text], ['deathDatetime', 'when', text],
@@ -1205,21 +1204,21 @@ export const OBJECT_KNOWLEDGE = [
 
 // ── 11.3 ProgressState ─────────────────────────────────────────────────────
 export const QUEST = [
-    ...Object.entries({
+    ...fields(bool, {
         firstHomeReached: 'first_start', metLeader: 'met_leader', leaderAngry: 'pissed_off', questAssigned: 'got_quest',
         leaderKilled: 'killed_leader', firstLocateReached: 'first_locate', metIntermediary: 'met_intermed',
         finalQuestAssigned: 'got_final', metNemesis: 'met_nemesis', nemesisKilled: 'killed_nemesis',
         fightingNemesis: 'in_battle', cheatingDetected: 'cheater', touchedArtifact: 'touched_artifact',
         offeredArtifact: 'offered_artifact', receivedThanks: 'got_thanks', leaderDead: 'leader_is_dead',
-    }).map(([wire, field]) => [wire, field, bool]),
+    }),
     ['readinessRejections', 'not_ready', int], ['goalVisits', 'made_goal', int],
     ['leaderGender', 'ldrgend', gender], ['nemesisGender', 'nemgend', gender], ['deityGender', 'godgend', gender],
     ['leader', 'leader_m_id', historic('monster')],
 ];
-export const ARTIFACT = Object.entries({
+export const ARTIFACT = fields(flag, {
     exists: 'exists', found: 'found', gift: 'gift', wish: 'wish', named: 'named', viaDip: 'viadip',
     levelDefined: 'lvldef', bones: 'bones', randomlyGenerated: 'rndm',
-}).map(([wire, field]) => [wire, field, flag]);
+});
 const G_EXTINCT = 1, G_GENOD = 2;
 const vitalityBit = bit => ({ enc: v => !!(v & bit), dec: (w, ctx, vital) => (vital.mvflags | 0) | (w && bit) });
 export const MONSTER_VITALITY = [
@@ -1245,10 +1244,9 @@ export const objectDirection = {
 
 // ── 12.1 CommandContextState ───────────────────────────────────────────────
 const alignmentCache = g => align_shift_cache()[0] === g.moves ? align_shift_cache() : [0, null];
-const absoluteMove = { enc: (v, ctx) => int64.enc(v), dec: w => Number(w) };
 const DIGGING = [
     ['effort', 'effort', int], ['level', 'level', { enc: lev => lev?.dlevel > 0 ? levelId.enc(lev) : null, dec: levelId.dec }],
-    ['position', 'pos', point], ['lastDigMove', 'lastdigtime', absoluteMove],
+    ['position', 'pos', point], ['lastDigMove', 'lastdigtime', int64],
     ['down', 'down', flag], ['chewing', 'chew', flag], ['warned', 'warned', flag], ['quiet', 'quiet', flag],
 ];
 const MEAL = [
@@ -1256,7 +1254,7 @@ const MEAL = [
     ['nutritionPerTurnCode', 'nmod', int], ['couldChoke', 'canchoke', flag], ['fullWarningGiven', 'fullwarn', flag],
     ['eating', 'eating', flag], ['resetAtTurnEnd', 'doreset', flag],
 ];
-const ENGRAVING_TYPE = choice(['none', 'dust', 'engraving', 'burn', 'mark', 'blood', 'headstone']);
+const ENGRAVING_TYPE = schemaChoice('engravingContext', 'type');
 const ENGRAVING_CONTEXT = [
     ['text', 'text', text], ['nextCharacterIndex', 'nextc', { enc: v => typeof v === 'number' ? v : 0, dec: w => w }],
     ['stylus', 'stylus', objectRef], ['type', 'type', ENGRAVING_TYPE], ['position', 'pos', point], ['actionCount', 'actionct', int],
@@ -1362,18 +1360,15 @@ export const COMMAND_CONTEXT = [
     ['inventoryLetterCursor', '_lastinvnr', int],
     ['rememberedTravelTarget', 'iflags.travelcc', { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: w => w ? point.dec(w) : { x: 0, y: 0 } }],
     ['unsafeWaitWarningCount', 'unsafe_wait_count', int], ['unsafeSearchWarningCount', 'unsafe_search_count', int],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 
 // ── 12.2 HistoryState ──────────────────────────────────────────────────────
 /** A C function-static the port keeps in a module, through that module's accessor. */
 const held = (accessor, codec) => ({ enc: (g, ctx) => codec.enc(accessor(), ctx), dec: (w, ctx) => { accessor(codec.dec(w, ctx)); } });
-const absoluteMoveNumber = { enc: int64.enc, dec: Number };
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
 export const HISTORY = [
-    ['lastMessageKind', 'iflags.last_msg', choice(['none', 'one item here', 'tower of flame', 'caught in explosion',
-        'enveloped in gas', 'object glows', 'object name only', 'okay do not die', 'back on ground', 'growl', 'hide under',
-        'monster removes item', 'not a specific message'])],
+    ['lastMessageKind', 'iflags.last_msg', schemaChoice('historyState', 'lastMessageKind')],
     ['lastHidingMonster', 'l.last_hider', historic('monster')],
     ['whatDoesIntroShown', '_whatdoes_once', bool],
     ['versionInformationInitialized', '', { enc: lua_version_known, dec: w => { if (w) get_lua_version(); } }],
@@ -1381,11 +1376,11 @@ export const HISTORY = [
     ['warningArtifactVisibleMonsterCount', 'warn_obj_cnt', int],
     ['autoSelectHintWithoutConfirmationCount', 'ga.A_first_hint', int],
     ['autoSelectHintWithConfirmationCount', 'ga.A_second_hint', int],
-    ['returningWeaponMessageCooldownMove', '', held(mtoss_annoy_move, absoluteMoveNumber)],
+    ['returningWeaponMessageCooldownMove', '', held(mtoss_annoy_move, int64)],
     ['elementalSiegeMessageCooldownMove', '', { enc: () => int64.enc(msgmv), dec: w => set_msgmv(Number(w)) }],
     ['nextCleaverSweepDirection', '', held(cleave_clockwise, choice(['counterclockwise', 'clockwise'], [false, true]))],
     ['pendingDelayedShapeChange', 'mvl_change', choice(['none', 'polymorph', 'lycanthropy'])],
-    ['lastCannibalismCheckMove', '', held(cannibal_check_move, absoluteMoveNumber)],
+    ['lastCannibalismCheckMove', '', held(cannibal_check_move, int64)],
     ['lastMentionedDecor', 'iflags.prev_decor', terrain],
     ['wishHistory', '', held(wish_history_list, same)],
 ];
@@ -1416,7 +1411,7 @@ export const TRAP = [
     ['secondaryLaunchPosition', '', typed(['rolling boulder trap'], field('launch2', point))],
     ['adjacentPitMask', '', typed(PITS, field('conjoined', int))],
     ['noteIndex', '', typed(['squeaky board'], field('tnote', int))],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });
@@ -1429,12 +1424,12 @@ const hiddenPrefix = (field, hidden) => ({
 export const ENGRAVING = [
     ['id', '', { enc: engr => `engraving:${engr.engr_x}:${engr.engr_y}`, dec: () => {} }],
     ['position', '', coord('engr_x', 'engr_y')],
-    ['type', 'engr_type', choice(['none', 'dust', 'engraving', 'burn', 'mark', 'blood', 'headstone'])],
+    ['type', 'engr_type', ENGRAVING_TYPE],
     ['completionMove', 'engr_time', int64],
     ['actualText', 'text', text], ['rememberedText', 'remembered', text], ['pristineText', 'pristine', text],
     ['guardsObjects', 'guardobjects', flag], ['wipeproof', 'nowipeout', flag], ['read', 'eread', flag],
     ['revealed', 'erevealed', flag],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
     // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them
     ['recoverableText', '', hiddenPrefix('text', 'off')], ['recoverableRememberedText', '', hiddenPrefix('remembered', 'remembered_off')],
 ];
@@ -1473,7 +1468,7 @@ export const TIMER = [
             timer.arg = target ? { a_obj: target, a_monst: target, a_long: null } : { a_long: w.position[0] << 16 | w.position[1] };
         },
     }],
-    ['extensions', '', constant({})],
+    ['extensions', '', emptyExtensions],
 ];
 
 /** 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1. */
@@ -1547,5 +1542,5 @@ export const MAP_WINDOW = Object.entries({
 }).map(([wire, name]) => [wire, '', option(name)]);
 
 /** 3.5 ExclusionZone: lregion types LR_DOWNSTAIR.. in C's order. */
-const ZONE_TYPES = choice(['down stair', 'up stair', 'portal', 'branch', 'teleport', 'up teleport', 'down teleport', 'monster generation']);
+const ZONE_TYPES = schemaChoice('exclusionZone', 'type');
 export const EXCLUSION_ZONE = [['type', 'zonetype', ZONE_TYPES], ['rectangle', '', rectangle('lx', 'hx', 'ly', 'hy')]];
