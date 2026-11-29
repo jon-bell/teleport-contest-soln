@@ -178,8 +178,8 @@ async function make_object({ id, quantity, spe, buc }) {
 }
 
 // An artifact its module keeps after api.consume: it exists, with no origin.
-const KEPT = { exists: 1, found: 1, wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
-const is_kept = (record) => !!record?.exists && Object.keys(KEPT).every((bit) => bit === 'exists' || bit === 'found' || !record[bit]);
+const NO_ORIGIN = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
+const is_kept = (record) => !!record?.exists && Object.keys(NO_ORIGIN).every((bit) => !record[bit]);
 
 // api.passage's lines: at most 76 characters, broken at the last space.
 function passage_lines(line) {
@@ -380,7 +380,7 @@ const OPERATIONS = {
         } else if (!held) await useupf(obj, 1);
         else if (obj.owornmask & ~(W_WEP | W_SWAPWEP | W_QUIVER)) return false;
         else await useup(obj);
-        if (artifact) _artiexist()[artifact.index] = { ...KEPT };
+        if (artifact) Object.assign(_artiexist()[artifact.index], NO_ORIGIN);
         return true;
     },
     setLock: (mod, oid, lock, known) => {
