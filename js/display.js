@@ -6059,8 +6059,10 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         /* A blank glyph carrying ATR_INVERSE (a sensed ghost/shade, S_ghost ' ',
          * with the detected-monster highlight) is a painted glyph in C, not a
          * gap: tty wraps it \e[7m \e[0m (display.c:3092 map_glyphinfo). */
-        if (ch === ' ' && !inverse) {
-            // Space runs. A blank map cell (S_stone / dark void) is always
+        /* A blank glyph with a colour (S_darkroom aliased to nothing, a dark
+         * part of a room) is a painted cell like any other glyph. */
+        if (ch === ' ' && !inverse && (ANSI_COLOR[color] ?? ANSI_DEFAULT) === ANSI_DEFAULT) {
+            // Space runs. An uncoloured blank map cell (S_stone / dark void) is
             // emitted at the terminal default color in C — close any open
             // color run before the gap so the preceding glyph's color does
             // not bleed onto the adjacent void cell (e.g. the cell right of
@@ -6075,7 +6077,8 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             }
             let run = 1;
             while (x + run <= lastCol && (cells[x + run].ch ?? ' ') === ' '
-                   && !(cells[x + run].attr & 1))
+                   && !(cells[x + run].attr & 1)
+                   && (ANSI_COLOR[cells[x + run].color] ?? ANSI_DEFAULT) === ANSI_DEFAULT)
                 run++;
             if (activeDec) {
                 output += '\x0f';
