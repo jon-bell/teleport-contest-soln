@@ -144,7 +144,8 @@ async function animate(rectangles, moves, offsets) {
     game.level.mapdesc = descriptions;
 }
 
-export async function permute_rectangles(rectangles, order, options = { animationStep: 1 }) {
+export async function permute_rectangles(rectangles, order, options = {}) {
+    if (!Object.keys(options).length) options = { animationStep: 1 };
     check_arguments(rectangles, order, options);
     const { level, u } = game;
     const moves = rectangles.map((r, i) => [rectangles[order[i] - 1].x - r.x, rectangles[order[i] - 1].y - r.y]);
