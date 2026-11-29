@@ -452,7 +452,8 @@ import { bhp_is_lava as bhp_is_lava_mu, thit_is_unicorn as is_unicorn, mbodypart
 import { rounddiv } from './hack.js';
 import { snuff_candle as snuff_candle_mu } from './apply.js'; // relocate-fns
 import { ARM, A_DEX, BACKTRACK as BACKTRACK_MU, CONFUSION, EYE as EYE_MU, FACE as FACE_MU, FOOT as FOOT_MU, FUMBLING, HAND as HAND_MU, M_SEEN_REFL, SINK as SINK_MU, SLEEP_RES as SLEEP_RES_MU, STUNNED, W_WEP as W_WEP_MU, isok as isok_mu, u_at as u_at_mu } from './const.js'; // relocate-fns
-import { DISP_END, DISP_FLASH, DISP_TETHER, Unaware, canseemon as canseemon_mu, canspotmon as canspotmon_disp, newsym, obj_to_glyph, tmp_at } from './display.js'; // relocate-fns
+import { DISP_END, DISP_FLASH, DISP_TETHER, canseemon as canseemon_mu, canspotmon as canspotmon_disp, newsym, obj_to_glyph, tmp_at } from './display.js'; // relocate-fns
+import { Unaware } from './display.js';
 import { dropy, flooreffects as flooreffects_real_mu } from './do.js'; // relocate-fns
 import { Monnam, hliquid as hliquid_mu, some_mon_nam } from './do_name.js'; // relocate-fns
 import { xname } from './do_wear.js'; // relocate-fns

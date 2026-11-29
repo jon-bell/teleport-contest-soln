@@ -8,7 +8,8 @@ import { deadhero, pending_death_is_final } from './end.js';
 import { drain_pending_death_in_place } from './fastforward.js';
 import { game } from './gstate.js';
 import { dist2, lowc } from './hacklib.js';
-import { is_demon, monPmname, nonliving, nonlivingMon, permonstTemplate } from './makemon.js';
+import { is_demon, monPmname, nonliving, nonlivingMon } from './makemon.js';
+import { permonstTemplate } from './makemon.js';
 import { Monnam, cvt_adtyp_to_mseenres, monstseesu, monstunseesu } from './mcastu.js';
 import { is_youmonst, s_suffix, ugolemeffects } from './mhitm.js';
 import { seemimic } from './mon.js';
@@ -30,7 +31,8 @@ import { AD_ACID, AD_COLD, AD_DISN, AD_DRST, AD_ELEC, AD_FIRE, AD_MAGM, AD_RBRE,
 import { stop_occupation } from './allmain.js';
 import { nomul } from './hack.js'; // relocate-fns
 import { obj_extract_self_general } from './cmd.js'; // relocate-fns
-import { IS_SINK, LARGEST_INT, NON_PM, ismnum, MAY_DESTROY, MAY_FRACTURE, MAY_HITMON, MAY_HITYOU, N_DIRS, SHOPBASE, STATUE_TRAP, STONE, ZAP_POS, xdir, ydir } from './const.js'; // relocate-fns
+import { IS_SINK, LARGEST_INT, MAY_DESTROY, MAY_FRACTURE, MAY_HITMON, MAY_HITYOU, N_DIRS, SHOPBASE, STATUE_TRAP, STONE, ZAP_POS, xdir, ydir } from './const.js'; // relocate-fns
+import { NON_PM, ismnum } from './const.js';
 import { newsym } from './display.js'; // relocate-fns
 import { flooreffects } from './do.js'; // relocate-fns
 import { _KO_BOULDER_OTYP, _KO_COIN_CLASS, _KO_EGG_OTYP, _KO_GLASS_MATERIAL, _dk_Maybe_Half_Phys, _km_bigmonst } from './dokick.js'; // relocate-fns
