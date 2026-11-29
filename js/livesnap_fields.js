@@ -4,7 +4,7 @@
 // rows drive export and import (livesnap_codecs.js encode/decode).  Section
 // numbers refer to FIELDS.md.
 import {
-    encode, decode, int, flag, text, int64, same, constant, orNull, withDefault, listOf, record, coord, point,
+    encode, decode, int, flag, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
     enumOf, choice, bitNames, monsterKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
     levelId, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
@@ -516,7 +516,7 @@ const optional = table => ({
     dec: (w, ctx) => w ? decode(table, {}, w, ctx) : undefined,
 });
 const EXTRA = [
-    ['givenName', 'mextra.mgivenname', orNull(text, undefined)],
+    ['givenName', 'mextra.mgivenname', orAbsent(text)],
     ['vaultGuard', 'mextra.egd', optional([])],
     ['priest', 'mextra.epri', optional(PRIEST)],
     ['shopkeeper', 'mextra.eshk', optional(SHOPKEEPER)],
@@ -732,7 +732,7 @@ const condition = {
 };
 const lossReason = enumOf('objectLossReason', [0, 5, 4, 3, 6, 2, 7, 1]);
 const OBJECT_EXTRA = [
-    ['givenName', 'oextra.oname', orNull(text, undefined)],
+    ['givenName', 'oextra.oname', orAbsent(text)],
     ['attachedMonster', 'oextra.omonst', {
         enc: (mon, ctx) => mon ? encode(MONSTER, mon, ctx) : null,
         dec: (w, ctx) => w ? decode(MONSTER, {}, w, ctx) : undefined,
@@ -1072,8 +1072,8 @@ export const LEVEL_MEMORY = [
     ['level', 'lev', levelId],
     ['features', 'feat', record(LEVEL_FEATURES)],
     ['flags', 'flags', record(LEVEL_MEMORY_FLAGS)],
-    ['customName', 'custom', orNull(text, undefined)],
-    ['knownBranch', 'br.id', orNull(historic('branch'), undefined)],
+    ['customName', 'custom', orAbsent(text)],
+    ['knownBranch', 'br.id', orAbsent(historic('branch'))],
     ['rooms', 'msrooms', {
         enc: rooms => (rooms ?? []).flatMap((room, slot) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
@@ -1083,7 +1083,7 @@ export const LEVEL_MEMORY = [
 const priceBound = field => ({ enc: v => v === undefined ? null : int64.enc(v), dec: w => w === null ? undefined : Number(w) });
 export const OBJECT_KNOWLEDGE = [
     ['nameKnown', '_oc_name_known', flag], ['encountered', '_oc_encountered', flag],
-    ['userName', '_oc_uname', orNull(text, undefined)],
+    ['userName', '_oc_uname', orAbsent(text)],
     ['sellPriceMinimumSeen', '_oc_sell_minseen', priceBound()], ['sellPriceMaximumSeen', '_oc_sell_maxseen', priceBound()],
     ['buyPriceMinimumSeen', '_oc_buy_minseen', priceBound()], ['buyPriceMaximumSeen', '_oc_buy_maxseen', priceBound()],
 ];
@@ -1240,7 +1240,7 @@ export const COMMAND_CONTEXT = [
     ['lastWarningWailMove', 'wailmsg', int64], ['lastShopkeeperFollowMessageMove', 'followmsg', int64],
     ['lastHitPosition', 'gb.bhitpos', point],
     ['lastMonsterCorpseDestroyed', 'disintegested', flag],
-    ['savedMealHungerCategory', 'gs.save_hs', orNull(HUNGER, undefined)],
+    ['savedMealHungerCategory', 'gs.save_hs', orAbsent(HUNGER)],
     ['lastShopkeeperPickComplaintMove', 'pickmovetime', int64],
     ['deferredDecorPending', 'gd.decor_fumble_override', flag],
     ['monsterAlignmentCacheMove', '', constant('0')], ['monsterAlignmentCacheSpecialLevel', '', constant(null)],

@@ -52,6 +52,11 @@ export const orNull = (codec, none = 0) => ({
 });
 /** `codec`, reading a field the port has not set yet as `initial`. */
 export const withDefault = (codec, initial) => ({ enc: (v, ...rest) => codec.enc(v ?? initial, ...rest), dec: codec.dec });
+/** `codec` for a field the port leaves unset when there is nothing: null on the wire. */
+export const orAbsent = codec => ({
+    enc: (v, ctx, owner) => v == null ? null : codec.enc(v, ctx, owner),
+    dec: (w, ctx, owner) => w === null ? undefined : codec.dec(w, ctx, owner),
+});
 export const listOf = codec => ({
     enc: (v, ctx, owner) => (v ?? []).map(item => codec.enc(item, ctx, owner)),
     dec: (w, ctx, owner) => w.map(item => codec.dec(item, ctx, owner)),
