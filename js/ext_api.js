@@ -48,7 +48,6 @@ import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
 import { OC_NAME } from './oc_name_data.js';
 import { def_oc_syms_chars } from './drawing.js';
-import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 import { ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF,
     ONAME_KNOW_ARTI, MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY,
     GP_AVOID_MONPOS, SVALL, W_NONDIGGABLE, W_NONPASSWALL, BOULDER, ACH_SOKO_PRIZE } from './const.js';

@@ -33,7 +33,6 @@ import { game, wizard, discover } from './gstate.js';
 import { rcfile_mention_decor } from './allmain.js';
 import { clong, nowrap_add } from './integer.js';
 import { savebones, no_bones_level } from './bones.js';
-import { ledger_no } from './dungeon.js';
 import { launch_in_progress, force_launch_placement } from './trap.js';
 import { force_more, force_more_lone_frame, flush_screen, _topl_joins_committed, _topl_more_pages, _topline_more_pending, capture_painted_frame_with_status, capture_flushed_cells, impossible_sync } from './display.js';
 import { yn_function_menu, randomkey, readchar, keyhelp_compress_str } from './cmd.js';
@@ -148,7 +147,7 @@ import { the } from './objnam.js'; // relocate-fns
 import { Is_container, _Upstart, _sortloot, set_cursor } from './pickup_container.js'; // relocate-fns
 import { dlb_cleanup } from './dlb.js'; // relocate-fns
 import { perm_invent_toggled } from './invent.js'; // relocate-fns
-import { freedynamicdata, stored_level } from './save.js'; // relocate-fns
+import { freedynamicdata } from './save.js'; // relocate-fns
 export { yn_function } from './cmd.js'; // relocate-fns
 export { _yn_prompt }; // relocate-fns
 export { ynq };
