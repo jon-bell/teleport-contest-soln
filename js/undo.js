@@ -21,26 +21,20 @@ const KEYFRAME_EVERY = 64;
 // request here, which the session takes when the game is back at its prompt:
 // `moves` to step through the history, or none for the cancelled prompt.
 let request = null;
-export function requestHistory(moves) {
-    request = { moves };
-}
-export function takeHistoryRequest() {
-    const taken = request;
-    request = null;
-    return taken;
-}
+export const requestHistory = moves => { request = { moves }; };
+export const takeHistoryRequest = () => { const r = request; request = null; return r; };
 
 export class History {
+    log = [];
+    marks = [];
+    points = [];
+    frames = [];
+    cursor = -1;
+    pending = [];   // keys of the move being typed
+    live = true;
     constructor(limit = 100, keyframeEvery = KEYFRAME_EVERY) {
         this.limit = limit;
         this.keyframeEvery = keyframeEvery;
-        this.log = [];
-        this.marks = [];
-        this.points = [];
-        this.frames = [];
-        this.cursor = -1;
-        this.pending = [];   // keys of the move being typed
-        this.live = true;
     }
 
     get point() { return this.points[this.cursor]; }
@@ -52,9 +46,7 @@ export class History {
         if (!this.live || this.hasTail) return;
         if (!this.frames.length) this.pending.length = 0;   // history begins here
         const last = this.frames.at(-1);
-        let moves = 0;
-        for (let i = this.cursor; last && i >= 0 && this.points[i].end > last.at; i--) moves++;
-        if (!last || moves >= this.keyframeEvery) {
+        if (!last || this.points[this.cursor - this.keyframeEvery + 1]?.end > last.at) {
             this.frames.push({ at: this.log.length + this.pending.length, ...capture() });
         }
     }
@@ -72,7 +64,6 @@ export class History {
         if (this.hasTail) this.forget(this.point.end);
         this.points.length = this.cursor + 1;
         if (branched) this.marks.push(this.log.length);
-        this.points.push(null);
         this.cursor++;
         this.join(point);
         while (this.cursor > this.limit) {
