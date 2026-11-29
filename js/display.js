@@ -17836,6 +17836,12 @@ function _sunday_of_month(y, m, n) { /* n > 0: nth Sunday; n < 0: last */
     const dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
     return dim - new Date(Date.UTC(y, m, dim)).getUTCDay();
 }
+/* A Phase II launch names a fixed zone (env.tzOffset: minutes to add to local
+ * time for UTC); a Phase I recording was made in New York. */
+export function session_tz_seconds() {
+    const minutes = game.env?.tzOffset;
+    return Number.isInteger(minutes) ? minutes * 60 : null;
+}
 export function recorder_localtime(t) {
     const y = new Date((t - 5 * 3600) * 1000).getUTCFullYear();
     const [sm, sn, em, en] = y >= 2007 ? [2, 2, 10, 1]
@@ -17844,7 +17850,8 @@ export function recorder_localtime(t) {
     const end = Date.UTC(y, em, _sunday_of_month(y, em, en), 6) / 1000;   /* 2:00 EDT */
     // C calendar.c:41 localtime(): New York used LMT (UTC-4:56:02)
     // until 1883-11-18 17:00 UTC, without daylight saving time.
-    const offset = t < Date.UTC(1883, 10, 18, 17) / 1000
+    const fixed = session_tz_seconds();
+    const offset = fixed !== null ? -fixed : t < Date.UTC(1883, 10, 18, 17) / 1000
         ? -17762 : ((t >= start && t < end) ? -4 : -5) * 3600;
     const d = new Date((t + offset) * 1000);
     const yr = d.getUTCFullYear(), mon = d.getUTCMonth(), mday = d.getUTCDate();
@@ -17872,8 +17879,8 @@ export function recorder_time_from_yyyymmddhhmmss(buf) {
     // are parsed with the same recording offset as getnow().
     // C calendar.c:157-166 mktime(), inheriting tm_isdst=1: before
     // standardization, subtract one hour from the LMT standard offset.
-    const result = utcApprox + (utcApprox < Date.UTC(1883, 10, 18, 12, 3, 58) / 1000
-        ? 17762 - 3600 : 4 * 3600);
+    const result = utcApprox + (session_tz_seconds() ?? (utcApprox < Date.UTC(1883, 10, 18, 12, 3, 58) / 1000
+        ? 17762 - 3600 : 4 * 3600));
     return Number.isFinite(result) && result !== -1 ? result : 0;
 }
 

@@ -1833,7 +1833,7 @@ export async function getobj_get_count(inkey) {
 
 /* C cmd.c:parse. Keep the assignment to last_command_count before the
  * repeat/previous-message/named-command tests, exactly as in the C source. */
-async function parse() {
+async function parse(starts_command) {
     const g = game;
     let foo, bind;
     g.iflags.in_parse = true;
@@ -1847,6 +1847,8 @@ async function parse() {
         rebuild_screen_output();
     }
     g.program_state.input_state = 1; // commandInp
+    /* Phase II observation phase 'command': until the key that starts a command is read. */
+    g.program_state.command_boundary = starts_command;
 
     if (!g.Cmd.num_pad || (foo = await readchar()) === g.Cmd.spkeys[NHKF_COUNT]) {
         g.program_state.input_state = 1;
@@ -6981,6 +6983,7 @@ async function readchar_core(cc) {
         // mouse event is refused below, not translated into a fake key.
         sym = await nhgetch();
     }
+    g.program_state.command_boundary = false;
     if (sym === -1)
         throw new Error('readchar: end_of_input/hangup is not ported');
     if (sym === 27 && g.iflags?.altmeta && g.program_state.input_state !== 0) {
@@ -14203,7 +14206,7 @@ export async function rhack(key) {
                 await do_death_sequence();
                 return;
             }
-            key = await parse();
+            key = await parse(!prefix_seen);
             g._pending_message = '';
             if (!key && cmdq_peek(CQ_CANNED)) continue;
         }

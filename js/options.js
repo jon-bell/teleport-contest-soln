@@ -1353,6 +1353,12 @@ export function parseNethackrc(rc) {
                     menunegated, config_error_add);
                 continue;
             }
+            /* Phase II: which extension modules to enable; interpreted by the
+             * extension host (phase2/extensions/API.md, "The mods option"). */
+            if (menuname === 'mods') {
+                result.mods = menusep < 0 ? '' : menuopts.slice(menusep + 1);
+                continue;
+            }
             /* C options.c:688-689 parseoptions(): a name matching no allopt[]
              * entry (by abbreviation) falls out of every arm to
              * config_error_add("Unknown option '%s'", opts) and is not stored.

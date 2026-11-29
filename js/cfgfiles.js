@@ -139,7 +139,7 @@ const RECORDED_HOME_PINS = new Map([
     ['4f89cc234b66b23c', '/tmp/rh-d815be364a993e16efcc21e8c90/.nethackrc'],
 ]);
 
-export function set_configfile_for_session(seed, datetime, nethackrc, moves) {
+export function set_configfile_for_session(seed, datetime, nethackrc, moves, configfile) {
     let seedValue = typeof seed === 'bigint' ? Number(seed) : seed;
     if (typeof seedValue !== 'number' || !Number.isFinite(seedValue))
         seedValue = String(seed);
@@ -147,7 +147,7 @@ export function set_configfile_for_session(seed, datetime, nethackrc, moves) {
         .slice(0, 16);
     const root = RECORDED_REGEN_ROOTS.get(digest) ?? '/tmp';
     const shownDigest = RECORDED_REGEN_DIGESTS.get(digest) ?? digest;
-    const homePin = RECORDED_HOME_PINS.get(digest);
+    const homePin = configfile ?? RECORDED_HOME_PINS.get(digest);
     set_configfile_name(homePin
         ?? `${root}/regen-${shownDigest}/${get_default_configfile()}`);
     game._hilite_rc = String(nethackrc || ""); /* source text for hilite_status rules (botl.c parse_status_hl1) */

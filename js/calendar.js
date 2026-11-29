@@ -1,5 +1,5 @@
 // calendar.js — C ref: calendar.c.
-import { recorder_localtime, recorder_time_from_yyyymmddhhmmss } from './display.js';
+import { recorder_localtime, recorder_time_from_yyyymmddhhmmss, session_tz_seconds } from './display.js';
 import { game } from './gstate.js';
 
 // Parse NETHACK_FIXED_DATETIME → {tm_year (years since 1900), tm_mon (0-based),
@@ -90,7 +90,7 @@ export function getnow() {
         return 0;
     return Math.floor(Date.UTC(lt.tm_year + 1900, lt.tm_mon, lt.tm_mday,
                                lt.tm_hour, lt.tm_min, lt.tm_sec) / 1000)
-           - RECORDER_UTC_OFFSET_SEC;
+           + (session_tz_seconds() ?? -RECORDER_UTC_OFFSET_SEC);
 }
 
 // C ref: calendar.c:223 night() — returns 1 if hour < 6 || hour > 21, else 0.

@@ -95,6 +95,7 @@ export class NethackGame {
         this._env = opts.env
             || (opts.datetime ? { NETHACK_FIXED_DATETIME: opts.datetime } : {});
         this._nethackrc = opts.nethackrc || '';
+        this._configfile = opts.configfile;   /* config.configfile_path of a Phase II launch */
         this._moves = opts.moves || '';
         this._preflightRandomPicks = opts.preflightRandomPicks ?? false;
         this._chargenRng = opts.chargenRng ?? [];
@@ -139,7 +140,7 @@ export class NethackGame {
         release_runtime_info();
         runtime_info_init();
         set_configfile_for_session(this._seed, this._datetime,
-                                   this._nethackrc, this._moves);
+                                   this._nethackrc, this._moves, this._configfile);
         // Re-link the host storage handle after the globals reset.  js/storage.js
         // hook available and it must be re-established here rather than by
         // adding an export there.
@@ -406,7 +407,7 @@ export class NethackGame {
              * restoring process resolves its own rc name, so undo the
              * save's copy of the previous process's name. */
             set_configfile_for_session(this._seed, this._datetime,
-                                       this._nethackrc, this._moves);
+                                       this._nethackrc, this._moves, this._configfile);
             /* C restore.c:902-903 dorecover() — `if (!wizard && !discover)
              * (void) delete_savefile();`.  Wizard/explore restores keep it
              * until restore_preamble()'s "keep the save file?" prompt. */

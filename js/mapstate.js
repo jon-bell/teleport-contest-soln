@@ -116,10 +116,9 @@ function chainLen(head, linkField) {
 // "post_init", "pre_turn", etc. Returns nothing — output goes through
 // pushRngLogEntry into the rng log, where the dev runner picks it up.
 export function emitMapstate(phase) {
-    // ON by default so every dev instrument that reads the ^md channel keeps
-    // working.  Bulk scoring runners opt OUT with WEBHACK_MAPSTATE=0: the
+    // A dev instrument's ^md channel, opted into with WEBHACK_MAPSTATE=1: the
     // scored channels never consume these structural snapshots.
-    if (ENV.WEBHACK_MAPSTATE === '0') return;
+    if (ENV.WEBHACK_MAPSTATE !== '1') return;
     _uncomputableKeys.clear();
     const g = game;
     const u = g.u || {};
