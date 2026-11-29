@@ -2717,7 +2717,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // C's gbuf retains glyph identity even when colors are disabled.
     loc.disp_cmap = cls === GLYPHCLS_CMAP ? (cmap ?? (cmapOverride ? _overrideCmap : null))
         : cls === GLYPHCLS_ENGR ? (loc.typ === CORR ? 24 : 21) : null;
-    loc.disp_mon_pm = null; // C gbuf's species; filled by monster glyph producers.
+    loc.disp_mon_pm = cls === GLYPHCLS_SWALLOW ? monGlyph : null;
+    if (cls === GLYPHCLS_SWALLOW) loc.disp_swallow_sym = cmap; // C's gbuf names the species and stomach symbol.
     loc.disp_mon_female = null;
     // display.h:554-565: normal, pet, detected and ridden glyphs have
     // distinct offsets even when their terminal symbol and color agree.
@@ -5740,7 +5741,10 @@ function _buffered_capture_cell(loc, x, y) {
         attr = 0;
     const glyphNumber = display_glyph_number(null, loc);
     const prev = loc[_CAPTURE_CELL_CACHE];
-    if (prev && prev.glyphNumber === glyphNumber && prev.ch === ch && prev.color === color
+    if (prev && prev.glyphNumber === glyphNumber
+        && (loc.disp_cls !== GLYPHCLS_SWALLOW || (prev.glyph.pm === loc.disp_mon_pm
+            && prev.glyph.swallowSymbol === loc.disp_swallow_sym))
+        && prev.ch === ch && prev.color === color
         && prev.dec === dec && prev.attr === attr) return prev;
     return loc[_CAPTURE_CELL_CACHE] = { ch, color, dec, attr, glyphNumber, glyph: displayed_glyph_descriptor(loc),
         unexplored: loc.disp_cls === GLYPHCLS_UNEXPLORED ? {} : null };
@@ -17690,9 +17694,9 @@ export function _show_swallow_sym(x, y, sym, mndx,
         : (shown >= 0 && shown < MON_MCOLOR.length) ? MON_MCOLOR[shown] : CLR_GRAY;
     /* defsym.h:221-228: retain the logical stomach symbol; show_glyph_cell
      * resolves S_sw_tl..S_sw_br through the active primary symbols. */
+    _pendingMonGlyph = shown;
     show_glyph_cell(x, y, defsym_char(sym), color, false, 0, GLYPHCLS_SWALLOW,
                     false, null, null, null, sym);
-    Object.assign(game.level.at(x, y), { disp_mon_pm: shown, disp_swallow_sym: sym });   /* C's gbuf glyph names both */
 }
 /* C youprop.h:120 Hallucination = (HHallucination && !Halluc_resistance),
  * Halluc_resistance = (HHalluc_resistance || EHalluc_resistance).  Same
