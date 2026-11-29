@@ -1108,6 +1108,8 @@ export async function stop_occupation() {
  * moveloop_core boundary, after the whole world block and find_ac(). */
 export function faithful_input_redraw() {
     const g = game;
+    /* A game resumed from a Livesnap stands at the prompt its record was taken at: this redraw is in the record. */
+    if (g.program_state.resumed_at_prompt) return void (g.program_state.resumed_at_prompt = false);
     if (!(g.context && g.context.mv) || Blind()) {
         if (_fumble_hallucinating()) {
             see_monsters();

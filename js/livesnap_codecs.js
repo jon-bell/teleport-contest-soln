@@ -38,7 +38,10 @@ export function decode(table, owner, wire, ctx) {
 
 // ── scalars ──────────────────────────────────────────────────────────────
 export const int = { enc: v => Number(v ?? 0), dec: v => v };
-export const flag = { enc: v => !!v, dec: v => v };
+/** A C bitfield or boolean the port keeps as 0 or 1 (its code compares them with numbers). */
+export const flag = { enc: v => !!v, dec: w => Number(w) };
+/** An option or flag the port keeps as true or false. */
+export const bool = { enc: v => !!v, dec: w => w };
 export const not = { enc: v => !v, dec: v => !v };
 export const text = { enc: v => v ?? '', dec: v => v };
 /** A C long or unsigned long, as a decimal string. */

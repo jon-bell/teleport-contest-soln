@@ -694,7 +694,7 @@ export async function importRecord(record) {
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
     worms_rest_snapshot(view.worms);
-    regions_rest_snapshot(view.regions);
+    regions_rest_snapshot(view.regions, 0, true);
     for (const mon of members(game.fmon, 'nmon')) if (mon.wormno) await place_wsegs(mon, null);
     if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
@@ -705,6 +705,7 @@ export async function importRecord(record) {
         if (global.scriptState.data.callbacks[name].length) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i]);
     if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
+    game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
     game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
         .reduce((nextf, fruit) => Object.assign(fruit, { nextf }), null);
     const { presentation } = parts;
