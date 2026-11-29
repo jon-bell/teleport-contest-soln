@@ -1442,9 +1442,9 @@ async function tty_get_ext_cmd_inner() {
     /* phase2/UNDO.md: "#undo N" and "#redo N", N at least 1, are the counted
      * forms while the undo option is on; doundo()/doredo() pick the count up. */
     const [, counted, count] = /^(undo|redo) (\d+)$/i.exec(buf) ?? [];
-    const isCounted = Number(count) > 0 && g.iflags.undo !== false;
-    if (isCounted) requestHistory(Number(count));
-    const cmdName = isCounted ? counted : buf;
+    const n = g.iflags.undo !== false && Number(count);
+    if (n > 0) requestHistory(n);
+    const cmdName = n > 0 ? counted : buf;
     if (!extcmd_exact_match(cmdName)) {
         if (buf === '') return -1;
         await pline(`#${buf.slice(0, 60)}: unknown extended command.`);

@@ -2881,6 +2881,12 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
      * which reprints docrt's whole map, y=20 included, over the BL_RESET row. */
     g._docrtMapAfterBot = true;
     try { tty_repaint(-1); } finally { g._docrtMapAfterBot = false; }
+    g._prevLevelFlushFrame = null;
+    if (g._plineFlushFrames) {
+        g._plineFlushFrames = g._plineFlushFrames.filter(f => f.level === g.level);
+        if (!g._plineFlushFrames.length) g._plineFlushFrames = null;
+    }
+    if (g.gt) g.gt.tmp_anything = null;
     // C ref: do.c:1867-1869 — the deferred level-teleport arrival message is
     // delivered HERE, inside goto_level, before the arrival events below (C's
     // comment: "give it before them" because it looks odd afterwards).  Our
