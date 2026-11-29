@@ -808,6 +808,7 @@ export async function importRecord(record) {
     game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
         .reduce((nextf, fruit) => Object.assign(fruit, { nextf }), null);
     const { presentation } = parts;
+    const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
     if (presentation) {
         decode(MAP_WINDOW, game, presentation.mapWindow, ctx);
         decode(DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
@@ -819,8 +820,9 @@ export async function importRecord(record) {
     const felt = game.u.bc_felt;
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
     assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
-    reset_customsymbols();
-    reset_customcolors();
+    // Reapplying an unchanged set would erase its installed branch wall colors.
+    if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
+    if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
     check_gold_symbol();
     reglyph_darkroom();
     vision_reset();
