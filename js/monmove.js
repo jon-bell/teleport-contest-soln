@@ -3,7 +3,7 @@ import { S_HUMAN_MLET } from './const.js';
 // js/monmove.js — Monster movement support: distfleeck + set_apparxy + m_move.
 // C ref: nethack-c/src/monmove.c
 // @ts-nocheck — js sibling imports.
-import { ext_mon, ext_monster_hook, ext_door } from './ext_host.js';
+import { ext_mon, ext_monster_hook, ext_door, ext_obj, Is_container } from './ext_host.js';
 import { HALLUC, HALLUC_RES, PROT_FROM_SHAPE_CHANGERS } from "./const.js";
 import { stop_occupation } from './allmain.js';
 import { rn1, pushRngLogEntry } from './rng.js';
@@ -1207,7 +1207,7 @@ function searches_for_item_mv(mon, obj) {
                    && mndx !== PM_KI_RIN_MV;
         if (typ === FROST_HORN_MV || typ === FIRE_HORN_MV)
             return (obj.spe | 0) > 0 && can_blow(mon);
-        if (typ >= LARGE_BOX_MV && typ <= BAG_OF_TRICKS_MV /* Is_container */
+        if (Is_container(obj)
             && !((typ === BAG_OF_HOLDING_MV || typ === BAG_OF_TRICKS_MV)
                  && (obj.cursed | 0)) /* Is_mbag && cursed */
             && !(obj.olocked | 0))
@@ -2956,7 +2956,7 @@ function metallivorous_mv(ptr) {
  * js/mklev.js obj_oc_material and js/do_wear.js read. */
 const MAT_IRON_MV = 11, MAT_MITHRIL_MV = 17;
 function is_metallic_mv(otmp) {
-    const m = _oc_material_mv(otmp.otyp | 0);
+    const m = ext_obj(otmp)?.material ?? _oc_material_mv(otmp.otyp | 0);
     return m >= MAT_IRON_MV && m <= MAT_MITHRIL_MV;
 }
 

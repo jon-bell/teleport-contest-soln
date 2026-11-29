@@ -25,6 +25,7 @@ export const TELEPORT_BUILD_DATE = '2026-04-18';
 import { game } from './gstate.js';
 import { registerStaticReset } from './statics.js';
 import { NUMMONS } from './pm.generated.js';
+import monsPack from './makemon_mons.json' with { type: 'json' };
 import { CLR_BLACK, CLR_BLUE, CLR_BRIGHT_BLUE, CLR_BRIGHT_CYAN, CLR_BRIGHT_GREEN, CLR_BRIGHT_MAGENTA, CLR_BROWN, CLR_CYAN, CLR_GRAY, CLR_GREEN, CLR_MAGENTA, CLR_ORANGE, CLR_RED, CLR_WHITE, CLR_YELLOW, NO_COLOR } from './terminal.js';
 
 // C macro: SIZE(arr) = sizeof(arr)/sizeof(arr[0]) → JS: arr.length
@@ -2972,7 +2973,7 @@ export function engulfing_u(mon) { const g = (typeof game !== 'undefined' ? game
 // js/cmd.js) worked around with their own local re-implementations rather
 // than importing this one — see js/weight.js:40-44 for the discovery.
 export function ismnum(pm) {
-    return pm >= LOW_PM && pm < NUMMONS;
+    return pm >= LOW_PM && pm < monsPack.mons.length; /* module species included */
 }
 
 // ── Level classification predicates (C: dungeon.h macros) ──

@@ -1,6 +1,7 @@
 // detect.js — detection redraw helpers and clairvoyance map scan.
 // C ref: nethack-c-v5/upstream/src/detect.c.
 import { game } from './gstate.js';
+import { ext_obj } from './ext_host.js';
 import { COLNO, ROWNO,
          TER_DETECT, TER_MAP, TER_TRP, TER_OBJ, TER_MON, I_SPECIAL, IN_SIGHT,
          CLAIRVOYANT, CONFUSION, DETECT_MONSTERS, SVALL, COULD_SEE, NO_PART } from './const.js';
@@ -2139,7 +2140,7 @@ export async function food_detect(sobj) {
     return 0;
 }
 
-function _oc_material_gd(o) { return MKOBJ_OC_MATERIAL_GD[o.otyp | 0] | 0; }
+function _oc_material_gd(o) { return ext_obj(o)?.material ?? MKOBJ_OC_MATERIAL_GD[o.otyp | 0] | 0; }
 
 /* C detect.c:229-248 o_material(): recursively search obj for an object made
  * of the specified material; return the first found. */
