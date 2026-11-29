@@ -199,6 +199,7 @@ import { Your } from './pline.js'; // relocate-fns
 import { _uprop } from './potion.js'; // relocate-fns
 import { altar_wrath } from './pray.js'; // relocate-fns
 import { melt_ice_zap, ubreatheu } from './zap.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 export { PM_STALKER_E }; // relocate-fns
 export { _cnutritE }; // relocate-fns
 export { slime_dialogue, stoned_dialogue } from './timeout.js'; // relocate-fns
@@ -2589,7 +2590,7 @@ async function _iter_mons(vfunc) {
     let mtmp2;
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp2) {
         mtmp2 = mtmp.nmon;
-        if ((mtmp.mhp | 0) < 1 || (mtmp.mstate | 0) !== 0)
+        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp))
             continue;
         if (mtmp.data === undefined)
             mtmp.data = permonstTemplate(mtmp.mnum);

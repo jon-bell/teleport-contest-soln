@@ -319,6 +319,7 @@ import { discover } from './gstate.js'; // relocate-fns
 import { trickery } from './restore.js'; // relocate-fns
 import { newmextra } from './makemon.js'; // relocate-fns
 import { ledger_no } from './dungeon.js'; // relocate-fns
+import { mon_offmap } from './const.js';
 export { ledger_no } from './dungeon.js'; // relocate-fns
 export { bones_filename }; // relocate-fns
 
@@ -398,7 +399,7 @@ export async function savebones(how, when, corpse) {
         const { dmonsfree } = await import('./mkmaze.js');
         for (let mtmp = g.fmon, next; mtmp; mtmp = next) {
             next = mtmp.nmon;
-            if (mtmp.mhp > 0 && (mtmp.mstate | 0) === MON_FLOOR)
+            if (mtmp.mhp > 0 && !mon_offmap(mtmp))
                 await remove_mon_from_bones(mtmp, mongone);
         }
         await dmonsfree();

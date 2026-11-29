@@ -325,7 +325,7 @@ export function unleash_all() {
 export async function next_to_u() {
     for (let mtmp = game.fmon, next; mtmp; mtmp = next) {
         next = mtmp.nmon; /* C mon.c:4550: mnexto can migrate this monster. */
-        if (mtmp.mhp <= 0 || (mtmp.mstate | 0))
+        if (mtmp.mhp <= 0 || mon_offmap(mtmp))
             continue;
         if (!mtmp.mleashed)
             continue;
