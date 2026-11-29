@@ -9594,13 +9594,14 @@ export function anim_frame_screen() {
  * the topline this port is still accumulating.  C emits such a frame only
  * after those pages are dismissed, so it belongs `owed` input boundaries
  * later, and its row 0 holds only the text left after the last page. */
-/* The message this port has yet to paint on row 0, and its value when a
- * flush last left the tty cursor on the map. */
+/* The message this port has yet to paint on row 0. */
 const unpainted_topline = () => String(game._pending_message
     || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
     || (game.occupation && game._occ_committed_topl?.text)
     || game._topl_sticky || '');
-let _topline_at_map_cursor = '';
+/* Whether the tty cursor still stands where the last pline left it: no flush
+ * since has printed on the map or parked the cursor on the hero. */
+let _cursor_after_pline = false;
 
 export function anim_frame_info() {
     const screen = game._screen_output;
@@ -9616,11 +9617,6 @@ export function anim_frame_info() {
     let text = unpainted_topline();
     if (!text || text.endsWith('--More--'))
         return { screen, owed: 0 };
-    /* A pline since the last print on the map left the tty cursor at the end
-     * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
-     * does not move it (display.c:2343). */
-    const cursor = text !== _topline_at_map_cursor && _topl_visualLen(text) < TOPL_CO
-        ? [_topl_visualLen(text), 0, 1] : undefined;
     const rows = screen.split('\n');
     if (rows.length < 2)
         return { screen, owed: 0 };
@@ -9712,7 +9708,12 @@ export function anim_frame_info() {
             escScreens.push({ screen: withTopl(forced ? '' : owner), more: 0 });
         if (!text) break;
     }
-    return { screen: withTopl(text), owed, escScreens, cursor: owed ? undefined : cursor };
+    /* A pline since the last print on the map left the tty cursor at the end
+     * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
+     * does not move it (display.c:2343). */
+    const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
+        ? [_topl_visualLen(text), 0, 1] : undefined;
+    return { screen: withTopl(text), owed, escScreens, cursor };
 }
 /* The cells a one-row --More-- page left on row 0 when it was dismissed by
  * anything but ESC (more(), topl.c:237-246 neither clears nor docorners it;
@@ -14580,7 +14581,7 @@ function _flush_screen_repaint(mode) {
             disp.cursorRow = _forcedCurs[1];
         }
     }
-    if (_forcedCurs || mode) _topline_at_map_cursor = unpainted_topline();
+    if (_forcedCurs || mode) _cursor_after_pline = false;
 }
 /* C ref: display.c:2074-2087 clear_glyph_buffer() — "force gbuf[][].glyph to
  * unexplored".  This port's glyph buffer is the per-cell disp_* fields
@@ -15021,7 +15022,15 @@ async function _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args) {
     return _pline_body_now(msg, alreadyFlushed, putmesg, ...args);
 }
 
-async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
+async function _pline_body_now(...args) {
+    const shown = unpainted_topline();
+    try {
+        return await _pline_print(...args);
+    } finally {
+        if (unpainted_topline() !== shown) _cursor_after_pline = true;
+    }
+}
+async function _pline_print(msg, alreadyFlushed, putmesg = null, ...args) {
     const rngAtEntry = (getRngLog() || []).length; /* C's more() blocks inside this call */
     // pline.c:244-255: no-repeat is a property of this vpline invocation,
     // tested against the finished (location-prefixed and truncated) message.
