@@ -35,10 +35,12 @@ function decodeScreen(text, cursor) {
         else if (code >= 90 && code <= 97) color = code - 90 + 8;
         else attr |= SGR_ATTR[code] ?? 0;
     };
-    // ESC[nC stands for n blanks drawn in the current colour and attributes.
+    // The kit recorder writes a run of five or more blanks as ESC[nC, whatever
+    // their colour and attributes; a shorter ESC[nC only moves the cursor.
     const skipBlanks = count => {
+        const painted = count >= 5 && (color !== 'default' || attr);
         for (const end = Math.min(col + count, COLS); row < ROWS && col < end; col++)
-            if (color !== 'default' || attr) cells[row][col] = { ch: ' ', color, attr };
+            if (painted) cells[row][col] = { ch: ' ', color, attr };
     };
     text = frameTextUtf8(text);
     for (let i = 0; i < text.length; i++) {
