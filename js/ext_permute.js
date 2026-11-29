@@ -21,7 +21,7 @@ import { nh_delay_output } from './animframes.js';
 import { engr_at, rloc_engr } from './engrave.js';
 
 const OPEN_GROUND = [S_STONE_C, S_ROOM_C, S_DARKROOM_C, S_CORR_C, S_LITCORR_C];
-const chain = (first, next) => { const all = []; for (let node = first; node; node = node[next]) all.push(node); return all; };
+export const chain = (first, next) => { const all = []; for (let node = first; node; node = node[next]) all.push(node); return all; };
 const cells = ({ x, y, width, height }) =>
     Array.from({ length: width * height }, (unused, at) => [x + (at % width), y + Math.trunc(at / width)]);
 
@@ -144,7 +144,8 @@ async function animate(rectangles, moves, offsets) {
     game.level.mapdesc = descriptions;
 }
 
-export async function permute_rectangles(rectangles, order, options = { animationStep: 1 }) {
+export async function permute_rectangles(rectangles, order, options = {}) {
+    if (!Object.keys(options).length) options = { animationStep: 1 };
     check_arguments(rectangles, order, options);
     const { level, u } = game;
     const moves = rectangles.map((r, i) => [rectangles[order[i] - 1].x - r.x, rectangles[order[i] - 1].y - r.y]);

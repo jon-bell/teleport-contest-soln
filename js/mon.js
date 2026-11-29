@@ -5353,7 +5353,7 @@ import { PM_DEATH, PM_FLESH_GOLEM, PM_IRON_GOLEM, PM_LIZARD } from './pm.generat
 import { d } from './rnd.js'; // relocate-fns
 import { costly_spot } from './shk.js'; // relocate-fns
 import { dismount_steed } from './steed.js'; // relocate-fns
-import { monkilled_trap } from './trap.js'; // relocate-fns
+import { monkilled_dies } from './trap.js'; // relocate-fns
 import { AD_COLD, AD_DCAY, AD_DGST, AD_ELEC, AD_FIRE, AD_RUST, DEADMONSTER, M2_UNDEAD, MONS_MATTK, MZ_LARGE, NATTK_UH, POTION_CLASS, You_feel_uh, _LL_CONDUCT_UHITM, _ac_blind, _uh_dealloc_and_bump, _xk_hallu, completelyburns, completelyrots, completelyrusts, is_vampshifter_uh, sh_oc_bimanual } from './uhitm.js'; // relocate-fns
 import { wormgone } from './worm.js'; // relocate-fns
 import { mon_adjust_speed } from './worn.js'; // relocate-fns
@@ -6463,7 +6463,7 @@ export async function monkilled(mon, msg, adtyp) {
     const pd = mon.data;
     const nocorpse = adtyp === AD_DGST || adtyp === -AD_RBRE
         || (adtyp === AD_FIRE && completelyburns(pd));
-    await monkilled_trap(mon, msg, nocorpse);
+    await monkilled_dies(mon, msg, nocorpse);
     if (!DEADMONSTER(mon)) return; /* life-saved */
     if (mon.mtame) {
         const rxt = adtyp === AD_FIRE && completelyburns(pd) ? 'roast'
@@ -6471,6 +6471,7 @@ export async function monkilled(mon, msg, adtyp) {
             : adtyp === AD_DCAY && completelyrots(pd) ? 'rot' : null;
         if (rxt) await pline('May %s %s in peace.', noit_mon_nam(mon), rxt);
     }
+    await ext_monster_hook('monster_killed', mon, { how: 'other' }); /* mon.c:3428 */
 }
 
 const AD_RBRE = 242; /* monattk.h:89 */
