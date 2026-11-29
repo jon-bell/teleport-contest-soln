@@ -13840,7 +13840,7 @@ function _apply_getpos_frame_pending() {
         }
     }
 }
-function flush_screen_point(mode) {
+export function flush_screen_point(mode) {
     _apply_getpos_frame_pending();
     _levelgen_freeze_flush(game?._levelgenPaintFreeze);
     _levelgen_window_flush_note();
