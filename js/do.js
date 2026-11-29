@@ -116,7 +116,7 @@ import { near_capacity, weight_cap } from './hack.js';
 import { setnotworn } from './worn.js';
 import { BlindedTimeout, HBlinded, incr_HBlinded, make_blinded, obj_resists, set_HBlinded } from './zap.js';
 import { finesse_ahriman } from './artifact.js'; // relocate-fns
-import { ALTAR, AM_NONE, Align2amask, FOUNTAIN, GRAVE, SINK, THRONE, T_LOOTED } from './const.js'; // relocate-fns
+import { ACCESSIBLE, ALTAR, AM_NONE, Align2amask, FOUNTAIN, GRAVE, SINK, THRONE, T_LOOTED } from './const.js'; // relocate-fns
 import { make_grave } from './engrave.js'; // relocate-fns
 import { set_levltyp } from './mkmaze.js'; // relocate-fns
 import { next_level, prev_level, print_level_annotation, recbranch_mapseen } from './dungeon.js'; // relocate-fns
@@ -3295,7 +3295,7 @@ export async function deferred_goto() {
  * can stand on it, and else on the nearest square where he can (enexto). */
 async function transfer_landing(x, y) {
     const u = game.u, from = [u.ux, u.uy];
-    if (m_at(x, y) || !(game.level.at(x, y).typ >= DOOR || ext_float_at(x, y))) {
+    if (m_at(x, y) || !(ACCESSIBLE(game.level.at(x, y).typ) || ext_float_at(x, y))) {
         const near = enexto_out(x, y, null);
         if (!near) return lifecycle_impossible('extension hero transfer could not use its requested landing');
         ({ x, y } = near);
