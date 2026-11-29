@@ -10,6 +10,7 @@ import { moveloop_core } from './js/allmain.js';
 import { game } from './js/gstate.js';
 import { getRngLog } from './js/rng.js';
 import { frameTextUtf8 } from './js/frame_utf8.js';
+import { ext_configure } from './js/ext_host.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -67,6 +68,7 @@ let liveSession = null;
 class Session {
     constructor(config, storage) {
         this.config = config;
+        ext_configure(config.jsModules);
         this.nhGame = new NethackGame({
             seed: config.seed,
             datetime: config.datetime,
