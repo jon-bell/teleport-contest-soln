@@ -19009,51 +19009,9 @@ export function recalc_mapseen_rooms() {
         for (let i = 0; i + 1 < clones.length; i++) clones[i].next = clones[i + 1];
         mptr.final_resting_place = clones[0] || null;
     }
-    /* C dungeon.c:3043-3068,3122-3123 — recalc_mapseen()'s feature pass latches
-     * flags.castle while the drawbridge is seen; it must run while the hero is
-     * still on the level (do.c:1624), or #overview from another level never
-     * learns the castle was visited. */
-    const feat = _mapseen_feat(u.uz.dnum, u.uz.dlevel);
-    // C dungeon.c:3210-3240: update only the current level's remembered flags;
-    // recognizing the Sanctum clears the invocation level's annotation.
     const levelKey = `${u.uz.dnum | 0}:${u.uz.dlevel | 0}`;
-    const sanctumFlags = (g._level_msanctum ||= {});
-    const gatewayFlags = (g._level_vibrating_square ||= {});
-    if (on_level(u.uz, g.valley_level)) {
-        if (feat.naltar > 0) (g._level_valley ||= {})[levelKey] = true;
-    } else if (_Is_sanctum(u.uz)) {
-        if (feat.naltar > 0) sanctumFlags[levelKey] = true;
-        if (sanctumFlags[levelKey]) gatewayFlags[`${u.uz.dnum | 0}:${(u.uz.dlevel | 0) - 1}`] = false;
-    } else if (Invocation_lev_dgn(u.uz)) {
-        let t = g.ftrap;
-        while (t && (t.ttyp | 0) !== VIBRATING_SQUARE) t = t.ntrap;
-        const sanctum = g.sanctum_level;
-        gatewayFlags[levelKey] = t ? !!t.tseen
-            : !sanctumFlags[`${sanctum.dnum | 0}:${sanctum.dlevel | 0}`];
-    }
+    // C dungeon.c:3189-3224: record entered rooms BEFORE counting room features.
     const ms = msrooms_of(u.uz.dnum, u.uz.dlevel);
-    /* C dungeon.c:3114 — retain mapseen's per-level Sokoban completion flag
-     * for historical overview rows.  C's `Sokoban` is the level's rules flag,
-     * not merely membership in the Sokoban dungeon. */
-    const sokoFlags = (game._level_soko_solved = game._level_soko_solved || {});
-    sokoFlags[`${u.uz.dnum | 0}:${u.uz.dlevel | 0}`] = !!(In_sokoban(u.uz)
-        && !g.level?.flags?.sokoban_rules);
-    /* C dungeon.c:3122-3129 — this is a mapseen flag, so retain it by
-     * level for later overview rows; recalc clears it after quest completion,
-     * expulsion, or leader death. */
-    /* C dungeon.c:3120 mptr->flags.roguelevel = Is_rogue_level(&u.uz). */
-    const rogueFlags = (game._level_roguelevel = game._level_roguelevel || {});
-    rogueFlags[`${u.uz.dnum | 0}:${u.uz.dlevel | 0}`] = !!Is_rogue_level(u.uz);
-    /* C dungeon.c:3115-3119 — flags.bigroom retains its previous value when
-     * the hero can't see; only a sighted visit sets it. */
-    const bigFlags = (game._level_bigroom = game._level_bigroom || {});
-    if (!_uprop_active('BLINDED'))
-        bigFlags[`${u.uz.dnum | 0}:${u.uz.dlevel | 0}`] = sp_levchn_lookup(u.uz)?.proto === 'bigrm';
-    const questFlags = (game._level_quest_summons = game._level_quest_summons || {});
-    questFlags[`${u.uz.dnum | 0}:${u.uz.dlevel | 0}`] = !!(at_dgn_entrance('The Quest')
-        && u.uevent?.qcalled
-        && !(u.uevent?.qcompleted || u.uevent?.qexpelled
-             || game.svq?.quest_status?.leader_is_dead));
     const rooms = g.level?.rooms || [];
     for (const ch of (u.urooms || '')) {
         const uroom = ch.charCodeAt(0);
@@ -19070,6 +19028,51 @@ export function recalc_mapseen_rooms() {
               ? ((!(mtmp = findpriest(uroom)) || !inhistemple(mtmp)) ? 1 : 0)
               : 0;
     }
+    /* C dungeon.c:3043-3068,3122-3123 — recalc_mapseen()'s feature pass latches
+     * flags.castle while the drawbridge is seen; it must run while the hero is
+     * still on the level (do.c:1624), or #overview from another level never
+     * learns the castle was visited. */
+    const feat = _mapseen_feat(u.uz.dnum, u.uz.dlevel);
+    // C dungeon.c:3166-3185, 3210-3240, 3309-3313: update current level's remembered flags.
+    const sanctumFlags = (g._level_msanctum ||= {});
+    const gatewayFlags = (g._level_vibrating_square ||= {});
+    if (on_level(u.uz, g.valley_level)) {
+        if (feat.naltar > 0) (g._level_valley ||= {})[levelKey] = true;
+    } else if (_Is_sanctum(u.uz)) {
+        if (feat.naltar > 0) sanctumFlags[levelKey] = true;
+        if (sanctumFlags[levelKey]) gatewayFlags[`${u.uz.dnum | 0}:${(u.uz.dlevel | 0) - 1}`] = false;
+    } else if (Invocation_lev_dgn(u.uz)) {
+        let t = g.ftrap;
+        while (t && (t.ttyp | 0) !== VIBRATING_SQUARE) t = t.ntrap;
+        const sanctum = g.sanctum_level;
+        gatewayFlags[levelKey] = t ? !!t.tseen
+            : !sanctumFlags[`${sanctum.dnum | 0}:${sanctum.dlevel | 0}`];
+    }
+    /* C dungeon.c:3114 — retain mapseen's per-level Sokoban completion flag
+     * for historical overview rows.  C's `Sokoban` is the level's rules flag,
+     * not merely membership in the Sokoban dungeon. */
+    const sokoFlags = (game._level_soko_solved = game._level_soko_solved || {});
+    sokoFlags[levelKey] = !!(In_sokoban(u.uz)
+        && !g.level?.flags?.sokoban_rules);
+    /* C dungeon.c:3120 mptr->flags.roguelevel = Is_rogue_level(&u.uz). */
+    const rogueFlags = (game._level_roguelevel = game._level_roguelevel || {});
+    rogueFlags[levelKey] = !!Is_rogue_level(u.uz);
+    /* C dungeon.c:3115-3119 — flags.bigroom retains its previous value when
+     * the hero can't see; only a sighted visit sets it. */
+    const bigFlags = (game._level_bigroom = game._level_bigroom || {});
+    if (!_uprop_active('BLINDED'))
+        bigFlags[levelKey] = sp_levchn_lookup(u.uz)?.proto === 'bigrm';
+    (g._level_forgot ||= {})[levelKey] = false;
+    const questFlags = (game._level_quest_summons = game._level_quest_summons || {});
+    questFlags[levelKey] = !!(at_dgn_entrance('The Quest')
+        && u.uevent?.qcalled
+        && !(u.uevent?.qcompleted || u.uevent?.qexpelled
+             || game.svq?.quest_status?.leader_is_dead));
+    (g._level_questing ||= {})[levelKey] = !!(on_level(u.uz, g.qstart_level) && g.quest_status?.got_quest);
+    let knownBones = false;
+    for (let bp = mptr?.final_resting_place; bp; bp = bp.next)
+        if (g.level?.at(bp.frpx, bp.frpy)?.lastseentyp) { bp.bonesknown = true; knownBones = true; }
+    (g._level_knownbones ||= {})[levelKey] = knownBones;
 }
 import { Unaware as wizard_Unaware } from './display.js';
 import { nasty } from './wizard.js';

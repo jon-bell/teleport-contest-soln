@@ -34,20 +34,21 @@ import {
     enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
     levelId, dungeonName, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
-import { DEAF, TIMEOUT } from './const.js';
+import { DEAF, TIMEOUT, SYM_BOULDER } from './const.js';
 import { DOSET_BOOLS } from './doset_data.js';
 import { ext_types, ext_obj } from './ext_host.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { depth, ledger_no } from './dungeon.js';
 import { remembered_glyph_cell, displayed_glyph_descriptor } from './display.js';
 import { cmap_to_glyph } from './region.js';
-import { align_shift_cache } from './makemon.js';
+import { align_shift_cache, permonstTemplate } from './makemon.js';
 import { regcomp } from './posixregex.js';
 import { bubbles_state } from './mkmaze.js';
-import { key2txt, bind_key, parseautocomplete } from './cmd.js';
+import { key2txt, bind_key, parseautocomplete, reset_commands } from './cmd.js';
 import { txt2key, store_status_hilite, CONDTESTS, cond_enabled_arr } from './options.js';
 import { status_hilite_linestr_gather } from './botl.js';
-import { load_symset, clear_symsetentry, init_primary_symbols, init_rogue_symbols } from './symbols.js';
+import { load_symset, clear_symsetentry, init_primary_symbols, init_rogue_symbols, init_ov_primary_symbols, init_ov_rogue_symbols, LOADSYMS, SYM_OFFSETS } from './symbols.js';
+import { clr2colorname, attr2attrname, color_attr_parse_str } from './coloratt.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
@@ -417,7 +418,12 @@ const commandBindings = {
             ...EXTCMDLIST.filter(ec => ec.key && !keys.has(ec.key)).map(ec => [ec.key, 'nothing']),
         ].sort((a, b) => a[0] - b[0]).map(([key, command]) => ({ key: key2txt(key), command }));
     },
-    dec: w => { for (const { key, command } of w) bind_key(txt2key(key), command, true); },
+    dec: w => {
+        // derivations.json: rebuild command table from ruleset defaults + directionKeyLayout + restOnSpace first
+        reset_commands(true);
+        reset_commands(false);
+        for (const { key, command } of w) bind_key(txt2key(key), command, true);
+    },
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
 const AUTOCOMPLETE = 0x0002, AUTOCOMP_ADJ = 0x2000;
@@ -823,7 +829,7 @@ const typeState = {
     },
     dec: (w, ctx, obj) => {
         const { stateKind } = objectType(obj);
-        obj.corpsenm = -1;
+        if (!(obj.where === OBJ_MIGRATING && (obj.owornmask & MIGR_TO_SPECIES))) obj.corpsenm = -1;
         if (stateKind === 'tin') tin.dec(w, ctx, obj);
         else decode(STATE_KINDS[stateKind], obj, w, ctx);
     },
@@ -873,7 +879,12 @@ const OBJECT_EXTRA = [
     ['givenName', 'oextra.oname', orAbsent(text)],
     ['attachedMonster', 'oextra.omonst', {
         enc: (mon, ctx) => mon ? encode(MONSTER, mon, ctx) : null,
-        dec: (w, ctx) => w ? decode(MONSTER, {}, w, ctx) : undefined,
+        dec: (w, ctx) => {
+            if (!w) return undefined;
+            const mon = decode(MONSTER, { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null }, w, ctx);
+            mon.data = permonstTemplate(mon.mnum);
+            return mon;
+        },
     }],
     // oextra.omid is a glob's billing weight, any other object's former monster
     ['associatedIdentity', '', {
@@ -1047,7 +1058,8 @@ const altarGlyphAlignment = (color, loc) => color === CLR_RED ? 'unaligned' : co
     : alignMask.enc(loc?.flags & AM_MASK);
 const STATUE = objectKey.dec('statue'), CORPSE = objectKey.dec('corpse');
 const sex = female => female ? 'female' : 'male';
-const objectDetail = glyph => glyph.otyp === STATUE
+const objectDetail = glyph => glyph.mod_id ? { kind: 'object', object: `mod:${glyph.mod_id}` }
+    : glyph.otyp === STATUE
     ? { kind: 'statue', species: monsterKey.enc(glyph.corpsenm), gender: sex(glyph.female) }
     : glyph.otyp === CORPSE ? { kind: 'corpse', species: monsterKey.enc(glyph.corpsenm) }
     : glyph.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(glyph).class }
@@ -1088,11 +1100,13 @@ export const glyph = {
         }
         case 'trap': return remembered_glyph_cell({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
         case 'object': {
-            const { detail } = w, otyp = detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
+            const { detail } = w;
+            const modObj = detail.object && Object.values(ext_types.objects).find(t => moduleKey(t) === detail.object);
+            const otyp = modObj ? modObj.like : detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
                 : detail.kind === 'object class' ? registry.enums.object.find(entry => entry.class === detail.objectClass && entry.cIndex < FIRST_OBJECT).cIndex
                 : objectSlot.dec(detail.object ?? detail.appearance);
             return remembered_glyph_cell({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
-                ...detail.species && { corpsenm: monsterKey.dec(detail.species) } });
+                ...modObj && { mod_id: modObj.id }, ...detail.species && { corpsenm: monsterKey.dec(detail.species) } });
         }
         case 'monster': return { cls: 'mon', pm: monsterKey.dec(w.species), female: w.gender === 'female', kind: w.presentation };
         case 'invisible monster': return remembered_glyph_cell({ cls: 'invis' });
@@ -1351,7 +1365,9 @@ const lockAttempt = {
     dec: (w, ctx) => w && {
         usedtime: w.usedTurns, chance: w.successChance, magic_key: w.magicKey,
         picktyp: w.method.tool ? objectKey.dec(w.method.tool) : Number(w.method.weapon === 'blade'),
-        box: objectRef.dec(w.box, ctx), door: w.door && point.dec(w.door),
+        box: objectRef.dec(w.box ?? (w.target?.kind === 'box' ? w.target.object : null), ctx),
+        door: (w.door ?? (w.target?.kind === 'door' ? w.target.position : null))
+            && point.dec(w.door ?? w.target.position),
     },
 };
 /** One node of the saved command queue that the repeat command replays. */
@@ -1618,14 +1634,67 @@ const symbolSet = slot => ({
         else { clear_symsetentry(slot, true); (slot ? init_rogue_symbols : init_primary_symbols)(); }
     },
 });
+const BOULDER_IDX = SYM_OFFSETS.X + SYM_BOULDER;
+const SYM_BY_IDX = new Map(LOADSYMS.filter(sp => sp.range !== 1).map(sp => [sp.idx, sp.name]));
+const SYM_BY_NAME = new Map(LOADSYMS.filter(sp => sp.range !== 1).map(sp => [sp.name, sp.idx]));
+const symbolOverrides = (field, init) => ({
+    enc: g => {
+        const ov = g.go?.[field] ?? [], b = g.go?.ov_primary_syms?.[BOULDER_IDX] || 96;
+        const out = [];
+        for (const [idx, symbol] of SYM_BY_IDX) {
+            if (idx === BOULDER_IDX) {
+                if (field === 'ov_rogue_syms' && (ov[idx] || 96) !== b) out.push({ symbol, codePoint: ov[idx] || 96 });
+            } else if (ov[idx]) out.push({ symbol, codePoint: ov[idx] });
+        }
+        return out;
+    },
+    dec: (w, ctx, g) => {
+        const b = g.go?.[field]?.[BOULDER_IDX] || 0;
+        init();
+        if (b) g.go[field][BOULDER_IDX] = b;
+        for (const { symbol, codePoint } of w) {
+            const idx = SYM_BY_NAME.get(symbol);
+            if (idx === undefined) throw new Error(`livesnap: unknown symbol override ${symbol}`);
+            g.go[field][idx] = codePoint;
+        }
+    },
+});
+const DEF_WARN = [48, 49, 50, 51, 52, 53];
 const presentationChoice = (field, values) => schemaChoice('displayOptionsPresentation', field, values);
 const attribute = field => presentationChoice(field, [0, 1, 2, 3, 4, 5, 7]);
 export const DISPLAY_OPTIONS = [
     ['primarySymbolSet', '', symbolSet(0)], ['rogueSymbolSet', '', symbolSet(1)],
+    ['boulderCodePoint', '', {
+        enc: g => g.go?.ov_primary_syms?.[BOULDER_IDX] || 96,
+        dec: (w, ctx, g) => {
+            init_ov_primary_symbols(); init_ov_rogue_symbols();
+            if (w !== 96) g.go.ov_primary_syms[BOULDER_IDX] = g.go.ov_rogue_syms[BOULDER_IDX] = w;
+        },
+    }],
+    ['primarySymbolOverrides', '', symbolOverrides('ov_primary_syms', init_ov_primary_symbols)],
+    ['rogueSymbolOverrides', '', symbolOverrides('ov_rogue_syms', init_ov_rogue_symbols)],
+    ['warningCodePoints', '', {
+        enc: g => (g.gw?.warnsyms ?? DEF_WARN).slice(0, 6),
+        dec: (w, ctx, g) => { (g.gw ??= {}).warnsyms = w.slice(); },
+    }],
     ['persistentInventoryMode', 'iflags.perminv_mode', presentationChoice('persistentInventoryMode', [0, 1, 2, 5, 6, 8])],
     ['menuHeadingColor', 'iflags.menu_headings.color', presentationChoice('menuHeadingColor', [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8])],
     ['menuHeadingAttribute', 'iflags.menu_headings.attr', attribute('menuHeadingAttribute')],
     ['menuObjectSymbols', 'iflags.menuobjsyms', presentationChoice('menuObjectSymbols')],
+    ['menuColorRules', '', {
+        enc: g => (g.menu_colorings ?? []).toReversed().map(r => ({
+            pattern: r.origstr ?? r.match.source,
+            colorSpec: r.color === 8 && r.attr ? attr2attrname(r.attr)
+                : clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
+        })),
+        dec: (w, ctx, g) => {
+            g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
+                const ca = {};
+                if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
+                return { match: regcomp(pattern), color: ca.color, attr: ca.attr, origstr: pattern };
+            }) : null;
+        },
+    }],
     ['statusConditionSort', 'condmenu_sortorder', presentationChoice('statusConditionSort')],
     ['statusConditions', '', {
         enc: () => CONDTESTS.filter((row, i) => cond_enabled_arr()[i]).map(row => row[0]),
@@ -1646,8 +1715,9 @@ export const DISPLAY_OPTIONS = [
     persistentInventory: 'perm_invent', hitPointBar: 'hitpointbar', menuOverlay: 'menu_overlay', useMenuColor: 'menucolors', topScoresWindow: 'toptenwin',
     }).map(([wire, name]) => [wire, '', option(name)]),
 ];
+const COORD_DISPLAY = schemaChoice('mapWindowPresentation', 'coordinateDisplay', [...'nmcfs']);
 export const MAP_WINDOW = [
-    ['coordinateDisplay', 'iflags.getpos_coords', schemaChoice('mapWindowPresentation', 'coordinateDisplay', [...'nmcfs'])],
+    ['coordinateDisplay', 'iflags.getpos_coords', { enc: v => COORD_DISPLAY.enc(v || 'n'), dec: COORD_DISPLAY.dec }],
     ['locationFilter', 'iflags.getloc_filter', schemaChoice('mapWindowPresentation', 'locationFilter')],
     ['petHighlightAttribute', 'iflags.wc2_petattr', schemaChoice('mapWindowPresentation', 'petHighlightAttribute', [0, 1, 2, 3, 4, 5, 7])],
     ...Object.entries({
