@@ -12,7 +12,7 @@
 import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
-import { requestHistory, takeHistoryRequest } from './undo.js';
+import { requestHistory } from './undo.js';
 import { ext_hook, ext_obj, Is_box, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
@@ -593,6 +593,10 @@ import { ext_cmd_from_key, visctrl as _binds_visctrl, set_binding_config_error_h
 set_binding_config_error_handler(config_error_add_cmd);
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 stateShared(...EXTCMDLIST);
+stateRoot(() => Uint32Array.from(EXTCMDLIST, e => e.flags), saved => {
+    for (let i = 0; i < EXTCMDLIST.length; i++) EXTCMDLIST[i].flags = saved[i];
+});
+let extHistoryCount = 1;
 import { toggle_bool_option } from './options.js';
 import { reassign, update_inventory, NOINVSYM } from './invent.js';
 import { skill_name, skill_level_name, P_SKILL } from './skills.js';
@@ -1459,7 +1463,7 @@ async function tty_get_ext_cmd_inner() {
      * forms while the undo option is on; doundo()/doredo() pick the count up. */
     const [, counted, count] = /^(undo|redo) (\d+)$/i.exec(buf) ?? [];
     const n = g.iflags.undo !== false && Number(count);
-    if (n > 0) requestHistory(n);
+    extHistoryCount = n > 0 ? n : 1;
     const cmdName = n > 0 ? counted : buf;
     if (!extcmd_exact_match(cmdName)) {
         if (buf === '') return -1;
@@ -12970,7 +12974,8 @@ async function dispatch_command(command, outcome = {}, queued = false) {
          * (phase2-adapter.mjs) to step through its history once this command
          * is back at the prompt: by the count, by 1, or with the undo option
          * off not at all, which still restores the screen from before '#'. */
-        const moves = g.iflags.undo === false ? 0 : takeHistoryRequest()?.moves ?? 1;
+        const moves = g.iflags.undo === false ? 0 : extHistoryCount;
+        extHistoryCount = 1;
         requestHistory(command.func === 'doundo' ? -moves : moves);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
