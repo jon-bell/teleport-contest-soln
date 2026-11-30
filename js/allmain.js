@@ -7,6 +7,7 @@
 //     and flushes the screen (`flush_screen(1)`) only when at least one listener is registered.
 import { reroll_menu } from './invent.js';
 import { ext_hook } from './ext_host.js';
+import { hasHistorySeek } from './undo.js';
 import { tty_cliparound, topline_started } from './display.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
@@ -2780,7 +2781,7 @@ async function _faithful_turn_over_stale_yn() {
  * modules' end_turn listeners; with any such listener, the screen is then
  * brought up to date (phase2/extensions/API.md, "The end of a command"). */
 async function end_turn_callbacks() {
-    if (game._pendingDeath || game.program_state?.gameover) return;
+    if (game._pendingDeath || game.program_state?.gameover || hasHistorySeek(false)) return;
     await nh_callback_run(NHCB_END_TURN);
     const listening = ext_hook('end_turn', { timeSpent: !!game.context.move });
     if (listening) {
