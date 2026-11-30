@@ -15147,7 +15147,8 @@ export function checkpoint_topline() {
         || (game._toplEmptyAfterSuppress ? '' : h.at(-1)) || '';
     // Deferred output may still contain several update_topl pages. C has
     // already filed all but the last when save_currentstate copies toplines.
-    const pages = _topl_more_pages(buffer, _topl_joins_snapshot(buffer));
+    const pages = buffer === h.at(-1) || game._getlin_hist?.has(buffer)
+        ? [buffer] : _topl_more_pages(buffer, _topl_joins_snapshot(buffer));
     const text = pages.at(-1);
     game._ckptToplSlot = (game.flags.ins_chkpt ?? true) ? text || null : null;
     game._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(h.at(-1)) : 0);
