@@ -1495,7 +1495,7 @@ export const TRAP = [
     }],
     ['seen', 'tseen', flag], ['triggeredOnce', 'once', flag], ['madeByHero', 'madeby_u', flag],
     ['destinationPosition', '', typed(['teleportation trap'], {
-        enc: trap => trap.launch.x < 0 ? undefined : point.enc(trap.launch),
+        enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
         dec: (w, ctx, trap) => { trap.launch = trap.teledest = point.dec(w); },
     })],
     ['launchPosition', '', typed(['rolling boulder trap'], field('launch', point))],
