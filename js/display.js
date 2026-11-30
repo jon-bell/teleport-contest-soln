@@ -1840,7 +1840,7 @@ function _terrain_glyph_base(loc, x, y, assumeVisible) {
             // C ref: defsym.h S_room = '.' (ASCII); DECgraphics S_room = \xfe → DEC '~' (centered dot)
             const roomOverride = _sym_override('S_room');
             if (roomOverride)
-                return { ch: roomOverride, color: NO_COLOR, dec: false };
+                return { ch: roomOverride, color: NO_COLOR, dec: false, cmap: 19 };
             if (ibmMode) {
                 return { ch: 'z', color: NO_COLOR, dec: false };
             }

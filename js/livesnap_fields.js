@@ -101,7 +101,7 @@ const levelTransition = {
     dec: w => (MECHANISMS.find(([name]) => name === w.mechanism)?.[1] ?? 0)
         | (w.removePortal && UTOTYPE_RMPORTAL) | (w.deferred && UTOTYPE_DEFERRED),
 };
-const TRAP_KINDS = schema.$defs.heroTrapState.properties.kind.enum.slice(1);
+const TRAP_KINDS = schema.$defs.heroTrapState.properties.kind.enum;
 const heroTrap = {
     enc: u => ({ kind: u.utrap ? TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap | 0 }),
     dec: (w, ctx, g, u) => { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
@@ -407,10 +407,16 @@ const messageRule = {
     enc: rule => ({ pattern: rule.pattern, action: MESSAGE_ACTIONS.enc(rule.type) }),
     dec: w => ({ type: MESSAGE_ACTIONS.dec(w.action), regex: regcomp(w.pattern), pattern: w.pattern }),
 };
-/** BIND lines: the user's nodes of the key-binding chain (cmd.js cmdbind_add), by key. */
+/** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
-    enc: g => members(g.Cmd.cmdbinds).filter(bind => bind.userbind && bind.cmd).sort((a, b) => a.key - b.key)
-        .map(bind => ({ key: key2txt(bind.key), command: bind.cmd.name + (bind.param == null ? '' : `(${bind.param})`) })),
+    enc: g => {
+        const list = members(g.Cmd.cmdbinds), keys = new Set(list.map(b => b.key));
+        return [
+            ...list.filter(b => b.userbind && b.cmd && b.cmd.key !== b.key)
+                .map(b => [b.key, b.cmd.name + (b.cmd.flags & 0x4000 ? `(${b.param})` : '')]),
+            ...EXTCMDLIST.filter(ec => ec.key && !keys.has(ec.key)).map(ec => [ec.key, 'nothing']),
+        ].sort((a, b) => a[0] - b[0]).map(([key, command]) => ({ key: key2txt(key), command }));
+    },
     dec: w => { for (const { key, command } of w) bind_key(txt2key(key), command, true); },
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
@@ -768,6 +774,8 @@ const tin = {
         obj.spe = w.tinContents === 'spinach' ? SPINACH : w.preparation ? -tinPreparation.dec(w.preparation) - 1 : 0;
     },
 };
+const speRange = (min, max) => ({ enc: v => v >= min && v <= max ? v : min, dec: int.dec });
+const speChoice = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
 const STATE_KINDS = {
     'none': [],
     'enchantment': [['enchantment', 'spe', int]],
@@ -779,11 +787,11 @@ const STATE_KINDS = {
     'egg': [['species', 'corpsenm', species], ['laidByHero', 'spe', speIs(1)], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'tin': [],
     'fruit': [['fruit', 'spe', historic('fruit')]],
-    'candy wrapper': [['wrapper', 'spe', enumOf('candyWrapper')]],
-    'towel': [['wetness', 'spe', int]],
-    'candelabrum': [['attachedCandles', 'spe', int]],
+    'candy wrapper': [['wrapper', 'spe', speChoice(enumOf('candyWrapper'), 'Apollo')]],
+    'towel': [['wetness', 'spe', speRange(0, 7)]],
+    'candelabrum': [['attachedCandles', 'spe', speRange(0, 7)]],
     'magic lamp': [['djinniPresent', 'spe', speIs(1)]],
-    'special container': [['specialContents', 'spe', choice(['ordinary', "Schrodinger's cat", 'royal coffers'])]],
+    'special container': [['specialContents', 'spe', speChoice(choice(['ordinary', "Schrodinger's cat", 'royal coffers']), 'ordinary')]],
     'leash': [['leashedMonster', 'corpsenm', {
         enc: (mid, ctx) => mid > 0 ? monsterRef.enc(ctx.monsterById(mid), ctx) : null,
         dec: w => w ? Number(w.$ref.slice(w.$ref.lastIndexOf(':') + 1)) : 0,
@@ -791,11 +799,11 @@ const STATE_KINDS = {
     'potion origin': [['fromSink', 'corpsenm', { enc: v => v === 1, dec: w => Number(w) }]],
     'spellbook study': [['studyCount', 'usecount', int]],
     'novel': [['novelIndex', 'corpsenm', int], ['studyCount', 'usecount', int]],
-    'scare monster scroll': [['pickupState', 'spe', choice(['untouched', 'picked up'])]],
-    'mail scroll': [['provenance', 'spe', choice(['normal', 'bones or wish', 'written'])]],
+    'scare monster scroll': [['pickupState', 'spe', speChoice(choice(['untouched', 'picked up']), 'untouched')]],
+    'mail scroll': [['provenance', 'spe', speChoice(choice(['normal', 'bones or wish', 'written']), 'normal')]],
     'venom': [['createdByHero', 'spe', speIs(1)]],
     'light origin': [['transformedFromSpecialLight', 'spe', { enc: spe => spe !== 1, dec: w => w ? 0 : 1 }]],
-    'stack variant': [['stackVariant', 'spe', int]],
+    'stack variant': [['stackVariant', 'spe', speRange(0, 7)]],
 };
 /** The registry entry of an object's otyp (a module type's is its `like` type's). */
 const objectType = obj => registry.enums.object.find(entry => entry.cIndex === obj.otyp);
@@ -1051,13 +1059,15 @@ export const glyph = {
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
         switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
         case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc(ctx.loc.typ === CORR ? S_ENGRCORR : S_ENGROOM) };
-        case 'cmap':
-            if (desc.cmap >= FIRST_TRAP && desc.cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(desc.cmap - FIRST_TRAP + 1) };
+        case 'cmap': {
+            const cmap = desc.cmap >= 0 ? desc.cmap : (ctx.loc?.typ === 25 ? 19 : 0);
+            if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
             return {
-                kind: 'terrain', symbol: mapSymbol.enc(desc.cmap),
-                wallSet: desc.cmap >= FIRST_WALL && desc.cmap <= LAST_WALL ? ctx.wallSet : null,
-                altarAlignment: desc.cmap === S_ALTAR ? altarGlyphAlignment(desc.color, ctx.loc) : null,
+                kind: 'terrain', symbol: mapSymbol.enc(cmap),
+                wallSet: cmap >= FIRST_WALL && cmap <= LAST_WALL ? ctx.wallSet : null,
+                altarAlignment: cmap === S_ALTAR ? altarGlyphAlignment(desc.color, ctx.loc) : null,
             };
+        }
         case 'trap': return { kind: 'trap', trap: trapKey.enc(desc.ttyp) };
         case 'obj': return { kind: 'object', detail: objectDetail(desc), pileTop: !!desc.objpile };
         case 'mon': return { kind: 'monster', species: monsterKey.enc(desc.pm), gender: sex(desc.female), presentation: desc.kind ?? 'normal' };
@@ -1304,11 +1314,27 @@ const traits = bitNames('migrationTrait');
 const WARNING_TARGET = [['objectTraits', 'obj', traits], ['polymorphedTraits', 'polyd', traits],
     ['species', '', { enc: w => w.species ? monsterKey.enc(w.speciesidx) : null, dec: (w, ctx, warn) => { warn.speciesidx = species.dec(w); } }]];
 const historicObject = historic('object');
+const prizeType = (oidField, otypField, modField) => ({
+    enc: a => !a?.[oidField] ? null : modField && a[modField] ? `mod:${a[modField]}` : orNull(objectKey).enc(a[otypField]),
+    dec: (w, ctx, a) => {
+        if (!w) { a[otypField] = 0; if (modField) delete a[modField]; return; }
+        const type = modField && Object.values(ext_types.objects).find(t => moduleKey(t) === w);
+        a[otypField] = type ? type.like : objectKey.dec(w);
+        if (modField) a[modField] = type?.id;
+    },
+});
 const ACHIEVEMENT_TRACKING = [
     ['minesPrize', 'mines_prize_oid', historicObject], ['sokobanPrize', 'soko_prize_oid', historicObject],
     ['castlePrize', 'castle_prize_old', historicObject],
-    ['minesPrizeType', 'mines_prize_otyp', orNull(objectKey)], ['sokobanPrizeType', 'soko_prize_otyp', orNull(objectKey)],
-    ['castlePrizeType', 'castle_prize_otyp', orNull(objectKey)], ['minetownReached', 'minetn_reached', flag],
+    ['minesPrizeType', '', prizeType('mines_prize_oid', 'mines_prize_otyp')],
+    ['sokobanPrizeType', '', prizeType('soko_prize_oid', 'soko_prize_otyp', 'soko_prize_mod')],
+    ['castlePrizeType', '', prizeType('castle_prize_old', 'castle_prize_otyp')],
+    ['minetownReached', '', {
+        enc: (a, ctx) => !!(a?.minetn_reached || ctx.game.svc?.context?.achieveo?.minetn_reached),
+        dec: (w, ctx, a) => {
+            a.minetn_reached = (((ctx.game.svc ??= {}).context ??= {}).achieveo ??= {}).minetn_reached = !!w;
+        },
+    }],
 ];
 const NOVEL = [
     ['object', 'id', historicObject], ['passageCount', 'count', int],
@@ -1357,13 +1383,21 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     currentFruit: ['svc.context.current_fruit', historic('fruit')],
     mysteriousForceCounter: 'context.mysteryforce', randomizedEscapeIntroducer: 'context.rndencode',
     warningLevel: 'context.warnlevel', nextAttributeCheckMove: ['context.next_attrib_check', withDefault(int64, 600)],
-    nextClairvoyanceMove: 'context.seer_turn', lastSnickersneeMove: 'context.snickersnee_turn',
+    nextClairvoyanceMove: 'context.seer_turn', lastSnickersneeMove: 'svc.context.snickersnee_turn',
     lastStethoscopeMove: 'context.stethoscope_seq', makeObjectTrapWarningCount: 'mkot_trap_warn_count',
     travel: 'context.travel', firstTravelStep: 'context.travel1',
     forceFight: 'context.forcefight', suppressPickup: 'context.nopick',
-    madeAmulet: 'context.made_amulet', monstersMoving: ['context.mon_moving', bool],
+    madeAmulet: ['', {
+        enc: g => !!(g.svc?.context?.made_amulet || g.context?.made_amulet),
+        dec: (w, ctx, g) => { g.context.made_amulet = ((g.svc ??= {}).context ??= {}).made_amulet = !!w; },
+    }],
+    monstersMoving: ['context.mon_moving', bool],
     heroMovesThisCycle: ['', constant(true)], movementInProgress: 'context.mv',
-    objectBypassesPresent: 'context.bypasses', doorOpenedThisMonsterTurn: ['context.door_opened', bool],
+    objectBypassesPresent: ['', {
+        enc: g => !!(g.context?.bypasses || g.svc?.context?.bypasses),
+        dec: (w, ctx, g) => { g.context.bypasses = ((g.svc ??= {}).context ??= {}).bypasses = Number(w); },
+    }],
+    doorOpenedThisMonsterTurn: ['context.door_opened', bool],
     resumeWish: 'context.resume_wish',
     tipsShown: ['context.tips', tipsShown], jingle: 'context.jingle',
     digging: ['context.digging', record(DIGGING)],
@@ -1374,7 +1408,7 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     meal: ['context.victual', record(MEAL)],
     engraving: ['context.engraving', record(ENGRAVING_CONTEXT)],
     warningTarget: ['context.warntype', record(WARNING_TARGET)],
-    polearm: ['context.polearm', record([['lastTarget', 'hitmon', monsterRef]])],
+    polearm: ['svc.context.polearm', record([['lastTarget', 'hitmon', monsterRef]])],
     splitObjects: ['context.objsplit', record([['parent', 'parent_oid', historicObject], ['child', 'child_oid', historicObject]])],
     tribute: ['context.tribute', record([['enabled', 'enabled', bool], ['bookStocked', 'bookstock', flag], ['deathNoticed', 'Deathnotice', flag]])],
     novel: ['context.novel', record(NOVEL)],
@@ -1384,10 +1418,16 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     lastPushedBoulder: ['_bldrpush_oid', historicObject], lastBoulderPushMessageMove: '_bldrpushtime',
     lastMonsterCombatNoiseMove: 'noisetime', lastMonsterCombatNoiseWasFar: 'far_noise',
     lastWarningWailMove: 'wailmsg', lastShopkeeperFollowMessageMove: 'followmsg',
-    lastHitPosition: ['gb.bhitpos', point],
-    lastMonsterCorpseDestroyed: 'disintegested',
-    savedMealHungerCategory: ['gs.save_hs', orAbsent(HUNGER)],
-    lastShopkeeperPickComplaintMove: 'pickmovetime',
+    lastHitPosition: ['', {
+        enc: g => point.enc(g.gb?.bhitpos ?? g.bhitpos),
+        dec: (w, ctx, g) => { g.bhitpos = (g.gb ??= {}).bhitpos = point.dec(w); },
+    }],
+    lastMonsterCorpseDestroyed: 'gd.disintegested',
+    savedMealHungerCategory: ['', {
+        enc: g => g._saved_hs ? HUNGER.enc(g._save_hs | 0) : null,
+        dec: (w, ctx, g) => { g._saved_hs = w !== null; g._save_hs = w === null ? 0 : HUNGER.dec(w); },
+    }],
+    lastShopkeeperPickComplaintMove: '_pickmovetime',
     deferredDecorPending: 'gd.decor_fumble_override',
     // makemon.c align_shift()'s cache is read only on the move it was made: on any other it is written neutral
     monsterAlignmentCacheMove: ['', { enc: g => int64.enc(alignmentCache(g)[0]), dec: () => {} }],
@@ -1395,7 +1435,7 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     lastReportedBurden: 'u._oldcap',
     inventoryLetterCursor: '_lastinvnr',
     rememberedTravelTarget: ['iflags.travelcc', { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: w => w ? point.dec(w) : { x: 0, y: 0 } }],
-    unsafeWaitWarningCount: 'unsafe_wait_count', unsafeSearchWarningCount: 'unsafe_search_count',
+    unsafeWaitWarningCount: 'gd.did_nothing_flag', unsafeSearchWarningCount: 'ga.already_found_flag',
 });
 
 // ── 12.2 HistoryState ──────────────────────────────────────────────────────
@@ -1468,8 +1508,10 @@ export const ENGRAVING = mapped('engraving', {
 });
 /** 9.10 WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
 export const waterLevel = {
-    enc: (water) => {
-        const { bounds: [xmin, ymin, xmax, ymax], bubbles, hero } = bubbles_state(), id = i => `bubble:${i + 1}`;
+    enc: (water, saved = null) => {
+        const { bounds: [xmin, ymin, xmax, ymax], bubbles, hero } = saved
+            ? { bounds: [saved.xmin, saved.ymin, saved.xmax, saved.ymax], bubbles: saved.records, hero: -1 }
+            : bubbles_state(), id = i => `bubble:${i + 1}`;
         return {
             kind: water ? 'water bubbles' : 'air clouds',
             bounds: { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 },
@@ -1479,6 +1521,10 @@ export const waterLevel = {
             order: bubbles.map((b, i) => id(i)), heroSteeringBubble: hero < 0 ? null : id(hero),
         };
     },
+    toSnapshot: ({ bounds, bubbles, order }) => ({
+        xmin: bounds.lowX - 1, ymin: bounds.lowY - 1, xmax: bounds.highX + 1, ymax: bounds.highY + 1,
+        records: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),
+    }),
     dec: ({ bounds, bubbles, order, heroSteeringBubble }) => bubbles_state({
         bounds: [bounds.lowX - 1, bounds.lowY - 1, bounds.highX + 1, bounds.highY + 1],
         bubbles: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),

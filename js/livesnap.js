@@ -256,7 +256,8 @@ function levelDocument(ledger, view, base) {
         },
         exclusions: (view.exclusion_zones ?? []).map(zone => encode(EXCLUSION_ZONE, zone, ctx)),
         heroTrack: encode(HERO_TRACK, view.track, ctx),
-        waterLevel: !view.stored && (Is_waterlevel(uz) || Is_airlevel(uz)) ? waterLevel.enc(Is_waterlevel(uz)) : null,
+        waterLevel: (Is_waterlevel(uz) || Is_airlevel(uz)) && (!view.stored || view.bubbles)
+            ? waterLevel.enc(Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
         specialState: { kind: 'none', data: {} },
         extensions: mapDescriptions(level),
     };
@@ -316,17 +317,19 @@ function dungeonState(views, ctx) {
 const objectRow = otyp => new Proxy(game, { get: (g, column) => g[column]?.[otyp] });
 // The port keeps mapseen's fields in per-level tables, keyed by dungeon and depth.
 const OVERVIEW_FLAGS = {
-    unreachable: 'notreachable', sokosolved: 'soko_solved', bigroom: 'bigroom', castle: 'castle',
-    castletune: 'castletune', valley: 'valley', msanctum: 'msanctum', ludios: 'ludios',
-    roguelevel: 'roguelevel', quest_summons: 'quest_summons', vibrating_square: 'vibrating_square',
+    unreachable: 'notreachable', forgot: 'forgot', knownbones: 'knownbones', sokosolved: 'soko_solved',
+    bigroom: 'bigroom', castle: 'castle', castletune: 'castletune', valley: 'valley', msanctum: 'msanctum',
+    ludios: 'ludios', roguelevel: 'roguelevel', quest_summons: 'quest_summons', questing: 'questing',
+    vibrating_square: 'vibrating_square',
 };
-function overviewMemory(seen) {
-    const key = `${seen.dnum}:${seen.dlevel}`;
+function overviewMemory(seen, ctx) {
+    const key = `${seen.dnum}:${seen.dlevel}`, ledger = ledger_no(seen);
     const feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
     return {
         ...seen, feat, custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
+        final_resting_place: seen.final_resting_place ?? ctx.views.get(ledger)?.level.bonesinfo ?? null,
         flags: { ...seen.flags, oracle: feat.oracle, ...Object.fromEntries(Object.entries(OVERVIEW_FLAGS)
-            .map(([flag, table]) => [flag, game[`_level_${table}`]?.[key]])) },
+            .map(([flag, table]) => [flag, game[`_level_${table}`]?.[key] ?? seen.flags?.[flag]])) },
     };
 }
 function knowledgeState(ctx) {
@@ -339,7 +342,7 @@ function knowledgeState(ctx) {
         ]),
         levelOverview: Object.fromEntries((game._mapseen_entries ?? []).map(seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, level = `level:${ledger_no(lev)}`;
-            return [level, encode(LEVEL_MEMORY, { ...overviewMemory(seen), lev }, ctx)];
+            return [level, encode(LEVEL_MEMORY, { ...overviewMemory(seen, ctx), lev }, ctx)];
         })),
         eggKnowledge: eggKnowledge(game.mvitals),
     };
@@ -431,11 +434,15 @@ function staticOverlays() {
         objectDefinitions: Object.fromEntries([
             ...registry.enums.object.map(entry => [entry.key, objectDefinition(entry)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
-            ...Object.values(ext_types.objects).map(type => [moduleKey(type), {
-                ...objectDefinition(registry.enums.object.find(entry => entry.cIndex === type.like)),
-                unidentifiedDescription: null, generationProbability: 0,
-                ...type.material !== undefined && { material: enumOf('material').enc(type.material) },
-            }]),
+            ...Object.values(ext_types.objects).map(type => {
+                const like = registry.enums.object.find(entry => entry.cIndex === type.like);
+                return [moduleKey(type), {
+                    ...objectDefinition(like),
+                    unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,
+                    ...like.class === 'wand' && { directionBehavior: 'non-directional' },
+                    ...type.material !== undefined && { material: enumOf('material').enc(type.material) },
+                }];
+            }),
         ]),
         appearanceDefinitions: Object.fromEntries(registry.enums.objectAppearance.map(entry => {
             const { generationProbability, directionBehavior, ...overlay } = objectDefinition(entry);
@@ -465,10 +472,10 @@ function historyState(ctx) {
     topline_started();
     const filed = (game._msg_history ?? []).map((text, i) => ({ text, move: orNull(int64, null).enc(game._msg_moves[i]) }));
     const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
-    const capacity = game.iflags.msg_history, messages = filed.slice(-capacity);
+    const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
-    const copied = !!standing && game._ckptToplSlot === standing.text;
+    const copied = capacity > 0 && !!standing && game._ckptToplSlot === standing.text;
     if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, standing);
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling ? 0 : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
@@ -571,7 +578,7 @@ export function exportRecord(config, topline) {
     const monsters = new Map([...ctx.partOf.keys()].filter(entity => 'm_id' in entity).map(mon => [mon.m_id, mon]));
     ctx.monsterById = mid => monsters.get(mid);
     const shopkeepers = [...monsters.values()].filter(mon => mon.mextra?.eshk);
-    ctx.billOwner = obj => shopkeepers.find(shk => shk.mextra.eshk.bill?.some(entry => entry.bo_id === obj.o_id));
+    ctx.billOwner = obj => shopkeepers.find(shk => shk.mextra.eshk.bill?.slice(0, shk.mextra.eshk.billct | 0).some(entry => entry.bo_id === obj.o_id));
     ctx.billObjects = batches.flatMap(([, view]) => chain('object', 'nobj').enc(view.billobjs));
     const timerLevels = new Map(batches.flatMap(([ledger, view]) => (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
     ctx.levelOfTimer = timer => timerLevels.get(timer);
@@ -602,12 +609,12 @@ export function exportRecord(config, topline) {
         requirements: [
             ...Object.values(parts).some(part => part.extensions?.[MAP_DESCRIPTIONS]) ? [MAP_DESCRIPTIONS] : [],
             ...Object.keys(parts.global.extensions),
-        ],
+        ].sort(),
     };
     const record = {
         format: 'mazes-phase2-session-3',
         config: {
-            tzOffset: 0, ...Object.fromEntries(CONFIG_KEYS.filter(key => key in config).map(key => [key, config[key]])),
+            tzOffset: 0, ...Object.fromEntries(CONFIG_KEYS.filter(key => config[key] !== undefined).map(key => [key, config[key]])),
             ...ext_loaded().length && { jsModules: config.jsModules.filter(module => game.ext.enabled.includes(module.id)) },
         },
         settings: { historyEnabled: game.iflags.undo !== false },
@@ -752,7 +759,7 @@ function importLevel(part, base) {
         ftrap: traps[0] ?? null, exclusion_zones: part.exclusions.map(zone => decode(EXCLUSION_ZONE, {}, zone, ctx)),
         engravings: new Map(part.ordering.engravings.map(id => decode(ENGRAVING, { off: 0, remembered_off: 0 }, part.entities.engravings[id], ctx))
             .reverse().map(engr => [`${engr.engr_x},${engr.engr_y}`, engr])),
-        worms: importWorms(part), timers: [], light_sources: [],
+        worms: importWorms(part), bubbles: part.waterLevel ? waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: (list => ({ regions: list, n_regions: list.length, max_regions: part.regionAllocationCapacity ?? list.length }))(
             part.ordering.regions.map(id => region.dec(part.entities.regions[id], { ...ctx, lastActive: Number(part.lastActiveMove) }))),
         // the bill objects whose shopkeeper lives here, in the global order (10.2)
