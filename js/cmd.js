@@ -20692,7 +20692,7 @@ const MOVE_FUNCS = [
 ];
 
 // Pinned v5 hack.h indices; the frozen JS enum has a different tail order.
-const spkeys_binds = [
+export const spkeys_binds = [
     { nhkf: 0, key: 27, name: null },
     { nhkf: 1, key: 46, name: 'getdir.self' },
     { nhkf: 2, key: 115, name: 'getdir.self2' },

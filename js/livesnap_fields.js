@@ -44,7 +44,7 @@ import { cmap_to_glyph } from './region.js';
 import { align_shift_cache, permonstTemplate } from './makemon.js';
 import { regcomp } from './posixregex.js';
 import { bubbles_state } from './mkmaze.js';
-import { key2txt, bind_key, parseautocomplete, reset_commands } from './cmd.js';
+import { key2txt, bind_key, bind_specialkey, spkeys_binds, parseautocomplete, reset_commands } from './cmd.js';
 import { txt2key, store_status_hilite, CONDTESTS, cond_enabled_arr } from './options.js';
 import { status_hilite_linestr_gather } from './botl.js';
 import { load_symset, clear_symsetentry, init_primary_symbols, init_rogue_symbols, init_ov_primary_symbols, init_ov_rogue_symbols, LOADSYMS, SYM_OFFSETS } from './symbols.js';
@@ -416,13 +416,16 @@ const commandBindings = {
             ...list.filter(b => b.userbind && b.cmd && b.cmd.key !== b.key)
                 .map(b => [b.key, b.cmd.name + (b.cmd.flags & 0x4000 ? `(${b.param})` : '')]),
             ...EXTCMDLIST.filter(ec => ec.key && !keys.has(ec.key)).map(ec => [ec.key, 'nothing']),
+            ...spkeys_binds.filter(b => b.name && g.Cmd.spkeys[b.nhkf] !== b.key)
+                .map(b => [g.Cmd.spkeys[b.nhkf], b.name]),
         ].sort((a, b) => a[0] - b[0]).map(([key, command]) => ({ key: key2txt(key), command }));
     },
     dec: w => {
         // derivations.json: rebuild command table from ruleset defaults + directionKeyLayout + restOnSpace first
         reset_commands(true);
         reset_commands(false);
-        for (const { key, command } of w) bind_key(txt2key(key), command, true);
+        for (const { key, command } of w)
+            if (!bind_specialkey(txt2key(key), command)) bind_key(txt2key(key), command, true);
     },
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
