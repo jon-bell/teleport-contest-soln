@@ -1,10 +1,27 @@
-// livesnap_codecs.js — how one port value becomes one Livesnap wire value, and back.
+// livesnap_codecs.js — bidirectional value codecs for Livesnap (phase2/state/FIELDS.md 1, 3.1).
 //
-// A codec is { enc(value, ctx, owner), dec(wire, ctx, owner) }.  A field table
-// (livesnap_fields.js) is a list of rows [wireName, ownerPath, codec]; encode()
-// and decode() below are the only two walkers.  An empty ownerPath hands the
-// codec the owner itself, for records whose fields live side by side in C.
-// Enum and bitset vocabularies come from the kit's ruleset registry.
+// Architecture:
+//   Every record table in js/livesnap_fields.js is an array of [wireName, ownerPath, codec]
+//   rows.  encode() and decode() below are the ONLY two table walkers, so export and
+//   import stay symmetric by construction.
+//
+//   - A codec is { enc(value, ctx, owner), dec(wire, ctx, owner, currentAtPath) }.
+//   - An empty ownerPath ('') passes `owner` itself to the codec (for fields that span
+//     multiple C struct members or mutate `owner` directly on decode).
+//   - mapped() derives scalar/enum codecs straight from phase2/state/livesnap.schema.json;
+//     enumOf() and bitNames() read all vocabularies and C indices/values directly from
+//     phase2/state/nethack-5.0.0.json so no enum tables are duplicated in JS.
+//   - extended() layers module-added monster/artifact types ("mod:<id>", FIELDS.md 4.1.1)
+//     onto base ruleset enums.
+//
+// Codec groups in this file:
+//   1. Table builders & walkers: fields, schemaChoice, mapped, encode, decode
+//   2. Scalars & combinators:    int, flag, bool, text, int64, same, constant,
+//                                orNull, orAbsent, withDefault, listOf, record, coord, point
+//   3. Registry vocabularies:    enumOf, choice, extended, monsterKey, artifactKey,
+//                                objectSlot, bitNames
+//   4. Canonical IDs & $refs:    dungeonName, levelId, ledgerLevel, historic, ref,
+//                                entityId, chain, roomId, roomString
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { game } from './gstate.js';
@@ -40,6 +57,10 @@ function write(owner, path, value) {
     keys.reduce((at, key) => at[key] ??= {}, owner)[last] = value;
 }
 
+/**
+ * Walk `table` in order, reading each `path` from `owner` (or `owner` itself when
+ * `path === ''`) and omitting keys whose codec returns `undefined`.
+ */
 export function encode(table, owner, ctx) {
     const wire = {};
     for (const [name, path, codec] of table) {
@@ -49,6 +70,12 @@ export function encode(table, owner, ctx) {
     return wire;
 }
 
+/**
+ * Walk `table` in order, decoding `wire[name]` into `owner`.  Row order matters
+ * when later rows inspect fields decoded by earlier rows (e.g., MONSTER.placement
+ * before MIGRATION, OBJECT.type before typeState).  Passes the current value at
+ * `path` as the 4th arg so nested `record()`/`coord()` codecs can populate in place.
+ */
 export function decode(table, owner, wire, ctx) {
     for (const [name, path, codec] of table) {
         // a codec gets the table's owner and what is at the row's path now
@@ -184,9 +211,11 @@ export const historic = kind => ({
     dec: w => w === null ? 0 : Number(w.slice(kind.length + 1)),
 });
 /**
- * A reference to an object or monster record.  ctx.partOf maps an entity to
- * the part that owns it; ctx.part is the part being written; ctx.entity()
- * returns the port object for an id, making it on first mention.
+ * A JSON Pointer `$ref` to an object or monster record (FIELDS.md 0 & 3.1).
+ * Export writes `#/entities/<kind>s/<id>` within the same part (`ctx.part`), or
+ * `<partId>#/entities/<kind>s/<id>` across parts using `ctx.partOf`.
+ * Import calls `ctx.entity(kind, id)` which lazily creates a shared shell on first
+ * mention so forward references and cycles resolve in one pass.
  */
 export const ref = kind => ({
     enc: (v, ctx) => {

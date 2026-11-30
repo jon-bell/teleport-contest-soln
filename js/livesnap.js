@@ -1,10 +1,44 @@
-// livesnap.js — the portable JSON save (phase2/state/FIELDS.md).
+// livesnap.js — portable JSON save export, validation and import (phase2/state/FIELDS.md).
 //
-// exportRecord() projects the running game onto a mazes-phase2-session-3
-// record; importRecord() rebuilds a game from one.  Both walk the field tables
-// of livesnap_fields.js; this file holds what is not a field of one record:
-// the envelope and manifest, which entity belongs to which part, the ordered
-// chains, and the rebuild steps of an import.
+// Responsibilities (paired with livesnap_fields.js tables and livesnap_codecs.js):
+//   - Envelope & manifest (FIELDS.md 0, 2.1-2.6): `mazes-phase2-session-3` wrapper,
+//     `nethack-livesnap-bundle-1`, ruleset metadata, sorted level directory, and
+//     `manifest.requirements` for active Phase II extensions.
+//   - Parts & ownership (FIELDS.md 4, 8-12, 14):
+//       * `parts.global`       — identity, time, RNG streams (core, display, unused lua),
+//                                player, tutorial, flags, hero, dungeon, knowledge, progress,
+//                                overlays, Lua scriptState, commandContext, history, global
+//                                entity/transit chains, timers, light ordering, `modules.v1`.
+//       * `parts['level:<N>']` — one per retained level (active level via levelViews()
+//                                plus inactive levels in game.levelStore), with MapColumns,
+//                                rooms, entities, chains, waterLevel, and `map-descriptions.v1`.
+//       * `parts.presentation` — messageWindow, mapWindow, displayOptions, sparse drawnGlyphs
+//                                diff against remembered glyphs, and statusTimeShown.
+//   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
+//     defaults on export (canonical JSON) and expand them on import before decoding.
+//
+// Export flow (`exportRecord(config, topline)`):
+//   1. Unify active level + game.levelStore via levelViews().
+//   2. Walk every entity chain (ownObjects / ownMonsters) to map each entity to its single
+//      owning part (`ctx.partOf`), and gather billObjects, timers, and lightSources in batch
+//      order (current level first, then stored levels by ascending numeric ledger, 10.2-10.3).
+//   3. Encode global, each level part (manifest.levels sorted lexicographically by levelId,
+//      2.1), presentation, and manifest; then strip schema defaults.
+//
+// Import & game re-entry flow (`checkRecord` -> `prepareImport` -> `importRecord`):
+//   1. `checkRecord()` validates format, ruleset 5.0.x, no boundaryReseeding, exact launch
+//      config (ignoring historyLimit), and byte-identical ordered modules BEFORE touching
+//      game state (FIELDS.md 0).
+//   2. phase2-adapter.mjs starts a bootstrap NethackGame with `beforeChargen: () => prepareImport()`
+//      so newgame() builds all port tables/caches and loads enabled modules without prompts.
+//   3. `importRecord()` expands schema defaults, overwrites global/dungeon/hero/entities/levels,
+//      switches the active level out of levelStore, rebuilds worms/regions/schedules/Lua
+//      callbacks/module state, sets `context.move = 0` and `resumed_at_prompt = true`, runs
+//      `docrt()` (preserving mspotted/bc_felt), and overlays saved map memory, drawnGlyphs,
+//      statusTimeShown, and message history.
+//   4. `importRecord()` returns an `installRng` callback that phase2-adapter.mjs runs once
+//      moveloop_core() parks at the command boundary — installing the saved ISAAC64 contexts
+//      and ^P recall cursor LAST so import reports `rng: []` regardless of bootstrap draws.
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
@@ -456,6 +490,8 @@ function globalDocument(ctx) {
         time: encode(TIME, game, ctx),
         rng: {
             core: rngStream(game.coreCtx), display: rngStream(game.dispCtx),
+            // FIELDS.md 4.4: `lua` is a reserved stream that gameplay never draws from;
+            // emit a fresh ISAAC64 context seeded from the 8 little-endian bytes of seed.
             lua: rngStream(isaac64_init(seedBytes(game.currentSeed))),
         },
         player: encode(PLAYER, game, ctx),
@@ -551,6 +587,8 @@ export function exportRecord(config, topline) {
         const part = parts[`level:${ledger}`] = levelDocument(ledger, view, ctx);
         levels.push({ levelId: part.partId, part: { partId: part.partId, format: part.format }, roomOrder: part.roomOrder });
     }
+    // FIELDS.md 2.1: manifest.levels MUST be sorted lexicographically by levelId
+    // ("level:10" before "level:2"), distinct from the numeric batch order above.
     levels.sort((a, b) => a.levelId < b.levelId ? -1 : 1);
     parts.presentation = presentationDocument(game.level, topline, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
     const moves = int64.enc(game.moves);
@@ -837,7 +875,10 @@ export async function importRecord(record) {
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     importHistory(global.history, presentation?.messageWindow);
     return () => {
-        // nhgetch has parked after filing the visible line. Restore the semantic recall distance.
+        // Runs in phase2-adapter.mjs `atPrompt` once moveloop_core() parks at the
+        // command boundary: nhgetch has filed the visible line, so we now restore
+        // the semantic ^P recall distance and install the saved PRNG states LAST
+        // (erasing any draws consumed by bootstrap newgame(), Lua init, or docrt()).
         const { history } = global, pending = history.pendingMessage;
         const length = game._msg_history.length, offset = history.messageRecallOffset;
         if (offset) {
