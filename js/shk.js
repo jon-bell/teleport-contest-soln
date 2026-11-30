@@ -12,6 +12,7 @@ import { y_monnam as y_monnam_shk, a_monnam } from './do_name.js';
 import { growl, yelp } from './sounds.js';
 import { pronoun_gender } from './mondata.js';
 import { game } from './gstate.js';
+import { stateRoot } from './state.js';
 import { x_monnam as x_monnam_shk } from './do_name.js';
 import { locomotion } from './mondata.js';
 import { ARTICLE_THE as ARTICLE_THE_SHK, ANY_SHOP, Upolyd } from './const.js';
@@ -1499,6 +1500,7 @@ export function sellobj_state(deliberate) {
 
 /* C shk.c:722 deserted_shop(): message when entering an untended shop. */
 let empty_shops = ''; /* C shk.c static char empty_shops[5] */
+stateRoot(() => empty_shops, saved => { empty_shops = saved; });
 function _shk_prop(p) {
     const bp = game.u?.uprops?.[p];
     return !!bp && !!((bp.intrinsic | 0) || (bp.extrinsic | 0)) && !(bp.blocked | 0);

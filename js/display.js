@@ -5739,6 +5739,7 @@ export async function level_transition_arrival_more(msg, oldPaint) {
 // snapshot cell (the C-flushed physical paint); otherwise the live disp_* cell.
 const ROGUE_HERO_CH = '\x01';
 const _PHYS_BLANK = { cells: new Map() };
+stateRoot(() => _PHYS_BLANK.cells);
 // Cell descriptions are immutable: each change publishes a new value so
 // saved physical frames can retain the previous paint. Validate the scalar
 // fields on reads too, since buffer clears also write them directly.
@@ -16499,6 +16500,7 @@ function _cmap_to_roguecolor(cmap) {
 
 /* C display.c:2739-3092. Rebuild only the derived symbol/color/flags;
  * customcolor, color256idx, Unicode and tile metadata survive a reset. */
+let _gmSeq = 0, _gmVer = 0;
 export function reset_glyphmap(trigger) {
     const current = game.gc?.currentgraphics ?? (Is_rogue_level(game.u?.uz) ? 1 : 0);
     const symset = (game.gs?.symset ?? gs.symset)?.[current];
@@ -16641,7 +16643,19 @@ export function reset_glyphmap(trigger) {
     }
     gg.glyph_reset_timestamp = game.moves ?? 0;
     game._gm_use_color = game._gm_corner = undefined;
+    _gmVer = ++_gmSeq;
 }
+stateRoot(() => _gmVer, saved => {
+    if (saved === _gmVer) return;
+    if (saved > 0) {
+        const ts = game.gg?.glyph_reset_timestamp;
+        const uc = game._gm_use_color, cr = game._gm_corner;
+        reset_glyphmap(0);
+        if (game.gg) game.gg.glyph_reset_timestamp = ts;
+        game._gm_use_color = uc; game._gm_corner = cr;
+    }
+    _gmVer = saved;
+});
 
 /* show_glyph(x, y, mon_to_glyph(...)) for a plain monster glyph, rendered
  * through the same disp_* cell buffer newsym()'s monster arm writes (the
