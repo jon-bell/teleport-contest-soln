@@ -15,7 +15,7 @@
 //                                rooms, entities, chains, waterLevel, and `map-descriptions.v1`.
 //       * `parts.presentation` — messageWindow, mapWindow, displayOptions, sparse drawnGlyphs
 //                                diff against remembered glyphs, statusTimeShown, and
-//                                a port tty extension for transient status, physical paint,
+//                                a port tty extension for transient status, the physical frame,
 //                                buffered glyphs, and window controls.
 //   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
 //     defaults on export (canonical JSON) and expand them on import before decoding.
@@ -61,7 +61,7 @@ import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom, rebuild_screen_output, invalidate_map_row } from './display.js';
+import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom, invalidate_map_row } from './display.js';
 import { timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
@@ -587,6 +587,7 @@ function presentationDocument(level, topline, ctx) {
         // A glyph can still occupy nul_gbuf's literal blank, or have paint from an earlier
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
+            screen: game._screen_output,
             fields: Object.fromEntries(TTY_FIELDS.filter(key => game[key] !== undefined).map(key => [key, game[key]])),
             options: Object.fromEntries(TTY_OPTIONS.filter(key => game.iflags[key] !== undefined).map(key => [key, game.iflags[key]])),
             paint: [...painted ?? []].map(([at, cell]) => [at, cell.ch, cell.color, cell.dec, cell.attr]),
@@ -980,8 +981,8 @@ export async function importRecord(record) {
             game._msg_moves[length - 1] = Number(pending.move);
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
-        // Re-entry can paint bot() once more. Put the exporter's delivered fields back
-        // only after that paint, then serialize them without evaluating another bot().
+        // Re-entry can paint bot() once more, including over map row 20. Restore the
+        // delivered fields and physical frame after that paint; do not evaluate bot() again.
         const tty = structuredClone(presentation?.extensions[TTY_EXTENSION]);
         if (tty) {
             for (const key of TTY_FIELDS) {
@@ -1005,9 +1006,7 @@ export async function importRecord(record) {
                 }
                 invalidate_map_row(y);
             }
-            const top = game._screen_output.split('\n')[0];
-            rebuild_screen_output();
-            game._screen_output = [top, ...game._screen_output.split('\n').slice(1)].join('\n');
+            game._screen_output = tty.screen;
             return game._screen_output;
         }
     };
