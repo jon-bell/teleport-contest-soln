@@ -2722,12 +2722,15 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // C's gbuf retains glyph identity even when colors are disabled.
     loc.disp_cmap = cls === GLYPHCLS_CMAP ? (cmap ?? (cmapOverride ? _overrideCmap : null))
         : cls === GLYPHCLS_ENGR ? (loc.typ === CORR ? 24 : 21) : null;
-    loc.disp_mon_pm = cls === GLYPHCLS_SWALLOW ? monGlyph : null;
+    loc.disp_mon_pm = cls === GLYPHCLS_SWALLOW ? monGlyph
+        : cls === GLYPHCLS_MON && monGlyph >= 0 ? glyph_to_mon(monGlyph) : null;
     if (cls === GLYPHCLS_SWALLOW) loc.disp_swallow_sym = cmap; // C's gbuf names the species and stomach symbol.
-    loc.disp_mon_female = null;
+    const monOffset = monGlyph - loc.disp_mon_pm;
+    loc.disp_mon_female = cls === GLYPHCLS_MON && [GLYPH_MON_FEM_OFF, GLYPH_PET_FEM_OFF, GLYPH_DETECT_FEM_OFF, GLYPH_RIDDEN_FEM_OFF].includes(monOffset);
     // display.h:554-565: normal, pet, detected and ridden glyphs have
     // distinct offsets even when their terminal symbol and color agree.
-    loc.disp_mon_kind = cls === GLYPHCLS_MON ? 'normal' : null;
+    loc.disp_mon_kind = cls !== GLYPHCLS_MON ? null : monOffset >= GLYPH_RIDDEN_MALE_OFF ? 'ridden'
+        : monOffset >= GLYPH_DETECT_MALE_OFF ? 'detected' : monOffset >= GLYPH_PET_MALE_OFF ? 'pet' : 'normal';
     // C gbuf keeps the trap identity even when no ftrap node exists.
     loc.disp_trap_type = cls === GLYPHCLS_TRAP ? trapType : null;
     /* C's display buffer retains the full glyph number.  Object farlook needs
@@ -4078,7 +4081,18 @@ function show_reflection(x, y, [sx, sy]) {
     /* a hallucinating hero sees a random monster for himself there too */
     const cell = hero && !_hallucinating_dsp() ? { ch: hero.disp_ch, color: hero.disp_color, decgfx: hero.disp_decgfx, cls: hero.disp_cls }
         : hero || mon ? mon_to_glyph(mon || game.youmonst) : obj ? _obj_to_glyph(obj) : null;
-    if (cell) show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls);
+    if (cell) {
+        const glyph = hero && !_hallucinating_dsp() ? displayed_glyph_descriptor(hero)
+            : { ...cell, pm: glyph_to_mon(cell.glyph), kind: 'normal', female: !!mon?.female };
+        _pendingObjFemale = !!glyph.female;
+        _pendingObjModId = glyph.mod_id;
+        if (cell.cls === GLYPHCLS_MON) _pendingMonGlyph = _monster_glyph_id(glyph.pm, glyph.female, glyph.kind);
+        show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, 0, cell.cls,
+                        false, glyph.otyp, glyph.corpsenm, glyph.ttyp, glyph.cmap, glyph.objpile);
+        if (cell.cls === GLYPHCLS_MON) Object.assign(game.level.at(x, y), {
+            disp_mon_pm: glyph.pm, disp_mon_kind: glyph.kind, disp_mon_female: glyph.female,
+        });
+    }
     return !!cell;
 }
 export function newsym(x, y, waitForDiagnostic = false) {
@@ -16302,7 +16316,7 @@ function _remembered_glyph_cell(rg) {
     /* C display.h random_obj_to_glyph() can roll STATUE as a plain object
      * glyph (GLYPH_OBJ_OFF + STATUE, the rock-class '`'), distinct from a real
      * statue glyph, which carries a species.  Only the latter has corpsenm. */
-    if (rg.cls === GLYPHCLS_OBJ && rg.otyp === STATUE && rg.corpsenm === undefined)
+    if (rg.cls === GLYPHCLS_OBJ && rg.otyp === STATUE && rg.corpsenm === undefined && !Number.isInteger(rg.glyph))
         return rg;
     if (rg.cls === GLYPHCLS_OBJ && Number.isInteger(rg.otyp)) {
         if (Number.isInteger(rg.glyph)) {

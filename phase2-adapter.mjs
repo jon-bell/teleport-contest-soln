@@ -226,7 +226,8 @@ class Session {
         if (!this.record) return;
         const installRng = await importRecord(this.record);
         this.atPrompt = () => {
-            installRng();
+            const screen = installRng();
+            if (screen !== undefined) this.nhGame._screens[this.nhGame._screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
             this.rngSeen = getRngLog().length;
         };
         this.building = false;
