@@ -15141,13 +15141,20 @@ export async function pline_more(text, ...args) {
 // Insurance saves copy gt.toplines into maxrow without advancing the ring.
 // Later plines can join that buffer while the saved copy retains its old text.
 export function checkpoint_topline() {
+    topline_started();
     const h = _msg_history_arr();
-    const text = game._pending_message || game._resultMessage
-        || (game._toplEmptyAfterSuppress ? '' : h.at(-1));
+    const buffer = game._pending_message || game._resultMessage
+        || (game._toplEmptyAfterSuppress ? '' : h.at(-1)) || '';
+    // Deferred output may still contain several update_topl pages. C has
+    // already filed all but the last when save_currentstate copies toplines.
+    const pages = _topl_more_pages(buffer, _topl_joins_snapshot(buffer));
+    const text = pages.at(-1);
     game._ckptToplSlot = (game.flags.ins_chkpt ?? true) ? text || null : null;
-    game._ckptToplHistoryLength = h.length + Number(!!text && h.at(-1) !== text);
-    game._ckptToplMove = (game._messageStarts ?? []).find(start =>
-        text === start.text || text?.startsWith(start.text + '  '))?.move ?? game._topl_move;
+    game._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(h.at(-1)) : 0);
+    const start = (game._messageStarts ?? []).find(start =>
+        text === start.text || text.startsWith(start.text + '  '));
+    game._ckptToplMove = start ? start.move
+        : h.at(-1) === text ? game._msg_moves.at(-1) : game._topl_move;
 }
 export function topline_started(move = game._topl_move) {
     const moves = (game._msg_moves ??= []), history = _msg_history_arr();

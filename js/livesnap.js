@@ -520,7 +520,7 @@ function historyState(ctx) {
     const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
-    // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
+    // next slot without advancing (_ckptToplSlot): until the next ring write, that copy is the oldest
     const copied = capacity > 0 && !!standing && !!game._ckptToplSlot
         && game._ckptToplHistoryLength === game._msg_history.length;
     if (copied) messages.splice(0, messages.length === capacity ? 1 : 0,

@@ -579,6 +579,7 @@ export function themerooms_contents_twin_businesses(outerRoom) {
         if (!shop)
             return false; // C sp_lev.c:4104-4105: failed subroom => themeroom_failed
         create_door({ secret: 0, mask: shopdoorstate(), pos: -1, wall: wallmask[wall] }, shop);
+        add_doors_to_room(shop); // the nested des.room callback has completed.
     }
     return true;
 }
