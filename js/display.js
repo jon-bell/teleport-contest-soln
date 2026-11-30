@@ -5735,6 +5735,7 @@ function _map_paint_cache(level) {
     return cache;
 }
 export function invalidate_map_row(y) {
+    game._redrawClean = false;
     const cache = game.level && _MAP_PAINT_CACHE.get(game.level);
     if (cache) cache.versions[y]++;
 }
@@ -7193,6 +7194,12 @@ function _locate_extra_tfields(row) {
     found.reverse();
     return { dlm, desc, plain, extras: found };
 }
+const statusLabelPatterns = new Map();
+function status_label_match(label, row) {
+    let pattern = statusLabelPatterns.get(label);
+    if (!pattern) statusLabelPatterns.set(label, pattern = new RegExp(`(?:^| )(${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\S*)`));
+    return pattern.exec(row);
+}
 function _status_field_hilites(row) {
     /* C botl.c:1525-1544,1575-1582: a field re-sent only because its
      * temporary rule expired (reset, chg 0) gets pc 0, so get_hilite()
@@ -7222,7 +7229,7 @@ function _status_field_hilites(row) {
         const maxLabel = { 'hitpoints-max': 'HP:', 'power-max': 'Pw:', experience: 'Xp:' }[fname];
         const label = maxLabel ?? labels[fname];
         if (!label) continue;
-        const fm = new RegExp(`(?:^| )(${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\S*)`).exec(row);
+        const fm = status_label_match(label, row);
         if (!fm) continue;
         let text = fm[1];
         let start = fm.index + fm[0].length - text.length;
@@ -7326,7 +7333,7 @@ function _status_field_hilites(row) {
     const result = new Map();
     const fieldLabels = { ...labels, 'hitpoints-max': 'HP:', 'power-max': 'Pw:', experience: 'Xp:' };
     for (const [field, label] of Object.entries(fieldLabels)) {
-        const fm = new RegExp(`(?:^| )(${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\S*)`).exec(row);
+        const fm = status_label_match(label, row);
         if (!fm) continue;
         let text = fm[1], start = fm.index + fm[0].length - text.length;
         /* botl.c:715-726: maxima and experience points are delivered
@@ -10106,6 +10113,12 @@ function _buildScreenOutput() {
     const display = game?.nhDisplay;
     if (!display)
         return;
+    if (game._pending_message || game._topl_sticky) game._redrawClean = false;
+    if (typeof game._redrawClean === 'string') {
+        game._screen_output = game._redrawClean;
+        display.setCursor(game.u.ux - 1, map_curs_row(game.u.uy));
+        return;
+    }
     /* A getlin/extcmd prompt echo that has run past column 79 occupies more
      * than one physical row (topl_putsym's hard wrap).  Lay it out the way the
      * multi-row --More-- frame does, minus the indicator. */

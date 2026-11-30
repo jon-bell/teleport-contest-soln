@@ -7004,6 +7004,11 @@ async function readchar_core(cc) {
     }
     /* Leave the command boundary as soon as a key is read so mid-command prompts
      * report phase 'prompt' (phase2-adapter.mjs observe()). */
+    // _redrawClean is false after a change, true after docrt, then the settled
+    // frame on a consecutive bare redraw. It is part of the snapshotted game.
+    g._redrawClean = sym === 18 && g.program_state.command_boundary && g._redrawClean
+        && g._screen_output?.startsWith('\n')
+        ? g._screen_output : false;
     g.program_state.command_boundary = false;
     if (sym === -1)
         throw new Error('readchar: end_of_input/hangup is not ported');
@@ -12915,6 +12920,7 @@ export async function dolookaround_cmd() {
 }
 
 async function dispatch_command(command, outcome = {}, queued = false) {
+    if (command.func !== 'doredraw') game._redrawClean = false;
     const control = COMMAND_CONTROL_FUNCTIONS[command.func];
     if (control) {
         outcome.value = await control();
@@ -13456,7 +13462,14 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         // every monster vision_recalc(2) un-spotted ("You see a newt."), which
         // C leaves standing on the redrawn topline.
         game._pending_message = '';
-        await docrt();
+        // Consecutive redraws of an unchanged ordinary game need no map paint.
+        // Keep the command itself: parse/repeat state and undo history still advance.
+        const cacheable = !_cmd_Hallucination() && !g.a11y?.mon_notices && !g.iflags.debug_fuzzer
+            && !g.ext?.enabled?.length && !g.u.uswallow && !g.u.uinwater && !g.u.uburied;
+        if (!cacheable || !g._redrawClean) {
+            await docrt();
+            g._redrawClean = cacheable;
+        }
         outcome.value = _rhack_cmd_move(ECMD_OK);
     }
         return true;
