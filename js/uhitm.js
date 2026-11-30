@@ -1,3 +1,4 @@
+import { object_material } from './mkobj_erosion_meta.js';
 import { Your, pline_The, verbalize, pline_mon, You } from './pline.js';
 import { stateRoot } from './state.js';
 import { ext_attack_refused } from './ext_host.js';
@@ -7299,7 +7300,7 @@ const ART_OGRESMASHER = 16; /* artilist.h */
 const LEATHER = 7;          /* objclass.h:20 */
 
 /* obj.h is_flimsy(): oc_material <= LEATHER or RUBBER_HOSE (otyp 78) */
-const is_flimsy_dm = (otmp) => (MKOBJ_OC_MATERIAL[otmp.otyp | 0] | 0) <= LEATHER
+const is_flimsy_dm = (otmp) => (object_material(otmp) | 0) <= LEATHER
     || (otmp.otyp | 0) === 78 /* RUBBER_HOSE */;
 
 export async function mhitm_knockback(magr, mdef, mattk, mhm, weapon_used) {

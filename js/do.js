@@ -1,5 +1,7 @@
+import { MIGR_RANDOM } from './const.js';
+import { add_to_migration } from './mkobj.js';
 import { Soundeffect } from './mon.js';
-import { ext_hook, ext_level_id, ext_float_at } from './ext_host.js';
+import { ext_hook, ext_level_id, ext_float_at, ext_stashes } from './ext_host.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106
@@ -2096,6 +2098,28 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     if (_oldPaint && _preSavelevPaint) _oldPaint.gbufCells = _preSavelevPaint.cells;
     /* C do.c:1651-1653: cant_go_back saves FREEING — save.c:487's purge is
      * skipped, so purge_monsters survives the level change. */
+    if (newdungeon && In_endgame(newlevel)) {
+        for (const { obj, level, owner, field, current } of ext_stashes()) {
+            if (field === 'migrating_objs') continue;
+            const stop = (item) => {
+                obj_stop_timers(item);
+                for (let child = item.cobj; child; child = child.nobj) stop(child);
+            };
+            stop(obj);
+            maybe_reset_pick(obj);
+            if (current) obj_extract_self(obj);
+            else {
+                let prev = null;
+                for (let item = owner[field]; item !== obj; item = item.nobj) prev = item;
+                if (prev) prev.nobj = obj.nobj; else owner[field] = obj.nobj;
+                obj.nobj = null;
+                obj.where = OBJ_FREE;
+            }
+            add_to_migration(obj);
+            Object.assign(obj, { ox: level.dnum, oy: level.dlevel, owornmask: MIGR_RANDOM,
+                omigr_from_dnum: level.dnum, omigr_from_dlevel: level.dlevel });
+        }
+    }
     await savelev(oldLedger, !!((newdungeon && In_endgame(newlevel)) || leavingTutorial));
     // C do.c:1658-1661: retain unreachable overview records for disclosure.
     if ((newdungeon && In_endgame(newlevel)) || leavingTutorial) {

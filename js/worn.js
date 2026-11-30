@@ -1,3 +1,4 @@
+import { object_material } from './mkobj_erosion_meta.js';
 // @ts-nocheck
 // C ref: nethack-c-v5/upstream/src/worn.c — shared worn-gear bookkeeping.
 import { game } from './gstate.js';
@@ -429,7 +430,7 @@ function _mdw_is_shirt(o) { return _mdw_armcat_is(o, _MDW_ARM_SHIRT); }
 
 function _mdw_is_flimsy(o) {
     if (!o) return false;
-    return ((MKOBJ_OC_MATERIAL[o.otyp | 0] | 0) <= _MDW_LEATHER_MAT)
+    return ((object_material(o) | 0) <= _MDW_LEATHER_MAT)
         || (o.otyp | 0) === _MDW_RUBBER_HOSE;
 }
 
