@@ -2104,16 +2104,20 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
             if (field === 'migrating_objs') continue;
             const stop = (item) => {
                 obj_stop_timers(item);
+                if (!current && Array.isArray(owner?.timers))
+                    owner.timers = owner.timers.filter((t) => t.arg?.a_obj !== item && t.arg?.a_uint !== item.o_id);
+                item.timed = 0;
                 for (let child = item.cobj; child; child = child.nobj) stop(child);
             };
             stop(obj);
             maybe_reset_pick(obj);
+            obj.no_charge = 0;
             if (current) obj_extract_self(obj);
             else {
                 let prev = null;
                 for (let item = owner[field]; item !== obj; item = item.nobj) prev = item;
                 if (prev) prev.nobj = obj.nobj; else owner[field] = obj.nobj;
-                obj.nobj = null;
+                obj.nobj = obj.nexthere = null;
                 obj.where = OBJ_FREE;
             }
             add_to_migration(obj);
@@ -3203,8 +3207,9 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     }
     /* do.c:2014: the arrival is complete; the extension modules' level_travel
      * listeners see it. */
-    await ext_hook('level_travel', { from: oldUz, new_level: newLevel,
-        to: { dnum: u.uz.dnum, dlevel: u.uz.dlevel, x: u.ux, y: u.uy } });
+    if (!g.program_state?.gameover && !g._pendingDeath)
+        await ext_hook('level_travel', { from: oldUz, new_level: newLevel,
+            to: { dnum: u.uz.dnum, dlevel: u.uz.dlevel, x: u.ux, y: u.uy } });
 }
 
 /* give a message when entering a Gehennom level other than the Valley;
@@ -3304,13 +3309,13 @@ export async function deferred_goto() {
                 newsym(u.ux, u.uy);
             }
         }
-        if (g.ext?.transfer?.at) await transfer_landing(...g.ext.transfer.at);
+        const newuz = g.u?.uz;
+        const moved = !newuz || newuz.dnum !== oldlev.dnum || newuz.dlevel !== oldlev.dlevel;
+        if (moved && !g.program_state?.gameover && !g._pendingDeath && g.ext?.transfer?.at)
+            await transfer_landing(...g.ext.transfer.at);
         // C do.c:2096 — if (dfr_post_msg && !on_level(uz, oldlev)) pline it
         if (g._dfr_post_msg) {
-            const newuz = g.u?.uz;
-            if (!newuz || newuz.dnum !== oldlev.dnum || newuz.dlevel !== oldlev.dlevel) {
-                await pline(g._dfr_post_msg);
-            }
+            if (moved) await pline('%s', g._dfr_post_msg);
             g._dfr_post_msg = null;
         }
     }
@@ -3325,15 +3330,16 @@ export async function deferred_goto() {
 /* The landing an extension's api.transfer named: the hero is put there if he
  * can stand on it, and else on the nearest square where he can (enexto). */
 async function transfer_landing(x, y) {
-    const u = game.u, from = [u.ux, u.uy];
-    if (m_at(x, y) || !(ACCESSIBLE(game.level.at(x, y).typ) || ext_float_at(x, y))) {
+    const u = game.u, from = [u.ux, u.uy], typ = game.level.at(x, y).typ;
+    if (m_at(x, y) || !(ACCESSIBLE(typ) || (IS_POOL(typ) && ext_float_at(x, y)))) {
         const near = enexto_out(x, y, null);
         if (!near) return lifecycle_impossible('extension hero transfer could not use its requested landing');
         ({ x, y } = near);
     }
     await u_on_newpos(x, y);
     newsym(...from);
-    vision_recalc(0);
+    const notices = vision_recalc(0);
+    if (notices) await notices;
     newsym(x, y);
 }
 

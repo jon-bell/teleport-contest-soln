@@ -26,11 +26,12 @@
 //      through select(), enforcing at most one module per replaced branch.
 //   2. Loading module graph from in-memory files (after chargen, before
 //      init_dungeons(), 0 RNG): jsmain.js calls ext_load().  For each enabled
-//      module in listing order: preflight-checks every api.<op> reference via
+//      module in listing order: preflight-checks every api.<op> reference
+//      (direct, bracketed, destructured, or aliased) via check_api_uses() /
 //      ext_provides(), compiles its in-memory ES module DAG into base64 data:
 //      URLs (module_url()), validates definition/levels, initializes
-//      game.ext.state[id] = { __host_enabled: true }, binds ext_api(mod), runs
-//      mod.install(api) synchronously, and validates notices.
+//      game.ext.state[id] = { __host_enabled: true }, binds Proxy-guarded
+//      ext_api(mod), runs mod.install(api) synchronously, and validates notices.
 //   3. Registering types (after all enabled modules finish install(), 0 RNG):
 //      ext_build_types(loaded) in ext_types.js registers objects, monsters,
 //      and artifacts in listing order (or resets tables when 0 modules load).
@@ -173,8 +174,14 @@ export function ext_mods_option(value, config_error) {
     const names = value.split(/[ +]+/).filter(Boolean);
     if (!names.length) return ext_new_game();
     if (names.length === 1 && names[0].toLowerCase() === 'none') return select([]);
-    const ids = names.map((name) => name.toLowerCase()).filter((id, at) => listing.some((mod) => mod.id === id)
-        || void config_error(`mods: no extension named '${names[at]}'`));
+    const seen = new Set(), ids = [];
+    for (const raw of names) {
+        const id = raw.toLowerCase();
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (listing.some((mod) => mod.id === id)) ids.push(id);
+        else config_error(`mods: no extension named '${raw}'`);
+    }
     select(ids, (second, first) => config_error(`mods: '${second.id}' replaces the same branch as '${first.id}'`));
 }
 
@@ -210,6 +217,31 @@ function module_url(files, path, urls = new Map(), importers = []) {
     return urls.get(path);
 }
 
+// Static preflight: verify every api.<op> reference (direct, bracketed,
+// destructured, or bound via a file-local alias) is provided by this host.
+// Combined with the runtime Proxy in ext_api(), unknown operations fail before
+// gameplay starts even when reached through an alias.
+const API_GROUPS = 'des|map|monster|selection|state';
+function check_api_uses(files, ext_provides) {
+    const check = (name) => {
+        if (!ext_provides(name)) throw new Error(`it uses api.${name}, which this host does not provide`);
+    };
+    for (const [path, src] of Object.entries(files)) {
+        if (path === 'module.json' || typeof src !== 'string') continue;
+        for (const [, name] of src.matchAll(new RegExp(`\\bapi\\.((?:(?:${API_GROUPS})\\.)?\\w+)`, 'g'))) check(name);
+        for (const [, grp, key] of src.matchAll(new RegExp(`\\bapi(?:\\.(${API_GROUPS}))?\\[['"](\\w+)['"]\\]`, 'g')))
+            check(grp ? `${grp}.${key}` : key);
+        for (const [, list, grp] of src.matchAll(new RegExp(`\\{([^}]*)\\}\\s*=\\s*api(?:\\.(${API_GROUPS}))?(?![.\\w])`, 'g')))
+            for (const item of list.split(',')) {
+                const key = item.trim().split(/[:=\s]/)[0];
+                if (/^\w+$/.test(key)) check(grp ? `${grp}.${key}` : key);
+            }
+        for (const [, alias, grp] of src.matchAll(new RegExp(`\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*api(?:\\.(${API_GROUPS}))?(?![.\\w])`, 'g')))
+            for (const [, op] of src.matchAll(new RegExp(`\\b${alias}\\.((?:(?:${API_GROUPS})\\.)?\\w+)`, 'g')))
+                check(grp ? `${grp}.${op}` : op);
+    }
+}
+
 // Import and install the enabled modules, in listing order, once the
 // selection is final.  Nothing here draws a random number.  A module that
 // cannot be loaded refuses the game.
@@ -218,10 +250,7 @@ export async function ext_load() {
     for (const listed of ext_enabled()) {
         try {
             const { ext_api, ext_provides } = await import('./ext_api.js');
-            // Static preflight: API.md requires refusing a module before gameplay
-            // starts if any file references an api.<op> this host does not provide.
-            for (const [, name] of Object.values(listed.files).join('\n').matchAll(/\bapi\.((?:(?:des|map|monster|selection|state)\.)?\w+)/g))
-                if (!ext_provides(name)) throw new Error(`it uses api.${name}, which this host does not provide`);
+            check_api_uses(listed.files, ext_provides);
             const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('its entry exports no install(api)');
             if (mod.definition) check_definition(mod);
@@ -233,8 +262,11 @@ export async function ext_load() {
             loaded.push(mod);
             mod.api = ext_api(mod);
             mod.install(mod.api);
+            if (mod.notices !== undefined && !Array.isArray(mod.notices))
+                throw new Error('its notices export is not an array');
             for (const { title, text } of mod.notices ?? [])
-                if (!/^[ -~]{1,60}$/.test(title) || !/^([ -~]{0,79}(\n|$))*$/.test(text))
+                if (typeof title !== 'string' || typeof text !== 'string'
+                    || !/^[ -~]{1,60}$/.test(title) || !/^([ -~]{0,79}(\n|$))*$/.test(text))
                     throw new Error(`its notice "${title}" is not printable text in lines of at most 79 characters`);
         } catch (error) {
             throw new ExtensionError(`extension ${listed.id}: ${error.message}`);
@@ -262,19 +294,22 @@ function check_definition(mod) {
     const levels = definition.levels ?? [];
     const distinct = (values) => new Set(values).size === values.length;
     const optional = (value, test) => value === undefined || test(value);
-    const title = (text) => TITLE.test(text), conducts = definition.conducts ?? [];
+    const title = isString(TITLE), conducts = definition.conducts ?? [];
     // each state key a level may name: a key, and no two levels the same one
     const keyed = (field) => { const keys = levels.map((level) => level[field]).filter((key) => key !== undefined);
-        return distinct(keys) && keys.every((key) => STATE_KEY.test(key)); };
-    const valid = only(definition, DEFINITION_FIELDS) && BRANCH_ID.test(definition.id)
+        return distinct(keys) && keys.every(isString(STATE_KEY)); };
+    const waterArea = (a) => Array.isArray(a) && a.length === 4 && a.every(Number.isInteger)
+        && a[0] >= 1 && a[2] <= 79 && a[0] <= a[2] && a[1] >= 0 && a[3] <= 20 && a[1] <= a[3];
+    const valid = only(definition, DEFINITION_FIELDS) && isString(BRANCH_ID)(definition.id)
         && title(definition.displayName) && optional(definition.rulesName, title) && definition.direction === 'up'
-        && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
+        && Array.isArray(levels) && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
         && ['completionState', 'floatState', 'stashState', 'reflectionState'].every(keyed)
-        && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
-        && conducts.every(({ state, text }) => STATE_KEY.test(state) && /^[ -~]{1,60}$/.test(text))
-        && levels.every((level) => only(level, LEVEL_FIELDS) && BRANCH_ID.test(level.id)
+        && Array.isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
+        && conducts.every(({ state, text }) => isString(STATE_KEY)(state) && isString(/^[ -~]{1,60}$/)(text))
+        && levels.every((level) => only(level, LEVEL_FIELDS) && isString(BRANCH_ID)(level.id)
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
-            && optional(level.waterNames, (names) => names.length > 0 && names.every(({ name }) => /^[a-z][a-z ]{0,29}$/.test(name))));
+            && optional(level.waterNames, (names) => Array.isArray(names) && names.length > 0
+                && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
     if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
     if (definition.nativeRole !== (mod.replaces ?? 'sokoban'))
         throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);

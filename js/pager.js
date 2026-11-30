@@ -348,6 +348,7 @@ export async function dohelp() {
             ? item.text.replace('%s', setopt_cmd())
             : item.text;
         const letter = String.fromCharCode(nextLetter++);
+        if (nextLetter === 0x7b) nextLetter = 0x41; /* wrap 'z' -> 'A' */
         helpLines.push(menucolor_row(`${letter} - ${helpbuf}`)); /* windows.c:1803 add_menu menucolors */
         survivors.push(item);
         /* C ref: wintty.c tty_add_menu stores str as "%c - %s" — the form

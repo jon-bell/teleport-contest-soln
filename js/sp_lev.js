@@ -2566,7 +2566,7 @@ async function create_object(o, croom) {
      * the Discworld title table and store the matching novel index. */
     if (named) {
         otmp = await oname(otmp, o.name, ONAME_LEVEL_DEF);
-        if (otmp.otyp === SPE_NOVEL_OTYP) {
+        if (otmp.otyp === SPE_NOVEL_OTYP && !otmp.mod_id) {
             const idx = { value: otmp.novelidx ?? otmp.corpsenm ?? -1 };
             const canonical = lookup_novel(o.name, idx);
             if (canonical != null) {
@@ -3041,7 +3041,7 @@ const NUM_OBJECTS = OC_NAME.length - 1;
 
 /* C monst.h:285 ismnum(x) */
 function ismnum(x) {
-    return x != null && x >= LOW_PM && x < NUMMONS;
+    return x != null && x >= LOW_PM && x < MONS_ROWS.length;
 }
 
 /* mtmp->data->mlet, via the generated mons table this file already uses. */

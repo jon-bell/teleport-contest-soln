@@ -2355,7 +2355,7 @@ export async function readobjnam(bp, no_wish) {
     if (result === 4 && !d.oclass) d.oclass = WRP_CLASSES[rn2(SIZEOF_WRPSYM)];
     // C typfnd: common creation/finalization for every resolved wish.
     if (d.typ) d.oclass = MKOBJ_OC_CLASS[d.typ];
-    if (d.typ && !wizard()) {
+    if (d.typ && !d.mod_id && !wizard()) {
         if (d.typ === AMULET_OF_YENDOR) d.typ = FAKE_AMULET_OF_YENDOR;
         else if (d.typ === _otypByName('candelabrum of invocation')) d.typ = rnd_class(224, 225);
         else if (d.typ === _otypByName('bell of opening')) d.typ = _otypByName('bell');
@@ -2675,7 +2675,7 @@ async function _finalize_wish(otmp, blessed, iscursed, uncursed, spe, spesgn, cn
         const arti = artifact_name(dx.name, true);
         const wisharti = arti && arti.otyp === otmp.otyp && arti.mod_id === otmp.mod_id;
         if (wisharti) dx.name = arti.name;
-        if (otmp.otyp === SPE_NOVEL) {
+        if (otmp.otyp === SPE_NOVEL && !otmp.mod_id) {
             const idx = { value: otmp.novelidx };
             const title = lookup_novel(dx.name, idx);
             if (title) { dx.name = title; otmp.novelidx = idx.value; }
@@ -4195,7 +4195,7 @@ function _xn_ctx(obj, cxn_flags, side_effects) {
     const modType = ext_obj(obj);
     if (modType) Object.assign(c, { nn: true, actualn: modType.name, dn: null, un: null });
     /* C:605-609 */
-    if (_Role_if(ROLE_IDX_SAMURAI)) {
+    if (!modType && _Role_if(ROLE_IDX_SAMURAI)) {
         const j = Japanese_item_name(typ);
         if (j != null)
             c.actualn = j;

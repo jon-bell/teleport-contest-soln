@@ -1618,7 +1618,7 @@ export async function lift_object(obj, container, cnt, telekinesis) {
         return -1;
     }
     if (ext_obj(obj)?.fixed) {
-        await pline(ext_obj(obj).fixed);
+        await pline('%s', ext_obj(obj).fixed);
         return -1;
     }
     const throwsRocks = throws_rocks(g.youmonst?.data);
@@ -1859,7 +1859,7 @@ export async function pickup_object(obj, count, telekinesis) {
     if (g.u?.uwep && g.u.uwep === picked)
         (g.gm || (g.gm = {})).mrg_to_wielded = true; // C pickup.c:1882
     await pickup_prinv(picked, cnt.v, 'lifting');
-    await ext_object_hook('pickup', picked, { quantity: cnt.v });
+    await ext_object_hook('pickup', picked, { quantity: cnt.v || picked.quan });
     if (picked.ghostly)
         await fix_ghostly_obj(picked); // C pickup.c:1884-1885
     if (g.gm) g.gm.mrg_to_wielded = false; // C pickup.c:1886

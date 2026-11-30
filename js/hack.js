@@ -4697,7 +4697,7 @@ async function domove_core(dx, dy) {
         return;
     }
     if (u.ux !== from.x || u.uy !== from.y) return;
-    if (!ext_float_at(newx, newy) && await swim_move_danger(newx, newy)) {
+    if (!(pooleffects_is_pool(newx, newy) && ext_float_at(newx, newy)) && await swim_move_danger(newx, newy)) {
         game.context.move = 0;
         nomul(0);
         return;

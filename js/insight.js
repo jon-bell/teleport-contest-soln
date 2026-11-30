@@ -1,5 +1,5 @@
 // insight.js — C ref: insight.c.
-import { ext_branch_name, ext_rules_name, ext_conducts, ext_types } from './ext_host.js';
+import { ext_branch, ext_branch_name, ext_rules_name, ext_conducts, ext_types } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { youhiding_enlightenment } from './cmd.js';
 import { ceiling, surface } from './dungeon.js';
@@ -1503,8 +1503,8 @@ export function record_achievement(achidx) {
         const prizes = game.context?.achieveo;
         const otyp = achidx === ACH_SOKO_PRIZE
             ? prizes?.soko_prize_otyp : prizes?.mines_prize_otyp;
-        const am = _ACHIEVE_MSG[achidx], modType = achidx === ACH_SOKO_PRIZE && ext_types.objects[prizes.soko_prize_mod];
-        if (modType) livelog_printf(am[0], `acquired the ${modType.name} of ${ext_branch_name()}`);
+        const am = _ACHIEVE_MSG[achidx], modType = achidx === ACH_SOKO_PRIZE && ext_types.objects[prizes?.soko_prize_mod];
+        if (achidx === ACH_SOKO_PRIZE && ext_branch()) livelog_printf(am[0], `acquired the ${modType?.name ?? _objName_full(otyp)} of ${ext_branch_name()}`);
         else livelog_printf(am[0], '%s %s', am[1], _objName_full(otyp));
         return;
     }
