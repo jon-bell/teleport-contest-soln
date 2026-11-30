@@ -231,7 +231,7 @@ function check_api_uses(files, ext_provides) {
         for (const [, name] of src.matchAll(new RegExp(`\\bapi\\.((?:(?:${API_GROUPS})\\.)?\\w+)`, 'g'))) check(name);
         for (const [, grp, key] of src.matchAll(new RegExp(`\\bapi(?:\\.(${API_GROUPS}))?\\[['"](\\w+)['"]\\]`, 'g')))
             check(grp ? `${grp}.${key}` : key);
-        for (const [, list, grp] of src.matchAll(new RegExp(`\\{([^}]*)\\}\\s*=\\s*api(?:\\.(${API_GROUPS}))?(?![.\\w])`, 'g')))
+        for (const [, list, grp] of src.matchAll(new RegExp(`\\{([^{}]*)\\}\\s*=\\s*api(?:\\.(${API_GROUPS}))?(?![.\\w])`, 'g')))
             for (const item of list.split(',')) {
                 const key = item.trim().split(/[:=\s]/)[0];
                 if (/^\w+$/.test(key)) check(grp ? `${grp}.${key}` : key);
@@ -269,7 +269,7 @@ export async function ext_load() {
                     || !/^[ -~]{1,60}$/.test(title) || !/^([ -~]{0,79}(\n|$))*$/.test(text))
                     throw new Error(`its notice "${title}" is not printable text in lines of at most 79 characters`);
         } catch (error) {
-            throw new ExtensionError(`extension ${listed.id}: ${error.message}`);
+            throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);
         }
     }
     // Build all custom types once every enabled module's install(api) has run
