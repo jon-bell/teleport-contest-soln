@@ -288,7 +288,6 @@ class Session {
         this.count = null;       // keys typed at a command boundary so far, while they form a count
         this.branched = false;   // the move being typed began by discarding waiting moves
         this.rngSeen = 0;
-        this.framesSeen = 0;
         this.ended = false;
     }
 
@@ -349,7 +348,7 @@ class Session {
             this.rngSeen = getRngLog().length;
         };
         this.building = false;
-        for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep']) this.nhGame[captured].length = 0;
+        for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep', '_rngSlices']) this.nhGame[captured].length = 0;
     }
 
     // Abandon the game's call chain where it waits for a key.
@@ -358,6 +357,22 @@ class Session {
         this.awaitedKey?.reject(new Error(END_OF_INPUT));
         await this.running;
         this.unwinding = false;
+    }
+
+    // Retain only the latest captured screen/cursor (jsmain.js reads _cursors.at(-1))
+    // so long sessions and catchUp() replays do not pile up per-keystroke frames.
+    trimCapture() {
+        const g = this.nhGame;
+        const blank = g._blankFrames.at(-1);
+        const isBlank = blank?.at === g._screens.length;
+        if (g._screens.length > 1) {
+            g._screens[0] = g._screens.at(-1); g._screens.length = 1;
+            g._cursors[0] = g._cursors.at(-1); g._cursors.length = 1;
+        }
+        g._blankFrames.length = 0;
+        if (isBlank) g._blankFrames.push({ at: g._screens.length, cursor: blank.cursor });
+        g._animByStep.length = 0;
+        g._rngSlices.length = 0;
     }
 
     // Bring the game to the history cursor after undo or redo: restore the
@@ -371,10 +386,11 @@ class Session {
         for (const [i, key] of keys.entries()) {
             if (marked.has(i)) game.u.uconduct.reserved1++;
             await this.advance(() => this.awaitedKey.resolve(key));
+            this.trimCapture();
         }
         takeHistoryRequest();   // a replayed '#' prompt asks for nothing
         this.rngSeen = getRngLog().length;
-        this.framesSeen = this.nhGame._animByStep.length;
+        this.trimCapture();
         this.history.live = true;
     }
 
@@ -389,10 +405,9 @@ class Session {
 
     observe() {
         const { text, cursor } = this.shot();
-        const { _animByStep } = this.nhGame;
-        const animationFrames = _animByStep.slice(this.framesSeen).flat()
+        const animationFrames = this.nhGame._animByStep.flat()
             .map(frame => decodeScreen(frame.screen, frame.cursor));
-        this.framesSeen = _animByStep.length;
+        this.trimCapture();
         const log = getRngLog();
         const rng = log.slice(this.rngSeen).filter(call => RNG_CALL.test(call));
         this.rngSeen = log.length;
