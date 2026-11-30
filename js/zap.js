@@ -108,7 +108,7 @@ import { flush_screen, newsym, feel_newsym, canspotmon, canseemon, _topl_joins_s
 import { pline, Norep } from './pline.js';
 import { ext_door, ext_attack_refused } from './ext_host.js';
 import { OC_NAME } from './oc_name_data.js';
-import { topl_park_cursor, _topl_stash_result, flush_pending_messages, _more_never_dismissed } from './display.js';
+import { topl_park_cursor, _topl_stash_result, flush_pending_messages, _more_never_dismissed, message_started } from './display.js';
 import { see_monsters, force_more, GLYPHCLS_INVIS, Unaware } from './display.js';
 import { Sting_effects } from './artifact.js';
 import { bot } from './botl.js';
@@ -2501,7 +2501,7 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
                 tmp_at(sx, sy);
             nh_delay_output(); /* C zap.c:4847 "wait a little" */
         }
-        g.bhitpos = { x: sx, y: sy };
+        g.bhitpos = (g.gb ||= {}).bhitpos = { x: sx, y: sy };
         let gas_hit = (damgtype === ZT_POISON_GAS);
         if (!fireball && !gas_hit) {
             range += await zap_over_floor(sx, sy, type, shopdamage, true, 0);
@@ -2652,7 +2652,7 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
         await pay_for_damage(dmgstr, false);
     }
     /* C zap.c:5036: gb.bhitpos = save_bhitpos; */
-    g.bhitpos = save_bhitpos;
+    g.bhitpos = (g.gb ||= {}).bhitpos = save_bhitpos;
     void saymiss;
 }
 
@@ -5139,7 +5139,7 @@ function _zap_rloc_engr(x, y) {
 async function zap_steed(obj) {
     const g = game;
     let steedhit = false;
-    g.bhitpos = { x: g.u.usteed.mx, y: g.u.usteed.my };
+    g.bhitpos = (g.gb ||= {}).bhitpos = { x: g.u.usteed.mx, y: g.u.usteed.my };
     (g.gn ||= {}).notonhead = false;
     g.notonhead = false;
     switch (obj.otyp | 0) {
@@ -5444,10 +5444,7 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
     let shopdoor = false; /* C zap.c:3839 */
     /* dozap() tracks the wand being zapped through gc.current_wand */
     const tracked = obj === g.gc_current_wand;
-    g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; /* one object: gb.bhitpos (zap.c:3848) */
-    g.bhitpos = (g.gb ||= {}).bhitpos = { x, y };
-    g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; // gb.bhitpos alias (mstatusline reads it, insight.c:3303)
-    g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; /* C gb.bhitpos is one shared global */
+    g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; // one C impact position, shared by both port spellings
     while (range-- > 0) {
         x = g.bhitpos.x + ddx; y = g.bhitpos.y + ddy;
         g.bhitpos.x = x; g.bhitpos.y = y;
@@ -5530,7 +5527,8 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
             }
         }
         if (!ZAP_POS(typ) || (closed_door(x, y) && range >= 0)) {
-            /* C zap.c:4098: ray stops at wall/closed door (no bounce for wands). */
+            // bhit leaves the impact position on the last traversable square.
+            g.bhitpos.x -= ddx; g.bhitpos.y -= ddy;
             break;
         }
     }
@@ -7742,6 +7740,9 @@ function _wish_core2_pages(deferred, prinvLine) {
  * any standing _pending_message ahead of it; key the frame where that puts
  * prinv's boundary.  `head` is the text joined in front of prinvLine. */
 function _wish_prinv_flush_record(head, prinvLine) {
+    // prinv goes through pline in C; the deferred result channel must retain its metadata.
+    message_started(prinvLine);
+    game._prevmsg = prinvLine;
     /* the flush below runs bot() and clears disp.botl; remember whether it was
      * owed (touch_artifact's blast losehp) so encumber_msg sees the post-add cap */
     game._wishBotlOwedAtPrinv = !!(game.disp && (game.disp.botl || game.disp.botlx)); /* flush_screen: botl || botlx (display.c:2286) */

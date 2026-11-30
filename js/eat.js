@@ -1,3 +1,4 @@
+import { message_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 import { ext_obj } from './ext_host.js';
 // @ts-nocheck
@@ -2057,6 +2058,7 @@ async function _emit_eat_pline(msg) {
     /* C pline.c:282: every emitted food message replaces gp.prevmsg with
      * that message, so a later Norep sees it rather than a stale warning. */
     game._prevmsg = String(msg);
+    message_started(msg);
     /* C pline.c:266-272 vpline(): vision_recalc runs BEFORE flush_screen and
      * putmesg, so the frame a --More-- from this message freezes carries the
      * post-recalc view (a dwarf's dig this turn lit the squares and showed the

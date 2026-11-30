@@ -32,7 +32,7 @@ import { roguename, a_monnam } from './do_name.js';
 import { defended as _enl_defended } from './mondata.js';
 import { with_distant_name } from './objnam.js';
 import { genus } from './mon.js';
-import { TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
+import { message_started, TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
 import { retouch_equipment } from './artifact.js';
 import { status_r1_docorner, status_r1_menu_docrt, _threeStatusLines, _strengthStr, pline_flush_point, prepare_deferred_pline, lone_frame_run_flush, retouch_object_hero } from './display.js';
 import { allow_category, menu_class_present, u_safe_from_fatal_corpse } from './pickup.js';
@@ -3812,6 +3812,7 @@ export async function y_n_default(query, def) {
          * — the ANSWERED prompt is what the next remember_topl files, so a later
          * ^P recalls "Really save? [yn] (n) y", never the bare question. */
         const _answered = (a) => {
+            if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
             putmsghistory(`${prompt} ${a}`);
             g._toplEmptyAfterSuppress = false;
             /* The bare prompt still riding _pending_message (re-published by the
@@ -12066,6 +12067,19 @@ function sortloot_cmp(sli1, sli2, mode) {
  * mode && n > 1 — otherwise in list order with orderclass 0 (unclassified).
  * opts.filter(o) is filterfunc; with SORTLOOT_PETRIFY, opts.petrifies(o)
  * keeps a cockatrice corpse the filter rejects (invent.c:617-622). */
+// The Phase II Linux recorder sorts the index wrapper with glibc's merge sort.
+// Comparator call order matters: lazy classification discovers object types.
+function loot_sort(items, cmp) {
+    if (items.length < 2) return items;
+    const half = items.length >> 1, left = loot_sort(items.slice(0, half), cmp),
+        right = loot_sort(items.slice(half), cmp);
+    let a = 0, b = 0, i = 0;
+    while (a < left.length && b < right.length)
+        items[i++] = cmp(left[a], right[b]) <= 0 ? left[a++] : right[b++];
+    while (a < left.length) items[i++] = left[a++];
+    while (b < right.length) items[i++] = right[b++];
+    return items;
+}
 export function sortloot(list, mode, opts = {}) {
     const filterfunc = opts.filter || null;
     const augment = (mode & SORTLOOT_PETRIFY) !== 0;
@@ -12079,7 +12093,7 @@ export function sortloot(list, mode, opts = {}) {
                    disco: 0, inuse: 0, str: null });
     }
     if (mode && sli.length > 1) {
-        nh_qsort(sli, (a, b) => sortloot_cmp(a, b, mode));
+        loot_sort(sli, (a, b) => sortloot_cmp(a, b, mode));
         for (const x of sli) x.str = null;
     }
     return sli;
@@ -16871,6 +16885,7 @@ function _result_append_join(g, msg) {
     /* C pline.c:281: this message channel also clears the classification. */
     (g.iflags ||= {}).last_msg = PLNMSG_UNKNOWN;
     g._prevmsg = String(msg);
+    message_started(msg);
     /* C ref: win/tty/topl.c — ONE gt.toplines.  When the result channel is empty
      * but the LIVE topline already carries text an earlier step of this run
      * committed (js/allmain.js _run_commit_result, which sets _toplRunCommitted),

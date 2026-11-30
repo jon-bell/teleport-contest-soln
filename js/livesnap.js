@@ -17,6 +17,12 @@
 //                                diff against remembered glyphs, statusTimeShown, and
 //                                a port tty extension for transient status, the physical frame,
 //                                buffered glyphs, and window controls.
+//   - Text (FIELDS.md 3.2, 12.2): native UTF-8 byte buffers become Unicode without
+//     normalization; update_topl wrapping/cursor skips become semantic history text.
+//     The private tty sidecar retains changed strings' bytes and unwrapped-line
+//     provenance so our own saves resume the original tty representation exactly.
+//     Message moves come from each logical pline's start, including deferred result
+//     producers; a joined line keeps the first message's move.
 //   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
 //     defaults on export (canonical JSON) and expand them on import before decoding.
 //
@@ -71,7 +77,7 @@ import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
 import {
-    encode, decode, members, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
+    encode, decode, members, schema, registry, int64, nativeText, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
     artifactKey, moduleKey, mapSymbol, enumOf,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
@@ -448,7 +454,7 @@ function objectDefinition({ cIndex, class: oclass }) {
 }
 function staticOverlays() {
     return {
-        fruits: members(game.ffruit, 'nextf').map(fruit => ({ id: `fruit:${fruit.fid}`, name: fruit.fname })).reverse(),
+        fruits: members(game.ffruit, 'nextf').map(fruit => ({ id: `fruit:${fruit.fid}`, name: nativeText.enc(fruit.fname) })),
         objectDefinitions: Object.fromEntries([
             ...registry.enums.object.map(entry => [entry.key, objectDefinition(entry)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
@@ -486,14 +492,34 @@ function scriptState() {
 }
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */
+function messageText(text) {
+    // update_topl replaces wrapping spaces with newlines in the semantic buffer.
+    // getlin/putmsghistory bypass that loop. Terminal cursor skips are spaces.
+    let wire = text.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
+    if (!game._getlin_hist?.has(text)) {
+        const rows = [];
+        while (wire.length >= 80) {
+            let i = 79;
+            while (i && wire[i] !== ' ') --i;
+            if (!i) i = wire.indexOf(' ');
+            if (i < 0) break;
+            rows.push(wire.slice(0, i));
+            wire = wire.slice(i + 1);
+        }
+        wire = [...rows, wire].join('\n');
+    }
+    wire = nativeText.enc(wire);
+    return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
+}
 function historyState(ctx) {
     topline_started();
-    const filed = (game._msg_history ?? []).map((text, i) => ({ text, move: orNull(int64, null).enc(game._msg_moves[i]) }));
+    const filed = (game._msg_history ?? []).map((text, i) => ({ text: messageText(text), move: orNull(int64, null).enc(game._msg_moves[i]) }));
     const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
-    const copied = capacity > 0 && !!standing && game._ckptToplSlot === standing.text;
+    const copied = capacity > 0 && !!standing && (game._ckptToplSlot === (standing.text.bytes ?? String(standing.text))
+        || game._ckptToplSlot?.endsWith('  ' + (standing.text.bytes ?? String(standing.text))));
     if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, standing);
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0 : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
@@ -501,7 +527,7 @@ function historyState(ctx) {
     return {
         messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),
         messages, pendingMessage: standing, oldestAtNextWrite: copied || messages.length === capacity,
-        repeatSuppressionMessage: game._prevmsg ?? '',
+        repeatSuppressionMessage: nativeText.enc(game._prevmsg),
         gameLog: (game.gamelog ?? []).map(entry => encode(GAME_LOG_ENTRY, entry, ctx)),
         ...encode(HISTORY, game, ctx),
     };
@@ -555,7 +581,7 @@ function globalDocument(ctx) {
 // deferred flushes, and symset changes). These caches have no core wire fields;
 // the optional presentation extension preserves them for self reloads. Reference
 // records without it use the specified docrt + drawnGlyphs reconstruction.
-const TTY_FIELDS = '_blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore'.split(' ');
+const TTY_FIELDS = '_messageStarts _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore'.split(' ');
 const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
 function presentationDocument(level, topline, ctx) {
@@ -588,6 +614,7 @@ function presentationDocument(level, topline, ctx) {
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
             screen: game._screen_output,
+            unwrappedMessages: [...game._getlin_hist ?? []],
             fields: Object.fromEntries(TTY_FIELDS.filter(key => game[key] !== undefined).map(key => [key, game[key]])),
             options: Object.fromEntries(TTY_OPTIONS.filter(key => game.iflags[key] !== undefined).map(key => [key, game.iflags[key]])),
             paint: [...painted ?? []].map(([at, cell]) => [at, cell.ch, cell.color, cell.dec, cell.attr]),
@@ -661,6 +688,19 @@ export function exportRecord(config, topline) {
         settings: { historyEnabled: game.iflags.undo !== false },
         game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
     };
+    // Native text codecs temporarily box strings so the tty sidecar can retain exact
+    // pre-decoding bytes by bundle path; portable fields themselves remain Unicode.
+    const native = [];
+    function unbox(value, path = []) {
+        for (const [key, child] of Object.entries(value)) {
+            if (child instanceof String) {
+                native.push([[...path, key], child.bytes]);
+                value[key] = String(child);
+            } else if (child && typeof child === 'object') unbox(child, [...path, key]);
+        }
+    }
+    unbox(record.game);
+    if (native.length) parts.presentation.extensions[TTY_EXTENSION].nativeText = native;
     learnModuleTypes(record.game);
     record.game = withDefaults(record.game, schema.$defs.bundle, false);
     return record;
@@ -862,6 +902,10 @@ function importSchedules(parts, views, currentPart, ctx) {
 export async function importRecord(record) {
     learnModuleTypes(record.game);
     const { manifest, parts } = withDefaults(record.game, schema.$defs.bundle, true);
+    for (const [path, bytes] of parts.presentation?.extensions?.[TTY_EXTENSION]?.nativeText ?? []) {
+        const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
+        owner[key] = Object.assign(new String(owner[key]), { bytes });
+    }
     const { global } = parts, ctx = importContext();
     game._livesnapGameId = manifest.gameId;
     game.iflags.undo = record.settings?.historyEnabled !== false;
@@ -871,6 +915,7 @@ export async function importRecord(record) {
         [GAMEPLAY_FLAGS, global.gameplayFlags], [HERO, global.hero], [COMMAND_CONTEXT, global.commandContext]])
         decode(table[0], game, table[1], ctx);
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
+    game.pl_character = global.player.characterCode;
     const wizardOptions = global.extensions[WIZARD_OPTIONS];
     if (wizardOptions) {
         game.iflags.debug_hunger = wizardOptions.noHunger;
@@ -927,8 +972,8 @@ export async function importRecord(record) {
     if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
-    game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: name }))
-        .reduce((nextf, fruit) => Object.assign(fruit, { nextf }), null);
+    game.ffruit = global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: nativeText.dec(name) }))
+        .reduceRight((nextf, fruit) => Object.assign(fruit, { nextf }), null);
     const { presentation } = parts;
     const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
     if (presentation) {
@@ -977,7 +1022,7 @@ export async function importRecord(record) {
             game._prevmsg_emptyTopl = game._prevmsg_cycleEmpty = !pending;
             game._prevmsg_emptyLen = length;
         }
-        if (pending?.move != null && game._msg_history.at(-1) === pending.text)
+        if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text))
             game._msg_moves[length - 1] = Number(pending.move);
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
@@ -985,6 +1030,7 @@ export async function importRecord(record) {
         // delivered fields and physical frame after that paint; do not evaluate bot() again.
         const tty = structuredClone(presentation?.extensions[TTY_EXTENSION]);
         if (tty) {
+            game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
             for (const key of TTY_FIELDS) {
                 if (key in tty.fields) game[key] = tty.fields[key];
                 else delete game[key];
@@ -1121,6 +1167,9 @@ function importObjectTable({ objectDefinitions, appearanceDefinitions }) {
 // prompt as the prompt with its answer to come.  Any other standing line is filed already, and what the
 // screen shows instead (a recalled line, or a prompt that was never gt.toplines) is not to be filed.
 function importHistory(history, messageWindow) {
+    history = { ...history, messages: history.messages.map(line => ({ ...line, text: nativeText.dec(line.text) })),
+        pendingMessage: history.pendingMessage && { ...history.pendingMessage, text: nativeText.dec(history.pendingMessage.text) },
+        repeatSuppressionMessage: nativeText.dec(history.repeatSuppressionMessage) };
     const shown = messageWindow?.currentMessages.join('\n') ?? '', standing = history.pendingMessage;
     const answered = !!standing && !!shown && standing.text !== shown && standing.text.startsWith(shown);
     const filedAtNextKey = standing?.text === shown || answered;

@@ -1004,6 +1004,8 @@ export async function mklev() {
     g.in_mklev = true;
     await makelevel();
     await level_finalize_topology();
+    for (let x = 0; x < COLNO; ++x)
+        for (let y = 0; y < ROWNO; ++y) g.level.at(x, y).lastseentyp = 0;
     g.in_mklev = false;
     // Emit mapdump event
     const dnum = g.u?.uz?.dnum ?? 0;
@@ -1037,6 +1039,11 @@ export function clear_level_structures() {
      * makemon.c:1473, makemap_remove_mons' mongone newsyms) diff against the
      * OLD level's glyphs.  Carry this port's loc.disp_* gbuf across the swap. */
     carry_gbuf_across_level_rebuild(_oldLevelForGbuf, g.level);
+    // lastseentyp is a separate C plane: clear_level_structures leaves it alone.
+    // New levels clear it through init_mapseen; a wizard script reload keeps it.
+    for (let x = 0; x < COLNO; ++x)
+        for (let y = 0; y < ROWNO; ++y)
+            g.level.at(x, y).lastseentyp = _oldLevelForGbuf?.at(x, y)?.lastseentyp ?? 0;
     g.level.nroom = 0;
     g.level.rooms = [];
     g.made_branch = false;
@@ -2606,10 +2613,11 @@ async function themeroom_fill_rng(aroom, difficulty) {
             // Set the spec flags after creation completes (sp_lev.c:2133 /
             // sp_lev.c:2162).  STRAT_WAITFORU keeps the ghost in dochug's WAITMASK
             // early-exit (monmove.c:739) until it can see the hero.
-            const ghostMakemon = async (mndx, mx, my, flags) => {
+            const ghostMakemon = async (mndx, mx, my, flags, female) => {
                 const p = await makemon(mndx, mx, my, flags);
                 const gh = game.fmon;
                 if (gh && (gh.mnum === mndx || gh.mndx === mndx)) {
+                    gh.female = female;
                     gh.msleeping = 1;               // asleep = true (sp_lev.c:2133)
                     gh.mstrategy = (gh.mstrategy | 0) | STRAT_WAITFORU; // waiting = true
                 }
@@ -3494,8 +3502,10 @@ async function themeroom_water_surrounded_vault_contents_rng(mapPos) {
     if (itmMaterial === GLASS && box)
         box.olocked = false;
     /* themerms.lua:805 box:addcontent(itm) — RNG-free. */
-    if (box)
+    if (box) {
         await add_to_container(box, itm);
+        box.owt = weight(box); // Lua obj:addcontent updates the cached container weight.
+    }
     /* themerms.lua:807-809 — for i = 2, #chest_spots do des.object(...) end */
     for (let i = 1; i < chestSpots.length; i++)
         await mksobj_at(CHEST, mapPos.x + chestSpots[i][0],
@@ -3660,6 +3670,7 @@ async function themerooms_generate(difficulty) {
         else if (fillerIsThemed) {
             await themeroom_fill_rng(addedMapRoom || { rlit: regionLit ? 1 : 0 }, difficulty);
         }
+        if (addedMapRoom) add_doors_to_room_mklev(addedMapRoom);
         game.in_mk_themerooms = prevLua;
         return true;
     }

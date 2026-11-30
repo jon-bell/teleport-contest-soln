@@ -30,7 +30,7 @@
 //                                          12.1-12.2 COMMAND_CONTEXT, HISTORY, GAME_LOG_ENTRY
 //                                          14   DISPLAY_OPTIONS, MAP_WINDOW
 import {
-    encode, decode, members, fields, mapped, schema, schemaChoice, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
+    encode, decode, members, fields, mapped, schema, schemaChoice, int, flag, bool, text, nativeText, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
     enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
     levelId, dungeonName, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
@@ -58,15 +58,17 @@ import { lua_version_known, get_lua_version } from './nhlua.js';
 import { msgmv, set_msgmv } from './mon.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
-/** The port keeps the six in status-line order; the wire names them. */
+/** Base/bonus/temporary/parked arrays use status order; exercise uses C order. */
 const ATTRIBUTE_NAMES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
+// Display index -> C exercise index (this permutation is its own inverse).
+const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
 const ATTRIBUTE_PARTS = [['current', 'acurr'], ['maximum', 'amax'], ['bonus', 'abon'],
     ['exercise', 'aexe'], ['temporary', 'atemp'], ['temporaryTimeout', 'atime']];
 const attributes = {
     enc: u => Object.fromEntries(ATTRIBUTE_NAMES.map((name, i) =>
-        [name, Object.fromEntries(ATTRIBUTE_PARTS.map(([part, field]) => [part, u[field]?.a[i] ?? 0]))])),
+        [name, Object.fromEntries(ATTRIBUTE_PARTS.map(([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0]))])),
     dec: (w, ctx, g, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
-        u[field] = { a: ATTRIBUTE_NAMES.map(name => w[name][part]) };
+        u[field] = { a: ATTRIBUTE_NAMES.map((_, i) => w[ATTRIBUTE_NAMES[field === 'aexe' ? EXERCISE_INDEX[i] : i]][part]) };
     }),
 };
 /** One C `struct attribs` (the values parked while polymorphed). */
@@ -326,7 +328,7 @@ export const TIME = [
 ];
 const PET_LETTERS = choice([null, 'little dog', 'kitten', 'pony'], [undefined, 'd', 'c', 'h']);
 export const PLAYER = mapped('playerIdentity', {
-    name: 'plname',
+    name: ['plname', nativeText],
     role: 'flags.initrole',
     race: 'flags.initrace',
     gender: ['flags.female', gender],
@@ -334,10 +336,10 @@ export const PLAYER = mapped('playerIdentity', {
     alignment: ['u.ualignbase.1', alignment],
     characterCode: 'pl_character',
     preferredPet: ['preferred_pet', { enc: v => PET_LETTERS.enc(v) ?? null, dec: PET_LETTERS.dec }],
-    dogName: 'flags.dogname',
-    catName: 'flags.catname',
-    horseName: 'flags.horsename',
-    fruitName: 'pl_fruit',
+    dogName: ['flags.dogname', nativeText],
+    catName: ['flags.catname', nativeText],
+    horseName: ['flags.horsename', nativeText],
+    fruitName: ['pl_fruit', nativeText],
     gameSeed: ['currentSeed', int64],
 });
 
@@ -642,7 +644,7 @@ const optional = table => ({
     dec: (w, ctx) => w ? decode(table, {}, w, ctx) : undefined,
 });
 const EXTRA = [
-    ['givenName', 'mextra.mgivenname', orAbsent(text)],
+    ['givenName', 'mextra.mgivenname', orAbsent(nativeText)],
     ['vaultGuard', 'mextra.egd', optional(VAULT_GUARD)],
     ['priest', 'mextra.epri', optional(PRIEST)],
     ['shopkeeper', 'mextra.eshk', optional(SHOPKEEPER)],
@@ -677,8 +679,8 @@ export const MONSTER = [
         dec: (w, ctx, mon) => { mon.mstate = w.mstate ?? mon.mstate; },
     }],
     ['track', '', whenInTransit({ enc: () => [], dec: (w, ctx, mon) => { mon.mtrack = [0, 1, 2, 3].map(() => ({ x: 0, y: 0 })); } },
-        // the port allocates mtrack on a monster's first move; C's is zeroed from the start
-        { enc: mon => track.enc(mon.mtrack ?? Array(MTSZ).fill(null)), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } })],
+        // C retains four slots, including unused zero coordinates after a short port track.
+        { enc: mon => track.enc(Array.from({ length: MTSZ }, (_, i) => mon.mtrack?.[i])), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } })],
     ['position', '', {
         enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null,
         dec: (w, ctx, mon) => { [mon.mx, mon.my] = w ?? [0, 0]; },
@@ -881,7 +883,7 @@ const condition = {
 };
 const lossReason = enumOf('objectLossReason', [0, 5, 4, 3, 6, 2, 7, 1]);
 const OBJECT_EXTRA = [
-    ['givenName', 'oextra.oname', orAbsent(text)],
+    ['givenName', 'oextra.oname', orAbsent(nativeText)],
     ['attachedMonster', 'oextra.omonst', {
         enc: (mon, ctx) => mon ? encode(MONSTER, mon, ctx) : null,
         dec: (w, ctx) => {
@@ -1270,7 +1272,7 @@ const priceBound = (side, end) => ({
 });
 export const OBJECT_KNOWLEDGE = [
     ['nameKnown', '_oc_name_known', flag], ['encountered', '_oc_encountered', flag],
-    ['userName', '_oc_uname', orAbsent(text)],
+    ['userName', '_oc_uname', orAbsent(nativeText)],
     ['sellPriceMinimumSeen', '_oc_price_seen', priceBound('sell', 'min')], ['sellPriceMaximumSeen', '_oc_price_seen', priceBound('sell', 'max')],
     ['buyPriceMinimumSeen', '_oc_price_seen', priceBound('buy', 'min')], ['buyPriceMaximumSeen', '_oc_price_seen', priceBound('buy', 'max')],
 ];
@@ -1323,7 +1325,7 @@ const MEAL = mapped('mealContext', {
 });
 const ENGRAVING_TYPE = schemaChoice('engravingContext', 'type');
 const ENGRAVING_CONTEXT = [
-    ['text', 'text', text], ['nextCharacterIndex', 'nextc', { enc: v => typeof v === 'number' ? v : 0, dec: w => w }],
+    ['text', 'text', nativeText], ['nextCharacterIndex', 'nextc', { enc: v => typeof v === 'number' ? v : 0, dec: w => w }],
     ['stylus', 'stylus', objectRef], ['type', 'type', ENGRAVING_TYPE], ['position', 'pos', point], ['actionCount', 'actionct', int],
 ];
 const TAKEOFF = mapped('takeoffContext', {
@@ -1483,7 +1485,7 @@ export const HISTORY = mapped('historyState', {
     lastMentionedDecor: ['iflags.prev_decor', terrain],
     wishHistory: ['', held(wish_history_list, same)],
 }, bool);
-export const GAME_LOG_ENTRY = [['move', 'turn', int64], ['text', 'text', text], ['attributes', 'flags', bitNames('gameLogAttribute')]];
+export const GAME_LOG_ENTRY = [['move', 'turn', int64], ['text', 'text', nativeText], ['attributes', 'flags', bitNames('gameLogAttribute')]];
 
 // ── 9 Remaining level entities ─────────────────────────────────────────────
 const typed = (types, codec) => ({
@@ -1516,15 +1518,15 @@ export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: {
 
 /** 9.2 — text and remembered are the visible suffixes; `off` characters before them were wiped. */
 const hiddenPrefix = (field, hidden) => ({
-    enc: engr => engr[hidden] > 0 ? ' '.repeat(engr[hidden]) + engr[field] : undefined,
-    dec: (w, ctx, engr) => { engr[hidden] = w === undefined ? 0 : w.length - engr[field].length; },
+    enc: engr => engr[hidden] > 0 ? nativeText.enc(' '.repeat(engr[hidden]) + engr[field]) : undefined,
+    dec: (w, ctx, engr) => { engr[hidden] = w === undefined ? 0 : nativeText.dec(w).length - engr[field].length; },
 });
 export const ENGRAVING = mapped('engraving', {
     id: ['', { enc: engr => `engraving:${engr.engr_x}:${engr.engr_y}`, dec: () => {} }],
     position: ['', coord('engr_x', 'engr_y')],
     type: ['engr_type', ENGRAVING_TYPE],
     completionMove: 'engr_time',
-    actualText: 'text', rememberedText: 'remembered', pristineText: 'pristine',
+    actualText: ['text', nativeText], rememberedText: ['remembered', nativeText], pristineText: ['pristine', nativeText],
     guardsObjects: 'guardobjects', wipeproof: 'nowipeout', read: 'eread',
     revealed: 'erevealed',
     // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them

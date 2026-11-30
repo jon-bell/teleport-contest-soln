@@ -491,6 +491,7 @@ export async function newgame() {
     await flush_screen(1);
     await bot();
     while (g.u.uroleplay.reroll && await reroll_menu()) {
+        g.u.uroleplay.numrerolls = (g.u.uroleplay.numrerolls | 0) + 1;
         await u_init_inventory_attrs();
         await bot();
     }

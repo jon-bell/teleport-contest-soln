@@ -1,3 +1,4 @@
+import { message_started } from './display.js';
 // @ts-nocheck
 // options.js — Parse .nethackrc options.
 // C ref: options.c — handles OPTIONS=, BIND=, etc.
@@ -167,11 +168,8 @@ export function parse_end_disclose(val, negated, existing = END_DISCLOSE_DEFAULT
  * setting from. */
 export const PARANOID_CONFIRMATION_DEFAULT_BITS = 0x0020 | 0x0400 | 0x0800;
 const PARANOID_NONE_MASK = 0;
-/* Sum of every PARANOID_* bit (flag.h:83-95) — the practical equivalent of
- * C's `~0` for the "all" table entry (options.c:181): only these thirteen
- * bits are ever read back through a Paranoid* macro, so any additional bits
- * `~0` sets in C are inert here too. */
-const PARANOID_ALL_MASK = 0x1fff;
+/* C stores the full unsigned mask, including unused bits set by "all". */
+const PARANOID_ALL_MASK = -1;
 
 /* C ref: options.c:128-182 the `paranoia[]` name table used by
  * optfn_paranoid_confirmation (do_set) and handler_paranoid_confirmation.
@@ -470,7 +468,7 @@ export function parse_paranoid_confirmation(existing, val, negated) {
         if (!matched) {
             /* options.c:3007-3011 config_error_add() + optn_silenterr */
             config_error_add("Unknown %s parameter '%s'", 'paranoid_confirmation', token);
-            return bits; /* unknown token: stop, keep earlier changes this call */
+            return bits >>> 0; /* unknown token: stop, keep earlier changes this call */
         }
         if (matched.mask === PARANOID_NONE_MASK) {
             if (!plusOrMinus)
@@ -484,7 +482,7 @@ export function parse_paranoid_confirmation(existing, val, negated) {
             break; /* no next token */
         pos = sp + 1;
     }
-    return bits;
+    return bits >>> 0;
 }
 
 
@@ -2124,6 +2122,7 @@ export function parseNethackrc(rc) {
                 }
                 else if (lname === 'color')
                     result.flags.color = value;
+                else if (lname === 'showscore') { /* no storage without SCORE_ON_BOTL */ }
                 else if (lname === 'legacy')
                     result.flags.legacy = value;
                 else if (lname === 'tutorial') {
@@ -5056,6 +5055,8 @@ export async function doset() {
                          * alone is not enough. */
                         const msg = optfn_fruit_set(mungspaces(abuf));
                         if (msg) {
+                            message_started(msg);
+                            g._prevmsg = msg;
                             g._pending_message = msg;
                             /* C pline.c vpline flushes before the message
                              * (flush_screen -> bot()): the status rows come

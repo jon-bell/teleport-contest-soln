@@ -5270,15 +5270,11 @@ function spo_endroom(coder) {
 }
 
 export function spo_finish_room() {
-    const coder = game.gc.coder;
+    const coder = game.gc.coder, room = coder.tmproomlist[coder.n_subroom - 1];
     spo_endroom(coder);
-    /* C sp_lev.c:4100 / :5710 — add_doors_to_room(troom) runs immediately after
-     * spo_endroom on BOTH the lspo_room and lspo_region paths.  When the room
-     * has a `contents` closure this file returns to the wiring layer before
-     * spo_endroom, so the room is stashed on the coder and picked up here. */
-    const pending = coder?._pending_add_doors_room ?? null;
-    if (coder) coder._pending_add_doors_room = null;
-    if (pending) add_doors_to_room(pending);
+    // A nested callback must finish its own room, then its parent's callback
+    // finishes the parent. One shared pending-room slot loses the outer room.
+    if (room) add_doors_to_room(room);
 }
 
 export function lspo_room(args) {
@@ -5333,7 +5329,6 @@ export function lspo_room(args) {
 
             const contents = args.get('contents');
             if (contents != null && (contents.type === 'function' || typeof contents === 'function')) {
-                coder._pending_add_doors_room = tmpcr;
                 return { tmpcr, needsContentsCall: true };
             }
 
@@ -5568,7 +5563,6 @@ export function lspo_region(...args) {
         // door with no croom has nothing to be relative to.
         const contents = args[0].get('contents');
         if (contents != null && (contents.type === 'function' || typeof contents === 'function')) {
-            coder._pending_add_doors_room = troom;
             return { troom, needsContentsCall: true };
         }
 

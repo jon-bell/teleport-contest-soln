@@ -15117,25 +15117,26 @@ export async function debugpline(filename, fmt, ...args) {
 }
 
 
-/* topl.c:283: the move on which update_topl() started each ^P history line,
- * kept beside game._msg_history for a Livesnap's MessageEntry.move.  Lines are
- * filed after the fact, so this first tags those filed since the last call
- * with the move of the line that stood until now, then notes the new line's:
- * null for a prompt or a history-only line, which belong to no move. */
+/* Deferred paint can file several logical plines after their originating turns.
+ * Match the start of each filed buffer against the queued pline starts; joined
+ * lines retain the first message's move. Prompts/history-only lines stay null. */
+export function message_started(text, move = game.moves) {
+    (game._messageStarts ??= []).push({ text: String(text), move });
+}
 export function topline_started(move = game._topl_move) {
-    const moves = (game._msg_moves ??= []);
-    while (moves.length < _msg_history_arr().length) moves.push(game._topl_move ?? null);
+    const moves = (game._msg_moves ??= []), history = _msg_history_arr();
+    while (moves.length < history.length) {
+        const line = history[moves.length], starts = game._messageStarts ?? [];
+        const i = starts.findIndex(start => line === start.text || line.startsWith(start.text + '  '));
+        moves.push(i < 0 ? game._topl_move ?? null : starts.splice(0, i + 1).at(-1).move);
+    }
     game._topl_move = move;
 }
 
 async function _pline_body(msg, alreadyFlushed, putmesg = null, ...args) {
-    const filed = _msg_history_arr().length, fresh = !game._pending_message, move = game.moves;
     try {
         return await _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args);
-    } finally {
-        /* a pline that joined the standing line leaves that line's move alone */
-        topline_started(fresh || _msg_history_arr().length > filed ? move : undefined);
-    }
+    } finally { topline_started(); }
 }
 
 async function _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args) {
@@ -15219,6 +15220,7 @@ async function _pline_print(msg, alreadyFlushed, putmesg = null, ...args) {
     /* update_topl's remember_topl() (topl.c:289) files a gt.toplines the
      * swallowed plines left behind when WIN_STOP ended at a key read. */
     file_unfiled_toplines();
+    message_started(msg);
     if (putmesg && msgtyp !== 'stop')
         return putmesg(msg);
     /* C has only gt.toplines (topl.c:257-301): an eat occupation's committed

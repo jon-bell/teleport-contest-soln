@@ -16,7 +16,7 @@
 //
 // Codec groups in this file:
 //   1. Table builders & walkers: fields, schemaChoice, mapped, encode, decode
-//   2. Scalars & combinators:    int, flag, bool, text, int64, same, constant,
+//   2. Scalars & combinators:    int, flag, bool, text, nativeText, int64, same, constant,
 //                                orNull, orAbsent, withDefault, listOf, record, coord, point
 //   3. Registry vocabularies:    enumOf, choice, extended, monsterKey, artifactKey,
 //                                objectSlot, bitNames
@@ -24,6 +24,7 @@
 //                                entityId, chain, roomId, roomString
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
+import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
 import { ledger_no } from './dungeon.js';
 import { ext_types, ext_branch } from './ext_host.js';
@@ -92,6 +93,16 @@ export const flag = { enc: v => !!v, dec: w => Number(w) };
 /** An option or flag the port keeps as true or false. */
 export const bool = { enc: v => !!v, dec: w => w };
 export const text = { enc: v => v ?? '', dec: v => v };
+/** Native char buffers hold UTF-8 bytes; wire strings hold Unicode (without normalization).
+ * Box changed strings until export records their original bytes in the tty sidecar.
+ * That also keeps malformed/truncated byte sequences lossless in our own saves. */
+export const nativeText = {
+    enc: v => {
+        const bytes = v ?? '', wire = frameTextUtf8(bytes);
+        return wire === bytes ? wire : Object.assign(new String(wire), { bytes });
+    },
+    dec: w => w?.bytes ?? String.fromCharCode(...new TextEncoder().encode(w ?? '')),
+};
 /** A C long or unsigned long, as a decimal string. */
 export const int64 = { enc: v => String(BigInt(Math.trunc(Number(v ?? 0)))), dec: v => Number(v) };
 /** A value the port keeps as-is and the wire keeps as-is. */
