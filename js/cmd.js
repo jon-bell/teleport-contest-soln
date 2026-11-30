@@ -1,3 +1,4 @@
+import { checkpoint_topline, pline_more } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -1242,6 +1243,7 @@ async function tty_get_ext_cmd_inner() {
     /* C getline.c:67 custompline("%s ", query) runs pline.c:282, filing "# " in
      * gp.prevmsg, so a Norep() of the previous wait/search line prints again. */
     g._prevmsg = '# ';
+    g.iflags.last_msg = 0;
     /* C ref: win/tty/getline.c:56 `ttyDisplay->toplin = TOPLINE_SPECIAL_PROMPT;`
      * — for the whole of hooked_tty_getlin()'s read loop the topline is a
      * PROMPT, which (a) exempts it from redotoplin()'s more() (topl.c:139) and
@@ -6832,7 +6834,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
         if (!msgtype_suppressed("You don't have that object.")) {
             // C invent.c:2059 You() reaches pline.c:274 before the pager.
             pline_flush_point();
-            await force_more("You don't have that object.");
+            await pline_more("You don't have that object.");
         }
         hadRetry = true;
         /* C topl.c:394 TOPLINE_SPECIAL_PROMPT: the re-prompt hard-wraps too. */
@@ -17641,6 +17643,8 @@ async function _ynq_cmd(query) {
         return await yn_function(query, 'ynq', 'q', true);
     if (queued) cmdq_pop(); // CMDQ_USER_INPUT requests the ordinary tty read.
     const prompt = query + ' [ynq] (q)';
+    g._prevmsg = prompt + ' ';
+    g.iflags.last_msg = 0;
     /* C ref: win/tty/topl.c:390-392 tty_yn_function —
      *     if (ttyDisplay->toplin == TOPLINE_NEED_MORE
      *         && (cw->flags & (WIN_STOP | WIN_NOSTOP)) != WIN_STOP)
@@ -17722,6 +17726,7 @@ async function _ynq_cmd(query) {
      * (df-xb363ae6b21 step 81). */
     /* C topl.c:531-536 clean_up: gt.toplines = prompt + key2txt(q); the prompt
      * was SUPPRESS_HISTORY, so the next remember_topl() files the ANSWERED line. */
+    if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, ch.charCodeAt(0));
     putmsghistory(`${prompt} ${key2txt(ch.charCodeAt(0))}`);
     g._toplEmptyAfterSuppress = false;
     /* C win/tty/topl.c:547-548 clears WIN_MESSAGE when cw->cury is nonzero. */
@@ -20104,6 +20109,7 @@ export async function makemap_prepost(pre, wiztower) {
          * including those just set by the room-entry greeting above.
          * Checkpoint defaults to On (optlist.h:225-227). */
         if (g.flags.ins_chkpt ?? true) {
+            checkpoint_topline();
             /* savelev(WRITING) first purges dead monsters (save.c:487-488) —
              * e.g. a statue trap's mk_trap_statue() leftover from the level
              * just loaded — so a no-time level teleport right after cannot

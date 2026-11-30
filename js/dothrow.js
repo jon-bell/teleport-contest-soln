@@ -1,3 +1,4 @@
+import { pline_more } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 // dothrow.js — C ref: dothrow.c.
 import { ext_float_at, ext_obj } from './ext_host.js';
@@ -391,7 +392,7 @@ export async function dothrow() {
                  * flush_screen(1) -> bot() before its more(), as the !otmp
                  * arm below. */
                 pline_flush_point();
-                await force_more(message);
+                await pline_more(message);
                 g._pending_message = throwQbuf;
                 await flush_screen(1);
                 set_cursor(throwQbuf.length + 1, 0);
@@ -427,7 +428,7 @@ export async function dothrow() {
          * flush and page; getobj just re-prompts (invent.c:2062). */
         if (!msgtype_suppressed('You don\'t have that object.')) {
             pline_flush_point();
-            await force_more('You don\'t have that object.');
+            await pline_more('You don\'t have that object.');
         }
         g._pending_message = throwQbuf;
         await flush_screen(1);

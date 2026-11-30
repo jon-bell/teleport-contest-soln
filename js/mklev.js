@@ -1004,8 +1004,6 @@ export async function mklev() {
     g.in_mklev = true;
     await makelevel();
     await level_finalize_topology();
-    for (let x = 0; x < COLNO; ++x)
-        for (let y = 0; y < ROWNO; ++y) g.level.at(x, y).lastseentyp = 0;
     g.in_mklev = false;
     // Emit mapdump event
     const dnum = g.u?.uz?.dnum ?? 0;
@@ -1015,7 +1013,7 @@ export async function mklev() {
     pushRngLogEntry(`^mapdump[d${dnum}l${dlevel}_${String(serial).padStart(3, '0')}]`);
 }
 // C ref: mklev.c clear_level_structures()
-export function clear_level_structures() {
+export function clear_level_structures(newMapseen = false) {
     const g = game;
     g.fmon = null;
     /* C mklev.c:861-868 clears the `svl.level.monsters[x][y]` grid that
@@ -1043,7 +1041,7 @@ export function clear_level_structures() {
     // New levels clear it through init_mapseen; a wizard script reload keeps it.
     for (let x = 0; x < COLNO; ++x)
         for (let y = 0; y < ROWNO; ++y)
-            g.level.at(x, y).lastseentyp = _oldLevelForGbuf?.at(x, y)?.lastseentyp ?? 0;
+            g.level.at(x, y).lastseentyp = newMapseen ? 0 : _oldLevelForGbuf?.at(x, y)?.lastseentyp ?? 0;
     g.level.nroom = 0;
     g.level.rooms = [];
     g.made_branch = false;
@@ -1169,7 +1167,7 @@ async function makelevel_generate() {
         g._tune = Array.from({ length: 5 }, () => String.fromCharCode(65 + rn2(7))).join(''); // C dungeon.c:1111-1117,1312.
     }
     await oinit();
-    clear_level_structures();
+    clear_level_structures(true); // mklev initialized mapseen before generation, not afterwards.
     // Reset postprocess trap accumulator for this level.
     // C ref: themerms.lua:1096 postprocess = {} resets after post_level_generate fires.
     _pendingTeleportTraps = 0;
@@ -3009,9 +3007,7 @@ function splev_create_door_rng(room, ddMask, ddSecret) {
             if (loc) {
                 loc.typ = ddSecret ? SDOOR : DOOR;
                 loc.doormask = mask; // doormask is alias for loc.flags via game.js getter/setter
-                // C: add_doors_to_room_mklev() called after contents callback picks up DOOR tiles.
-                // Call add_door here to keep doorct/doorindex in sync with C.
-                add_door(x, y, room);
+                // lspo_room registers doors in scan order when the callback ends.
             }
             break;
         }
@@ -3063,6 +3059,7 @@ function themerooms_contents_fake_delphi(outerRoom) {
     if (innerRoom) {
         // inner contents: des.door({ state="random", wall="all" })
         splev_lspo_door_random_wall_rng(innerRoom);
+        add_doors_to_room_mklev(innerRoom);
     }
     /* C sp_lev.c:4104-4105: a failed subroom sets themeroom_failed */
     return !!innerRoom;
@@ -3096,6 +3093,7 @@ function themerooms_contents_room_in_a_room(outerRoom) {
     if (innerRoom) {
         // inner contents: des.door({ state="random", wall="all" })
         splev_lspo_door_random_wall_rng(innerRoom);
+        add_doors_to_room_mklev(innerRoom);
     }
     /* C sp_lev.c:4104-4105: a failed subroom sets themeroom_failed */
     return !!innerRoom;
@@ -3134,6 +3132,7 @@ function themerooms_contents_huge_room_inner(outerRoom) {
             if (rn2(100) < 50) { // nhlib.lua:44: percent(50) = rn2(100) < 50
                 splev_lspo_door_random_wall_rng(innerRoom);
             }
+            add_doors_to_room_mklev(innerRoom);
         }
         else
             ok = false; /* C sp_lev.c:4104-4105 themeroom_failed */
@@ -3207,6 +3206,7 @@ function themerooms_contents_nesting_rooms(outerRoom) {
                 if (rn2(100) < 15) {
                     splev_lspo_door_random_wall_rng(innerRoom);
                 }
+                add_doors_to_room_mklev(innerRoom);
             }
         }
         // themerms.lua:364: des.door (door C) — always
@@ -3215,6 +3215,7 @@ function themerooms_contents_nesting_rooms(outerRoom) {
         if (rn2(100) < 15) {
             splev_lspo_door_random_wall_rng(midRoom);
         }
+        add_doors_to_room_mklev(midRoom);
     }
     return ok;
 }
@@ -3378,6 +3379,7 @@ async function themerooms_contents_mausoleum(outerRoom) {
             // themerms.lua:436: des.door({ state="secret", wall="all" })
             splev_lspo_door_secret_wall_rng(cryptRoom);
         }
+        add_doors_to_room_mklev(cryptRoom);
     }
     return !!cryptRoom; /* C sp_lev.c:4104-4105: failed subroom => themeroom_failed */
 }
@@ -3788,8 +3790,8 @@ async function themerooms_generate(difficulty) {
     }
     /* C sp_lev.c:4100 — lspo_room calls add_doors_to_room_mklev(tmpcr) after the
      * contents callback and spo_endroom, for the top-level themed room too.
-     * That links a subroom's door (already added to the subroom by
-     * splev_create_door_rng) to the PARENT as well, so the parent's doorct is
+     * Nested callbacks have already registered their own doors. The outer scan
+     * links a subroom's door to the PARENT as well, so the parent's doorct is
      * 2 where this port left it 1 and makeniche's `doorct == 1 && rn2(5)`
      * (mklev.c:741) drew a spurious rn2(5). */
     if (aroom)

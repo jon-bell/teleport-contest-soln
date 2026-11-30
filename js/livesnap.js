@@ -22,7 +22,10 @@
 //     The private tty sidecar retains changed strings' bytes and unwrapped-line
 //     provenance so our own saves resume the original tty representation exactly.
 //     Message moves come from each logical pline's start, including deferred result
-//     producers; a joined line keeps the first message's move.
+//     producers; a joined line keeps the first message's move. UTF-8 glyph
+//     descriptions preserve semantic bytes independently of the physical paint.
+//     Insurance checkpoint copies retain their own text and move until the
+//     next ring write, even when another pline joins the live buffer.
 //   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
 //     defaults on export (canonical JSON) and expand them on import before decoding.
 //
@@ -492,10 +495,10 @@ function scriptState() {
 }
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */
-function messageText(text) {
+function messageText(text, semantic = text) {
     // update_topl replaces wrapping spaces with newlines in the semantic buffer.
     // getlin/putmsghistory bypass that loop. Terminal cursor skips are spaces.
-    let wire = text.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
+    let wire = semantic.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
     if (!game._getlin_hist?.has(text)) {
         const rows = [];
         while (wire.length >= 80) {
@@ -513,14 +516,15 @@ function messageText(text) {
 }
 function historyState(ctx) {
     topline_started();
-    const filed = (game._msg_history ?? []).map((text, i) => ({ text: messageText(text), move: orNull(int64, null).enc(game._msg_moves[i]) }));
+    const filed = (game._msg_history ?? []).map((text, i) => ({ text: messageText(text, game._msg_semantics?.[i] ?? text), move: orNull(int64, null).enc(game._msg_moves[i]) }));
     const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (do.js goto_level, _ckptToplSlot): until a message replaces it, it is the oldest
-    const copied = capacity > 0 && !!standing && (game._ckptToplSlot === (standing.text.bytes ?? String(standing.text))
-        || game._ckptToplSlot?.endsWith('  ' + (standing.text.bytes ?? String(standing.text))));
-    if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, standing);
+    const copied = capacity > 0 && !!standing && !!game._ckptToplSlot
+        && game._ckptToplHistoryLength === game._msg_history.length;
+    if (copied) messages.splice(0, messages.length === capacity ? 1 : 0,
+        { text: messageText(game._ckptToplSlot), move: orNull(int64, null).enc(game._ckptToplMove) });
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0 : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
         : game._msg_history.length - Number(!!standing) - game._prevmsg_next;
@@ -581,7 +585,15 @@ function globalDocument(ctx) {
 // deferred flushes, and symset changes). These caches have no core wire fields;
 // the optional presentation extension preserves them for self reloads. Reference
 // records without it use the specified docrt + drawnGlyphs reconstruction.
-const TTY_FIELDS = '_messageStarts _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore'.split(' ');
+const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore'.split(' ');
+// These two caches index the port's unbounded history. Wire indices are
+// relative to its end because importing retains only the configured ring.
+function ttyField(key, value, offset) {
+    if (key === '_ckptToplHistoryLength') return value + offset;
+    if (key === '_msg_semantics') return Object.fromEntries(
+        Object.entries(value).map(([i, text]) => [Number(i) + offset, text]));
+    return value;
+}
 const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
 function presentationDocument(level, topline, ctx) {
@@ -615,7 +627,7 @@ function presentationDocument(level, topline, ctx) {
         extensions: { [TTY_EXTENSION]: structuredClone({
             screen: game._screen_output,
             unwrappedMessages: [...game._getlin_hist ?? []],
-            fields: Object.fromEntries(TTY_FIELDS.filter(key => game[key] !== undefined).map(key => [key, game[key]])),
+            fields: Object.fromEntries(TTY_FIELDS.filter(key => game[key] !== undefined).map(key => [key, ttyField(key, game[key], -game._msg_history.length)])),
             options: Object.fromEntries(TTY_OPTIONS.filter(key => game.iflags[key] !== undefined).map(key => [key, game.iflags[key]])),
             paint: [...painted ?? []].map(([at, cell]) => [at, cell.ch, cell.color, cell.dec, cell.attr]),
             buffer,
@@ -1032,7 +1044,7 @@ export async function importRecord(record) {
         if (tty) {
             game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
             for (const key of TTY_FIELDS) {
-                if (key in tty.fields) game[key] = tty.fields[key];
+                if (key in tty.fields) game[key] = ttyField(key, tty.fields[key], game._msg_history.length);
                 else delete game[key];
             }
             for (const key of TTY_OPTIONS) {
@@ -1167,6 +1179,8 @@ function importObjectTable({ objectDefinitions, appearanceDefinitions }) {
 // prompt as the prompt with its answer to come.  Any other standing line is filed already, and what the
 // screen shows instead (a recalled line, or a prompt that was never gt.toplines) is not to be filed.
 function importHistory(history, messageWindow) {
+    game._msg_semantics = {};
+    game._messageStarts = []; // bootstrap messages have no part in the restored tty stream.
     history = { ...history, messages: history.messages.map(line => ({ ...line, text: nativeText.dec(line.text) })),
         pendingMessage: history.pendingMessage && { ...history.pendingMessage, text: nativeText.dec(history.pendingMessage.text) },
         repeatSuppressionMessage: nativeText.dec(history.repeatSuppressionMessage) };
@@ -1175,9 +1189,11 @@ function importHistory(history, messageWindow) {
     const filedAtNextKey = standing?.text === shown || answered;
     // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
     const copied = history.oldestAtNextWrite && history.messages.length < game.iflags.msg_history;
-    game._ckptToplSlot = copied ? standing?.text ?? null : null;
+    game._ckptToplSlot = copied ? history.messages[0].text : null;
+    game._ckptToplMove = copied ? orNull(int64, null).dec(history.messages[0].move) : null;
     const lines = [...history.messages.slice(copied ? 1 : 0), ...standing && !filedAtNextKey ? [standing] : []];
     game._msg_history = lines.map(line => line.text);
+    game._ckptToplHistoryLength = lines.length + Number(filedAtNextKey);
     game._msg_moves = lines.map(line => orNull(int64, null).dec(line.move));
     game._topl_move = orNull(int64, null).dec(standing?.move ?? null);
     game._toplEmptyAfterSuppress = !standing;

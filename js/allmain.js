@@ -1,3 +1,4 @@
+import { checkpoint_topline } from './display.js';
 // Phase II game-loop hooks (FIELDS.md, API.md Section 3):
 //   - Livesnap resume guards: js/livesnap.js importRecord() sets `game.context.move = 0` and
 //     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
@@ -555,6 +556,9 @@ export async function newgame() {
         if (g.u?.uroleplay?.reroll) nhlib_com_pager_rng();
         await com_pager_legacy(!!(g.u?.uroleplay?.pauper), preInitAc, preInitPw);
     }
+    // The insurance checkpoint follows the legacy synopsis and copies its
+    // standing line without advancing the tty ring (even if greetings hide).
+    checkpoint_topline();
     // C allmain.c:835-836 — elapsed play starts after the introduction.
     g.urealtime = { realtime: 0, start_timing: getnow(), finish_time: 0 };
     // C ref: allmain.c:840 — useful data now exists (impossible() reads this).
@@ -707,8 +711,11 @@ export async function newgame() {
          * flush_screen and putmesg, so it neither shows nor pages. */
         /* pline.c:282, topl.c:283: the last startup pline is gp.prevmsg, and the
          * top line it stands on was started on this move. */
-        g._prevmsg = [welcomeMsg, ...preambleMsgs].at(-1);
-        topline_started(g.moves);
+        const shownStartup = [welcomeMsg, ...preambleMsgs].filter(m => msgtype_type(m) !== 'hide');
+        if (shownStartup.length) {
+            g._prevmsg = shownStartup.at(-1);
+            topline_started(g.moves);
+        }
         const startupMsgs = ((noticeBeforePreamble || tutorialNoticeBeforePreamble || preambleAfterLook) ? [welcomeMsg] : [welcomeMsg, ...preambleMsgs])
             .filter(m => msgtype_type(m) !== 'hide');
         if (tutorialNoticeBeforePreamble)

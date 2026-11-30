@@ -1,3 +1,4 @@
+import { pline_started } from './display.js';
 // region.js — port of nethack-c/src/region.c (scaffold: functions are added here
 // Phase II Livesnap & undo hooks (FIELDS.md 9.7):
 //   - `stateRoot()` snapshots `[svn, gr, gm, svm, gg]` for undo/resetState.
@@ -160,7 +161,7 @@ function region_pline_sync(msg) {
     /* C ref: pline.c:282 — gp.prevmsg is refreshed by every shown pline, so a
      * later Norep() of different text (fumaroles' "You hear a whoosh!") is not
      * suppressed against a stale earlier copy. */
-    g._prevmsg = msg;
+    pline_started(msg);
     /* topl.c:257 skip = (flags & (WIN_STOP|WIN_NOSTOP)) == WIN_STOP: after an ESC
      * at a --More-- the message updates gt.toplines but is never drawn. */
     if (g._topl_win_stop) {

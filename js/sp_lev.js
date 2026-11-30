@@ -530,11 +530,8 @@ export function create_door(dd, broom) {
     // sp_lev.c:1806 — set doormask
     /* struct rm.flags is a 5-bit Bitfield (rm.h:163): D_SECRET (0x20) does not fit and is truncated away. */
     loc.doormask = dd.mask & 0x1f;
-    // C does NOT call add_door here; add_doors_to_room() is called later by
-    // the level-build post-pass.  However, the mklev.ts splev_create_door_rng
-    // stub did call add_door() inline to keep doorct in sync — we replicate
-    // that decision here as it is the established in-tree convention.
-    add_door(x, y, broom);
+    // Room completion scans and registers doors in C's order, after nested
+    // contents have finished. Registering here changes that order.
     pushRngLogEntry('<create_door');
 }
 
@@ -4117,9 +4114,9 @@ function flip_visuals(flp, minx, miny, maxx, maxy) {
 function _flip_keep_gbuf_in_place(a, b) {
     const keys = [];
     for (const k of Reflect.ownKeys(a))
-        if (typeof k === 'symbol' || k === 'gnew' || k.startsWith('disp_')) keys.push(k);
+        if (typeof k === 'symbol' || k === 'gnew' || k === 'lastseentyp' || k.startsWith('disp_')) keys.push(k);
     for (const k of Reflect.ownKeys(b))
-        if ((typeof k === 'symbol' || k === 'gnew' || k.startsWith('disp_'))
+        if ((typeof k === 'symbol' || k === 'gnew' || k === 'lastseentyp' || k.startsWith('disp_'))
             && !keys.includes(k)) keys.push(k);
     for (const k of keys) {
         const t = a[k];

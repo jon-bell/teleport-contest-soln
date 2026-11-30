@@ -1,3 +1,4 @@
+import { pline_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 import { msgtype_type } from './options.js';
 import { stateRoot } from './state.js';
@@ -2473,7 +2474,7 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
      * starts overwriting g.bhitpos per-cell, restored at zap.c:5036 after the
      * loop (and after the fireball explode() below, which itself repoints
      * g.bhitpos while walking the blast). */
-    const save_bhitpos = g.bhitpos ? { x: g.bhitpos.x, y: g.bhitpos.y } : null;
+    const save_bhitpos = { ...(g.gb?.bhitpos ?? g.bhitpos ?? { x: 0, y: 0 }) };
 
     tmp_at(DISP_BEAM, zapdir_to_glyph(dx, dy, hdmgtype));
     while (range-- > 0) {
@@ -7309,6 +7310,7 @@ async function _wish_encumber_msg(paintedCap, prinvLine) {
         if (g.disp) g.disp.botl = true;
         return;
     }
+    pline_started(msg);
     let prev = g._resultMessage;
     if (g._topl_win_stop) {
         /* topl.c:257 skip: the pline is buffered in gt.toplines, never painted
@@ -7722,6 +7724,7 @@ function _wish_prinv_owns_stop(prinvLine) {
     g._topl_win_stop_armed = false;
     g._topl_win_stop = true;
     g._topl_win_stop_buf = prinvLine;
+    g._topl_win_stop_owned = true;
 }
 
 /* C topl.c:262-265 update_topl(): prinv's pline joins the standing
@@ -7741,8 +7744,7 @@ function _wish_core2_pages(deferred, prinvLine) {
  * prinv's boundary.  `head` is the text joined in front of prinvLine. */
 function _wish_prinv_flush_record(head, prinvLine) {
     // prinv goes through pline in C; the deferred result channel must retain its metadata.
-    message_started(prinvLine);
-    game._prevmsg = prinvLine;
+    pline_started(prinvLine);
     /* the flush below runs bot() and clears disp.botl; remember whether it was
      * owed (touch_artifact's blast losehp) so encumber_msg sees the post-add cap */
     game._wishBotlOwedAtPrinv = !!(game.disp && (game.disp.botl || game.disp.botlx)); /* flush_screen: botl || botlx (display.c:2286) */

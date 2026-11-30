@@ -1,3 +1,4 @@
+import { CQ_REPEAT } from './const.js';
 import { message_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 import { ext_obj } from './ext_host.js';
@@ -68,7 +69,7 @@ import { newexplevel } from './exper.js';
 import { pluslvl } from './exper.js';
 import { nhgetch } from './input.js';
 import { savelife, deadhero, pending_death_is_final, do_death_sequence, done as done_end, delayed_killer } from './end.js';
-import { yn_function, doprev_message } from './cmd.js';
+import { yn_function, doprev_message, cmdq_add_key } from './cmd.js';
 import { set_cursor } from './read.js';
 /* C trap.c:1046 reset_utrap(msg) — real body lives in js/trap.js (which
  * already imports You from this file, so this is also a circular import,
@@ -3556,11 +3557,13 @@ async function _tin_y_n(question) {
         /* C topl.c:537-539 rewrites gt.toplines as prompt + key2txt(q) and
          * remember_topl() files that answered prompt in the ^P history. */
         if (c === '\x1b' || c === '\r' || c === '\n' || c === ' ') {
+            if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, 110);
             putmsghistory(prompt + ' n');
             return 'n'; /* ESC / activator -> the default */
         }
         const lc = c.toLowerCase();
         if (lc === 'y' || lc === 'n') {
+            if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, lc.charCodeAt(0));
             putmsghistory(prompt + ' ' + lc);
             return lc;
         }

@@ -1,4 +1,4 @@
-import { message_started } from './display.js';
+import { message_started, pline_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 // apply.js — C ref: apply.c.
 import { BOULDER } from './dig.js';
@@ -2855,6 +2855,7 @@ export async function doapply() {
                     await pline("You don't have that object.");
                     continue;
                 }
+                pline_started("You don't have that object.");
                 const moreMsg = "You don't have that object.--More--";
                 const _showMore = async () => {
                     g._pending_message = moreMsg;

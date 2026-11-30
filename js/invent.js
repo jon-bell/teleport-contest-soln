@@ -1,3 +1,4 @@
+import { pline_started, pline_more, msgtype_suppressed } from './display.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
 import { ext_object_hook } from './ext_host.js';
@@ -1835,7 +1836,7 @@ async function _display_pickinv_window(lets, want_reply) {
         if (!otmp) return 0;
         const text = await xprname(otmp, null, lets[0], true, 0, 0);
         if (!want_reply) {await pline(text); return 0;}
-        const morc = await force_more(text, otmp.invlet);
+        const morc = await pline_more(text, otmp.invlet);
         g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 WIN_CANCELLED == WIN_STOP */
         return morc === otmp.invlet || morc === 27 ? morc : 0;
     }
@@ -2761,7 +2762,7 @@ export async function reroll_menu() {
     m.add_menu_str(`St:${_strengthStr(acurr(g.u, 0))} Dx:${acurr(g.u, 3)} Co:${acurr(g.u, 4)} In:${acurr(g.u, 1)} Wi:${acurr(g.u, 2)} Ch:${acurr(g.u, 5)}`);
     m.end_menu('Reroll this character?');
     const { count, picks } = await m.select_menu(PICK_ONE);
-    const option = count > 0 ? picks[0] : await yn_function('Reroll this character?', 'yn', 'n');
+    const option = count > 0 ? picks[0] : await yn_function('Reroll this character?', 'yn', 'n', true);
     return option === 'y';
 }
 
@@ -3683,9 +3684,12 @@ export function addinv_core2(obj, msgSink) {
          * printed the literal "%s" to the topline.  C ref: read.c:206
          * pline("You decipher the label on %s.", yname(obj)). */
         const _decipher = _plineVFmt("You decipher the label on %s.", [yname(obj)]);
-        if (msgSink)
-            msgSink.push(_decipher);
-        else
+        if (msgSink) {
+            if (!msgtype_suppressed(_decipher)) {
+                pline_started(_decipher);
+                msgSink.push(_decipher);
+            }
+        } else
             pline(_decipher);
         /* C invent.c:1041 makeknown(obj->otyp) — hack.h:1530 expands to
          * discover_object(otyp, TRUE, TRUE, TRUE), and that fourth TRUE draws
