@@ -14483,6 +14483,17 @@ async function _flush_screen_body(mode, repaint = true) {
     if (repaint) _flush_screen_repaint(mode);
 }
 function _flush_screen_repaint(mode) {
+    // A settled consecutive redraw has no new glyphs or status to deliver.
+    if (mode === 1 && typeof game._redrawClean === 'string'
+        && !game._pending_message && !game._topl_sticky && !_forced_gnew
+        && !game.disp?.botl && !game.disp?.botlx && !game.disp?.time_botl) {
+        _buildScreenOutput();
+        _flush_ran_bot = _last_flush_forced_cursor = false;
+        _last_flush_status_end = null;
+        _cursor_moved_topl_seq = game._toplShownSeq | 0;
+        _cursor_homed = _cursor_after_pline = _topline_up_at_map_cursor = false;
+        return;
+    }
     /* Reflection overlays follow what their source squares hold now. */
     for (const [target, source] of ext_reflections())
         if (!show_reflection(...target, source)) native_newsym(...target);
