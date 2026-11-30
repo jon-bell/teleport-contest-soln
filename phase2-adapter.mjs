@@ -155,7 +155,7 @@ import { frameTextUtf8 } from './js/frame_utf8.js';
 import { exportRecord, checkRecord, prepareImport, importRecord } from './js/livesnap.js';
 import { ext_configure, ExtensionError } from './js/ext_host.js';
 import { applyState, captureState, stateRoot } from './js/state.js';
-import { History, takeHistoryRequest } from './js/undo.js';
+import { History, hasHistorySeek, takeHistoryRequest } from './js/undo.js';
 
 const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -283,7 +283,7 @@ class Session {
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
-        this.nhGame._pendingDisplay = display;
+        this.display = this.nhGame._pendingDisplay = display;
         this.history = new History(config.historyLimit);
         this.count = null;       // keys typed at a command boundary so far, while they form a count
         this.branched = false;   // the move being typed began by discarding waiting moves
@@ -318,6 +318,13 @@ class Session {
                 // `installRng()`, so catchUp() to frame 0 must re-run `atPrompt`.
                 this.history.atLoopTop(() => ({ state: captureState(), atPrompt: this.atPrompt }));
                 await moveloop_core();
+                // #undo, #redo, and a cancelled '#' with a redo tail seek immediately
+                // without entering the next moveloop_core() (which could fire deferred
+                // prompts like resume_wish before returning to parse()).
+                if (this.history.live && hasHistorySeek(this.history.hasTail)) {
+                    game.program_state.command_boundary = true;
+                    await this.display.readKey();
+                }
             }
         } catch (error) {
             // NetHack leaves through nh_terminate(); anything else is a defect in the
@@ -474,6 +481,7 @@ class Session {
     async close() {
         if (liveSession === this) liveSession = null;
         await this.unwind();
+        takeHistoryRequest();
     }
 }
 
