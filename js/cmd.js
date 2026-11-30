@@ -19083,6 +19083,14 @@ export function recalc_mapseen_rooms() {
               ? ((!(mtmp = findpriest(uroom)) || !inhistemple(mtmp)) ? 1 : 0)
               : 0;
     }
+    // Refresh cached room features after ms[ridx] updates, plus forgot/questing/knownbones (dungeon.c:3166-3313).
+    _mapseen_feat(u.uz.dnum, u.uz.dlevel);
+    (g._level_forgot ||= {})[levelKey] = false;
+    (g._level_questing ||= {})[levelKey] = !!(on_level(u.uz, g.qstart_level) && g.quest_status?.got_quest);
+    let knownBones = false;
+    for (let bp = mptr?.final_resting_place; bp; bp = bp.next)
+        if (g.level?.at(bp.frpx, bp.frpy)?.lastseentyp) { bp.bonesknown = true; knownBones = true; }
+    (g._level_knownbones ||= {})[levelKey] = knownBones;
 }
 import { Unaware as wizard_Unaware } from './display.js';
 import { nasty } from './wizard.js';
