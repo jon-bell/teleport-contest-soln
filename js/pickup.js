@@ -1,3 +1,10 @@
+// Phase II extension object rules (API.md Section 2):
+//   - `fixed: "<line>"`: lift_object() prints the refusal line and returns -1 (before weight
+//     checks, like Sokoban boulders); autopick_testobj() returns false before pickup_thrown/stolen.
+//   - `holds: false`: in_container() refuses placing any item inside a `holds === false` box
+//     while allowing that box to be placed inside other containers; tipcontainer_gettarget()
+//     skips `holds === false` boxes as `#tip` targets.
+//   - Box/container checks use Is_box / Is_container (js/ext_host.js).
 import { object_material } from './mkobj_erosion_meta.js';
 import { ext_obj, Is_box, Is_container as isContainer } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';

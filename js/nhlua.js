@@ -1,6 +1,10 @@
 // Core Lua lifetime and callbacks: frozen v5 src/nhlua.c and decl.c.
 // Lua execution belongs to the authored interpreter; callback bodies remain
 // the actual dat/nhcore.lua / nhlib.lua functions, not JS approximations.
+// Phase II Livesnap & undo hooks (FIELDS.md 4.1, 11.5):
+//   - `nhl_callback()` re-registers tutorial Lua callbacks (`tutorial_cmd_before`,
+//     `tutorial_enter`, `tutorial_leave`, `tutorial_turn`) on Livesnap import (js/livesnap.js).
+//   - `tutorial_hunger_completed()` gets/sets `global.tutorial.hungerWarningCompleted`.
 import { game } from './gstate.js';
 import { stateRoot } from './state.js';
 import { createLevelLuaState } from './lua/nh_state.js';

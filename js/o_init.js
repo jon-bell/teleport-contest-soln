@@ -1,5 +1,11 @@
 // @ts-nocheck
 // o_init.c — object init (partial port).
+// Phase II Livesnap StaticOverlays hooks (FIELDS.md 11.4):
+//   - `isWanNothingNodir()` & `object_tough()` supply `staticOverlays.objectDefinitions`
+//     on export (js/livesnap.js staticOverlays()).
+//   - `object_runtime_rest_snapshot({ wandNothingDirection, probabilities, classTotals })`
+//     restores wand-of-nothing direction and object generation probabilities on import
+//     (js/livesnap.js importObjectTable()).
 // @ts-nocheck — sibling imports from hand-maintained js/*.js (see zap.ts).
 // C ref: NetHack 3.7 o_init.c randomize_gem_colors(83-109), setgemprobs(54-81),
 //        oinit(369-372), init_objects preamble.

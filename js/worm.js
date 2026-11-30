@@ -1,4 +1,9 @@
 // worm.js — port of nethack-c/src/worm.c (scaffold: functions are added here
+// Phase II Livesnap, Extension & undo hooks (FIELDS.md 9.6, API.md Section 5):
+//   - `stateRoot()` snapshots `[wheads, wtails, wgrowtime]` for undo/resetState.
+//   - `worms_save_snapshot()` / `worms_rest_snapshot()` / `place_wsegs()` are called by
+//     js/livesnap.js levelViews() & importRecord() to export/restore long worms.
+//   - `shift_worm_segs()` shifts all worm segments during `api.map.permuteRectangles` (js/ext_permute.js).
 
 import { MAX_NUM_WORMS, NON_PM, MCORPSENM, NORMAL_SPEED, MHPMAX } from './const.js';
 import { stateRoot } from './state.js';

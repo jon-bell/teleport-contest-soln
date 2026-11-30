@@ -455,6 +455,23 @@ const HOOKS = {
     hero_bump: observed, pickup: observed, monster_killed: observed, level_leave: observed,
     level_travel: observed, end_turn: observed,
 };
+// Engine call sites by event:
+//   - cmd_before:          js/cmd.js can_do_extcmd()
+//   - hero_step/hero_bump: js/hack.js domove_core()
+//   - hero_kick:           js/dokick.js dokick()
+//   - hero_climb:          js/do.js doup()
+//   - pick_lock:           js/lock.js pick_lock() via ext_pick_lock()
+//   - door_message:        js/pline.js pline() via ext_door()/ext_door_message()
+//                          (wrapped in lock.js, dokick.js, dig.js, zap.js, monmove.js)
+//   - attack_monster / hero_attack_monster: ext_attack_refused() from uhitm.js,
+//                          dothrow.js, mthrowu.js, zap.js, explode.js, muse.js,
+//                          read.js, mhitm.js, mhitu.js
+//   - monster_lifesave:    js/mon.js lifesaved_monster() (when mlifesaver() has no amulet)
+//   - monster_killed:      js/mon.js mondead() / xkilled()
+//   - monster_action:      js/monmove.js; monster_attack_hero: js/mhitu.js
+//   - object_used:         js/invent.js ext_object_used() (apply/artifact/potion/read/lock/pickup)
+//   - pickup:              js/cmd.js _pickup_lift_list(); chat: js/sounds.js
+//   - level_leave/travel:  js/do.js goto_level(); end_turn: js/allmain.js end_turn_callbacks()
 
 // How a module sees a monster or an object (ext_api.js supplies these when a
 // module is loaded), and the hooks whose payload is such a view.
@@ -487,10 +504,14 @@ export function ext_listen(mod, event, listener) {
 }
 
 // Run `event`'s listeners in module listing order, then `api.on` registration
-// order, each on its own `structuredClone(payload)`.  Returns the answer that
-// stopped the loop, or undefined; with no listener it returns undefined
-// synchronously (no Promise) so unhooked paths pay zero microtask cost and
-// allmain.js can test `if (listening)` to know whether to call flush_screen(1).
+// order, each on its own `structuredClone(payload)`.  Stops early when
+// HOOKS[event](answer, payload) is true — 4 rules: (1) admission: first `false`
+// (cmd_before also stops on 'handled'), (2) handled: first `true` (object_used
+// also stops on 'used_up', except loot/broken which are observation-only),
+// (3) message replacement: first non-empty string (door_message), (4) observed:
+// never stops.  With no listener, returns undefined synchronously (no Promise)
+// so unhooked paths pay zero microtask cost and allmain.js can test `if (listening)`
+// to know whether to call flush_screen(1).
 export function ext_hook(event, payload) {
     const listeners = loaded.flatMap((mod) => mod.listeners[event] ?? []);
     if (listeners.length) return (async () => {

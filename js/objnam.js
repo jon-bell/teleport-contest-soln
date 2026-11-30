@@ -1,3 +1,9 @@
+// Phase II extension rules (API.md Section 2):
+//   - `identified: true` artifacts: obj_is_pname() exempts `bknown` and (for Is_box) `lknown`
+//     when testing not_fully_identified(), keeping proper-name formatting without revealing curse/lock.
+//   - `holds: false` boxes: doname_base() omits the "empty " prefix when `ext_obj(obj)?.holds === false`.
+//   - Custom objects & artifacts: ARTILIST / ARTI_NOGEN are extended by js/ext_types.js; wishes and
+//     xname() resolve module names (`ext_obj(obj)`) and `like: "novel"` book naming.
 import { is_flammable as _is_flammable, is_rottable as _is_rottable } from './mkobj.js';
 import { is_rustprone as _is_rustprone, is_corrodeable as _is_corrodeable, is_crackable as _is_crackable, is_damageable as _is_damageable } from './mklev.js';
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';

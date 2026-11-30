@@ -555,6 +555,11 @@ const OPERATIONS = {
 
     'map.getmap': (mod, x, y) => getmap(x, y),
     'map.isLit': (mod, x, y) => !!on_map(x, y).lit || !!(game.viz_array[y][x] & TEMP_LIT),
+    // Set, replace, or clear (text === null) the farlook/landmark map_description
+    // at absolute (x, y) in `game.level.mapdesc["x,y"]`, then redraw via newsym (0 RNG).
+    // Consumers: js/display.js show_glyph_cell()/map_landmark() (glyph/color override),
+    // js/cmd.js _tree_class_description() (farlook `;` reads level.mapdesc["x,y"]?.text),
+    // and js/ext_permute.js (hides mapdesc during slide animation, shifts keys on commit).
     'map.setDescription': (mod, x, y, text, color, glyph) => {
         on_map(x, y);
         if (text === null && (color != null || glyph != null)) throw new TypeError('api.map.setDescription: clearing takes no color or glyph');

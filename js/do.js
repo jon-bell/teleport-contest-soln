@@ -1,3 +1,14 @@
+// Phase II level-transition & extension hooks (API.md Section 2, 3, 5):
+//   - `level.stashState` endgame retention: in goto_level() / cant_go_back (`newdungeon && In_endgame`),
+//     detaches each ext_stashes() container, recursively stops timers, resets lock-picking context,
+//     clears no_charge, and moves it onto migrating_objs (MIGR_RANDOM, origin/dest = its branch level),
+//     which discard_migrations preserves across endgame planes.
+//   - `level_leave` / `level_travel` hooks & reflections: goto_level() dispatches `level_leave`,
+//     clears `game.ext.reflect` right after `level_leave` finishes, and dispatches `level_travel` on arrival.
+//   - `api.transfer` landing: deferred_goto() calls transfer_landing(x, y) after `level_travel`,
+//     landing via u_on_newpos when monster-free and ACCESSIBLE or ext_float_at(x, y), else falling
+//     back to enexto_out() (logging impossible() if none), then printing dfr_post_msg.
+//   - `hero_climb` hook: doup() ('<') calls ext_hook('hero_climb', ...) before "You can't go up here.".
 import { MIGR_RANDOM } from './const.js';
 import { add_to_migration } from './mkobj.js';
 import { Soundeffect } from './mon.js';
@@ -2099,6 +2110,8 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     if (_oldPaint && _preSavelevPaint) _oldPaint.gbufCells = _preSavelevPaint.cells;
     /* C do.c:1651-1653: cant_go_back saves FREEING — save.c:487's purge is
      * skipped, so purge_monsters survives the level change. */
+    /* API.md Section 2, level.stashState — endgame retention (cant_go_back):
+     * preserve each branch stash container on migrating_objs before non-endgame levels drop. */
     if (newdungeon && In_endgame(newlevel)) {
         for (const { obj, level, owner, field, current } of ext_stashes()) {
             if (field === 'migrating_objs') continue;

@@ -1,3 +1,8 @@
+// Phase II extension & Livesnap hooks (API.md Section 2 & 3, FIELDS.md):
+//   - `fixed` module objects: can_carry() returns 0 and meatobj() skips `ext_obj(otmp)?.fixed`.
+//   - `monster_lifesave` / `monster_killed`: lifesaved_monster() invokes `ext_monster_hook('monster_lifesave', mon)`
+//     when mlifesaver() finds no amulet; mondead() / xkilled() invoke `monster_killed`.
+//   - Livesnap derivation: adj_erinys(abuse) is called by js/livesnap.js importRecord().
 import { object_material } from './mkobj_erosion_meta.js';
 import { discard_minvent, obj_nexto } from './mkobj.js';
 import { stateRoot } from './state.js';

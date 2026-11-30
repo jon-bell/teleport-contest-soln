@@ -1,4 +1,9 @@
 // pager.js — C ref: pager.c.
+// Phase II extension UI hooks (API.md Section 2):
+//   - License `notices`: '?' help menu inserts `ext_notices()` (js/ext_host.js) right after
+//     "The NetHack license." and before "Support information." in load order.
+//   - `level.waterNames`: waterbody_name(x, y) returns `ext_water_name(x, y)` for deep water
+//     squares inside an extension branch (overriding "moat" in farlook).
 import { tty_cliparound, map_curs_row } from './display.js';
 import { checkfile_keys, dbase_scan } from './data_base.js';
 import { singular_xname } from './cmd.js';

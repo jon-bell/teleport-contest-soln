@@ -1,5 +1,10 @@
 // js/do_name.js — port of nethack-c/src/do_name.c
 //
+// Phase II extension rules (API.md Section 2, content.artifacts):
+//   - `identified: true` module artifacts: right after artifact_exists() in oname(),
+//     if `ext_artifact(obj)?.identified` is set, saves `obj.bknown`, calls fully_identify_obj(obj)
+//     (0 RNG), and restores `obj.bknown` so everything except curse status is known.
+//   - Module objects are excluded from `#call` (call_ok) and matched by `mod_id` in do_oname()/oname().
 
 import { ext_artifact } from './ext_host.js';
 import { fully_identify_obj } from './invent.js';

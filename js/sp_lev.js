@@ -2,6 +2,11 @@
 // sp_lev.ts — Special-level placement helpers.
 // C ref: nethack-c/src/sp_lev.c
 //
+// Phase II Extension level builders (API.md Section 2 & 4):
+//   - `load_special()` checks `ext_builder(name)` (js/ext_host.js) right after `nhl_init()`
+//     and invokes the module's `build(mod.api)` in place of a `.lua` special-level script,
+//     with the active origin-relative level coder (`game.gc.coder`) running `api.des.*`.
+//
 // This file contains the faithful TypeScript port of create_door() and its
 // direct helpers (rnddoor).  The full lspo_door dispatcher and other opcode
 // handlers live elsewhere; this file is scoped to the placement primitive.

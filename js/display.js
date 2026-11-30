@@ -1,3 +1,16 @@
+// Phase II display integration (API.md, FIELDS.md 14, UNDO.md):
+//   - Extension map_description landmarks: map_landmark() overrides background
+//     glyph/color from `game.level.mapdesc["x,y"]` inside show_glyph_cell().
+//   - Extension custom monster color: _mon_mlet()/_mon_mcolor(), _render_monster_glyph(),
+//     show_detected_monster_glyph(), flash_glyph_at() draw module species using
+//     `ext_mon(mndx).like` glyph and declared `mcolor`.
+//   - Extension reflections (api.map.reflect): show_reflection() paints hero >
+//     monster > top floor object from source square without updating map memory;
+//     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
+//   - Livesnap drawnGlyphs & history: capture_painted_frame() / _capture_painted_cells()
+//     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
+//     painted_blank() marks colored/inverse blanks; topline_started() stamps message moves.
+//   - Undo perf: cached paint cells carry `IMMUTABLE` (js/state.js) for reference sharing.
 import { object_material } from './mkobj_erosion_meta.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot, IMMUTABLE } from './state.js';

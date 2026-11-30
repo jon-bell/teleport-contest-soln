@@ -1,6 +1,15 @@
 // @ts-nocheck
 // end.js — C ref: nethack-c/src/end.c
 //
+// Phase II hooks (API.md Section 2, UNDO.md):
+//   - Module monster `killer` override: done_in_by() replaces killer name with
+//     `ext_mon(mndx).killer` (KILLED_BY_AN) when declared.
+//   - `level.stashState` end-of-game handling: `stashes()` reads ext_stashes() (js/ext_host.js);
+//     really_done() recursively identifies stashes and contents (with Schroedinger's box check)
+//     and adds contained_gold / get_valuables / artifact_score; disclose() prompts when invent OR
+//     any stash has contents and calls container_contents({ ...box, nobj: null }, ...).
+//   - Undo conduct past-tense disclosure ("You used undo ..."): via show_conduct(true) (js/insight.js).
+//
 // Hero death and the wizard/explore-mode "Die? [yn]" savelife path.
 //
 // twice.  C runs, per lethal hit:

@@ -1,4 +1,9 @@
 // insight.js — C ref: insight.c.
+// Phase II disclosure hooks (API.md Section 2, UNDO.md):
+//   - `definition.rulesName`: show_conduct() uses ext_rules_name() for the Sokoban-rules conduct line.
+//   - `definition.conducts`: show_conduct() lists un-broken module conducts via ext_conducts() ("You have been ...").
+//   - Undo conduct (`u.uconduct.reserved1`): show_conduct() prints "You have used undo ..." / "You used undo ..."
+//     as the last conduct line (after wishes and Sokoban/extension rules, before achievements).
 import { ext_branch, ext_branch_name, ext_rules_name, ext_conducts, ext_types } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { youhiding_enlightenment } from './cmd.js';

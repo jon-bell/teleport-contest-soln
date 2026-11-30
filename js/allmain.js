@@ -1,3 +1,10 @@
+// Phase II game-loop hooks (FIELDS.md, API.md Section 3):
+//   - Livesnap resume guards: js/livesnap.js importRecord() sets `game.context.move = 0` and
+//     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
+//     and returns without redrawing the imported screen, and moveloop_core_impl() skips
+//     `resume_wish` while `resumed_at_prompt` is true.
+//   - Extension `end_turn` hook: end_turn_callbacks() calls `ext_hook('end_turn', { timeSpent })`
+//     and flushes the screen (`flush_screen(1)`) only when at least one listener is registered.
 import { reroll_menu } from './invent.js';
 import { ext_hook } from './ext_host.js';
 import { tty_cliparound, topline_started } from './display.js';
