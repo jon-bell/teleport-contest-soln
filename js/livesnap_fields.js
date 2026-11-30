@@ -30,7 +30,7 @@
 //                                          12.1-12.2 COMMAND_CONTEXT, HISTORY, GAME_LOG_ENTRY
 //                                          14   DISPLAY_OPTIONS, MAP_WINDOW
 import {
-    encode, decode, fields, mapped, schema, schemaChoice, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
+    encode, decode, members, fields, mapped, schema, schemaChoice, int, flag, bool, text, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point,
     enumOf, choice, bitNames, monsterKey, artifactKey, moduleKey, species, terrain, mapSymbol, alignment, alignMask, gender, objectKey, objectSlot,
     levelId, dungeonName, historic, ref, chain, roomId, roomString, registry,
 } from './livesnap_codecs.js';
@@ -223,7 +223,6 @@ const PUNISHMENT = [
     ['displayOrder', 'u.bc_order', { enc: order => BC_ORDERS[order | 0], dec: w => BC_ORDERS.findIndex(names => names[0] === w[0]) }],
     ['ballUnderlyingGlyph', 'u.bglyph', underGlyph], ['chainUnderlyingGlyph', 'u.cglyph', underGlyph],
 ];
-const members = (head, next = 'next') => { const list = []; for (let at = head; at; at = at[next]) list.push(at); return list; };
 /** A linked list (its head) as an array of `codec` records. */
 function linked(codec, next = 'next') {
     return {

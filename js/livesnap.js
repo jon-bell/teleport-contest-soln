@@ -58,7 +58,7 @@ import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
 import {
-    encode, decode, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
+    encode, decode, members, schema, registry, int64, orNull, ledgerLevel, dungeonName, point, chain, ref, entityId, objectSlot, objectKey, monsterKey,
     artifactKey, moduleKey, mapSymbol, enumOf,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
@@ -154,7 +154,6 @@ function levelViews() {
     });
 }
 
-const members = (head, next) => { const list = []; for (let at = head; at; at = at[next]) list.push(at); return list; };
 /** Every object of a chain with everything inside it, each mapped to its owning part. */
 function ownObjects(ctx, part, head) {
     for (const obj of members(head, 'nobj')) {
