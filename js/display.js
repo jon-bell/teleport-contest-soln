@@ -1,12 +1,13 @@
 // Phase II display integration (API.md, FIELDS.md 14, UNDO.md):
 //   - Extension map_description landmarks: map_landmark() overrides background
-//     glyph/color from `game.level.mapdesc["x,y"]` inside show_glyph_cell().
+//     glyph/color after symset remapping, retaining named symbols' DEC flags.
 //   - Extension custom monster color: _mon_mlet()/_mon_mcolor(), _render_monster_glyph(),
 //     show_detected_monster_glyph(), flash_glyph_at() draw module species using
 //     `ext_mon(mndx).like` glyph and declared `mcolor`.
 //   - Extension reflections (api.map.reflect): show_reflection() paints hero >
 //     monster > top floor object from source square without updating map memory;
 //     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
+//     Module monster colors resolve at the target, as map_glyphinfo does.
 //   - Livesnap drawnGlyphs & history: capture_painted_frame() / _capture_painted_cells()
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
 //     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
@@ -2468,9 +2469,9 @@ export function map_landmark(loc, x, y, ch, cmap, decgfx = false) {
     const own = terrain_glyph(loc, x, y, true);
     const shown = cmap ?? (ch === own.ch ? own.cmap : own.cmap === S_ROOM_C && ch === cmap_glyph(S_DARKROOM_C).ch ? S_DARKROOM_C : -1);
     if (shown !== own.cmap && !(own.cmap === S_ROOM_C && shown === S_DARKROOM_C)) return undefined;
-    const symbol = !glyph ? { ch, dec: decgfx } : glyph.length === 1 ? { ch: glyph, dec: false }
+    const symbol = !glyph ? null : glyph.length === 1 ? { ch: glyph, decgfx: false }
         : cmap_glyph(LOADSYMS.find((sym) => sym.range === SYM_PCHAR && sym.name === glyph).idx);
-    return { ch: symbol.ch, decgfx: symbol.dec, color: color ? match_str2clr(color, true) : undefined };
+    return { ch: symbol?.ch, decgfx: symbol?.decgfx, color: color ? match_str2clr(color, true) : undefined };
 }
 
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
@@ -2490,7 +2491,6 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     if (!loc)
         return;
     const landmark = cls === GLYPHCLS_CMAP && trapType == null && !isWarning && map_landmark(loc, x, y, ch, cmap, decgfx);
-    if (landmark) { ch = landmark.ch; decgfx = landmark.decgfx; color = landmark.color ?? color; }
     /* display.h: warning_to_glyph()/glyph_to_warning() retain the level even
      * when several warnings use the same symbol or the symbol is not a digit.
      * Legacy resolved-cell callers supply a default warning character. */
@@ -2659,6 +2659,18 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
                 : symset_cell(sym).ch === ch))
                 loc.disp_ttychar = sym;
         }
+    }
+    // A landmark replaces the resolved background, including generic symsets
+    // and SYMBOLS overrides; neither may remap its literal glyph back to floor.
+    if (landmark) {
+        if (landmark.ch !== undefined) {
+            ch = loc.disp_glyph_ch = landmark.ch;
+            decgfx = loc.disp_glyph_decgfx = landmark.decgfx;
+            loc.disp_ttychar = null;
+            utf8 = false;
+        }
+        color = landmark.color ?? color;
+        loc.disp_glyph_color = color;
     }
     /* C display.c:2033-2052 compares glyphinfo before tty_print_glyph applies
      * the live color option. Until reset_glyphmap, an unchanged glyph retains
@@ -3451,13 +3463,15 @@ export function flash_glyph_at(x, y, glyph, repeatcount) {
 }
 
 /* C display.h:554 mon_to_glyph(mon, rn2_on_display_rng): a plain monster,
- * including for pets and mimics, with one display draw while hallucinating. */
-export function mon_to_glyph(mon) {
+ * including for pets and mimics, with one display draw while hallucinating.
+ * colorMon is the monster at the destination when reflecting elsewhere. */
+export function mon_to_glyph(mon, colorMon = mon) {
     const hallu = _hallucinating_dsp(), raw = mon.data?.pmidx ?? mon.mnum ?? mon.mndx;
     const modType = hallu ? undefined : ext_mon(raw);
     const mndx = hallu ? random_monster() : (modType ? modType.like : raw);
+    const colorType = !hallu && ext_mon(colorMon?.data?.pmidx ?? colorMon?.mnum ?? colorMon?.mndx);
     const color = rogue_ibm_color() ? (mon.female ? NO_COLOR : CLR_YELLOW)
-        : (modType?.mcolor ?? MON_MCOLOR[mndx]);
+        : ((colorType?.like === mndx ? colorType.mcolor : undefined) ?? MON_MCOLOR[mndx]);
     return { ch: monster_symbol(_mon_mlet(mndx)), color, decgfx: false,
              cls: GLYPHCLS_MON, attr: _wizmgender_attr(mon.female),
              glyph: mndx + (mon.female ? GLYPH_MON_FEM_OFF : GLYPH_MON_MALE_OFF) };
@@ -4111,7 +4125,8 @@ export function show_reflection(x, y, [sx, sy]) {
         cell = { ch: hg.ch, color, decgfx: false, cls: GLYPHCLS_MON,
                  attr: _wizmgender_attr(female), glyph: _monster_glyph_id(hg.mndx, female, 'normal') };
     } else if (isHero || mon) {
-        cell = mon_to_glyph(mon || { ...game.youmonst, female: !!game.flags?.female });
+        cell = mon_to_glyph(mon || { ...game.youmonst, female: !!game.flags?.female },
+            x === game.u.ux && y === game.u.uy ? null : _m_at(x, y));
     } else if (obj) {
         cell = _obj_to_glyph(obj);
     }
