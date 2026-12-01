@@ -19,6 +19,8 @@
 //      frame in 3 passes (clear old footprints -> still open-ground endpoints ->
 //      moving open-ground then non-ground, hero's image last), flushing +
 //      emitting one animation frame (`nh_delay_output()`) per step.
+//      Captured paint bypasses symset remapping; live reflection overlays
+//      are suspended so each frame uses the same frozen image.
 //   4. Atomic commit (`permute_rectangles`): disables vision (`vision_recalc(2)`),
 //      lifts & lands `level.locations` and `level.levelObjects` (preserving
 //      `lastseentyp` at the original map square), shifts floor/buried objects,
@@ -119,7 +121,7 @@ const displayed = ([x, y]) => {
 };
 const open_ground = (cell) => cell.cls === GLYPHCLS_CMAP && OPEN_GROUND.includes(cell.cmap);
 const paint = ([x, y], cell) => show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, cell.attr, cell.cls,
-    false, null, null, null, cell.cmap);
+    false, null, null, null, cell.cmap, false, null, true);
 const BLANK = { ch: ' ', cls: GLYPHCLS_CMAP, cmap: S_STONE_C };
 
 // Show the slide.  An image is what a moving rectangle displays now; it is
@@ -151,28 +153,34 @@ async function animate(rectangles, moves, offsets) {
     // each square's landmark glyph/color, so show_glyph_cell() must not overlay
     // the destination square's old mapdesc on top of a passing image.
     const descriptions = game.level.mapdesc;
+    const reflections = game.ext.reflect;
     game.level.mapdesc = undefined;
-    for (const offset of offsets) {
-        // 1. clear the moving images where they were drawn last
-        for (const img of moving)
-            for (const sq of img.from.map((from) => add_xy(from, img.drawn))) {
-                const key = String(sq), lands = landing.get(key);
-                cover(sq, !footprint.has(key) ? before.get(key) : lands && open_ground(lands) ? lands : BLANK);
-            }
-        // 2. images of open ground stay visible at both ends of their move
-        for (const img of images) if (img.still)
-            for (const end of [[0, 0], img.move])
-                img.from.forEach((sq, k) => cover(add_xy(sq, end), img.shown[k]));
-        // 3. the others at this frame's position: open ground first, the hero's image last
-        for (const ground of [true, false])
-            for (const img of moving) {
-                img.drawn = offset[img.index];
-                img.from.forEach((sq, k) => { if (open_ground(img.shown[k]) === ground) cover(add_xy(sq, img.drawn), img.shown[k]); });
-            }
-        await flush_screen(1);
-        nh_delay_output();
+    game.ext.reflect = {};
+    try {
+        for (const offset of offsets) {
+            // 1. clear the moving images where they were drawn last
+            for (const img of moving)
+                for (const sq of img.from.map((from) => add_xy(from, img.drawn))) {
+                    const key = String(sq), lands = landing.get(key);
+                    cover(sq, !footprint.has(key) ? before.get(key) : lands && open_ground(lands) ? lands : BLANK);
+                }
+            // 2. images of open ground stay visible at both ends of their move
+            for (const img of images) if (img.still)
+                for (const end of [[0, 0], img.move])
+                    img.from.forEach((sq, k) => cover(add_xy(sq, end), img.shown[k]));
+            // 3. the others at this frame's position: open ground first, the hero's image last
+            for (const ground of [true, false])
+                for (const img of moving) {
+                    img.drawn = offset[img.index];
+                    img.from.forEach((sq, k) => { if (open_ground(img.shown[k]) === ground) cover(add_xy(sq, img.drawn), img.shown[k]); });
+                }
+            await flush_screen(1);
+            nh_delay_output();
+        }
+    } finally {
+        game.level.mapdesc = descriptions;
+        game.ext.reflect = reflections;
     }
-    game.level.mapdesc = descriptions;
 }
 
 // The squares of a moved exclusion zone as rectangles one row high: each

@@ -8,6 +8,9 @@
 //     monster > top floor object from source square without updating map memory;
 //     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
 //     Module monster colors resolve at the target, as map_glyphinfo does.
+//     Reflected objects retain native pile and gender highlighting.
+//   - Extension slide frames use resolved paint, preserving captured symsets
+//     and landmark symbols without remapping them a second time.
 //   - Livesnap drawnGlyphs & history: capture_painted_frame() / _capture_painted_cells()
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
 //     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
@@ -2480,7 +2483,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
     const objModId = _pendingObjModId;
@@ -2624,9 +2627,9 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
      * including the hand-modelled IBM/DEC sets and SYMBOLS overrides. */
     const rogueOverride = rogue_graphics() && (gs.symset?.[1]?.name
         || game.go?.ov_rogue_syms?.some(sym => sym !== 0));
-    if (isWarning || cmapOverride || rogueOverride || ((generic_symset() || (!rogue_graphics()
+    if (!resolved && (isWarning || cmapOverride || rogueOverride || ((generic_symset() || (!rogue_graphics()
         && (cls === GLYPHCLS_SWALLOW || cls === GLYPHCLS_UNEXPLORED
-            || cls === GLYPHCLS_NOTHING))) && !decgfx)) {
+            || cls === GLYPHCLS_NOTHING))) && !decgfx))) {
         /* C display.c:2925-2930 selects the cmap symbol before :3082 clears
          * color for !use_color. Keep the logical color which distinguishes
          * S_litcorr from S_corr when resolving this port's glyph identity. */
@@ -2638,7 +2641,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         /* A control-byte symbol paints nothing: the cell keeps its physical
          * content (_snapCellAt), as for the RogueEpyx hero. */
         if (sc?.ctl && !utf8) ch = ROGUE_HERO_CH;
-    } else if ((ibm_mode() || rogue_ibm_terrain())
+    } else if (!resolved && (ibm_mode() || rogue_ibm_terrain())
         && (cls === GLYPHCLS_CMAP || cls === GLYPHCLS_ENGR)) {
         /* C display.c:2653 keeps showsyms' full byte in glyphinfo;
          * pager.c:1266-1271 compares that byte before tty strips its high bit.
@@ -4136,7 +4139,7 @@ export function show_reflection(x, y, [sx, sy]) {
         _pendingObjFemale = !!cell.female;
         _pendingObjModId = cell.mod_id;
         if (cell.cls === GLYPHCLS_MON) _pendingMonGlyph = cell.glyph;
-        show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, cell.attr | 0, cell.cls,
+        show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, _glyph_attr(cell), cell.cls,
             false, cell.otyp, cell.corpsenm, cell.ttyp, cell.cmap, cell.objpile);
     }
     return !!cell;
