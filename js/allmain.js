@@ -1129,6 +1129,7 @@ export function faithful_input_redraw() {
     const g = game;
     /* A game resumed from a Livesnap stands at the prompt its record was taken at: this redraw is in the record. */
     if (g.program_state.resumed_at_prompt) return void (g.program_state.resumed_at_prompt = false);
+    const clean = g._redrawClean;
     if (!(g.context && g.context.mv) || Blind()) {
         if (_fumble_hallucinating()) {
             see_monsters();
@@ -1144,6 +1145,10 @@ export function faithful_input_redraw() {
         if (g.vision_full_recalc)
             return vision_recalc(0);
     }
+    // A redraw settles after this vision pass. Serialize its changed glyphs,
+    // then allow the next redraw to reuse that settled paint.
+    if (clean && !g._redrawClean && !g.ext?.enabled?.length)
+        g._redrawClean = true;
 }
 
 // ════════════════════════════════════════════════════════════════════════════

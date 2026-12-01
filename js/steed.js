@@ -182,10 +182,11 @@ export function place_monster(mon, x, y, selfInGrid) {
 function m_at_steed(x, y, excl) {
     const steed = game.u ? game.u.usteed : null;
     for (let m = game.fmon; m; m = m.nmon) {
+        if (m.mx !== x || m.my !== y) continue;
         if (m._mapRemoved) continue;
         if ((m.mhp | 0) < 1) continue; /* DEADMONSTER — C m_at/MON_AT reads the grid, which m_detach cleared */
         if (m === excl || (steed && m === steed)) continue;
-        if (m.mx === x && m.my === y) return m;
+        return m;
     }
     /* steed.c:922 reads the whole monster grid, including worm tails.
      * A worm whose head was overwritten can still occupy tail cells. */

@@ -838,34 +838,6 @@ function _refresh_remembered_wall(rg) {
     if (!rg) return;
     if (rg.wallSymbol) {
         const glyph = _wall_symbol_glyph(rg.wallSymbol, dec_mode());
-        rg.ch = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol]
-            ? _EPYX_WALL[rg.wallSymbol] : glyph.ch;
-        /* display.c:2705 cmap_to_roguecolor: walls are CLR_BROWN, as _epyx_terrain paints them. */
-        rg.color = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol]
-            ? CLR_BROWN : glyph.color;
-        /* C display.c:2784 has_rogue_color: map_glyphinfo re-resolves the
-         * remembered wall through cmap_to_roguecolor (brown). */
-        rg.color = rogue_ibm_color()
-            ? _cmap_to_roguecolor(_WALL_KEY_CMAP[rg.wallSymbol] ?? 1) : glyph.color;
-        /* RogueEpyx walls stay brown (cmap_to_roguecolor, display.c:2712),
-         * as _epyx_terrain painted them. */
-        /* _epyx_terrain paints Epyx walls brown; keep that on repaint */
-        rg.color = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol]
-            ? CLR_BROWN : glyph.color;
-        /* C display.c:2962-2963 cmap_to_roguecolor: walls are CLR_BROWN under
-         * has_rogue_color (same colour _epyx_terrain gives the fresh cell). */
-        rg.color = rogue_ibm_color() && _EPYX_WALL[rg.wallSymbol] ? CLR_BROWN : glyph.color;
-        /* C display.c:2962 cmap_to_roguecolor: Rogue IBM walls are brown */
-        /* RogueEpyx walls paint CLR_BROWN (_epyx_terrain), also on repaint. */
-        /* _epyx_terrain paints RogueEpyx walls CLR_BROWN; keep that colour
-         * when a remembered wall is re-derived. */
-        rg.color = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol]
-            ? CLR_BROWN : glyph.color;
-        rg.color = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol] ? CLR_BROWN : glyph.color;
-        /* _epyx_terrain paints Rogue IBM walls CLR_BROWN (cmap_to_roguecolor,
-         * display.c:2712); a repaint must keep that colour. */
-        rg.color = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol]
-            ? CLR_BROWN : glyph.color;
         const epyx = rogue_ibm_terrain() && _EPYX_WALL[rg.wallSymbol];
         rg.ch = epyx ? _EPYX_WALL[rg.wallSymbol] : glyph.ch;
         /* C display.c:2960-2962 reset_glyphmap: with has_rogue_color a wall
@@ -6136,7 +6108,9 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
     let same = cache.output !== undefined;
     let firstCol = -1, lastCol = -1;
     for (let x = xlo; x <= xhi; x++) {
-        const cell = _snapCellAt(x, y, trackEpyx);
+        const cell = live && !trackEpyx
+            ? _buffered_capture_cell(game.level.locations[x]?.[y], x, y)
+            : _snapCellAt(x, y, trackEpyx);
         const prev = cells[x];
         if (prev !== cell && (!prev || prev.ch !== cell.ch
             || prev.color !== cell.color || prev.dec !== cell.dec
@@ -16184,6 +16158,7 @@ function _disp_Blind() {
 /* C ref: hack.c m_at(x, y). */
 function _m_at(x, y) {
     for (let m = game.fmon; m != null; m = m.nmon) {
+        if (m.mx !== x || m.my !== y) continue;
         // C steed.c:379 removes the mount from the monster grid, not fmon.
         if (m === game.u?.usteed) continue;
         if (m._mapRemoved) continue;
@@ -16192,8 +16167,7 @@ function _m_at(x, y) {
          * lifesaved_monster (mon.c:2839), mondead's cloud creation
          * (mon.c:3103-3104), and mongone's inventory teardown. */
         if ((m.mhp | 0) < 1 && !m._zeroHpOnGrid && !m._dyingInGrid) continue;
-        if (m.mx === x && m.my === y)
-            return m;
+        return m;
     }
     return worm_seg_at(x, y);
 }

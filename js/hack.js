@@ -2963,8 +2963,8 @@ export function findtravelpath(mode) {
                          * a delay, so prefer another path: re-queue <x,y> once
                          * (without touching the travel matrix) so this branch
                          * of the search falls behind by three radii. */
-                        if ((!_uprop_active('PASSES_WALLS') && !can_ooze(_hero_youmonst())
-                             && closed_door(x, y))
+                        if ((closed_door(x, y) && !_uprop_active('PASSES_WALLS')
+                             && !can_ooze(_hero_youmonst()))
                             || (sobj_at(BOULDER, x, y)
                                 && !could_move_onto_boulder(x, y, u.dx | 0, u.dy | 0))
                             || test_move(x, y, nx - x, ny - y, TEST_TRAP)) {
