@@ -81,6 +81,10 @@ function frame_offsets(moves, { animationStep, animationWeights }) {
 }
 
 // The structures that must move as one: each as the list of its squares.
+// Yields [reason, squares] for all 6 indivisible checks (atomic refusal before animation/mutation):
+//   rectangle bounds (`LISTED` excludes these): 'split_room' (level.rooms), 'split_arrival' (updest/dndest)
+//   explicit square lists (`LISTED`): 'split_trap' (trap + launch/launch2/teledest), 'split_pit' (conjoined pits),
+//   'split_worm' (head + worm_tail_cells), 'split_drawbridge' (drawbridge + PORTCULLIS square).
 function* structures() {
     const { level } = game;
     for (const room of level.rooms ?? [])

@@ -206,6 +206,8 @@ const achievements = {
     dec: w => w.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
 
+// Forward refs via `lazy`: `POLYMORPH` -> `lazy.appearance`, `underGlyph` (`PUNISHMENT`) -> `lazy.glyph`,
+// and `VAULT_GUARD` (`savedTerrain` for `fakeCorridor`) -> `lazy.terrainFlags`.
 const POLYMORPH = [
     ['baseSpecies', 'u.umonster', monsterKey], ['currentSpecies', 'u.umonnum', monsterKey],
     ['chameleonBaseSpecies', 'youmonst.cham', species],
@@ -240,7 +242,18 @@ function linked(codec, next = 'next') {
  */
 const lazy = {};
 
-/** 5.1 — `owner` is the game: most rows read game.u, a few its neighbours. */
+/**
+ * 5.1 — `owner` is the game: most rows read game.u, a few its neighbours.
+ * Helper codecs defined above:
+ *   - `levelTransition`: `u.utotype` -> `{ mechanism: 'stairs'(1)|'falling'(2)|'portal'(4)|'ordinary', removePortal: 0x10, deferred: 0x20 }`.
+ *   - `heroTrap`: `{ kind: u.utrap ? TRAP_KINDS[utraptype] : 'none', remainingTurns: utrap }`.
+ *   - `sicknessKinds`: `u.usick_type` bits 1 ('food poisoning'), 2 ('illness').
+ *   - `SKILLS`: slices `u.skill_record` by `u.skills_advanced` + `skillMap` over `registry.enums.skill`.
+ *   - `spells`: filters non-zero `sp_id`; decodes back to full 43-slot `spl_book` (`{ sp_id: 0, sp_lev: 0, sp_know: 0 }`).
+ *   - `achievements`: rank codes 23..30 encode `gender: 'female'` as negative; `POLYMORPH`/`PUNISHMENT`
+ *     delegate `appearance`/`bglyph`/`cglyph` via `lazy`; `importRecord()` mirrors `game.uball = u.uball`, `game.uchain = u.uchain`.
+ *   - `sicknessKinds`: `u.usick_type` bits 1 (`'food poisoning'`) & 2 (`'illness'`); `handedness`: `u.uhandedness` via `enumOf('handedness', [1, 0])`.
+ */
 export const HERO = mapped('hero', {
     position: ['u', coord('ux', 'uy')],
     previousPosition: ['u', coord('ux0', 'uy0')],
@@ -309,6 +322,8 @@ export const HERO = mapped('hero', {
 });
 
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
+// Note: `identity.gameId` is added by js/livesnap.js `globalDocument()` from `ctx.gameId`
+// (`game._livesnapGameId ?? 'game:'+seed+':'+datetime`) and restored from `manifest.gameId`.
 export const IDENTITY = [
     ['nextEntity', 'context.ident', int64],
     ['nextTimer', 'svt.timer_id', withDefault(int64, 1)],
@@ -438,6 +453,19 @@ const commandAutocompletions = {
     dec: w => { for (const { command, enabled } of w) parseautocomplete(command, enabled); },
 };
 
+// 4.6 GameplayFlags — helper codecs defined above:
+//   - `option(name)` (`BOOLEAN_OPTIONS`): looks up `{ box, fld, init }` in `optionRows` (from `DOSET_BOOLS`)
+//     to read/write `game[box][fld]`; `pickupDropped` inverts `dropped_nopick`, `lootLetterStyle` maps `lootabc`.
+//   - `disclosurePolicy`: 6-char `flags.end_disclose` ('none' -> all '-') via `DISCLOSE` ('-','+','y','n','#','?').
+//   - `suppressAlert`: packs/unpacks `(major << 24) | (minor << 16) | (patch << 8)` <-> 'major.minor.patch'.
+//   - `directionKeyLayout`: `KEY_LAYOUTS` index `num_pad ? 2 + num_pad_mode : num_pad_mode`
+//     (decode sets `iflags.num_pad = at >= 2`, `iflags.num_pad_mode = at >= 2 ? at - 2 : at`).
+//   - `autopickupExceptions` (`emptyAsNull` + `AUTOPICKUP_EXCEPTION`: `pattern`, `grab` <-> never/always pick up);
+//     `messageRules` (`messageRule`: `MESSAGE_ACTIONS` show/hide/stop/norep + `regcomp(w.pattern)` on decode).
+//   - `commandBindings`: exports non-default `Cmd.cmdbinds` userbinds (incl. `flags & 0x4000` params), unbound
+//     `EXTCMDLIST` defaults as `'nothing'`, and changed `spkeys_binds` sorted by `key2txt`;
+//     decode calls `reset_commands(true); reset_commands(false)` then `bind_specialkey`/`bind_key`.
+//   - `commandAutocompletions`: `EXTCMDLIST` entries with `AUTOCOMP_ADJ` (0x2000) replayed via `parseautocomplete()`.
 export const GAMEPLAY_FLAGS = [
     ...BOOLEAN_OPTIONS,
     ['beginner', 'flags.beginner', bool],
@@ -506,7 +534,12 @@ const placementOf = (mon, ctx) => mon.mstate & MON_LIMBO ? 'limbo'
     : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
     : ctx.following?.has(mon) ? 'following' : 'floor';
 const inTransit = mon => !!(mon.mstate & MON_MIGRATING);
-/** Fields a migrating monster keeps in mux/muy and mtrack[] (dog.c:921-935). */
+/**
+ * Fields a migrating monster keeps in mux/muy and mtrack[] (dog.c:921-935):
+ *   - On-level (`!inTransit`): `believedHeroPosition` reads/writes `mux`/`muy`; `track` encodes all `MTSZ = 4` `mtrack` slots.
+ *   - Migrating (`inTransit`): `believedHeroPosition` emits `[0, 0]`, `track` emits `[]` (initing 4 `{x:0,y:0}` slots on decode),
+ *     while `MIGRATION` uses `mux`/`muy` for `destinationLevel` and `mtrack[0..2]` for `arrivalMode`, flags, `preferredPosition`, `originLevel`.
+ */
 const whenInTransit = (codec, elseCodec = null) => ({
     enc: (mon, ctx) => inTransit(mon) ? codec.enc(mon, ctx) : elseCodec?.enc(mon, ctx),
     dec: (w, ctx, mon) => w === undefined ? undefined : (inTransit(mon) ? codec : elseCodec)?.dec(w, ctx, mon, mon),
@@ -643,6 +676,8 @@ const optional = table => ({
     enc: (extra, ctx) => extra ? encode(table, extra, ctx) : null,
     dec: (w, ctx) => w ? decode(table, {}, w, ctx) : undefined,
 });
+// 6.1 mextra subrecords: givenName (`mgivenname`), vaultGuard (`egd`), priest (`epri`),
+// shopkeeper (`eshk`), minion (`emin`), pet (`edog`), and bones (`ebones`), each optional via `optional(table)`.
 const EXTRA = [
     ['givenName', 'mextra.mgivenname', orAbsent(nativeText)],
     ['vaultGuard', 'mextra.egd', optional(VAULT_GUARD)],
@@ -657,9 +692,15 @@ const I_SPECIAL = 0x20000000, MIGR_LEFTOVERS = 8192, MSTATE_TYPED = 0x1fe, MTSZ 
 
 /**
  * 6.1 Monster — row order is significant on decode: `placement`, `transitState`,
- * and `unmodeledState` populate `mon.mstate` first so `whenInTransit()` knows
- * whether `track`, `believedHeroPosition`, `MIGRATION`, and `wormState` read the
- * migrating layout (mux/muy/mtrack) or the on-level layout.
+ * and `unmodeledState` populate `mon.mstate` first so `whenInTransit()` (`mon.mstate & MON_MIGRATING`)
+ * knows whether `track`, `believedHeroPosition`, `MIGRATION`, and `wormState` read the
+ * migrating layout (`mux`/`muy` = destinationLevel, `mtrack[0].x` = arrivalMode, `mtrack[0].y` bits 1/2 =
+ * arrivingFromDeeperLevel/originWasWizardTower, `mtrack[1]` = preferredPosition, `mtrack[2]` = originLevel;
+ * wire `track: []`, `believedHeroPosition: [0,0]`) or the on-level layout (`mux`/`muy` = believedHeroPosition,
+ * 4-slot `mtrack` = `track`).
+ * `placementOf()`: `MON_LIMBO`(0x08) -> 'limbo', `MON_MIGRATING`(0x04) -> 'migrating', `MON_DETACH`(0x02) ->
+ * 'detached' (`mhp>0`) / 'deleted', `ctx.following.has(mon)` -> 'following', else 'floor'.
+ * `TRANSIT_BITS`: 0x10..0x100 (`MSTATE_TYPED = 0x1fe`); `PLACEMENT_BITS` maps wire placement to `mstate`.
  */
 export const MONSTER = [
     ['id', '', { enc: mon => `monster:${mon.m_id}`, dec: (w, ctx, mon) => { mon.m_id = Number(w.slice(8)); } }],
@@ -741,6 +782,8 @@ const placement = {
             [OBJ_CONTAINED]: () => ({ container: objectRef.enc(obj.ocontainer, ctx) }),
             [OBJ_MINVENT]: () => ({ monster: monsterRef.enc(obj.ocarry, ctx) }),
             [OBJ_ONBILL]: () => ({ shopkeeper: monsterRef.enc(ctx.billOwner(obj), ctx) }),
+            // Migrating objects pack arrival + migrationFlags into `obj.owornmask` (wire `wornMask` is '0'),
+            // so `OBJECT` decodes `placement` before `wornMask` (`obj.owornmask ??= Number(w)`).
             [OBJ_MIGRATING]: () => ({
                 destination: levelAddress.enc({ dnum: obj.ox, dlevel: obj.oy }, ctx),
                 migrationOrigin: levelAddress.enc({ dnum: obj.omigr_from_dnum, dlevel: obj.omigr_from_dlevel }, ctx),
@@ -913,12 +956,16 @@ const SADDLE = objectKey.dec('saddle');
 const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
 
 /**
- * 7.1 Object — row order is significant on decode:
- *   - `type` sets `obj.otyp` (and `mod_id`) before `typeState` and `unmodeledState`.
- *   - `placement` sets `obj.where` (and migration `owornmask`) before `wornMask`
- *     (`??=` preserves migration bits decoded by `placement`).
- *   - The anonymous row decodes flattened type-conditioned fields (`STATE_KINDS`)
- *     from `ctx.wire` before `unmodeledState` applies any raw overrides on top.
+ * 7.1 Object — `export const object` below flattens `OBJECT` + `typeState` into one wire record:
+ *   `enc`: `{ ...encode(OBJECT, obj, ctx), ...typeState.enc(obj, ctx) }`;
+ *   `dec`: `decode(OBJECT, obj, w, { ...ctx, wire: w })` (anonymous row calls `typeState.dec(ctx.wire, ctx, obj)`).
+ * Row order is significant on decode:
+ *   - `type` (`objectTypeKey`) sets `obj.otyp` (`type.like` + `obj.mod_id = type.id` for module objects)
+ *     before `typeState` (`STATE_KINDS` / `tin`, which initializes `obj.corpsenm` to glob species via
+ *     `slice(8)` if `globby`, `0` if boulder, else `-1` unless `OBJ_MIGRATING && MIGR_TO_SPECIES`) and `unmodeledState`.
+ *   - `placement` sets `obj.where` (and migration `owornmask`) before `wornMask` (`??=` preserves migration bits).
+ *   - `lossReason` maps `how_lost` via `enumOf('objectLossReason', [0, 5, 4, 3, 6, 2, 7, 1])`.
+ *   - `unmodeledState` runs last (`Object.assign(obj, w)`) to apply raw overrides on top of typed fields.
  */
 export const OBJECT = [
     ['id', '', { enc: obj => `object:${obj.o_id}`, dec: (w, ctx, obj) => { obj.o_id = Number(w.slice(7)); } }],
@@ -1018,7 +1065,14 @@ lazy.terrainFlags = terrainFlags;
 /** The terrains whose `horizontal` bit is an orientation, and its two other meanings. */
 const ORIENTED = key => key in TERRAIN_FLAGS && (TERRAIN_FLAGS[key] === WALL_FLAGS || /door|bars|drawbridge/.test(key));
 const SHARED_ROOMS = masked(enumOf('roomMembershipSearch'));
-/** One map square, as the values of every MapColumns field (their defaults when not applicable). */
+/**
+ * One map square, as the values of every MapColumns field (their defaults when not applicable).
+ * Both `enc` and `dec` split `loc.horizontal` into `fountainBlessed` (fountain), `graveDisturbed`
+ * (grave), or `orientation` (`'horizontal'`/`'vertical'` for `ORIENTED`, else null), and `loc.candig`
+ * into `arborealSecretDoor` (secret door) or `digDownAllowed` (all other terrains).
+ * (`doorState` in `TERRAIN_FLAGS` encodes highest set `doormask` bit: D_LOCKED 8/'locked', D_CLOSED 4/'closed',
+ * D_ISOPEN 2/'open', D_BROKEN 1/'broken', else 0/'doorway', and decodes back to that single bit.)
+ */
 export const mapCell = {
     enc: loc => {
         const cell = terrainFlags.enc(loc.typ, loc.flags | 0), key = cell.terrain;
@@ -1072,6 +1126,8 @@ const objectDetail = glyph => glyph.mod_id ? { kind: 'object', object: `mod:${gl
     : glyph.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(glyph).class }
     : objectKey.toKey.has(glyph.otyp) ? { kind: 'object', object: objectKey.enc(glyph.otyp) }
     : { kind: 'appearance', appearance: objectSlot.enc(glyph.otyp) };
+// `altarGlyphAlignment(color, loc)` maps CLR_RED(1)->'unaligned', CLR_BRIGHT_MAGENTA(13)->null, else `loc.flags & AM_MASK`.
+// `glyph.dec` rebuilds port descriptors via `remembered_glyph_cell()` (js/display.js), including `'nothing'` and `'unexplored'`.
 export const glyph = {
     enc: (desc, ctx) => {
         if (desc?.nothing) return { kind: 'nothing' };
@@ -1144,6 +1200,8 @@ export const LEVEL_FLAGS = [
         wizardBones: 'wizard_bones', corridorMaze: 'corrmaze', randomMonsterGeneration: 'rndmongen',
         deathDrops: 'deathdrops', noAutoSearch: 'noautosearch', fumaroles: 'fumaroles', stormy: 'stormy',
     }),
+    // Stored levels keep `stasis_until` relative to `omoves` (save.c:570): `levelDocument()` adds `view.omoves`,
+    // and `importRecord()` subtracts `stored.omoves` back on stored levels.
     ['temperature', 'temperature', int], ['stasisUntilMove', 'stasis_until', int64],
 ];
 const rectangle = (lx, hx, ly, hy) => record([['lowX', lx, int], ['highX', hx, int], ['lowY', ly, int], ['highY', hy, int]]);
@@ -1165,6 +1223,9 @@ export const ROOM = mapped('room', {
     subrooms: ['sbrooms', listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (w, ctx) => ctx.room(w) })],
     resident: ['resident', monsterRef],
 });
+// Level misc tables: `STAIRWAY` (`stair:<x>:<y>`, linked via `next`), `EXCLUSION_ZONE` (`zonetype` + `rectangle`),
+// `arrivalDestination` (`area` `lx..hy` + `exclusionArea` `nlx..nhy`), `HERO_TRACK` (import slices off capacity via
+// `HERO_TRACK.slice(1)`), and `cemetery`/`shopDamage` (`linked(record(...))` preserving C's chain; `savedTerrain('typ','flags')`).
 export const STAIRWAY = [
     ['id', '', { enc: stair => `stair:${stair.sx}:${stair.sy}`, dec: () => {} }],
     ['position', '', coord('sx', 'sy')],
@@ -1196,7 +1257,13 @@ const endpoint = {
     enc: lev => lev.dlevel ? { kind: 'level', level: levelId.enc(lev), position: null } : { kind: 'unplaced' },
     dec: w => levelId.dec(w.level ?? null),
 };
-/** The Fort Ludios portal's near end floats until its level is made. */
+/**
+ * The Fort Ludios portal's near end floats until its level is made.
+ * Section 11.1 tables (all decoded by `importDungeon()`): `DUNGEON` (`displayName` via `dungeonName`,
+ * `proto`, `bonesKey` char<->code, `fillLevel`, `themedRooms`, entry/reached/count/ledgerStart/depthStart,
+ * alignment, `DUNGEON_FLAGS`), `BRANCH`, `SPECIAL_LEVEL`, `LEVEL_ANCHORS` (27 `*_level` via `levelId`),
+ * and `DUNGEON_NUMBERS` (`*_dnum` via `dungeonKey`, `mainDungeon` `'The Dungeons of Doom'`).
+ */
 const floatingEndpoint = {
     enc: (branch, ctx) => branch.end1_floating ? { kind: 'unplaced' } : endpoint.enc(branch.end1, ctx),
     dec: (w, ctx, branch) => { branch.end1 = endpoint.dec(w); branch.end1_floating = w.kind === 'unplaced'; },
@@ -1401,7 +1468,21 @@ const tipsShown = {
     dec: w => Array.from({ length: NUM_TIPS }, (_, tip) => !!(Number(w) & 1 << tip)),
 };
 const RUN_MODE = enumOf('commandRunMode');
-/** 12.1 — `owner` is the game; most rows read game.context. */
+/**
+ * 12.1 CommandContextState — `owner` is `game`; most rows read `game.context`.
+ * Helper tables/codecs defined above:
+ *   - `DIGGING` (effort, level, pos, lastdigtime, down/chew/warned/quiet), `MEAL` (piece, usedtime, reqtime,
+ *     nmod, canchoke/fullwarn/eating/doreset), `ENGRAVING_CONTEXT` (text, nextc, stylus, type, pos, actionct),
+ *     `TAKEOFF` (mask, what, delay, cancelled_don, disrobing), `repeatEntry` (key/command/direction/user input/integer).
+ *   - `lockAttempt` (`game.xlock`, null unless box/door/usedtime): `picktyp > 1` -> `{ kind:'picking', tool }`,
+ *     else `{ kind:'forcing', force: picktyp ? 'blade' : 'blunt' }`; decode also accepts legacy `w.target`.
+ *   - `ACHIEVEMENT_TRACKING` (`context.achieveo`): `prizeType` encodes module `soko_prize_mod` as `mod:<id>`
+ *     (decoding back to `soko_prize_otyp = type.like` + `soko_prize_mod = type.id`); `minetownReached` syncs
+ *     both `context.achieveo` and `svc.context.achieveo` (like dual-stored `madeAmulet`, `objectBypassesPresent`,
+ *     and `lastHitPosition` syncing `gb.bhitpos`/`bhitpos`).
+ *   - `heroMovesThisCycle` is `constant(true)`; `savedMealHungerCategory` gates on `_saved_hs` / `_save_hs`;
+ *     `resumeWish` also causes `importRecord()` to set `game.iflags.term_gone = 1`.
+ */
 export const COMMAND_CONTEXT = mapped('commandContextState', {
     wizardCount: 'context.no_of_wizards', runMode: ['context.run', RUN_MODE],
     startingPet: ['context.startingpet_mid', historic('monster')],
@@ -1529,7 +1610,9 @@ export const ENGRAVING = mapped('engraving', {
     actualText: ['text', nativeText], rememberedText: ['remembered', nativeText], pristineText: ['pristine', nativeText],
     guardsObjects: 'guardobjects', wipeproof: 'nowipeout', read: 'eread',
     revealed: 'erevealed',
-    // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them
+    // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them;
+    // hiddenPrefix.enc emits ' '.repeat(engr[hidden]) + engr[field] via nativeText when > 0 (else undefined),
+    // and hiddenPrefix.dec computes nativeText.dec(w).length - engr[field].length (or 0 if absent).
     recoverableText: ['', hiddenPrefix('text', 'off')], recoverableRememberedText: ['', hiddenPrefix('remembered', 'remembered_off')],
 });
 /** 9.10 WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
@@ -1575,7 +1658,11 @@ export const TIMER = mapped('timer', {
     }],
 });
 
-/** 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1. */
+/**
+ * 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1.
+ * `dec`: sets `type = isObject ? LS_OBJECT : LS_MONSTER`, `target = w.heroAttached ? ctx.game.youmonst :
+ * (isObject ? objectRef : monsterRef).dec(w.target, ctx)`, mirroring `id: { a_obj: target, a_monst: target }`.
+ */
 const LS_OBJECT = 1, LS_MONSTER = 2;
 export const lightSource = {
     enc: (light, ctx) => {
@@ -1672,6 +1759,12 @@ const symbolOverrides = (field, init) => ({
 const DEF_WARN = [48, 49, 50, 51, 52, 53];
 const presentationChoice = (field, values) => schemaChoice('displayOptionsPresentation', field, values);
 const attribute = field => presentationChoice(field, [0, 1, 2, 3, 4, 5, 7]);
+// 14 DisplayOptionsPresentation — helper codecs:
+//   - `symbolSet(0/1)`: `gs.symset[slot].name` (`load_symset` or `clear_symsetentry` + `init_*_symbols` when changed).
+//   - `boulderCodePoint`: `ov_primary_syms[BOULDER_IDX] || 96` (init both tables); `symbolOverrides`: skips BOULDER_IDX on primary.
+//   - `warningCodePoints`: `gw.warnsyms ?? DEF_WARN` (6); `menuColorRules`: reversed `menu_colorings` + `color_attr_parse_str` + `regcomp`.
+//   - `statusConditions`: `CONDTESTS`/`cond_enabled_arr()` -> `game._condEnabled`;
+//     `statusHighlightRules`: `status_hilite_linestr_gather()` (js/botl.js) <-> `store_status_hilite()` (js/options.js).
 export const DISPLAY_OPTIONS = [
     ['primarySymbolSet', '', symbolSet(0)], ['rogueSymbolSet', '', symbolSet(1)],
     ['boulderCodePoint', '', {

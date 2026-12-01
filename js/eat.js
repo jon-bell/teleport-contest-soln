@@ -4,6 +4,9 @@ import { object_material } from './mkobj_erosion_meta.js';
 import { ext_obj } from './ext_host.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
+// Phase II Livesnap & undo hook (FIELDS.md 12.2):
+//   - `cannibal_check_move()` exposes the module-static cannibalism cooldown for
+//     js/livesnap_fields.js `HISTORY.lastCannibalismCheckMove` (`held()`) and `stateRoot()`.
 // C ref: nethack-c/src/eat.c — gethungry (line 3163), newuhs (line 3363).
 // @ts-nocheck — sibling imports from hand-maintained js/*.js (no .d.ts yet).
 import { rn1 } from './rng.js';

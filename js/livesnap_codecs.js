@@ -1,27 +1,16 @@
 // livesnap_codecs.js — bidirectional value codecs for Livesnap (phase2/state/FIELDS.md 1, 3.1).
-//
-// Architecture:
-//   Every record table in js/livesnap_fields.js is an array of [wireName, ownerPath, codec]
-//   rows.  encode() and decode() below are the ONLY two table walkers, so export and
-//   import stay symmetric by construction.
-//
-//   - A codec is { enc(value, ctx, owner), dec(wire, ctx, owner, currentAtPath) }.
-//   - An empty ownerPath ('') passes `owner` itself to the codec (for fields that span
-//     multiple C struct members or mutate `owner` directly on decode).
-//   - mapped() derives scalar/enum codecs straight from phase2/state/livesnap.schema.json;
-//     enumOf() and bitNames() read all vocabularies and C indices/values directly from
-//     phase2/state/nethack-5.0.0.json so no enum tables are duplicated in JS.
-//   - extended() layers module-added monster/artifact types ("mod:<id>", FIELDS.md 4.1.1)
-//     onto base ruleset enums.
-//
-// Codec groups in this file:
-//   1. Table builders & walkers: fields, schemaChoice, mapped, encode, decode
-//   2. Scalars & combinators:    int, flag, bool, text, nativeText, int64, same, constant,
-//                                orNull, orAbsent, withDefault, listOf, record, coord, point
-//   3. Registry vocabularies:    enumOf, choice, extended, monsterKey, artifactKey,
-//                                objectSlot, bitNames
-//   4. Canonical IDs & $refs:    dungeonName, levelId, ledgerLevel, historic, ref,
-//                                entityId, chain, roomId, roomString
+// Every table in js/livesnap_fields.js is an array of [wireName, ownerPath, codec] rows walked
+// symmetrically by encode() and decode() (empty ownerPath '' passes `owner` itself).
+//   - mapped(name, paths, booleans=flag): derives int/int64/enumOf/boolean/text/same from
+//     schema.$defs[name].properties; a [path, codec] tuple overrides a row with a custom codec.
+//   - fields(codec, paths) shares one codec; schemaChoice() wraps schema inline enums + defaults.
+//   - enumOf()/bitNames()/objectSlot read phase2/state/nethack-5.0.0.json; extended() layers
+//     module monster/artifact types ("mod:<id>", FIELDS.md 4.1.1) onto base enums.
+//   - nativeText boxes changed UTF-8 byte strings for js/livesnap.js unbox() / importRecord() tty.v1.
+// Groups: builders/walkers (fields, schemaChoice, mapped, encode, decode); scalars (int, flag, bool,
+// text, nativeText, int64, same, constant, orNull, orAbsent, withDefault, listOf, record, coord, point);
+// vocabularies (enumOf, choice, extended, monsterKey, artifactKey, objectSlot, bitNames);
+// IDs/$refs (dungeonName, levelId, ledgerLevel, historic, ref, entityId, chain, roomId, roomString).
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
@@ -94,8 +83,8 @@ export const flag = { enc: v => !!v, dec: w => Number(w) };
 export const bool = { enc: v => !!v, dec: w => w };
 export const text = { enc: v => v ?? '', dec: v => v };
 /** Native char buffers hold UTF-8 bytes; wire strings hold Unicode (without normalization).
- * Box changed strings until export records their original bytes in the tty sidecar.
- * That also keeps malformed/truncated byte sequences lossless in our own saves. */
+ * Box changed strings until exportRecord() unbox() records [path, bytes] in tty.v1.nativeText;
+ * importRecord() re-boxes those paths before decode (reference saves fall back to TextEncoder). */
 export const nativeText = {
     enc: v => {
         const bytes = v ?? '', wire = frameTextUtf8(bytes);

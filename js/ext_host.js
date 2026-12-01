@@ -468,7 +468,9 @@ const HOOKS = {
 //   - pick_lock:           js/lock.js pick_lock() via ext_pick_lock()
 //   - door_message:        js/pline.js pline() via ext_door()/ext_door_message()
 //                          (wrapped in lock.js, dokick.js, dig.js, zap.js, monmove.js)
-//   - attack_monster / hero_attack_monster: ext_attack_refused() from uhitm.js,
+//   - attack_monster / hero_attack_monster: ext_attack_refused(mon, kind, hero) calls
+//                          ext_own_monster_hook('attack_monster', ...) then (if hero)
+//                          ext_monster_hook('hero_attack_monster', ...) from uhitm.js,
 //                          dothrow.js, mthrowu.js, zap.js, explode.js, muse.js,
 //                          read.js, mhitm.js, mhitu.js
 //   - monster_lifesave:    js/mon.js lifesaved_monster() (when mlifesaver() has no amulet)
@@ -509,7 +511,7 @@ export function ext_listen(mod, event, listener) {
 }
 
 // Run `event`'s listeners in module listing order, then `api.on` registration
-// order, each on its own `structuredClone(payload)`.  Stops early when
+// order, each on its own `cloneData(payload)` deep copy.  Stops early when
 // HOOKS[event](answer, payload) is true — 4 rules: (1) admission: first `false`
 // (cmd_before also stops on 'handled'), (2) handled: first `true` (object_used
 // also stops on 'used_up', except loot/broken which are observation-only),
@@ -552,7 +554,9 @@ export function ext_door_message(message) {
 
 // ── Reflection overlays (API.md Section 5, api.map.reflect) ───────────────
 // The source square reflected onto (x, y), if any; and every overlay of the
-// current level as [[targetX, targetY], [sourceX, sourceY]].
+// current level as [[targetX, targetY], [sourceX, sourceY]].  Cleared on level
+// leave in js/do.js goto_level() right after `level_leave` hooks; rebuilt on
+// Livesnap import from `level.reflectionState` in ext_restore() below.
 export const ext_reflection = (x, y) => (loaded.length ? game.ext.reflect[`${x},${y}`] : undefined);
 export const ext_reflections = () => (!loaded.length ? []
     : Object.entries(game.ext.reflect).map(([target, source]) => [target.split(',').map(Number), source]));

@@ -641,7 +641,9 @@ const OPERATIONS = {
         return !!cansee(x, y);
     },
     // A reflection overlay: the target square shows whoever or whatever is on
-    // the source square.  It is display only; display.js paints it.
+    // the source square (display only; display.js show_reflection/newsym/_flush_screen_repaint).
+    // Cleared on level leave in js/do.js goto_level() right after `level_leave` hooks,
+    // and rebuilt from `level.reflectionState` on Livesnap import by ext_host.js ext_restore().
     'map.reflect': (mod, sx, sy, tx, ty) => {
         on_map(sx, sy);
         on_map(tx, ty);
