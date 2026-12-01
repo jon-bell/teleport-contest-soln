@@ -968,7 +968,7 @@ export async function importRecord(record) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
-    const { global, presentation } = parts, ctx = Object.assign(importContext(), { global, billObjects: global.ordering.billObjects });
+    const { global, presentation } = parts, ctx = Object.assign(importContext(), { global, billObjects: global.ordering.billObjects, referencePatterns: !presentation?.extensions?.[TTY_EXTENSION] });
     game._livesnapGameId = manifest.gameId;
     game.iflags.undo = record.settings?.historyEnabled !== false;
     importDungeon(global.dungeon, global.knowledge, ctx);

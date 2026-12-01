@@ -314,16 +314,23 @@ const directionKeyLayout = {
 const PARANOID_DEFAULT = 0xc20;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
-const AUTOPICKUP_EXCEPTION = mapped('autopickupException', { pattern: ['pattern', nativeText], action: ['grab', [true, false]] }, 'same');
+const AUTOPICKUP_EXCEPTION = mapped('autopickupException', {
+    pattern: {
+        enc: ape => nativeText.enc(ape.pattern),
+        dec: (w, ctx, ape) => { ape.pattern = nativeText.dec(w); ape.regex = compilePattern(ape.pattern, ctx); },
+    },
+    action: ['grab', [true, false]],
+}, 'same');
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
-const compilePattern = p => {
-    try { return regcomp(p); }
+// Linux reference records may contain GNU ERE syntax absent from the ordinary BSD rc parser.
+const compilePattern = (p, ctx) => {
+    try { return regcomp(p, ctx.referencePatterns); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
 const messageRule = {
     enc: rule => ({ pattern: nativeText.enc(rule.pattern), action: MESSAGE_ACTIONS.enc(rule.type) }),
-    dec: w => { const p = nativeText.dec(w.pattern); return { type: MESSAGE_ACTIONS.dec(w.action), regex: compilePattern(p), pattern: p }; },
+    dec: (w, ctx) => { const p = nativeText.dec(w.pattern); return { type: MESSAGE_ACTIONS.dec(w.action), regex: compilePattern(p, ctx), pattern: p }; },
 };
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
@@ -1461,7 +1468,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
                 const ca = {};
                 if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
                 const p = nativeText.dec(pattern);
-                return { match: compilePattern(p), color: ca.color, attr: ca.attr, origstr: p };
+                return { match: compilePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
             }) : null;
         },
     },

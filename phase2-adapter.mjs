@@ -165,7 +165,7 @@ function decodeRow(line, state) {
     let color = (state >>> 4) === 256 ? 'default' : (state >>> 4);
     let attr = (state >>> 1) & 7, graphics = (state & 1) !== 0;
     if (HIGH_BYTE.test(line)) line = frameTextUtf8(line);
-    const cells = Array(COLS).fill(BLANK_CELL);
+    const cells = Array(COLS).fill(BLANK_CELL), modes = [];
     let col = 0;
     for (let i = 0; i < line.length; i++) {
         const c = line.charCodeAt(i);
@@ -194,11 +194,24 @@ function decodeRow(line, state) {
             if (c < 0x80) shown = graphics ? DEC_GRAPHICS[c - DEC_FIRST] ?? line[i] : line[i];
             else { shown = String.fromCodePoint(line.codePointAt(i)); i += shown.length - 1; }
             if (col < COLS) {
+                modes[col] = graphics;
                 cells[col] = shown === ' ' && color === 'default' && !attr
                     ? BLANK_CELL : Object.freeze({ ch: shown, color, attr });
             }
             col++;
         }
+    }
+    // The kit RLE replaces five identical styled blanks with a cursor skip.
+    // Coalesce redundant SGR wrappers too, as C's cell serializer does.
+    for (let start = 0; start < COLS;) {
+        const a = cells[start];
+        let end = start + 1;
+        if (a.ch === ' ' && (a.attr || a.color !== 'default')) {
+            while (end < COLS && cells[end].ch === ' ' && cells[end].attr === a.attr
+                && cells[end].color === a.color && modes[end] === modes[start]) end++;
+            if (end - start >= 5) cells.fill(BLANK_CELL, start, end);
+        }
+        start = end;
     }
     return { cells, out: (graphics ? 1 : 0) | (attr << 1) | ((color === 'default' ? 256 : color) << 4) };
 }
