@@ -1,4 +1,4 @@
-import { checkpoint_topline, tty_cliparound, topline_started } from './display.js';
+import { checkpoint_topline, topline_started } from './display.js';
 // Phase II game-loop hooks (FIELDS.md, API.md Section 3):
 //   - Livesnap resume guards: js/livesnap.js importRecord() sets `game.context.move = 0` and
 //     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
@@ -7,6 +7,7 @@ import { checkpoint_topline, tty_cliparound, topline_started } from './display.j
 //   - Extension `end_turn` hook: end_turn_callbacks() calls `ext_hook('end_turn', { timeSpent })`
 //     and flushes the screen (`flush_screen(1)`) only when at least one listener is registered.
 import { reroll_menu } from './invent.js';
+import { tty_cliparound } from './display.js';
 import { ext_hook } from './ext_host.js';
 import { hasHistorySeek } from './undo.js';
 import { u_init_inventory_attrs } from './u_init.js';
@@ -997,7 +998,8 @@ export async function newgame() {
                 standing = '';
             }
         }
-        if (standing !== '' && !g._topl_win_stop) await topl_more_page(standing, g.u?.uac ?? 0);
+        if (!g._topl_win_stop)
+        if (standing !== '') await topl_more_page(standing, g.u?.uac ?? 0);
     }
     g.disp = g.disp || { botl: 0, botlx: 0, time_botl: 0, toplin: 0, inmore: 0 };
     g.disp.botlx = 1;

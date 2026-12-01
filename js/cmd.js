@@ -1,4 +1,4 @@
-import { checkpoint_topline, pline_more, message_started, topline_erased_by_parse } from './display.js';
+import { checkpoint_topline, pline_more, message_started } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -1915,7 +1915,6 @@ async function parse(starts_command) {
     g.multi = g.command_count;
     if (g.multi) g.multi--;
     g.cmd_key = foo;
-    if (/^[^\n]*\S/.test(g._screen_output || '')) topline_erased_by_parse();
     g._pending_message = '';
     /* C parse() clear_nhwindow(WIN_MESSAGE): a non-EMPTY topline is erased
      * (wintty.c tty_clear_nhwindow).  tty_nhgetch's reset (js/input.js) does

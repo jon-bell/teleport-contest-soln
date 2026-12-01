@@ -14607,8 +14607,7 @@ function _flush_screen_repaint(mode) {
         _buildScreenOutput();
         _flush_ran_bot = _last_flush_forced_cursor = false;
         _last_flush_status_end = null;
-        _cursor_moved_topl_seq = game._toplShownSeq | 0;
-        _cursor_homed = _cursor_after_pline = _topline_up_at_map_cursor = false;
+        _cursor_after_pline = _topline_up_at_map_cursor = false;
         return;
     }
     /* C display.c:2220-2221 returns before bot(), the gnew walk and curs()
@@ -14747,10 +14746,6 @@ function _flush_screen_repaint(mode) {
         /* a blanked status (nothing to print) leaves the caller's curs() standing */
         if (rows.length === 24 && _flush_had_botlx && _status_plain_len(last) > 0)
             _last_flush_status_end = [_status_plain_len(last), 23];
-    }
-    if (mode || _forcedCurs || _last_flush_status_end) {
-        _cursor_moved_topl_seq = game._toplShownSeq | 0;
-        _cursor_homed = false;
     }
     /* gnew cells printed (display.c:2256) — but not under delay_flushing,
      * where C's flush returned before the print loop (display.c:2225). */
@@ -16082,20 +16077,8 @@ export function last_flush_forced_cursor() {
  * or by curs_on_u(); otherwise it stays where the last write left it, which is
  * after the message when one was plined since (zap.c:5012 "The bolt bounces!"
  * before a tmp_at() over glyphs the beam already drew). */
-let _cursor_moved_topl_seq = 0; /* game._toplShownSeq when a flush last moved the cursor */
-let _cursor_homed = false;      /* parse() erased a shown top line since (wintty.c:1048-1056) */
-stateRoot(() => [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end, _cursor_moved_topl_seq, _cursor_homed],
-    s => { [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end, _cursor_moved_topl_seq, _cursor_homed] = s; });
-export function topline_erased_by_parse() {
-    _cursor_moved_topl_seq = game._toplShownSeq | 0;
-    _cursor_homed = true;
-}
-/* Where the cursor stands at a delay_output(), given the frame's top line; null
- * when the last flush placed it. */
-export function standing_cursor(topline) {
-    if ((game._toplShownSeq | 0) !== _cursor_moved_topl_seq) return [topline.length, 0, 1];
-    return _cursor_homed ? [0, 0, 1] : null;
-}
+stateRoot(() => [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end],
+    s => { [_flush_epoch, _forced_gnew, _last_flush_forced_cursor, _flush_ran_bot, _flush_had_botlx, _last_flush_status_end] = s; });
 
 /* C display.c:2240-2256: the row-major last cell whose buffered paint differs
  * from what the terminal held at the last flush (gnew), as the screen

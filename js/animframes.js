@@ -14,7 +14,7 @@
 // it), and the hook takes the pending list at exactly that boundary.
 import { game } from './gstate.js';
 import { stateRoot } from './state.js';
-import { anim_frame_info, standing_cursor } from './display.js';
+import { anim_frame_info } from './display.js';
 
 let _pending = [];
 let _dismissed = 0;     /* --More-- pages dismissed so far (display.js _topl_more) */
@@ -56,8 +56,6 @@ export function nh_delay_output() {
     if (typeof screen !== 'string')
         return;
     const disp = game.nhDisplay;
-    const topline = screen.slice(0, screen.indexOf('\n'));
-    const standing = /\x1b|--More--$/.test(topline) ? null : standing_cursor(topline);
     _pending.push({
         base: _dismissed,
         owed: owed | 0,

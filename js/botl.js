@@ -760,7 +760,8 @@ function status_hilite2str_rules(spec) {
     return out;
 }
 
-export function status_hilite_linestr_gather() {
+export { status_hilite_linestr_gather };
+function status_hilite_linestr_gather() {
     const lines = (game.status_field_hilites || []).flatMap(status_hilite2str_rules)
         .map((l, k) => ({ ...l, k })).sort((a, b) => a.fld - b.fld || a.k - b.k);
     const cfld = INITBLSTATS.findIndex(([n]) => n === 'condition');
