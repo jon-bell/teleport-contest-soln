@@ -62,20 +62,21 @@
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
-import { clear_level_structures, _engr_map } from './mklev.js';
+import { clear_level_structures, _engr_map, _gm_migrating } from './mklev.js';
 import { vision_reset } from './vision.js';
-import { docrt, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom, invalidate_map_row, topline_started } from './display.js';
-import { timebot, check_gold_symbol } from './botl.js';
+import { docrt, newclipping, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom, invalidate_map_row, topline_started } from './display.js';
+import { bot, timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
 import { reset_customcolors } from './glyphs.js';
 import { worn } from './worn.js';
+import { is_weptool } from './mhitm.js';
 import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
@@ -84,7 +85,7 @@ import {
     chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
-import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
+import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
 import { OC_DESCR } from './oc_descr_data.js';
 import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
@@ -881,8 +882,14 @@ function importLevel(part, base) {
     const ftrap = linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
     const stairs = linkList(part.ordering.stairs.map(id => decode(F.STAIRWAY, { tolev: {} }, part.entities.stairs[id], ctx)));
-    const fmon = monChain.dec(part.ordering.monsters, ctx);
-    for (const mon of members(fmon, 'nmon')) if (mon.mstate & (MON_LIMBO | MON_DETACH)) mon._mapRemoved = true;
+    const fmon = monChain.dec(part.ordering.monsters, ctx), grid = new Map();
+    for (const mon of members(fmon, 'nmon')) {
+        if (mon.mstate & (MON_LIMBO | MON_DETACH)) { mon._mapRemoved = true; continue; }
+        const at = (mon.mx | 0) * 256 + (mon.my | 0), prev = grid.get(at);
+        if (prev) prev._mapRemoved = true;
+        if (mon === game.u.usteed) { mon._mapRemoved = true; grid.delete(at); }
+        else grid.set(at, mon);
+    }
     const regionList = part.ordering.regions.map(id => F.region.dec(part.entities.regions[id], { ...ctx, lastActive: Number(part.lastActiveMove) }));
     return {
         level, omoves: Number(part.lastActiveMove), stairs, fmon, fobj: objChain.dec(part.ordering.floorObjects, ctx), ftrap,
@@ -978,9 +985,16 @@ export async function importRecord(record) {
     for (const part of Object.values(parts)) if (part.entities) importEntities(part, ctx);
     game.migrating_mons = monChain.dec(global.ordering.migratingMonsters, ctx);
     game.mydogs = monChain.dec(global.ordering.followersInTransit, ctx);
-    game.migrating_objs = objChain.dec(global.ordering.migratingObjects, ctx);
+    _gm_migrating().migrating_objs = objChain.dec(global.ordering.migratingObjects, ctx);
     // The port reads punishment through both the global and hero worn-slot views.
     game.uball = game.u.uball; game.uchain = game.u.uchain;
+    // worn.c:setworn tracks worn items with oc_oprop == 0 in u.uprops[0].extrinsic.
+    game.u.uprops[0] = { intrinsic: 0, extrinsic: 0, blocked: 0 };
+    for (const [mask, slot] of worn) {
+        const o = game.u[slot];
+        if (o && (mask & ~(W_SWAPWEP | W_QUIVER)) && !MKOBJ_OC_OPROP[o.otyp] && (mask !== W_WEP || o.oclass === 2 || is_weptool(o)))
+            game.u.uprops[0].extrinsic |= mask;
+    }
     // derivations.json rebuilds on import: `adj_erinys`, `align_shift_cache`, `tux_penalty` (Monk
     // body-armor penalty when wearing `u.uarm`), prize `nomerge = 1` (`mines_prize_oid`/`soko_prize_oid`),
     // off-map `_mapRemoved` (`MON_LIMBO|MON_DETACH` in `importLevel()` and `u.usteed` below),
@@ -1008,7 +1022,6 @@ export async function importRecord(record) {
     regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
     for (const mon of activeMons) if (mon.wormno) await place_wsegs(mon, null);
-    if (game.u.usteed) game.u.usteed._mapRemoved = true;   // a steed is on the chain but not on the map
     game.iflags.purge_monsters = activeMons.filter(m => (m.mstate & MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
     importSchedules(parts, game.levelStore, manifest.currentLevel, ctx);
@@ -1026,8 +1039,10 @@ export async function importRecord(record) {
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
     game.ffruit = linkList(global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: nativeText.dec(name) })), 'nextf');
     const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
+    const statusLines = game.iflags.wc2_statuslines ?? 2;
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
+    if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) newclipping();
     // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
     game.iflags.use_color = game.iflags.wc_color !== false;
     delete game._gm_use_color;
@@ -1046,7 +1061,11 @@ export async function importRecord(record) {
     if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
     if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
     check_gold_symbol(); reglyph_darkroom(); vision_reset();
+    // Polymorphed hero after human-form self-genocide has uhp == -1; let docrt paint live status.
+    const polyDead = (game.u.uhp | 0) === -1 && (game.u.umonnum | 0) !== (game.u.umonster | 0);
+    if (polyDead) game.u.uhp = 0;
     await docrt();
+    if (polyDead) { await bot(); game.u.uhp = -1; }
     for (const [o, dknown] of observed) o.dknown = dknown;
     for (const [e, wasRevealed] of revealed) e.erevealed = wasRevealed;
     importKnowledge(global, ctx);
@@ -1071,7 +1090,7 @@ export async function importRecord(record) {
             _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
-        if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text)) game._msg_moves[len - 1] = Number(pending.move);
+        if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text).replace(/\n/g, ' ')) game._msg_moves[len - 1] = Number(pending.move);
         game.coreCtx = rngContext(global.rng.core);
         game.dispCtx = rngContext(global.rng.display);
         // Re-entry can paint bot() once more, including over map row 20. Restore the
@@ -1214,10 +1233,12 @@ function importHistory(history, messageWindow) {
     // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
     const copied = history.oldestAtNextWrite && msgs.length < game.iflags.msg_history;
     const lines = [...msgs.slice(copied ? 1 : 0), ...standing && !filedAtNextKey ? [standing] : []];
+    const unwrap = s => s.replace(/\n/g, ' ');
     Object.assign(game, {
-        _ckptToplSlot: copied ? msgs[0].text : null,
+        _ckptToplSlot: copied ? unwrap(msgs[0].text) : null,
         _ckptToplMove: copied ? nullableInt64.dec(msgs[0].move) : null,
-        _msg_history: lines.map(l => l.text),
+        _msg_history: lines.map(l => unwrap(l.text)),
+        _getlin_hist: new Set([...copied ? [msgs[0]] : [], ...lines].map(l => l.text).filter(t => t.length >= 80 && !t.includes('\n'))),
         _ckptToplHistoryLength: lines.length + Number(filedAtNextKey),
         _msg_moves: lines.map(l => nullableInt64.dec(l.move)),
         _topl_move: nullableInt64.dec(standing?.move ?? null),
