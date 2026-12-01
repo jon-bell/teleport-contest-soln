@@ -75,7 +75,7 @@ function refill(target, source) {
     if (ArrayBuffer.isView(target)) return target.set(source), false;
     if (target instanceof Map || target instanceof Set) { target.clear(); return source; }
     if (Array.isArray(target)) target.length = 0;
-    else for (const k of Object.keys(target)) delete target[k];
+    else for (const k of Object.keys(target)) if (!Object.hasOwn(source, k)) delete target[k];
     Object.assign(target, source);
     return Array.isArray(target) ? null : target;
 }

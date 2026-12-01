@@ -314,14 +314,15 @@ const OPERATIONS = {
             view.lit = !!obj.lamplit;
             inventory.push(view);
         }
-        return {
-            ...(oid != null && { carries: !!locate(game.invent, oid) }),
+        const view = {
             x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
             dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
             inventory,
             amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
             place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
         };
+        if (oid != null) view.carries = !!locate(game.invent, oid);
+        return view;
     },
     monsters: () => live_monsters().filter(canspotmon).map(monster_view),
     monsterAt: (_, x, y) => {
@@ -725,7 +726,7 @@ export function ext_api(mod) {
     const api = {};
     for (const [name, operation] of Object.entries(OPERATIONS)) {
         const path = name.split('.'), last = path.pop();
-        path.reduce((group, part) => (group[part] ??= {}), api)[last] = (...args) => operation(mod, ...args);
+        path.reduce((group, part) => (group[part] ??= {}), api)[last] = operation.bind(null, mod);
     }
     for (const [key, value] of Object.entries(api))
         if (typeof value === 'object') api[key] = guard_api(value, `api.${key}`, mod.id);

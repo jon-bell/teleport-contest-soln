@@ -103,7 +103,7 @@ let hookCache = {};
 export const ext_types = { objects: {}, monsters: {}, artifacts: {} };
 // The module type of an object, or of the species `mndx`; undefined for
 // NetHack's own.
-export const ext_obj = (obj) => ext_types.objects[obj?.mod_id];
+export const ext_obj = (obj) => obj?.mod_id ? ext_types.objects[obj.mod_id] : undefined;
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
 // The module artifact an object is, if it is one.
 export const ext_artifact = (obj) => obj?.oartifact ? Object.values(ext_types.artifacts).find((artifact) => artifact.index === obj.oartifact) : undefined;

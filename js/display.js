@@ -7984,6 +7984,8 @@ function _status_temp_hilites(row, cells) {
         ..._STATUS_BOT_FIELDS,
         ...extraEntries,
     ];
+    const tm = /\sT:(\d+)/.exec(row);
+    const rowMoves = tm ? +tm[1] : (game.moves | 0);
     for (const [fname, re, span, valOf, preMatched] of fields) {
         const m = preMatched ?? re.exec(row);
         if (!m) continue;
@@ -8055,8 +8057,6 @@ function _status_temp_hilites(row, cells) {
         /* A frozen row (a --More-- frame holding the pline-time paint, its T:
          * behind svm.moves) predates the bot() eval that already saw the newer
          * value; repainting it is not a change. */
-        const tm = /\sT:(\d+)/.exec(row);
-        const rowMoves = tm ? +tm[1] : (game.moves | 0);
         const frozen = botField && rowMoves < (game.moves | 0);
         let chg = frozen ? 0
             : fname === 'experience' && h.percentSlots ? 0
@@ -10214,7 +10214,6 @@ function _buildScreenOutput() {
     if (game._pending_message || game._topl_sticky) game._redrawClean = false;
     if (typeof game._redrawClean === 'string') {
         game._screen_output = game._redrawClean;
-        if (game.level) _save_body_cache(game._redrawClean, _map_paint_cache(game.level), _threeStatusLines());
         display.setCursor(game.u.ux - 1, map_curs_row(game.u.uy));
         return;
     }
