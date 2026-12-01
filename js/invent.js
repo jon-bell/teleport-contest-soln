@@ -73,7 +73,8 @@ export const GOLD_SYM = 0x24;
 
 /* objects.h otyps. */
 const CORPSE = 265, CRYSKNIFE = 43;
-import { LOADSTONE, Is_box } from './cmd.js';
+import { LOADSTONE } from './cmd.js';
+import { Is_box } from './cmd.js';
 import { suppress_map_output } from './display.js'; // relocate-fns
 import { shim_update_inventory, tty_update_inventory } from './inventory_refresh.js'; // relocate-fns
 import { Has_contents, OBJ_CONTAINED, OBJ_FLOOR } from './const.js'; // relocate-fns
@@ -843,12 +844,11 @@ async function _identify_objlist_menu_body(promptText) {
      * type names), not the appearance-only partial namer, so the menu width
      * and hence offx match C.  Names are built once in class order; a toggle
      * cannot change them. */
-    const puzzling_count = check_for_puzzling_nonmerge(game.invent);
+    check_for_puzzling_nonmerge(game.invent);
     for (const oc of classOrder)
         for (const e of entries)
             if ((e.obj.oclass | 0) === oc)
-                e.name = puzzling_count ? await doname_with_price_and_cgender(e.obj)
-                                        : await doname_with_price(e.obj);
+                e.name = await doname_with_price_and_cgender(e.obj);
 
     const LETTERSET = new Map(entries.map(e => [e.obj.invlet | 0, e]));
     let escaped = false;
@@ -1154,7 +1154,7 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
     }
 
     let otmp = g.level?.levelObjects?.[x]?.[y] ?? null;
-    const puzzling_count = check_for_puzzling_nonmerge(otmp);
+    check_for_puzzling_nonmerge(otmp);
     const df = _dfeature_at(x, y);
     let dfeature = df ? df.text : null;
     /* C invent.c:4180-4181 — Underwater suppresses "pool of water". */
@@ -1252,12 +1252,10 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
         for (; o; o = o.nexthere) {
             if ((o.otyp | 0) === _CORPSE_OTYP && will_feel_cockatrice(o, false)) {
                 felt = true;
-                lines.push(`${puzzling_count ? await doname_with_cgender(o)
-                                             : await doname(o)}...`);
+                lines.push(`${await doname_with_cgender(o)}...`);
                 break;
             }
-            lines.push(puzzling_count ? await doname_with_price_and_cgender(o)
-                                      : await doname_with_price(o));
+            lines.push(await doname_with_price_and_cgender(o));
         }
         await displayLookWindow(lines);
         if (felt) await _feel_cockatrice_lk(o, false); /* C reuses the loop var itself */

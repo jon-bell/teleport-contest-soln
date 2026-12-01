@@ -3100,18 +3100,15 @@ async function m_calcdistress(mtmp) {
  * square may now harm; terrain_effects() acts on it in the monster phase. */
 export function maybe_set_terrain_effects(mtmp, oldmdat) {
     const mdat = mtmp.data;
-    const aloft = (p) => (is_flyer_ml(p) || is_floater_ml(p)) && !(mtmp === game.u.usteed && (Flying() || Levitation()));
+    const aloft = (p) => ((p.mflags1 & M1_FLY_ML) !== 0 || p.mlet === S_EYE_ML || p.mlet === S_LIGHT_ML)
+        && !(mtmp === game.u.usteed && (Flying() || Levitation()));
     let changed = false;
     if (is_pool_or_lava(mtmp.mx, mtmp.my) || Is_waterlevel(game.u.uz) || game.level.at(mtmp.mx, mtmp.my)?.typ === FOUNTAIN) {
-        if (!aloft(mdat)) {
-            changed = !oldmdat || aloft(oldmdat);
-            game.pending_terrain_effects |= nonflyer_vs_liquid;
-            mtmp.mstate |= nonflyer_vs_liquid;
-        }
-        if (!cant_drown_ml(mdat)) {
-            changed ||= !oldmdat || cant_drown_ml(oldmdat);
-            game.pending_terrain_effects |= candrown_vs_liquid;
-            mtmp.mstate |= candrown_vs_liquid;
+        for (const [ok, bit] of [[aloft, nonflyer_vs_liquid], [_cant_drown_ml, candrown_vs_liquid]]) {
+            if (ok(mdat)) continue;
+            changed ||= !oldmdat || ok(oldmdat);
+            game.pending_terrain_effects |= bit;
+            mtmp.mstate |= bit;
         }
     }
     return changed;
@@ -3136,8 +3133,9 @@ export async function run_pending_terrain_effects() {
 }
 
 export async function minliquid(mtmp) {
+    let res;
     game.iflags.sad_feeling = !!mtmp.mtame && !canseemon(mtmp);
-    const res = await minliquid_core(mtmp);
+    res = await minliquid_core(mtmp);
     game.iflags.sad_feeling = false;
     return res;
 }
@@ -3164,9 +3162,7 @@ const M1_AMPHIBIOUS_ML = 0x00000200; /* C monflag.h */
  * const.js export is the same 0x02. */
 const RLOC_MSG_ML = 0x02;
 
-const is_flyer_ml = (ptr) => (ptr.mflags1 & M1_FLY_ML) !== 0;
-const is_floater_ml = (ptr) => ptr.mlet === S_EYE_ML || ptr.mlet === S_LIGHT_ML;
-const cant_drown_ml = (ptr) =>
+const _cant_drown_ml = (ptr) =>
     (ptr.mflags1 & (M1_SWIM_ML | M1_AMPHIBIOUS_ML | M1_BREATHLESS_ML)) !== 0;
 
 async function minliquid_core(mtmp) {
@@ -3258,13 +3254,15 @@ async function minliquid_core(mtmp) {
     if (!inlava && (inpool || waterwall)) {   /* C's `else if` — inlava wins */
         const is_clinger_ml = (mf1 & M1_CLING_ML) !== 0;
         /* C mondata.h:28 cant_drown(ptr) = is_swimmer || amphibious || breathless */
-        if ((waterwall || !is_clinger_ml) && !cant_drown_ml(ptr)) {
+        const cant_drown_ml = (mf1 & (M1_SWIM_ML | M1_AMPHIBIOUS_ML
+                                      | M1_BREATHLESS_ML)) !== 0;
+        if ((waterwall || !is_clinger_ml) && !cant_drown_ml) {
             if ((mf1 & M1_TPORT_ML) !== 0 && !tele_restrict(mtmp)) {
                 if (await rloc(mtmp, RLOC_MSG_ML))
                     return 0;
             }
         }
-        if ((waterwall || !is_clinger_ml) && !cant_drown_ml(ptr)) {
+        if ((waterwall || !is_clinger_ml) && !cant_drown_ml) {
             /* C mon.c:1081-1101 — the drowning tail. */
             if (cansee(mx, my)) {
                 if (game.context && game.context.mon_moving)
@@ -4375,11 +4373,12 @@ export function adj_erinys(abuse) {
 /* adj_erinys() rewrites the erinys rows of the static tables, so they are game state. */
 stateRoot(() => {
     const row = pmErinys();
-    return row < 0 ? null : [monsPackAt.mons[row].slice(), monMattkPackAt.mattk[row].map(attack => ({ ...attack }))];
+    return row < 0 ? null : [monsPackAt.mons[row].slice(), monMattkPackAt.mattk[row].map(a => ({ ...a }))];
 }, saved => {
     if (!saved) return;
-    monsPackAt.mons[pmErinys()].splice(0, Infinity, ...saved[0]);
-    saved[1].forEach((attack, i) => Object.assign(monMattkPackAt.mattk[pmErinys()][i], attack));
+    const row = pmErinys();
+    monsPackAt.mons[row].splice(0, Infinity, ...saved[0]);
+    saved[1].forEach((a, i) => Object.assign(monMattkPackAt.mattk[row][i], a));
 });
 
 /* C mon.c:6077 flash_mon + display.c:1305 flash_glyph_at.  Temporarily grant
