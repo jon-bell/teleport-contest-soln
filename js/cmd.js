@@ -8,7 +8,7 @@ import { checkpoint_topline, pline_more, message_started } from './display.js';
 //     signals cancelled '#' via requestHistory(); dispatch_command() handles doundo/doredo.
 //   - Extension hooks: can_do_extcmd() dispatches `cmd_before` ('handled' = 1 turn, false = veto);
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
-//     for farlook, including unambiguous symbols; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
+//     for farlook, including unambiguous symbols, traps and engravings; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
 //     `ext_obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
 import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
@@ -15350,7 +15350,7 @@ function _tree_class_description(tg, dglyph) {
 /* Farlook of a square an extension module describes (phase2/extensions/
  * API.md, api.des.map_description): where a map symbol is shown, the module's
  * text stands in place of the symbol's own explanation. */
-const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered trap engraving cmap-effect'.split(' ');
+const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered'.split(' ');
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
     const text = game.level.mapdesc?.[`${x},${y}`]?.text;

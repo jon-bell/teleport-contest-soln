@@ -20,7 +20,8 @@
 //      moving open-ground then non-ground, hero's image last), flushing +
 //      emitting one animation frame (`nh_delay_output()`) per step.
 //      Captured paint bypasses symset remapping; live reflection overlays
-//      are suspended so each frame uses the same frozen image.
+//      are suspended so each frame uses the same frozen image. Outside the
+//      original footprints, clearing restores map memory, not live actors.
 //   4. Atomic commit (`permute_rectangles`): disables vision (`vision_recalc(2)`),
 //      lifts & lands `level.locations` and `level.levelObjects` (preserving
 //      `lastseentyp` at the original map square), shifts floor/buried objects,
@@ -36,7 +37,7 @@ import { game } from './gstate.js';
 import { COLNO, ROWNO, STONE, isok, is_pit, IS_DRAWBRIDGE, DB_DIR, TIMER_LEVEL, MELT_ICE_AWAY,
     xdir, ydir } from './const.js';
 import { worm_tail_cells, shift_worm_segs } from './worm.js';
-import { show_glyph_cell, flush_screen, flush_pending_messages, force_more_pages, docrt, set_wall_state, GLYPHCLS_CMAP, S_STONE_C,
+import { show_glyph_cell, _show_remembered_glyph, flush_screen, flush_pending_messages, force_more_pages, docrt, set_wall_state, GLYPHCLS_CMAP, GLYPHCLS_UNEXPLORED, S_STONE_C,
     S_ROOM_C, S_DARKROOM_C, S_CORR_C, S_LITCORR_C } from './display.js';
 import { vision_recalc, vision_reset } from './vision.js';
 import { fix_wall_spines } from './mkmaze.js';
@@ -142,11 +143,14 @@ async function animate(rectangles, moves, offsets) {
     }
     const footprint = new Set(images.flatMap((img) => img.from.map(String)));
     const landing = new Map(images.flatMap((img) => img.from.map((sq, k) => [String(add_xy(sq, img.move)), img.shown[k]])));
-    const before = new Map();               // what squares outside the footprints showed
     const cover = (sq, cell) => {
         if (!isok(...sq)) return;
-        if (!before.has(String(sq))) before.set(String(sq), displayed(sq));
-        paint(sq, cell);
+        if (cell) paint(sq, cell);
+        else {
+            game.level.mapdesc = descriptions;
+            _show_remembered_glyph(...sq, game.level.at(...sq).remembered_glyph ?? { ch: ' ', cls: GLYPHCLS_UNEXPLORED });
+            game.level.mapdesc = undefined;
+        }
     };
     const moving = images.filter((img) => !img.still).sort((a, b) => a.hero - b.hero);
     // Hide mapdesc during frame painting: captured `shown` cells already hold
@@ -162,7 +166,7 @@ async function animate(rectangles, moves, offsets) {
             for (const img of moving)
                 for (const sq of img.from.map((from) => add_xy(from, img.drawn))) {
                     const key = String(sq), lands = landing.get(key);
-                    cover(sq, !footprint.has(key) ? before.get(key) : lands && open_ground(lands) ? lands : BLANK);
+                    cover(sq, !footprint.has(key) ? null : lands && open_ground(lands) ? lands : BLANK);
                 }
             // 2. images of open ground stay visible at both ends of their move
             for (const img of images) if (img.still)
