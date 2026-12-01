@@ -8,8 +8,9 @@ import { impossible_sync as impossible } from './display.js';
 import { pline, You } from './pline.js';
 import { MONS_NAMES, m_at as monster_at } from './uhitm.js';
 import { use_skill } from './weapon.js';
-import { isok, MON_OFF_MAP_BITS, MON_PARKED, PARKEDMONSTER, W_SADDLE, P_RIDING, DISMOUNT_FELL,
+import { isok, MON_FLOOR, W_SADDLE, P_RIDING, DISMOUNT_FELL,
          ARTICLE_YOUR, SUPPRESS_SADDLE, NON_PM } from './const.js';
+import { MON_OFF_MAP_BITS, MON_PARKED, PARKEDMONSTER } from './const.js';
 import { PM_LONG_WORM, PM_LONG_WORM_TAIL } from './pm.generated.js';
 import { monPmname } from './makemon.js';
 import { which_armor } from './worn.js';

@@ -658,7 +658,8 @@ export class NethackGame {
             if (slice) nhGame._rngSlices.push(slice);
             nhGame._animByStep.push(animFrames);
             // Keep the marker through stale brown-mold frames; clear it only
-            if (game._rehumanizeDisplayPending && /^(?:[^\n]*?\s)?You return to \w+ form/.test(String(game._screen_output || '').split('\n', 1)[0]))
+            if (game._rehumanizeDisplayPending)
+            if (/^(?:[^\n]*?\s)?You return to \w+ form/.test(String(game._screen_output || '').split('\n', 1)[0]))
             if (/You return to \w+ form/.test(String(game._screen_output || ''))) /* polyself.c:1395 "You return to %s form!" with urace.adj */
             if (String(game._screen_output || '').includes('You return to human form'))
                 game._rehumanizeDisplayPending = false;

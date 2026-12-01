@@ -1,4 +1,4 @@
-import { checkpoint_topline, pline_more, message_started, topline_erased_by_parse } from './display.js';
+import { checkpoint_topline, pline_more, message_started } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -433,7 +433,8 @@ import { Tobjnam, Tobjnam as _objnam_Tobjnam, The as _objnam_The } from './objna
 import { arti_light_radius, light_sources_list } from './light.js';
 import { maybe_adjust_light } from './mkobj.js';
 import { obj_is_burning } from './light.js';
-import { is_flammable, is_rottable } from './mkobj.js';
+import { is_flammable } from './mkobj.js';
+import { is_rottable } from './mkobj.js';
 import { is_rustprone, is_crackable, is_corrodeable, is_damageable } from './mklev.js';
 import { MKOBJ_SVB_BASES } from './mkobj_data.js';
 import { the as _the_objnam } from './objnam.js';
@@ -1708,8 +1709,9 @@ export function _restrict_name(otmp, name) {
         if (!sametype.has(a.otyp | 0) || a.mod_id !== otmp.mod_id)
             continue;
         const aname = /^the /i.test(a.name) ? a.name.slice(4) : a.name;
+        if (aname === name && a.mod_id) return true;
         if (aname === name)
-            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */ || !!a.mod_id
+            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */
                    || (otmp.quan | 0) > 1;
     }
     return false;
@@ -1914,7 +1916,6 @@ async function parse(starts_command) {
     g.multi = g.command_count;
     if (g.multi) g.multi--;
     g.cmd_key = foo;
-    if (/^[^\n]*\S/.test(g._screen_output || '')) topline_erased_by_parse();
     g._pending_message = '';
     /* C parse() clear_nhwindow(WIN_MESSAGE): a non-EMPTY topline is erased
      * (wintty.c tty_clear_nhwindow).  tty_nhgetch's reset (js/input.js) does
@@ -5386,11 +5387,8 @@ async function _pickinv_item_text(obj, hand, with_price, glyphInfo) {
     // C invent.c:3320-3330: format in the shared obuf, then release it after
     // add_menu copies the text.  Retained bytes matter to later object names.
     /* C invent.c:3260,3366; pickup.c:1082,1143 */
-    const puzzling_count = check_for_puzzling_nonmerge(game.invent);
-    const formatted = !puzzling_count
-        ? (with_price ? await _doname_with_price(obj) : await doname(obj))
-        : (with_price ? await doname_with_price_and_cgender(obj)
-                      : await doname_with_cgender(obj));
+    check_for_puzzling_nonmerge(game.invent);
+    const formatted = with_price ? await doname_with_price_and_cgender(obj) : await doname_with_cgender(obj);
     const body = formatted.slice(0, 78 - 4);
     maybereleaseobuf(formatted);
     return `${String.fromCharCode(obj.invlet ?? 97)} - ${menucolor_text(body)}`;
@@ -11514,15 +11512,14 @@ async function _look_here_pile(objCnt = null, pickedSome = false, skipDfeature =
      * supplies every decoration, including wizard weight, exactly once. */
     const objLines = [];
     let feltCockatrice = null;
-    const puzzling_count = check_for_puzzling_nonmerge(head); /* invent.c:4228 */
+    check_for_puzzling_nonmerge(head); /* invent.c:4228 */
     for (let o = head; o; o = o.nexthere) {
         if ((o.otyp | 0) === 265 /* CORPSE */ && will_feel_cockatrice(o, false)) {
             feltCockatrice = o;
-            objLines.push(`${puzzling_count ? await doname_with_cgender(o) : await doname(o)}...`);
+            objLines.push(`${await doname_with_cgender(o)}...`);
             break;
         }
-        objLines.push(puzzling_count ? await doname_with_price_and_cgender(o)
-                                     : await _doname_with_price(o));
+        objLines.push(await doname_with_price_and_cgender(o));
     }
     /* C invent.c:4291-4294 — when there is a dfeature here it is the window's
      * first line, followed by a blank separator line, BEFORE the header:
@@ -15353,8 +15350,7 @@ function _tree_class_description(tg, dglyph) {
 /* Farlook of a square an extension module describes (phase2/extensions/
  * API.md, api.des.map_description): where a map symbol is shown, the module's
  * text stands in place of the symbol's own explanation. */
-const NOT_MAP_SYMBOLS = ['self', 'monster', 'object', 'invisible', 'warning', 'swallowed-interior',
-    'unexplored', 'unreconnoitered', 'trap', 'engraving', 'cmap-effect'];
+const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered trap engraving cmap-effect'.split(' ');
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
     const text = game.level.mapdesc?.[`${x},${y}`]?.text;
@@ -17791,10 +17787,9 @@ async function doherecmdmenu() {
     items.push({ act: 'REST', txt: 'Rest one turn' });
     items.push({ act: 'SEARCH', txt: 'Search around you' });
     items.push({ act: 'LOOK_HERE', txt: 'Look at what is here' });
-    items.push({ act: 'PRAY', txt: 'Pray here' });
-    items.push({ act: 'ENGRAVE', txt: 'Engrave here' });
-    items.push({ act: 'ATTRIBUTES', txt: 'View attributes' });
-    items.push({ act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
+    items.push(
+        { act: 'PRAY', txt: 'Pray here' }, { act: 'ENGRAVE', txt: 'Engrave here' },
+        { act: 'ATTRIBUTES', txt: 'View attributes' }, { act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
 
     if (num_spells() > 0)
         items.push({ act: 'CAST_SPELL', txt: 'Cast a spell' });
@@ -17806,11 +17801,9 @@ async function doherecmdmenu() {
         if (ttmp && ttmp.tseen && (ttmp.ttyp | 0) !== VIBRATING_SQUARE)
             items.push({ act: 'UNTRAP_HERE', txt: 'Attempt to disarm trap' });
     }
-    {
-        const jumping = u.uprops?.[JUMPING]; /* youprop.h Jumping */
-        if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
-            items.push({ act: 'JUMP', txt: 'Jump' });
-    }
+    const jumping = u.uprops?.[JUMPING]; /* youprop.h Jumping */
+    if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
+        items.push({ act: 'JUMP', txt: 'Jump' });
 
     /* C cmd.c:4650: test the buffered glyph itself.  Mapping can leave a
      * trap or engraving over a visible hero without changing hero state. */
@@ -20189,7 +20182,7 @@ async function handler_rebind_keys_add(keyfirst) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) {
         const i = picks[0];
-        let ec = null, cmdstr;
+        let ec = null, cmdstr, cmdstrFormatted = false;
         if (i === -1) {
             cmdstr = 'nothing';
         } else {
@@ -20197,6 +20190,7 @@ async function handler_rebind_keys_add(keyfirst) {
             if (ec.flags & 0x4000 /* CMD_PARAM */) {
                 const parambuf = mungspaces(await getlin(`Command ${ec.name} requires a parameter:`));
                 cmdstr = nh_snprintf(null, BUFSZ - 1, '%s(%s)', ec.name, parambuf);
+                cmdstrFormatted = true;
             } else {
                 cmdstr = ec.name;
             }
@@ -20219,12 +20213,12 @@ async function handler_rebind_keys_add(keyfirst) {
         }
         /* remember the command, not the binding; bind_key() either
            overwrites the binding in place or frees it */
-        const prevbind = cmdbind_get(key);
-        const prevcmd = prevbind?.cmd;
+        const prevcmd = cmdbind_get(key);
+        const prev = prevcmd?.cmd;
         if (bind_key(key, cmdstr, true)) {
-            if (prevbind && prevcmd !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.name}" to "${cmdstr}".`);
-            else if (!prevbind)
+            if (prevcmd && prev !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prev.name}" to "${cmdstr}".`);
+            else if (!prevcmd)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');

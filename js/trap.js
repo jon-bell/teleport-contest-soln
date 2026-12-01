@@ -77,7 +77,10 @@ import { obj_ice_effects, is_flammable, dealloc_obj, place_object, remove_object
 import { makemon } from './makemon.js';
 import { engr_at } from './engrave.js';
 import { mpickobj } from './steal.js';
-import { sobj_at, o_on } from './invent.js';
+import { sobj_at } from './invent.js';
+import { o_on } from './invent.js';
+import { is_rottable as _is_rottable } from './mkobj.js';
+import { is_rustprone as _is_rustprone, is_corrodeable as _is_corrodeable, is_crackable as _is_crackable } from './mklev.js';
 import { single_level_branch } from './dungeon.js';
 import { ordin } from './hacklib.js';
 import { maybe_unhide_at, wake_nearto } from './mon.js';
@@ -5656,18 +5659,6 @@ function _is_flammable(otmp) {
     if (otyp === _WAN_FIRE_OTYP) return false;
     const omat = object_material(otmp);
     return (omat <= _MAT_WOOD && omat !== _MAT_LIQUID) || omat === _MAT_PLASTIC;
-}
-function _is_rustprone(otmp) { return object_material(otmp) === _MAT_IRON; }
-function _is_rottable(otmp) {
-    const omat = object_material(otmp);
-    return (omat <= _MAT_WOOD && omat !== _MAT_LIQUID) || omat === _MAT_DRAGON_HIDE;
-}
-function _is_corrodeable(otmp) {
-    const m = object_material(otmp);
-    return m === _MAT_COPPER || m === _MAT_IRON;
-}
-function _is_crackable(otmp) {
-    return object_material(otmp) === _MAT_GLASS && (otmp.oclass | 0) === _ERODE_ARMOR_CLASS;
 }
 function _erode_vtense(subj, verb) {
     return vtense(subj, verb);
