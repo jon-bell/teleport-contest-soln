@@ -30,6 +30,7 @@
 //     next ring write, even when another pline joins the live buffer.
 //   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
 //     defaults on export (canonical JSON) and expand them on import before decoding.
+//     Water/air bubble velocities are integer-normalized so reflection's -0 is the wire enum's 0.
 //
 // Export flow (`exportRecord(config, topline)`):
 //   1. Unify active level + game.levelStore via levelViews().
