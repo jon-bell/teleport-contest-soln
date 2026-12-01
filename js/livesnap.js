@@ -24,6 +24,8 @@
 //     Message moves come from each logical pline's start, including deferred result
 //     producers; a joined line keeps the first message's move. UTF-8 glyph
 //     descriptions preserve semantic bytes independently of the physical paint.
+//     Joining an Escape-suppressed pline to an early-filed history entry retires
+//     that pline's queued start too, so a later repeat gets its own move.
 //     Insurance checkpoint copies retain their own text and move until the
 //     next ring write, even when another pline joins the live buffer.
 //   - Schema defaults (FIELDS.md 1): `withDefaults()` walks livesnap.schema.json to elide
