@@ -631,14 +631,10 @@ const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 // + `invalidate_map_row`), and returns `game._screen_output = tty.screen`. Reference saves omit `tty.v1`
 // and use `docrt()` + `restoreMap()`.
 const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
-const encodeR1Wipe = w => w && {
-    ...w, lvl: undefined, cell: [...w.cell],
-    ...w.over && { over: [...w.over] }, ...w.overDel && { overDel: [...w.overDel] },
+const r1WipeWire = (w, dec) => w && {
+    ...w, lvl: dec ? game.level : undefined,
+    ...mapEntries(['cell', 'over', 'overDel'].filter(k => w[k]), k => [k, dec ? new Map(w[k]) : [...w[k]]]),
 };
-const decodeR1Wipe = w => w ? {
-    ...w, lvl: game.level, cell: new Map(w.cell),
-    ...w.over && { over: new Map(w.over) }, ...w.overDel && { overDel: new Map(w.overDel) },
-} : null;
 function presentationDocument(level, topline, ctx) {
     const painted = (game._inMovemonMore ? game._paintedSnapshot : capture_painted_frame())?.cells;
     const drawnGlyphs = [], buffer = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
@@ -666,7 +662,7 @@ function presentationDocument(level, topline, ctx) {
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
-            ...game._r1wipe && { r1wipe: encodeR1Wipe(game._r1wipe) },
+            ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
         }) },
     };
 }
@@ -1118,7 +1114,7 @@ export async function importRecord(record) {
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
-        game._r1wipe = decodeR1Wipe(tty.r1wipe);
+        game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
         game.program_state.in_docrt = true;
         try { for (const { x, y, glyph: wire } of tty.buffer) drawGlyph(x, y, game.level.locations[x][y], wire, ctx); }
         finally { game.program_state.in_docrt = false; }

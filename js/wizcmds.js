@@ -23,12 +23,12 @@ import { s_suffix as _ta_s_suffix } from './hacklib.js';
 import { nhgetch } from './input.js';
 import { vision_recalc } from './vision.js';
 import { oc_merge } from './oc_merge.generated.js';
-import { canspotmon, unmap_invisible } from './display.js';
+import { canspotmon, unmap_invisible, pline_more } from './display.js';
 import { flash_mon } from './mon.js';
 import { pline, There, gamelog_add, livelog_printf } from './pline.js';
 import { topl_park_cursor, TOPL_LIMIT, _topl_more_pages, use_last_flush_snapshot, restore_occupation_topline, restore_command_topline } from './display.js';
 import { bot } from './botl.js';
-import { flush_screen, force_more, pline_more, _topl_record_join, capture_painted_frame, capture_pre_movemon_botl,
+import { flush_screen, force_more, _topl_record_join, capture_painted_frame, capture_pre_movemon_botl,
          _topl_merge_result, _topl_joins_snapshot } from './display.js';
 import { pline_flush_point, _pline_flush_frame_record, prepare_deferred_pline } from './display.js';
 import { display_text_window } from './com_pager.js';
