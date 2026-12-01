@@ -1734,18 +1734,15 @@ const K_BS = 8, K_LF = 10, K_CR = 13, K_ESC = 27, K_DEL = 127;
  * selection, search, menu bindings and counts use the native menu semantics. */
 const K_SELECTOR = 63;   // '?'
 async function extSelector(read) {
-    const items = ext_listing().map((mod, index) => ({ ...mod, mark: mod.enabled ? '*' : '-',
-        letter: index < 26 ? String.fromCharCode(97 + index) : (index < 52 ? String.fromCharCode(65 + index - 26) : '') }));
+    const items = ext_listing().map((mod, i) => ({ ...mod, mark: mod.enabled ? '*' : '-',
+        letter: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || '' }));
     let count = 0, row0Blank = false;
-    const toggle = (item) => {
-        item.enabled = count > 0 || !item.enabled;
-        item.mark = item.enabled ? (count > 0 ? '#' : '+') : '-';
-    };
+    const toggle = (x) => { x.enabled = count > 0 || !x.enabled; x.mark = x.enabled ? (count > 0 ? '#' : '+') : '-'; };
     while (items.length) {
         const lines = [{}, { content: 'Selected extensions are enabled for this game.' }, {}];
-        for (const item of items) {
-            lines.push({ content: `${item.letter || ' '} ${item.mark} ${item.name}` });
-            let desc = item.description || '';
+        for (const x of items) {
+            lines.push({ content: `${x.letter || ' '} ${x.mark} ${x.name}` });
+            let desc = x.description || '';
             while (desc.length > 72) {
                 const sp = desc.lastIndexOf(' ', 72), cut = sp > 0 ? sp : 72;
                 lines.push({ content: '    ' + desc.slice(0, cut) });
@@ -1757,44 +1754,30 @@ async function extSelector(read) {
         const menu = renderMenu('Enable which game extensions?', lines, true);
         if (row0Blank) menu.screen = '\n' + menu.screen.split('\n').slice(1).join('\n');
         const raw = await read(menu.screen, menu.cursor);
-        const item = items.find((candidate) => candidate.letter === String.fromCharCode(raw));
+        const item = items.find((x) => x.letter === String.fromCharCode(raw));
         const key = item ? raw : map_menu_cmd(raw), ch = String.fromCharCode(key);
-        if (item) {
-            toggle(item);
-        } else if (ch >= '0' && ch <= '9') {
-            count = count * 10 + Number(ch);
-            continue;
-        } else if (key === K_LF || key === K_CR || key === 32 || key === 0) {
-            ext_selector_accept(items.filter((candidate) => candidate.enabled).map((candidate) => candidate.id));
-            break;
-        } else if (key === K_ESC) {
-            if (!count) break;
-        } else if ('.-,\\@~'.includes(ch)) {
-            for (const candidate of items) {
-                const enabled = '.,'.includes(ch) ? true : '-\\'.includes(ch) ? false : !candidate.enabled;
-                if (enabled !== candidate.enabled) {
-                    candidate.enabled = enabled;
-                    candidate.mark = enabled ? '+' : '-';
-                }
+        if (item) toggle(item);
+        else if (ch >= '0' && ch <= '9') { count = count * 10 + Number(ch); continue; }
+        else if (isMenuDefaultKey(key) || !key) { ext_selector_accept(items.filter((x) => x.enabled).map((x) => x.id)); break; }
+        else if (key === K_ESC) { if (!count) break; }
+        else if ('.-,\\@~'.includes(ch)) {
+            for (const x of items) {
+                const on = '.,'.includes(ch) ? true : '-\\'.includes(ch) ? false : !x.enabled;
+                if (on !== x.enabled) { x.enabled = on; x.mark = on ? '+' : '-'; }
             }
         } else if (ch === ':') {
             const prompt = tty_getlin_prompt('Search for:');
             let buf = '';
             for (;;) {
-                const frame = prompt.render(menu.screen.split('\n'));
-                const k = await read(frame.screen, frame.cursor);
+                const frame = prompt.render(menu.screen.split('\n')), k = await read(frame.screen, frame.cursor);
                 if (k === K_CR || k === K_LF) break;
-                if (k === K_ESC) {
-                    if (!buf) break;
-                    prompt.reset(); buf = '';
-                } else if (k === K_BS || k === K_DEL) {
-                    if (buf) { prompt.erase(1); buf = buf.slice(0, -1); }
-                } else if (k === 21) { prompt.erase(buf.length); buf = ''; }
-                else if (k >= 32 && buf.length < 80) { buf += String.fromCharCode(k); prompt.append(String.fromCharCode(k)); }
+                if (k === K_ESC) { if (!buf) break; prompt.reset(); buf = ''; }
+                else if (k === K_BS || k === K_DEL) { if (buf) { prompt.erase(1); buf = buf.slice(0, -1); } }
+                else if (k === 21) { prompt.erase(buf.length); buf = ''; }
+                else if (k >= 32 && buf.length < 80) { const s = String.fromCharCode(k); buf += s; prompt.append(s); }
             }
             row0Blank = true;
-            if (buf) for (const candidate of items)
-                if (pmatchi(`*${buf}*`, `${candidate.letter} - ${candidate.name}`)) toggle(candidate);
+            if (buf) for (const x of items) if (pmatchi(`*${buf}*`, `${x.letter} - ${x.name}`)) toggle(x);
         } else if (!'<>^|'.includes(ch)) continue;
         count = 0;
     }

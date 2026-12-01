@@ -33,7 +33,8 @@ import { roguename, a_monnam } from './do_name.js';
 import { defended as _enl_defended } from './mondata.js';
 import { with_distant_name } from './objnam.js';
 import { genus } from './mon.js';
-import { message_started, TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
+import { TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
+import { message_started } from './display.js';
 import { retouch_equipment } from './artifact.js';
 import { status_r1_docorner, status_r1_menu_docrt, _threeStatusLines, _strengthStr, pline_flush_point, prepare_deferred_pline, lone_frame_run_flush, retouch_object_hero } from './display.js';
 import { allow_category, menu_class_present, u_safe_from_fatal_corpse } from './pickup.js';
@@ -18398,7 +18399,7 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
         for (let o = container || (boxcnt ? game.level.levelObjects[tx][ty] : null); o; o = o.nexthere) {
             if (!Is_box(o)) continue;
             if (!container && o.tknown && !o.otrapped) continue;
-            const q = container ? null : (o.tknown && o.otrapped && o.dknown) ? 'Disarm this ' + await xname(o)
+            const q = container ? null : (o.tknown && o.dknown) ? 'Disarm this ' + await xname(o)
                 : 'There is ' + await doname(o) + ' here.  Check it for traps?';
             const ans = container ? 'y' : await _ynq_cmd(q);
             if (ans === 'q') return ECMD_OK;

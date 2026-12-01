@@ -536,9 +536,10 @@ export function ext_hook(event, payload) {
 // line is intercepted (leaving later blast/damage lines native).  Passing
 // `x === undefined` (e.g., a box lock or non-door dig line) disarms the hook.
 let doorLine = null;
-export async function ext_door(x, y, action, command, print, ...args) {
+export function ext_door(x, y, action, command, print, ...args) {
     doorLine = loaded.length && x !== undefined ? { x, y, level: ext_level_id(), action, command } : null;
-    try { return await print(...args); } finally { doorLine = null; }
+    if (!print) return;
+    return (async () => { try { return await print(...args); } finally { doorLine = null; } })();
 }
 export const ext_door_pending = () => doorLine !== null;
 export function ext_door_message(message) {

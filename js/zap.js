@@ -2018,12 +2018,13 @@ const ZT_COLD = 2, ZT_SLEEP = 3, ZT_DEATH = 4, ZT_LIGHTNING = 5,
 const RAY_KIND = ['magic-missile', 'fire', 'cold', 'sleep', 'death', 'lightning', 'poison-gas', 'acid'];
 // The "magic:<name>" kind of each effect bhitm() gives a monster, by the name
 // of the wand, spell or potion.
-const BHITM_KIND = { striking: 'striking', 'force bolt': 'striking', 'slow monster': 'slow', 'speed monster': 'speed',
-    'undead turning': 'turn-undead', 'turn undead': 'turn-undead', polymorph: 'polymorph', cancellation: 'cancellation',
-    teleportation: 'teleportation', 'teleport away': 'teleportation', 'make invisible': 'invisibility',
-    locking: 'locking', 'wizard lock': 'locking', probing: 'probing', opening: 'opening', knock: 'opening',
-    healing: 'healing', 'extra healing': 'healing', light: 'light', sleep: 'sleep',
-    'stone to flesh': 'stone-to-flesh', 'drain life': 'drain-life' };
+const BHITM_KIND = {
+    ...Object.fromEntries('striking polymorph cancellation teleportation locking probing opening healing light sleep'.split(' ').map(k => [k, k])),
+    'force bolt': 'striking', 'slow monster': 'slow', 'speed monster': 'speed',
+    'undead turning': 'turn-undead', 'turn undead': 'turn-undead', 'teleport away': 'teleportation',
+    'make invisible': 'invisibility', 'wizard lock': 'locking', knock: 'opening', 'extra healing': 'healing',
+    'stone to flesh': 'stone-to-flesh', 'drain life': 'drain-life',
+};
 // door_message: what a ray that breaks a door does to it.
 const DOOR_ZAPPED = { [ZT_FIRE]: 'burned', [ZT_COLD]: 'shattered', [ZT_DEATH]: 'disintegrated', [ZT_LIGHTNING]: 'splintered' };
 /* C zap.c ZT_SPELL(x) / ZT_BREATH(x) macros */
@@ -2967,9 +2968,10 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
         cvt_sdoor_to_door(lev); /* .typ = DOOR */
         recalc_block_point(x, y);
         newsym(x, y);
-        if (see_it)
-            await ext_door(x, y, 'revealed', 'magic', pline, `${yourzap ? 'Your' : 'The'} ${zapverb} reveals a secret door.`);
-        else if (Is_rogue_level(game.u?.uz))
+        if (see_it) {
+            ext_door(x, y, 'revealed', 'magic');
+            await pline(`${yourzap ? 'Your' : 'The'} ${zapverb} reveals a secret door.`);
+        } else if (Is_rogue_level(game.u?.uz))
             await draft_message(false); /* "You feel a draft." (open doorway) */
     }
 
@@ -3022,16 +3024,17 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
                 handled = true;
             }
             if (!handled) {
+                ext_door(x, y, 'absorbed', 'magic');
                 if (see_it) {
                     /* "the door absorbs the blast" would be inaccurate for an
                        exploding wand since other adjacent locations still get
                        hit */
                     if (exploding_wand_typ)
-                        await ext_door(x, y, 'absorbed', 'magic', pline, 'The door remains intact.');
+                        await pline('The door remains intact.');
                     else
-                        await ext_door(x, y, 'absorbed', 'magic', pline, `The door absorbs ${yourzap ? 'your' : 'the'} ${zapverb}!`);
+                        await pline(`The door absorbs ${yourzap ? 'your' : 'the'} ${zapverb}!`);
                 } else {
-                    await ext_door(x, y, 'absorbed', 'magic', pline, (Unaware() ? 'You dream that you feel ' : 'You feel ') + 'vibrations.'); /* You_feel, pline.c:387-400 */
+                    await pline((Unaware() ? 'You dream that you feel ' : 'You feel ') + 'vibrations.'); /* You_feel, pline.c:387-400 */
                 }
             }
         }
@@ -3046,15 +3049,16 @@ export async function zap_over_floor(x, y, type, shopdamage, ignoremon, explodin
             }
             lev.doormask = new_doormask;
             recalc_block_point(x, y); /* vision */
-            const action = DOOR_ZAPPED[damgtype] ?? 'crashed_open';
+            ext_door(x, y, DOOR_ZAPPED[damgtype] ?? 'crashed_open', 'magic');
             if (see_it) {
-                await ext_door(x, y, action, 'magic', pline, see_txt);
+                await pline(see_txt);
                 newsym(x, y);
             } else if (sense_txt) {
-                await ext_door(x, y, action, 'magic', pline, `You ${sense_txt}`);
+                await pline(`You ${sense_txt}`);
             } else if (hear_txt) {
-                await ext_door(x, y, action, 'magic', You_hear, hear_txt);
+                await You_hear(hear_txt);
             }
+            ext_door();
             if (picking_at(x, y)) {
                 await stop_occupation();
                 reset_pick();
@@ -5082,7 +5086,8 @@ async function _zap_map_probing(x, y, obj) {
         recalc_block_point(x, y);
         newsym(x, y);
         if (cansee(x, y)) {
-            await ext_door(x, y, 'revealed', 'magic', pline, 'Probing reveals a secret door.');
+            ext_door(x, y, 'revealed', 'magic');
+            await pline('Probing reveals a secret door.');
             learn_it = true;
         } else if (Is_rogue_level(game.u?.uz))
             await draft_message(false);
