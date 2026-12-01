@@ -1709,8 +1709,9 @@ export function _restrict_name(otmp, name) {
         if (!sametype.has(a.otyp | 0) || a.mod_id !== otmp.mod_id)
             continue;
         const aname = /^the /i.test(a.name) ? a.name.slice(4) : a.name;
+        if (aname === name && a.mod_id) return true;
         if (aname === name)
-            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */ || !!a.mod_id
+            return (arti_spfx(m + 1) & 0x3) !== 0 /* SPFX_NOGEN|SPFX_RESTR */
                    || (otmp.quan | 0) > 1;
     }
     return false;

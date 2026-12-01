@@ -3114,9 +3114,9 @@ export function maybe_set_terrain_effects(mtmp, oldmdat) {
     return changed;
 }
 
-/* C mon.c:5605 — the monster changed (polymorphed or newly revived) and was
- * flagged as at odds with the terrain it stands on. */
-export async function terrain_effects() {
+/* C allmain.c:211-215 / mon.c:5605 — act on monsters flagged at odds with liquid. */
+export async function run_pending_terrain_effects() {
+    if (!game.pending_terrain_effects) return;
     for (let m = game.fmon, next; m; m = next) {
         next = m.nmon;
         if (m.mstate & TERRAIN_FALLOUT_MASK) {
@@ -3125,11 +3125,7 @@ export async function terrain_effects() {
             m.mstate &= ~TERRAIN_FALLOUT_MASK;
         }
     }
-}
-
-/* C allmain.c:211-215 — start of the monster phase. */
-export async function run_pending_terrain_effects() {
-    if (game.pending_terrain_effects) { await terrain_effects(); game.pending_terrain_effects = 0; }
+    game.pending_terrain_effects = 0;
 }
 
 export async function minliquid(mtmp) {

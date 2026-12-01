@@ -2749,7 +2749,8 @@ export function optfn_fruit_set(op) {
 }
 
 
-export function store_status_hilite(op) {
+export { store_status_hilite };
+function store_status_hilite(op) {
     /* C botl.c:2605-2639 parse_status_hl1(): a space ends one rule and starts
      * the next ("hitpoints/always/red&bold condition/blind/blue"), except in
      * a title's second field; a token without a slash (fldnum 0) is
@@ -4474,7 +4475,7 @@ export async function handler_pickup_burden(preserveStatus = false) {
 }
 
 /* C options.c:225-240 perminv_modes[] without TTY_PERM_INVENT's "+grid" rows. */
-export const perminv_modes = [
+const perminv_modes = [
     ['none', 'off', 'no permanent inventory window'],
     ['all', 'on', 'all inventory except for gold'],
     ['full', 'gold', 'full inventory including gold'],
@@ -4493,7 +4494,7 @@ export function perminv_mode_val(op) {
 }
 
 /* C options.c:6033-6103 handler_perminv_mode. */
-export async function handler_perminv_mode(preserveStatus = false) {
+async function handler_perminv_mode(preserveStatus = false) {
     const fl = game.iflags, oldPi = fl.perminv_mode | 0, oldOn = !!fl.perm_invent;
     const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
     perminv_modes.forEach((mode, i) => mode && m.add_menu(i + 1, mode[0][0], ATR_NONE, mode[0].padEnd(11) + mode[2], false, i === oldPi, String(i)));

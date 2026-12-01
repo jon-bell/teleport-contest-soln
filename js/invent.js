@@ -3292,7 +3292,8 @@ async function _same_price(obj1, obj2) {
 export async function mergable(otmp, obj) {
     /* C 4386-4390: same object, different type, explicit nomerge, or not
        mergable in general */
-    if (obj === otmp || (obj.otyp | 0) !== (otmp.otyp | 0) || obj.mod_id !== otmp.mod_id
+    if (obj.mod_id !== otmp.mod_id) return false;
+    if (obj === otmp || (obj.otyp | 0) !== (otmp.otyp | 0)
         || obj.nomerge || otmp.nomerge
         || !oc_merge(obj.otyp | 0))
         return false;

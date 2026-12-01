@@ -43,13 +43,15 @@ import { breaks } from './dothrow.js'; // relocate-fns
 import { sobj_at } from './invent.js'; // relocate-fns
 import { splitobj } from './makemon.js'; // relocate-fns
 import { ohitmon } from './mthrowu.js'; // relocate-fns
-import { STATUE, is_shapeshifter_nc } from './mklev.js';
+import { STATUE } from './mklev.js';
+import { is_shapeshifter_nc } from './mklev.js';
 import { place_object } from './mkobj.js'; // relocate-fns
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js'; // relocate-fns
 import { hideunder, maybe_unhide_at } from './mon.js'; // relocate-fns
 import { closed_door } from './monmove.js'; // relocate-fns
 import { thitu } from './mthrowu.js'; // relocate-fns
-import { Tobjnam, an } from './objnam.js'; // relocate-fns
+import { Tobjnam } from './objnam.js';
+import { an } from './objnam.js'; // relocate-fns
 import { unpunish } from './read.js'; // relocate-fns
 import { rn2, rnd } from './rnd.js'; // relocate-fns
 import { addtobill as shk_addtobill, costly_spot as shk_costly_spot, shop_keeper } from './shk.js';
