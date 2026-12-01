@@ -10214,6 +10214,9 @@ function _buildScreenOutput() {
     if (game._pending_message || game._topl_sticky) game._redrawClean = false;
     if (typeof game._redrawClean === 'string') {
         game._screen_output = game._redrawClean;
+        // Undo replay installs a fresh level graph; refresh its body cache once.
+        if (game.level && (_SCREEN_BODY_CACHE.level !== game.level || _SCREEN_BODY_CACHE.screen !== game._redrawClean))
+            _save_body_cache(game._redrawClean, _map_paint_cache(game.level), _threeStatusLines());
         display.setCursor(game.u.ux - 1, map_curs_row(game.u.uy));
         return;
     }
