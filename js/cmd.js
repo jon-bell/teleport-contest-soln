@@ -7,8 +7,8 @@ import { checkpoint_topline, pline_more, message_started, topline_erased_by_pars
 //     `iflags.undo !== false` and queues via requestHistory() (js/undo.js); doextcmd()
 //     signals cancelled '#' via requestHistory(); dispatch_command() handles doundo/doredo.
 //   - Extension hooks: can_do_extcmd() dispatches `cmd_before` ('handled' = 1 turn, false = veto);
-//     _pickup_lift_list() dispatches `pickup`; _tree_class_description() reads `level.mapdesc["x,y"]`
-//     for farlook; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
+//     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
+//     for farlook, including unambiguous symbols; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
 //     `ext_obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
 import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
@@ -15359,7 +15359,7 @@ async function _do_look_lookat(x, y) {
     const text = game.level.mapdesc?.[`${x},${y}`]?.text;
     const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
     return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null };
+        : { ...target, needsLook: true, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 
 async function native_lookat(x, y) {
