@@ -2791,10 +2791,15 @@ async function _faithful_turn_over_stale_yn() {
 async function end_turn_callbacks() {
     if (game._pendingDeath || game.program_state?.gameover || hasHistorySeek(false)) return;
     await nh_callback_run(NHCB_END_TURN);
+    const clean = game._redrawClean;
     const listening = ext_hook('end_turn', { timeSpent: !!game.context.move });
     if (listening) {
         await listening;
         await flush_screen(1);
+        if (clean && !game._pending_message && !game._topl_sticky
+            && !game.disp?.botl && !game.disp?.botlx && !game.disp?.time_botl
+            && (clean === true || game._screen_output === clean))
+            game._redrawClean = clean;
     }
 }
 

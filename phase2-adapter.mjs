@@ -161,7 +161,7 @@ const ROWS = 24, COLS = 80;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
 // VT100 special graphics for the bytes 0x5f..0x7e, as xterm draws them.
 const DEC_GRAPHICS = ' ◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·';
-const DEC_FIRST = 0x5f, SHIFT_OUT = '\x0e', SHIFT_IN = '\x0f';
+const DEC_FIRST = 0x5f;
 const CSI = /\x1b\[([\d;]*)(.)/y;
 const ATTR_INVERSE = 1, ATTR_BOLD = 2, ATTR_UNDERLINE = 4;
 const SGR_ATTR = { 1: ATTR_BOLD, 4: ATTR_UNDERLINE, 7: ATTR_INVERSE };
@@ -170,9 +170,16 @@ const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
 
 // The port keeps the terminal as text: rows separated by '\n', SGR colour and
 // attribute changes, ESC[nC to skip columns, and SO/SI around DECgraphics bytes.
-function decodeCells(text) {
-    const cells = Array.from({ length: ROWS }, () => Array(COLS).fill(BLANK_CELL));
-    let row = 0, col = 0, color = 'default', attr = 0, graphics = false;
+// Only the latest text and its per-row decodes are cached; callers get their own rows.
+const HIGH_BYTE = /[\x80-\xff]/;
+const BLANK_ROW = Array(COLS).fill(BLANK_CELL);
+let decodedText, decodedCells;
+const rowCacheText = Array(ROWS), rowCacheIn = Int32Array.from({ length: ROWS }, () => -1);
+const rowCacheOut = new Int32Array(ROWS), rowCacheCells = Array(ROWS);
+
+function decodeRow(line, state) {
+    let color = (state >>> 4) === 256 ? 'default' : (state >>> 4);
+    let attr = (state >>> 1) & 7, graphics = (state & 1) !== 0;
     const selectGraphicRendition = code => {
         if (code === 0) { color = 'default'; attr = 0; }
         else if (code === 39) color = 'default';
@@ -180,30 +187,64 @@ function decodeCells(text) {
         else if (code >= 90 && code <= 97) color = code - 90 + 8;
         else attr |= SGR_ATTR[code] ?? 0;
     };
-    text = frameTextUtf8(text);
-    for (let i = 0; i < text.length; i++) {
-        const ch = String.fromCodePoint(text.codePointAt(i));
-        if (ch === '\n') { row++; col = 0; }
-        else if (ch === SHIFT_OUT) graphics = true;
-        else if (ch === SHIFT_IN) graphics = false;
-        else if (ch === '\x1b') {
+    if (!line) return { cells: BLANK_ROW, out: state };
+    if (HIGH_BYTE.test(line)) line = frameTextUtf8(line);
+    const cells = Array(COLS).fill(BLANK_CELL);
+    let col = 0;
+    for (let i = 0; i < line.length; i++) {
+        const c = line.charCodeAt(i);
+        if (c === 0x0e) graphics = true;
+        else if (c === 0x0f) graphics = false;
+        else if (c === 0x1b) {
             CSI.lastIndex = i;
-            const [sequence, params, final] = CSI.exec(text) ?? [ch];
-            if (final === 'C') col = Math.min(col + (Number(params) || 1), COLS);
-            else if (final === 'm') (params || '0').split(';').forEach(code => selectGraphicRendition(Number(code)));
-            i += sequence.length - 1;
+            const match = CSI.exec(line);
+            if (match) {
+                const [sequence, params, final] = match;
+                if (final === 'C') col = Math.min(col + (Number(params) || 1), COLS);
+                else if (final === 'm') (params || '0').split(';').forEach(code => selectGraphicRendition(Number(code)));
+                i += sequence.length - 1;
+            } else {
+                if (col < COLS) cells[col] = Object.freeze({ ch: '\x1b', color, attr });
+                col++;
+            }
         } else {
-            const shown = graphics ? DEC_GRAPHICS[ch.charCodeAt(0) - DEC_FIRST] ?? ch : ch;
-            if (row < ROWS && col < COLS) cells[row][col] = Object.freeze({ ch: shown, color, attr });
+            let shown;
+            if (c < 0x80) {
+                shown = graphics ? DEC_GRAPHICS[c - DEC_FIRST] ?? line[i] : line[i];
+            } else {
+                shown = String.fromCodePoint(line.codePointAt(i));
+                i += shown.length - 1;
+            }
+            if (col < COLS) {
+                cells[col] = shown === ' ' && color === 'default' && attr === 0
+                    ? BLANK_CELL : Object.freeze({ ch: shown, color, attr });
+            }
             col++;
-            i += ch.length - 1;
+        }
+    }
+    return { cells, out: (graphics ? 1 : 0) | (attr << 1) | ((color === 'default' ? 256 : color) << 4) };
+}
+
+function decodeCells(text) {
+    const lines = text.split('\n');
+    const cells = Array(ROWS);
+    let state = 256 << 4;
+    for (let r = 0; r < ROWS; r++) {
+        const line = r < lines.length ? lines[r] : '';
+        if (rowCacheText[r] === line && rowCacheIn[r] === state) {
+            cells[r] = rowCacheCells[r];
+            state = rowCacheOut[r];
+        } else {
+            const decoded = decodeRow(line, state);
+            rowCacheText[r] = line;
+            rowCacheIn[r] = state;
+            rowCacheOut[r] = state = decoded.out;
+            cells[r] = rowCacheCells[r] = decoded.cells;
         }
     }
     return cells;
 }
 
-// Only the latest text is cached; callers get their own rows and cursor.
-let decodedText, decodedCells;
 function decodeScreen(text, cursor) {
     if (text !== decodedText) {
         decodedCells = decodeCells(text);
@@ -344,11 +385,14 @@ class Session {
         if (!this.record) return;
         const installRng = await importRecord(this.record);
         this.atPrompt = () => {
+            game._prevLevelFlushFrame = null;
             const screen = installRng();
             if (screen !== undefined) this.nhGame._screens[this.nhGame._screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
             this.rngSeen = getRngLog().length;
         };
         this.building = false;
+        game._prevLevelFlushFrame = null;
+        if (game._lastFlushFrame?.level !== game.level) game._lastFlushFrame = null;
         for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep', '_rngSlices']) this.nhGame[captured].length = 0;
     }
 
@@ -471,7 +515,12 @@ class Session {
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
         const undone = this.undoMoves(code);
-        if (undone) return this.show(history.seek(-undone));
+        if (undone) {
+            const atTip = !history.hasTail;
+            const point = history.seek(-undone);
+            if (atTip && !history.live) await this.catchUp();
+            return this.show(point);
+        }
         if (!history.live) await this.catchUp();
         // UNDO.md "Undo conduct": bump reserved1 before the first key of a branching
         // move.  If that move turns out to be #undo/#redo or a cancelled '#' prompt,

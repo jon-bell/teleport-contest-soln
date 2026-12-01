@@ -13497,7 +13497,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         // Consecutive redraws of an unchanged ordinary game need no map paint.
         // Keep the command itself: parse/repeat state and undo history still advance.
         const cacheable = !_cmd_Hallucination() && !g.a11y?.mon_notices && !g.iflags.debug_fuzzer
-            && !g.ext?.enabled?.length && !g.u.uswallow && !g.u.uinwater && !g.u.uburied;
+            && !g.u.uswallow && !g.u.uinwater && !g.u.uburied;
         if (!cacheable || !g._redrawClean) {
             await docrt();
             g._redrawClean = cacheable;

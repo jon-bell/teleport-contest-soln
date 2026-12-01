@@ -512,11 +512,16 @@ export function ext_listen(mod, event, listener) {
 // never stops.  With no listener, returns undefined synchronously (no Promise)
 // so unhooked paths pay zero microtask cost and allmain.js can test `if (listening)`
 // to know whether to call flush_screen(1).
+export const cloneData = (v) => v == null || typeof v !== 'object' ? v
+    : Array.isArray(v) ? v.map(cloneData)
+    : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cloneData(x)]));
+
 export function ext_hook(event, payload) {
+    if (!loaded.length) return;
     const listeners = loaded.flatMap((mod) => mod.listeners[event] ?? []);
     if (listeners.length) return (async () => {
         for (const listener of listeners) {
-            const answer = await listener(structuredClone(payload));
+            const answer = await listener(cloneData(payload));
             if (HOOKS[event](answer, payload)) return answer;
         }
     })();
