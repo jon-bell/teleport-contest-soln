@@ -119,7 +119,7 @@
 //   Core files: phase2-adapter.mjs, js/undo.js (History, requestHistory/takeHistoryRequest/hasHistorySeek),
 //   js/state.js (captureState/applyState/resetState, stateRoot, frozen/twin sharing, IMMUTABLE, CLONE).
 //     - Sparse keyframes & O(1) seek: play() calls history.atLoopTop() between moveloop_core() calls
-//       to snapshot `{ state: captureState(), atPrompt }` every KEYFRAME_EVERY = 40 moves.  api.state
+//       to snapshot `{ state: captureState(), atPrompt }` every KEYFRAME_EVERY = 64 moves.  api.state
 //       lives in `game.ext.state` (snapshotted automatically); `loaded`/listeners/`ext_types` stay outside `game`.
 //     - ^Z / ^Y + count & OPTIONS=!undo: arrive() sets `undoKey = iflags.undo === false ? null :
 //       (Cmd.swap_yz ? CTRL_Y : CTRL_Z)`; undoMoves() intercepts at command boundary or after raw
@@ -503,12 +503,8 @@ class Session {
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
         const undone = this.undoMoves(code);
-        if (undone) {
-            const atTip = !history.hasTail;
-            const point = history.seek(-undone);
-            if (atTip && !history.live) await this.catchUp();
-            return this.show(point);
-        }
+        // Seek reports the saved boundary; replay waits for the next real key.
+        if (undone) return this.show(history.seek(-undone));
         if (!history.live) await this.catchUp();
         // UNDO.md "Undo conduct": bump reserved1 before the first key of a branching
         // move.  If that move turns out to be #undo/#redo or a cancelled '#' prompt,

@@ -2252,8 +2252,10 @@ export function reglyph_darkroom() {
         for (let y = 0; y < ROWNO; y++) {
             const loc = game.level?.at(x, y);
             if (!loc) continue;
-            const rg = loc.remembered_glyph;
+            let rg = loc.remembered_glyph;
             if (!rg) continue;
+            // Location keyframes share these glyphs; keep option edits private.
+            loc.remembered_glyph = rg = { ...rg };
 
             // C display.c:1826-1834 — cmap glyph IDENTITY, not the painted char:
             //   if (!flags.dark_room) { glyph == S_corr && waslit → S_litcorr }

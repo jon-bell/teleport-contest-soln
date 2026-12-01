@@ -38,7 +38,7 @@
 //           keys of `log` (always includes a base frame at `at === 0`)
 //   pending keys typed for the in-progress move since the last command boundary
 //   live    true when the running game state matches `points[cursor]`
-const KEYFRAME_EVERY = 40;
+const KEYFRAME_EVERY = 64;
 
 // #undo, #redo and a cancelled '#' prompt are not moves.  The command leaves a
 // request here, which phase2-adapter.mjs arrive() takes when the game is back at
