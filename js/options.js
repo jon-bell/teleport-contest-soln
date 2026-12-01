@@ -1181,10 +1181,11 @@ export function parseNethackrc(rc) {
                         = menunegated ? (wincapNum.name === 'scroll_amount' ? 1 : 5) : c_atoi(menuval);
                 continue;
             }
-            const needsValue = !menunegated && !menuval && option_state().allopt.find(r =>
+            if (!menunegated && !menuval && option_state().allopt.some(r =>
                 'align_message align_status tile_height tile_width crash_email crash_name soundlib'.split(' ').includes(r.name)
-                && ((menuname.length >= r.minmatch && r.name.startsWith(menuname)) || menuname === r.alias));
-            if (needsValue) { config_error_add("Missing parameter for '%s'", menuopts); continue; }
+                && ((menuname.length >= r.minmatch && r.name.startsWith(menuname)) || menuname === r.alias))) {
+                config_error_add("Missing parameter for '%s'", menuopts); continue;
+            }
             /* C options.c optfn_term_cols / optfn_term_rows (do_set): atol()
              * (LP64 long, saturating) and `ltmp <= 0L || ltmp >= (long)
              * LARGEST_INT` (32767) -> "Invalid %s: %ld"
@@ -3719,7 +3720,7 @@ export async function doset_simple() {
     let titleErased = false;
     /* C wintty.c:1334-1399,1565-1612 counting/count/reset_count: digits build
      * a count and ESC while counting only stops the count. */
-    let counting = false, count = 0n, reset_count = true;
+    let counting = false, count = 0, reset_count = true;
     /* C options.c:8644-8648 doset_simple_menu() clears the pending-redraw flags
      * before select_menu(), so what startup parsing left set (a config symset)
      * is not acted on by the first reset_needed_visuals() (options.c:8727). */
@@ -3727,7 +3728,7 @@ export async function doset_simple() {
     g.go.opt_need_redraw = g.go.opt_need_glyph_reset = g.go.opt_reset_customcolors
         = g.go.opt_reset_customsymbols = g.go.opt_update_basic_palette = false;
     while (true) {
-        if (reset_count) { counting = false; count = 0n; }
+        if (reset_count) { counting = false; count = 0; }
         else reset_count = true;
         /* C options.c:8725-8730: `flush = go.opt_need_redraw; reset_needed_visuals();
          * if (flush) flush_screen(1);` — the flush prints (and clears the gnew of)
@@ -3760,7 +3761,7 @@ export async function doset_simple() {
             const next = BigInt(count) * 10n + BigInt(key - 48);
             if (next > 0x7fffffffffffffffn) continue;
             count = next;
-            if (count !== 0n) { counting = true; reset_count = false; }
+            if (count) { counting = true; reset_count = false; }
             continue;
         }
         if (key === 27 /* ESC */) g._ttyDismissMore = 1; /* getline.c:245-247 */
@@ -4480,46 +4481,37 @@ export const perminv_modes = [
     null, null, null, null, null,
     ['in-use', 'inuse-only', 'subset: items currently in use'],
 ];
-const InvOptNone = 0, InvOptInUse = 8;
 
 /* C options.c:3115-3133 optfn_perminv_mode(get_val); `op` is null when
  * handler_perminv_mode() reports the mode it has just set. */
 export function perminv_mode_val(op) {
-    const iflags = game.iflags, mode = iflags.perminv_mode | 0;
-    let opts = perminv_modes[mode][2];
-    if (mode !== InvOptNone && !iflags.perm_invent && op) {
-        opts = mode === InvOptInUse ? opts.replace(' currently', '')
-            : opts.replace(' inventory', ' invent');
-        opts += " ('perm_invent' is Off)";
-    }
-    return opts;
+    const fl = game.iflags, mode = fl.perminv_mode | 0;
+    let s = perminv_modes[mode][2];
+    if (mode && !fl.perm_invent && op)
+        s = (mode === 8 ? s.replace(' currently', '') : s.replace(' inventory', ' invent')) + " ('perm_invent' is Off)";
+    return s;
 }
 
 /* C options.c:6033-6103 handler_perminv_mode. */
 export async function handler_perminv_mode(preserveStatus = false) {
-    const iflags = game.iflags, oldPi = iflags.perminv_mode | 0, oldOn = !!iflags.perm_invent;
+    const fl = game.iflags, oldPi = fl.perminv_mode | 0, oldOn = !!fl.perm_invent;
     const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
     perminv_modes.forEach((mode, i) => mode && m.add_menu(i + 1, mode[0][0], ATR_NONE, mode[0].padEnd(11) + mode[2], false, i === oldPi, String(i)));
     m.end_menu('Choose permanent inventory mode:');
     const { count, picks } = await m.select_menu(PICK_ONE);
-    let newPi = oldPi;
-    if (count > 0) {
-        newPi = picks[0] - 1;
-        if (count > 1 && newPi === oldPi) newPi = picks[1] - 1;
-        iflags.perminv_mode = newPi;
-    }
-    if (count >= 0) { /* not ESC */
-        await pline("'perminv_mode' %s '%s' (%s).", newPi !== oldPi ? 'changed to' : 'is still', perminv_modes[newPi][0], perminv_mode_val(null));
-        if (newPi !== InvOptNone && !oldOn) iflags.perm_invent = can_set_perm_invent();
-        else if (newPi === InvOptNone && oldOn) iflags.perm_invent = false;
-        if (newPi !== oldPi || !!iflags.perm_invent !== oldOn) game.go.opt_need_redraw = true;
-    }
+    if (count < 0) return; /* ESC */
+    const newPi = count > 0 ? (fl.perminv_mode = picks[count > 1 && picks[0] - 1 === oldPi ? 1 : 0] - 1) : oldPi;
+    await pline("'perminv_mode' %s '%s' (%s).", newPi !== oldPi ? 'changed to' : 'is still', perminv_modes[newPi][0], perminv_mode_val(null));
+    if (newPi && !oldOn) fl.perm_invent = can_set_perm_invent();
+    else if (!newPi && oldOn) fl.perm_invent = false;
+    if (newPi !== oldPi || !!fl.perm_invent !== oldOn) game.go.opt_need_redraw = true;
 }
 
+const runmodes = ['teleport', 'run', 'walk', 'crawl'];
 /* C options.c:6123 handler_runmode. */
 export async function handler_runmode(preserveStatus = false) {
     const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
-    ['teleport', 'run', 'walk', 'crawl'].forEach((n, i) => m.add_menu(i + 1, n[0], ATR_NONE, n, false, false));
+    runmodes.forEach((n, i) => m.add_menu(i + 1, n[0], ATR_NONE, n, false, false));
     m.end_menu('Select run/travel display mode:');
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) game.flags.runmode = picks[0] - 1;
