@@ -158,7 +158,8 @@ import { PM_GREEN_SLIME } from './pm.generated.js';
 import { is_rustprone, clone_mon_ml as clone_mon, split_mon_ml } from './mklev.js';
 import { On_stairs } from './stairs.js';
 import { mfndpos, make_corpse, zombie_form } from './mon.js';
-import { isok, is_pit, ARTICLE_A, ARTICLE_NONE, MON_DETACH, MON_ENDGAME_FREE, In_endgame, CORPSTAT_NONE, CORPSTAT_FEMALE, CORPSTAT_MALE, CORPSTAT_HISTORIC, G_GONE, CONFLICT as CONFLICT_DM, engulfing_u as engulfing_u_const, MAGIC_PORTAL } from './const.js';
+import { isok, is_pit, ARTICLE_A, ARTICLE_NONE, MON_DETACH, CORPSTAT_NONE, CORPSTAT_FEMALE, CORPSTAT_MALE, CORPSTAT_HISTORIC, G_GONE, CONFLICT as CONFLICT_DM, engulfing_u as engulfing_u_const, MAGIC_PORTAL } from './const.js';
+import { MON_ENDGAME_FREE, In_endgame } from './const.js';
 import { thiefdead } from './steal.js';
 import { otrapped_of } from './const.js';   /* obj.h:139 #define opoisoned otrapped */
 import { should_displace, undesirable_disp, _can_open_mv, _passes_bars_mv, m_avoid_soko_push_loc, m_avoid_kicked_loc, m_digweapon_check } from './monmove.js';

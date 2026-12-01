@@ -7735,7 +7735,7 @@ const _STATUS_BOT_FIELDS = [
     /* BL_LEVELDESC is ANY_STR: compare_blstats() uses sgn(strcmp(prev, curr)),
      * reversing the direction of an ordinary numeric comparison (botl.c:1874). */
     /* botl.c:463-464: "Tutorial:%-2d" in the tutorial branch */
-    ['dungeon-level', /^((?:Dlvl|Tutorial):-?\d+|Home \d+|Fort Ludios|End Game|\w+ Plane)(?= )/,
+    ['dungeon-level', /^((?:Dlvl|Tutorial):-?\d+|Home \d+|Fort Ludios|End Game|Earth|Air|Fire|Water|\w+ Plane)(?= |$)/,
         (m) => [m.index, m[0].length], (m) => m[1]],
     /* BL_TITLE is ANY_STR too (botl.c:704): compare_blstats() is
      * sgn(strcmp(prev, curr)) (botl.c:1874), and 'up'/'down' parse as plain
