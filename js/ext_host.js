@@ -70,6 +70,8 @@
 //     and listeners); then importRecord() calls ext_restore(moduleState) to
 //     check schema_version, replace each `game.ext.state[id]` wholesale (no
 //     default merging), and rebuild `game.ext.reflect` from reflectionState.
+//   - Native save restore: jsmain.js selects the saved enabled ids and calls
+//     ext_load() before dorecover(); restgamestate() restores game.ext itself.
 //
 // This file imports nothing of the engine except gstate.js, so any engine file
 // may import it.  ext_api.js and ext_types.js are dynamically imported only
@@ -247,6 +249,9 @@ function check_api_uses(files, ext_provides) {
 // cannot be loaded refuses the game.
 export async function ext_load() {
     loaded = [];
+    for (const id of game.ext.enabled)
+        if (!listing.some((mod) => mod.id === id))
+            throw new ExtensionError(`extension ${id}: saved module is not configured`);
     for (const listed of ext_enabled()) {
         try {
             const { ext_api, ext_provides } = await import('./ext_api.js');
