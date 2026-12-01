@@ -1603,7 +1603,7 @@ async function carry_count(obj, container, count, telekinesis) {
 /* C query.c ynq: use the shared tty prompt, including invalid-key retries
  * and TOPLINE_SPECIAL_PROMPT status painting. */
 async function _lift_ynq(query) {
-    return await yn_function(query, 'ynq', 'q');
+    return await yn_function(query, 'ynq', 'q', true);
 }
 
 const M2_ROCKTHROW = 0x08000000; /* monflag.h:149 */

@@ -1097,6 +1097,7 @@ export async function do_death_sequence(opts) {
                 g._topl_win_stop = false;
                 g._topl_win_stop_armed = false;
                 g._topl_win_stop_buf = null;
+                message_started('You die...');
                 g._pending_message = 'You die...';
                 /* topl.c:297 replaced gt.toplines; the eating driver's saved
                  * copy of the old line must not resurface at the Die? prompt. */

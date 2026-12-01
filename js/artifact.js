@@ -8,7 +8,7 @@ import { level_tele } from './teleport.js';
 import { use_crystal_ball } from './detect.js';
 import { ANTIMAGIC, A_CON, BLINDED, COLD_RES, CONFLICT, DISINT_RES, DRAIN_RES, ECMD_CANCEL, ECMD_OK, ECMD_TIME, FIRE_RES, GETOBJ_ALLOWCNT, GETOBJ_PROMPT, HALLUC, INVIS, I_SPECIAL, In_endgame, In_quest, KILLED_BY, LEVITATION, MAGICENLIGHTENMENT, MIGR_RANDOM, POISON_RES, REFLECTING, SEARCHING, SHOCK_RES, SICK, SICK_ALL, SLIMED, STEALTH, TELEPAT, TELEPORT_CONTROL, TIMEOUT, Upolyd, WARNING, WARN_OF_MON, W_ART, W_ARTI as W_ARTI_FW, isok, nothing_seems_to_happen } from './const.js';
 import * as _PROPIDS from './const.js';
-import { force_more, newsym, see_monsters } from './display.js';
+import { pline_more, newsym, see_monsters } from './display.js';
 import { pline } from './pline.js';
 import { goto_level } from './do.js';
 import { xname } from './objnam.js';
@@ -673,7 +673,7 @@ export async function doinvoke() {
             && !((obj.age | 0) > (game.moves | 0))) {
             const _uhpAfter = game.u.uhp, _mhAfter = game.u.mh;
             game.u.uhp = _uhpBefore; game.u.mh = _mhBefore; /* losehp drains u.mh while polymorphed (hack.c:4268) */
-            try { await force_more(_blastMsg); } finally { game.u.uhp = _uhpAfter; game.u.mh = _mhAfter; }
+            try { await pline_more(_blastMsg); } finally { game.u.uhp = _uhpAfter; game.u.mh = _mhAfter; }
             /* artifact.c:1894 select_menu draws its overlay over the status row
              * that last bot() painted (windows.c:1859 bot_disabled spans it), so
              * the menu frame keeps the pre-damage HP until the next bot(). */
@@ -700,7 +700,7 @@ export async function doinvoke() {
              * more()ing the blast line: the --More-- shows the POST-boost Pw. */
             await pline(_blastMsg);
         } else
-        await force_more(_blastMsg);
+        await pline_more(_blastMsg);
     }
     if (!_blastMsg && touched && (obj.oartifact | 0)
         && (ARTI_INV_PROP[obj.oartifact | 0] | 0) === ARTI_CREATE_PORTAL
