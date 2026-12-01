@@ -1109,11 +1109,11 @@ function restoreMap(level, { memory, columns }, drawnGlyphs, ctx, x0 = 1) {
         for (let x = x0; x < COLNO; x++) {
             const at = y * COLNO + x, loc = level.locations[x][y];
             F.mapCell.dec({ terrain: 'stone', ...mapEntries(colEntries, ([k, vals]) => [k, vals[at]]) }, ctx, loc);
-            loc.remembered_glyph = F.glyph.dec(memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' }, ctx);
+            const rem = memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' };
+            loc.remembered_glyph = F.glyph.dec(rem, ctx);
             loc.lastseentyp = F.mapCell.terrainCode(memory.lastSeenTerrain?.[at] ?? 'stone');
             if (!drawn) continue;
-            if (drawn.has(at)) drawGlyph(x, y, loc, drawn.get(at), ctx);
-            else showGlyph(x, y, loc.remembered_glyph);
+            drawGlyph(x, y, loc, drawn.get(at) ?? rem, ctx);
         }
     }
 }

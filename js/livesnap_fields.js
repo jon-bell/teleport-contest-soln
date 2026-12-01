@@ -314,7 +314,7 @@ const directionKeyLayout = {
 const PARANOID_DEFAULT = 0xc20;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
-const AUTOPICKUP_EXCEPTION = mapped('autopickupException', { action: ['grab', [true, false]] }, 'same');
+const AUTOPICKUP_EXCEPTION = mapped('autopickupException', { pattern: ['pattern', nativeText], action: ['grab', [true, false]] }, 'same');
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
 const compilePattern = p => {
@@ -322,8 +322,8 @@ const compilePattern = p => {
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
 const messageRule = {
-    enc: rule => ({ pattern: rule.pattern, action: MESSAGE_ACTIONS.enc(rule.type) }),
-    dec: w => ({ type: MESSAGE_ACTIONS.dec(w.action), regex: compilePattern(w.pattern), pattern: w.pattern }),
+    enc: rule => ({ pattern: nativeText.enc(rule.pattern), action: MESSAGE_ACTIONS.enc(rule.type) }),
+    dec: w => { const p = nativeText.dec(w.pattern); return { type: MESSAGE_ACTIONS.dec(w.action), regex: compilePattern(p), pattern: p }; },
 };
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
@@ -911,7 +911,7 @@ export const glyph = {
         switch (w.kind) {
         case 'terrain': {
             const cmap = mapSymbol.dec(w.symbol);
-            if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: false });
+            if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: cmap === S_ENGRCORR });
             return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
                 ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA } });
         }
@@ -1394,9 +1394,11 @@ export const region = {
 const symbolSet = slot => ({
     enc: g => g.gs.symset[slot].name ?? null,
     dec: (name, ctx, g) => {
-        if ((g.gs.symset[slot].name ?? null) === name) return;
-        if (name) load_symset(name, slot);
-        else { clear_symsetentry(slot, true); (slot ? init_rogue_symbols : init_primary_symbols)(); }
+        if ((g.gs.symset[slot].name ?? null) !== name) {
+            if (name) load_symset(name, slot);
+            else { clear_symsetentry(slot, true); (slot ? init_rogue_symbols : init_primary_symbols)(); }
+        }
+        if (!slot) g._symsetLoaded = name;
     },
 });
 const BOULDER_IDX = SYM_OFFSETS.X + SYM_BOULDER;
@@ -1448,7 +1450,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     menuObjectSymbols: 'iflags.menuobjsyms',
     menuColorRules: {
         enc: g => (g.menu_colorings ?? []).toReversed().map(r => ({
-            pattern: r.origstr ?? r.match.source,
+            pattern: nativeText.enc(r.origstr ?? r.match.source),
             colorSpec: r.color === 8 && r.attr ? attr2attrname(r.attr)
                 : clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
         })),
@@ -1456,7 +1458,8 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
                 const ca = {};
                 if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
-                return { match: compilePattern(pattern), color: ca.color, attr: ca.attr, origstr: pattern };
+                const p = nativeText.dec(pattern);
+                return { match: compilePattern(p), color: ca.color, attr: ca.attr, origstr: p };
             }) : null;
         },
     },
