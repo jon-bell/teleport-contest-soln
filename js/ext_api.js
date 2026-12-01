@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 // ext_api.js — the bound `api` surface that extension modules call during
 // install(api), build(api), and gameplay hooks (phase2/extensions/API.md).
 //
@@ -94,7 +94,7 @@ function object_view(obj) {
     return {
         oid: obj.o_id, id: type?.name ?? OC_NAME[obj.otyp], type: type?.id ?? OC_NAME[obj.otyp],
         quantity: obj.quan, class: def_oc_syms_chars[obj.oclass],
-        material: MATERIAL_NAMES[object_material(obj)],
+        material: MATERIAL_NAMES[(type?.material ?? MKOBJ_OC_MATERIAL[obj.otyp | 0]) | 0],
         called: ONAME(obj) || null, eroded: obj.oeroded | 0,
         artifact: ext_artifact(obj)?.id ?? null,
         locked: !!obj.olocked, broken: !!obj.obroken,
@@ -308,19 +308,30 @@ const OPERATIONS = {
     pline: (_, text) => pline('%s', text),
     yn: (_, q) => yn_function(q, 'yn', 'n', false),
     hero: (_, oid) => {
-        const { u } = game, inventory = [];
-        for (let obj = game.invent; obj; obj = obj.nobj) {
-            const view = object_view(obj);
-            view.lit = !!obj.lamplit;
-            inventory.push(view);
+        let base = ext_views.heroCache;
+        if (!base) {
+            const { u } = game, inventory = [];
+            for (let obj = game.invent; obj; obj = obj.nobj) {
+                const view = object_view(obj);
+                view.lit = !!obj.lamplit;
+                inventory.push(view);
+            }
+            base = {
+                x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
+                dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
+                inventory,
+                amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
+                place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
+            };
+            if (!ext_views.hookDepth) {
+                if (oid != null) base.carries = !!locate(game.invent, oid);
+                return base;
+            }
+            ext_views.heroCache = base;
         }
-        const view = {
-            x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
-            dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
-            inventory,
-            amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
-            place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
-        };
+        const srcInv = base.inventory, inventory = Array(srcInv.length);
+        for (let i = 0; i < srcInv.length; i++) inventory[i] = { ...srcInv[i] };
+        const view = { ...base, inventory };
         if (oid != null) view.carries = !!locate(game.invent, oid);
         return view;
     },
@@ -714,19 +725,22 @@ export const ext_provides = (name) => Object.keys(OPERATIONS).some((known) => kn
 // operation (even through an alias or destructuring) throws ExtensionError.
 function guard_api(target, prefix, modId) {
     return new Proxy(target, {
-        get(obj, prop, receiver) {
-            if (typeof prop === 'string' && prop !== 'then' && !(prop in obj))
+        get(obj, prop) {
+            if (prop in obj) return obj[prop];
+            if (typeof prop === 'string' && prop !== 'then')
                 throw new ExtensionError(`extension ${modId}: it uses ${prefix}.${prop}, which this host does not provide`);
-            return Reflect.get(obj, prop, receiver);
         },
     });
 }
 
+const HERO_PURE = new Set('on state.get state.set moves rn2 displayRn2 hero monsters monsterAt objects_at monster.current monster.inventory map.getmap map.isLit map.canSee map.reflect map.unreflect'.split(' '));
 export function ext_api(mod) {
     const api = {};
     for (const [name, operation] of Object.entries(OPERATIONS)) {
         const path = name.split('.'), last = path.pop();
-        path.reduce((group, part) => (group[part] ??= {}), api)[last] = operation.bind(null, mod);
+        const bound = HERO_PURE.has(name) ? operation.bind(null, mod)
+            : (...args) => { ext_views.heroCache = null; return operation(mod, ...args); };
+        path.reduce((group, part) => (group[part] ??= {}), api)[last] = bound;
     }
     for (const [key, value] of Object.entries(api))
         if (typeof value === 'object') api[key] = guard_api(value, `api.${key}`, mod.id);

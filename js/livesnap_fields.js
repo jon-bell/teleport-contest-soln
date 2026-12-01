@@ -1063,7 +1063,7 @@ export const LEVEL_MEMORY = mapped('levelMemory', {
 const UNQUOTED = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
 const priceBound = (side, end) => ({
     enc: q => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`] ? int64.enc(q[`oc_${side}_${end}seen`]) : null,
-    dec: (w, ctx, row, q) => ({ ...UNQUOTED, ...q, ...w !== null && { [`oc_${side}_${end}seen`]: Number(w) } }),
+    dec: (w, ctx, row, q) => (w === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: Number(w) }),
 });
 export const OBJECT_KNOWLEDGE = mapped('objectTypeKnowledge', {
     nameKnown: '_oc_name_known', encountered: '_oc_encountered', userName: ['_oc_uname', orAbsent(nativeText)],

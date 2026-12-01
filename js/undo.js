@@ -56,6 +56,8 @@ export class History {
     cursor = -1;
     pending = [];   // keys of the move being typed
     live = true;
+    captureAt = -1; // target log index to cache during catchUp replay
+    replayPos = -1;
     constructor(limit = 100, keyframeEvery = KEYFRAME_EVERY) {
         this.limit = limit;
         this.keyframeEvery = keyframeEvery;
@@ -63,13 +65,26 @@ export class History {
 
     get point() { return this.points[this.cursor]; }
     get hasTail() { return this.cursor < this.points.length - 1; }
+    hasExactFrame() { return this.frames.some(frame => frame.at === this.point.end); }
 
     // Called between two moveloop_core() calls (stack empty): capture a keyframe
     // at history start and whenever KEYFRAME_EVERY moves have elapsed since the
-    // last frame.  Skipped while `!live` or `hasTail` (when log past cursor still
-    // holds a redo tail that may be discarded or re-sought).
+    // last frame.  Skipped while `!live` or `hasTail` (unless catchUp requested
+    // a cached frame at its destination `captureAt`).
     atLoopTop(capture) {
-        if (!this.live || this.hasTail) return;
+        if (!this.live) {
+            if (this.captureAt >= 0 && this.replayPos === this.captureAt) {
+                const at = this.captureAt;
+                this.captureAt = -1;
+                // Keep frames[0] intact so points[0] always stays routable.
+                this.frames = this.frames.filter((frame, idx) => idx === 0 || !frame.cached || frame.at === at);
+                let i = this.frames.length;
+                while (i > 0 && this.frames[i - 1].at > at) i--;
+                if (!i || this.frames[i - 1].at !== at) this.frames.splice(i, 0, { at, cached: true, ...capture() });
+            }
+            return;
+        }
+        if (this.hasTail) return;
         // Drop startup/chargen keys before the first command prompt.
         if (!this.frames.length) this.pending.length = 0;   // history begins here
         const last = this.frames.at(-1);

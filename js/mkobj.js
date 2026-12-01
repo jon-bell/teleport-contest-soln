@@ -1963,7 +1963,6 @@ export async function mksobj(otyp, init, artif) {
         spe: 0,
         corpsenm: NON_PM,
         age: mv,
-        norevive: 0,
         /* C mkobj.c:1186 *otmp = cg.zeroobj — zero-initializes all fields */
         nobj: null, nexthere: null, cobj: null, oextra: null,
         lua_ref_cnt: 0,

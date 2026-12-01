@@ -20928,11 +20928,10 @@ export function commands_init() {
     bind_key(M('N'), 'name', false);
 }
 
+const _extFuncTabMap = new Map();
+for (const extcmd of EXTCMDLIST) if (!_extFuncTabMap.has(extcmd.func)) _extFuncTabMap.set(extcmd.func, extcmd);
 export function ext_func_tab_from_func(fn) {
-    for (const extcmd of EXTCMDLIST)
-        if (extcmd.func === fn)
-            return extcmd;
-    return null;
+    return _extFuncTabMap.get(fn) ?? null;
 }
 
 export function cmd_from_func(fn) {

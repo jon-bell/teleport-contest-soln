@@ -50,7 +50,10 @@ export function stateRoot(get, set) {
  *  (rows of a static table such as EXTCMDLIST, MONS_MATTK, ORACLE_RECORDS):
  *  snapshots refer to them by identity instead of copying them. */
 export function stateShared(...objects) {
-    for (const object of objects) shared.add(object);
+    for (const object of objects) {
+        if (Object.isExtensible(object)) Object.defineProperty(object, IMMUTABLE, { value: true });
+        else shared.add(object);
+    }
 }
 
 // Thaw any stored level the game has modified or re-entered, and return the
@@ -66,8 +69,6 @@ function startPass() {
         if (handle) copies.set(handle, handle);
     return copies;
 }
-
-const isObject = value => typeof value === 'object' && value !== null;
 
 // Make `target` hold what `source` holds, keeping its identity.
 // Returns `target` for plain objects, `null` for containers, `false` for views.
@@ -133,9 +134,10 @@ function copyStoredLevel(ledger, entry, copies) {
 function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere } = {}) {
     const pending = [];
     const copyOf = value => {
-        if (!isObject(value) || value[IMMUTABLE] || shared.has(value)) return value;
-        let copy = copies.get(value) ?? elsewhere?.(value);
+        if (typeof value !== 'object' || value === null || value[IMMUTABLE] || (shared.size && shared.has(value))) return value;
+        let copy = copies.get(value);
         if (copy !== undefined) return copy;
+        if (elsewhere && (copy = elsewhere(value)) !== undefined) return copy;
         if (frozen.size) {
             const pair = twin.get(value);
             if (pair && useTwins) return pair.other;
@@ -147,7 +149,7 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
         if (Array.isArray(value)) copy = value.slice();
         else {
             const proto = Object.getPrototypeOf(value);
-            if (proto === Object.prototype) { copy = { ...value }; src = copy; }
+            if (proto === Object.prototype) { copy = Object.assign({}, value); src = copy; }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
             else if (ArrayBuffer.isView(value))
@@ -172,20 +174,20 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
     // A pending copy still refers to its original's objects: point it at their copies.
     while (pending.length) {
         const copy = pending.pop(), src = pending.pop();
-        if (copy instanceof Map) {
-            for (const [k, v] of src) copy.set(isObject(k) ? copyOf(k) : k, isObject(v) ? copyOf(v) : v);
+        if (src === null) {
+            for (let i = 0; i < copy.length; i++) {
+                const v = copy[i];
+                if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[i] = copyOf(v);
+            }
+        } else if (copy instanceof Map) {
+            for (const [k, v] of src) copy.set(typeof k === 'object' && k !== null ? copyOf(k) : k, typeof v === 'object' && v !== null ? copyOf(v) : v);
         } else if (copy instanceof Set) {
-            for (const v of src) copy.add(isObject(v) ? copyOf(v) : v);
-        } else if (src) {
+            for (const v of src) copy.add(typeof v === 'object' && v !== null ? copyOf(v) : v);
+        } else {
             const keys = Object.keys(src);
             for (let i = 0; i < keys.length; i++) {
                 const k = keys[i], v = src[k];
-                if (isObject(v) && !v[IMMUTABLE]) copy[k] = copyOf(v);
-            }
-        } else {
-            for (let i = 0; i < copy.length; i++) {
-                const v = copy[i];
-                if (isObject(v) && !v[IMMUTABLE]) copy[i] = copyOf(v);
+                if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[k] = copyOf(v);
             }
         }
     }
@@ -207,6 +209,9 @@ export function captureState() {
 
 export function applyState(snapshot) {
     const copies = startPass();
+    // Reuse the dying live level's Location grid in place (new GameMap identity
+    // still resets display caches, without allocating 1,680 Location copies).
+    if (game.level?.locations) copies._reuseLocs = game.level.locations;
     // Refill the exported `game` singleton and setter-less container roots in place
     // so every module holding a direct reference sees the restored contents.
     const inPlace = [snapshot.game];
@@ -222,5 +227,6 @@ export function applyState(snapshot) {
 
 export function resetState() {
     pristine ??= captureState();
+    for (const entry of [...frozen.keys()]) thaw(entry);
     applyState(pristine);
 }

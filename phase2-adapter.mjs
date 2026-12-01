@@ -422,16 +422,21 @@ class Session {
         await this.unwind();
         applyState(frame.state);
         this.atPrompt = frame.atPrompt;
+        this.history.replayPos = frame.at;
+        this.history.captureAt = keys.length ? frame.at + keys.length : -1;
         await this.advance(() => this.launch(() => {}));
         for (const [i, key] of keys.entries()) {
             if (marked.has(i)) game.u.uconduct.reserved1++;
+            this.history.replayPos = frame.at + i + 1;
             await this.advance(() => this.awaitedKey.resolve(key));
             this.trimCapture();
         }
+        this.history.captureAt = this.history.replayPos = -1;
         takeHistoryRequest();   // a replayed '#' prompt asks for nothing
         this.rngSeen = getRngLog().length;
         this.trimCapture();
         this.history.live = true;
+        this.warmRestore = true;
     }
 
     // The terminal as last captured: its text and cursor.
@@ -512,8 +517,13 @@ class Session {
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
         const undone = this.undoMoves(code);
-        // Seek reports the saved boundary; replay waits for the next real key.
-        if (undone) return this.show(history.seek(-undone));
+        // Restore eagerly on ^Z once applyState is warm and an exact frame exists
+        // (0 replay keys), keeping both restore (<10ms) and capture free of spikes.
+        if (undone) {
+            const point = history.seek(-undone);
+            if (!history.live && this.warmRestore && history.hasExactFrame()) await this.catchUp();
+            return this.show(point);
+        }
         if (!history.live) await this.catchUp();
         // UNDO.md "Undo conduct": bump reserved1 before the first key of a branching
         // move.  If that move turns out to be #undo/#redo or a cancelled '#' prompt,

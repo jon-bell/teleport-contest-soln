@@ -96,17 +96,18 @@ const MODULE_JSON = {
 
 let listing = [];
 let loaded = [];
+let branchMod;
 let hookCache = {};
 
 // The loaded modules' types (ext_types.js builds them): object and artifact
 // types by id, monster types by species index.
-export const ext_types = { objects: {}, monsters: {}, artifacts: {} };
+export const ext_types = { objects: {}, monsters: {}, artifacts: {}, artifactsByIndex: {} };
 // The module type of an object, or of the species `mndx`; undefined for
 // NetHack's own.
 export const ext_obj = (obj) => obj?.mod_id ? ext_types.objects[obj.mod_id] : undefined;
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
 // The module artifact an object is, if it is one.
-export const ext_artifact = (obj) => obj?.oartifact ? Object.values(ext_types.artifacts).find((artifact) => artifact.index === obj.oartifact) : undefined;
+export const ext_artifact = (obj) => obj?.oartifact ? ext_types.artifactsByIndex[obj.oartifact] : undefined;
 // obj.h Is_box() and Is_container() for any object: a module type made like
 // "large box" or "chest" has box=true; one made like "sack" (e.g. Quendor's
 // folded raft) has box=false so it is NOT treated as a container despite
@@ -127,6 +128,7 @@ const find_listed = (id) => listing.find((m) => m.id === id);
 // breaks a rule refuses the launch, naming itself and the rule.
 export function ext_configure(jsModules = []) {
     loaded = [];
+    branchMod = undefined;
     hookCache = {};
     listing = jsModules.map((record) => {
         const refuse = (rule) => { throw new ExtensionError(`extension ${record?.id}: ${rule}`); };
@@ -251,6 +253,7 @@ function check_api_uses(files, ext_provides) {
 // cannot be loaded refuses the game.
 export async function ext_load() {
     loaded = [];
+    branchMod = undefined;
     hookCache = {};
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
@@ -267,6 +270,7 @@ export async function ext_load() {
             // call api.state.set() and api.on() synchronously.
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
+            if (!branchMod && mod.definition) branchMod = mod;
             mod.api = ext_api(mod);
             mod.install(mod.api);
             if (mod.notices !== undefined && !Array.isArray(mod.notices)) throw new Error('bad notices');
@@ -324,7 +328,7 @@ function check_definition(mod) {
 export const ext_loaded = () => loaded;
 
 // The loaded module that replaces Sokoban, or undefined.
-export const ext_branch = () => loaded.find((mod) => mod.definition);
+export const ext_branch = () => branchMod;
 
 // The module builder that makes the special level `file` in place of its
 // .lua script (a branch level, or a module's replacement for a native level).
@@ -422,7 +426,16 @@ const STATE_DEPTH = 256, VALUE_DEPTH = 5, STRING_LIMIT = 1048576;
 
 // The JSON clone of `value` that a save can hold, or a throw.
 export function ext_storable(key, value) {
-    const clone = value === undefined ? null : JSON.parse(JSON.stringify(value));
+    if (key === '__proto__') throw new TypeError(`api.state.set: a save cannot hold ${key}`);
+    if (value === undefined || value === null || typeof value === 'boolean') return value ?? null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value === 'string') {
+        if (value.length > STRING_LIMIT && [...value].length > STRING_LIMIT)
+            throw new TypeError(`api.state.set: a save cannot hold ${key}`);
+        return value;
+    }
+    if (Array.isArray(value) && !value.length) return [];
+    const clone = JSON.parse(JSON.stringify(value));
     const check = (name, member, depth) => {
         // Fast-path UTF-16 length <= STRING_LIMIT before counting code points.
         if (name === '__proto__' || depth > STATE_DEPTH
@@ -520,9 +533,9 @@ export function ext_listen(mod, event, listener) {
 // to know whether to call flush_screen(1).
 export function cloneData(v) {
     if (v == null || typeof v !== 'object') return v;
-    if (Array.isArray(v)) return v.map(cloneData);
+    if (Array.isArray(v)) return v.length ? v.map(cloneData) : [];
     const copy = { ...v };
-    for (const k of Object.keys(copy))
+    for (const k in copy)
         if (copy[k] != null && typeof copy[k] === 'object') copy[k] = cloneData(copy[k]);
     return copy;
 }
@@ -531,9 +544,16 @@ export function ext_hook(event, payload) {
     if (!loaded.length) return;
     const listeners = hookCache[event] ??= loaded.flatMap((mod) => mod.listeners[event] ?? []);
     if (listeners.length) return (async () => {
-        for (const listener of listeners) {
-            const answer = await listener(cloneData(payload));
-            if (HOOKS[event](answer, payload)) return answer;
+        const stop = HOOKS[event];
+        ext_views.hookDepth = (ext_views.hookDepth | 0) + 1;
+        try {
+            for (let i = 0; i < listeners.length; i++) {
+                let answer = listeners[i](cloneData(payload));
+                if (answer && typeof answer.then === 'function') answer = await answer;
+                if (stop(answer, payload)) return answer;
+            }
+        } finally {
+            if (!--ext_views.hookDepth) ext_views.heroCache = null;
         }
     })();
 }

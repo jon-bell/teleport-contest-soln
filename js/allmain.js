@@ -1132,6 +1132,8 @@ export function faithful_input_redraw() {
     /* A game resumed from a Livesnap stands at the prompt its record was taken at: this redraw is in the record. */
     if (g.program_state.resumed_at_prompt) return void (g.program_state.resumed_at_prompt = false);
     const clean = g._redrawClean;
+    if (typeof clean === 'string' && !g.vision_full_recalc && !_fumble_hallucinating() && !g.ext?.enabled?.length)
+        return;
     if (!(g.context && g.context.mv) || Blind()) {
         if (_fumble_hallucinating()) {
             see_monsters();
