@@ -9,7 +9,7 @@
 //     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
 //   - Livesnap drawnGlyphs & history: capture_painted_frame() / _capture_painted_cells()
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
-//     painted_blank() marks colored/inverse blanks; topline_started() stamps message moves.
+//     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
 //   - Undo perf: cached paint cells carry `IMMUTABLE` (js/state.js) for reference sharing.
 import { object_material } from './mkobj_erosion_meta.js';
 import { nh_qsort } from './nhsort.js';
@@ -1663,7 +1663,12 @@ export function pager_glyph_prefix(ch, dec, x, y) {
             const cells = _tty_row_cells(String(game._screen_output || '').split('\n')[0]);
             const glyph = Array.from(bytes, (byte, i) => byte >= 32 && byte < 128
                 ? String.fromCharCode(byte) : cells[i]?.paint || ' ').join('');
-            return /^ +$/.test(glyph) ? `\x1b[${glyph.length + 8}C` : `${glyph}\x1b[8C`;
+            // topl_putsym's physical cells can retain older paint for UTF-8
+            // bytes; gt.toplines retains the original bytes, not those cells.
+            const painted = /^ +$/.test(glyph) ? `\x1b[${glyph.length + 8}C` : `${glyph}\x1b[8C`;
+            return Object.assign(new String(painted), {
+                semantic: Array.from(bytes, byte => String.fromCharCode(byte)).join('') + '        ',
+            });
         }
     }
     let glyph = dec ? `\x0e${ch}\x0f` : ch;
@@ -15117,25 +15122,70 @@ export async function debugpline(filename, fmt, ...args) {
 }
 
 
-/* topl.c:283: the move on which update_topl() started each ^P history line,
- * kept beside game._msg_history for a Livesnap's MessageEntry.move.  Lines are
- * filed after the fact, so this first tags those filed since the last call
- * with the move of the line that stood until now, then notes the new line's:
- * null for a prompt or a history-only line, which belong to no move. */
+/* Deferred paint can file several logical plines after their originating turns.
+ * Match the start of each filed buffer against the queued pline starts; joined
+ * lines retain the first message's move. Prompts/history-only lines stay null. */
+export function message_started(text, move = game.moves, semanticText) {
+    (game._messageStarts ??= []).push({ text: String(text), move, ...semanticText != null ? { semanticText } : {} });
+}
+// Adapters which paint C pline output directly still own its hidden metadata.
+export function pline_started(text) {
+    message_started(text);
+    game._prevmsg = String(text);
+    game.iflags.last_msg = 0;
+}
+export async function pline_more(text, ...args) {
+    pline_started(text);
+    return await force_more(text, ...args);
+}
+// Insurance saves copy gt.toplines into maxrow without advancing the ring.
+// Later plines can join that buffer while the saved copy retains its old text.
+export function checkpoint_topline() {
+    topline_started();
+    const h = _msg_history_arr();
+    const buffer = game._pending_message || game._resultMessage
+        || (game._toplEmptyAfterSuppress ? '' : h.at(-1)) || '';
+    // Deferred output may still contain several update_topl pages. C has
+    // already filed all but the last when save_currentstate copies toplines.
+    const pages = buffer === h.at(-1) || game._getlin_hist?.has(buffer)
+        ? [buffer] : _topl_more_pages(buffer, _topl_joins_snapshot(buffer));
+    const text = pages.at(-1);
+    game._ckptToplSlot = (game.flags.ins_chkpt ?? true) ? text || null : null;
+    game._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(h.at(-1)) : 0);
+    const start = (game._messageStarts ?? []).find(start =>
+        text === start.text || text.startsWith(start.text + '  '));
+    game._ckptToplMove = start ? start.move
+        : h.at(-1) === text ? game._msg_moves.at(-1) : game._topl_move;
+}
 export function topline_started(move = game._topl_move) {
-    const moves = (game._msg_moves ??= []);
-    while (moves.length < _msg_history_arr().length) moves.push(game._topl_move ?? null);
+    const moves = (game._msg_moves ??= []), history = _msg_history_arr();
+    while (moves.length < history.length) {
+        const line = history[moves.length], starts = game._messageStarts ?? [];
+        const i = starts.findIndex(start => line === start.text || line.startsWith(start.text + '  '));
+        if (i < 0) moves.push(game._topl_move ?? null);
+        else {
+            moves.push(starts[i].move);
+            // A joined buffer owns its first move; retire every recorded
+            // component so a later repetition cannot inherit a stale move.
+            let used = i, offset = 0, semantic = line;
+            while (used < starts.length) {
+                const at = line.indexOf(starts[used].text, offset);
+                if (at < 0) break;
+                const start = starts[used++];
+                if (start.semanticText != null) semantic = semantic.replace(start.text, start.semanticText);
+                offset = at + start.text.length;
+            }
+            if (semantic !== line) (game._msg_semantics ??= {})[moves.length - 1] = semantic;
+            starts.splice(0, used);
+        }
+    }
     game._topl_move = move;
 }
 
 async function _pline_body(msg, alreadyFlushed, putmesg = null, ...args) {
-    const filed = _msg_history_arr().length, fresh = !game._pending_message, move = game.moves;
     try {
         return await _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args);
-    } finally {
-        /* a pline that joined the standing line leaves that line's move alone */
-        topline_started(fresh || _msg_history_arr().length > filed ? move : undefined);
-    }
+    } finally { topline_started(); }
 }
 
 async function _pline_body_tagged(msg, alreadyFlushed, putmesg, ...args) {
@@ -15221,6 +15271,7 @@ async function _pline_print(msg, alreadyFlushed, putmesg = null, ...args) {
     file_unfiled_toplines();
     if (putmesg && msgtyp !== 'stop')
         return putmesg(msg);
+    message_started(msg);
     /* C has only gt.toplines (topl.c:257-301): an eat occupation's committed
      * flavor line (fprefx, eat.c:2002) is still ON the topline when eatfood's
      * done_eating/cpostfx plines run, so it pages in FRONT of them, not after

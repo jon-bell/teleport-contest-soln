@@ -1,3 +1,4 @@
+import { topline_started } from './display.js';
 // @ts-nocheck
 // com_pager.js — Minimal port of questpgr.c com_pager("legacy") for newgame Book intro.
 // C ref: nethack-c/src/questpgr.c:624 com_pager(), 468 com_pager_core()
@@ -1503,6 +1504,7 @@ export async function menu_search_getlin(frameRows) {
         if (text.length > 0) {
             /* topl.c:170-190 remember_topl() stores query+answer once, then
              * clears gt.toplines; a menu search is one history entry. */
+            topline_started(null);
             hist().push(text);
             /* The stored line never went through update_topl's word wrap
              * (getline.c:81 is a plain strcat), so a ^P recall must

@@ -1056,15 +1056,7 @@ export function see_nearby_monsters() {
             if (!isok(x, y))
                 continue;
 
-            /* m_at(x, y): scan fmon list for monster at (x, y) */
-            let mtmp = null;
-            for (let m = game.fmon; m; m = m.nmon) {
-                if ((m.mhp | 0) < 1) continue; /* DEADMONSTER — C m_at reads the grid, which m_detach cleared */
-                if (m.mx === x && m.my === y) {
-                    mtmp = m;
-                    break;
-                }
-            }
+            const mtmp = m_at(x, y);
             if (!mtmp)
                 continue;
 

@@ -1,3 +1,4 @@
+import { pline_started, pline_more, checkpoint_topline } from './display.js';
 // Phase II level-transition & extension hooks (API.md Section 2, 3, 5):
 //   - `level.stashState` endgame retention: in goto_level() / cant_go_back (`newdungeon && In_endgame`),
 //     detaches each ext_stashes() container, recursively stops timers, resets lock-picking context,
@@ -959,7 +960,7 @@ async function dodrop_body() {
                     if (dropForce)
                         await pline(`You don't have that many!  You have only ${obj.quan}.`);
                     else if (!msgtype_suppressed(`You don't have that many!  You have only ${obj.quan}.`)) /* pline.c:246-262 */
-                        await force_more(`You don't have that many!  You have only ${obj.quan}.`);
+                        await pline_more(`You don't have that many!  You have only ${obj.quan}.`);
                     obj = null;
                     continue;
                 }
@@ -975,10 +976,9 @@ async function dodrop_body() {
         /* pline.c:246-262: a MSGTYPE=hide/norep rule drops the line before its
          * flush and page (and before gp.prevmsg is set at :282). */
         if (!msgtype_suppressed("You don't have that object.")) {
-            g._prevmsg = "You don't have that object.";
             // C invent.c:2059 You() reaches pline.c:274 before the pager.
             pline_flush_point();
-            await force_more("You don't have that object.");
+            await pline_more("You don't have that object.");
         }
     }
     return await _dodrop_with(obj);
@@ -2567,7 +2567,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     if (_arrivalMsg && !(_fellDownstairs && !_st_Punished()) && msgtype_suppressed(_arrivalMsg))
         _arrivalMsg = null;
     if (_arrivalMsg && !(_fellDownstairs && !_st_Punished()))
-        g._prevmsg = _arrivalMsg;
+        pline_started(_arrivalMsg);
     /* C ball.c:998-1001 — drag_down's first two statements run BEFORE its cls(),
      * so the rn2(3) they may draw and the "You lose your grip on the iron ball."
      * they may pline both land on THIS side of the page. */
@@ -2579,7 +2579,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
             /* C ball.c:1000 — the grip message is the LAST pline before cls(),
              * so it is the one gp.prevmsg ends up holding (pline.c:282), not the
              * merged two-line page the pager shows. */
-            g._prevmsg = _dragPre.gripMsg;
+            pline_started(_dragPre.gripMsg);
         }
     }
     /* C do.c:1783-1795: only drag_down() has a cls() before the fall
@@ -3120,10 +3120,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
      * resets it when the NEXT message arrives), so a --More-- already dismissed
      * still leaves its text as the checkpointed slot: fall back to the newest
      * history entry unless a SUPPRESS_HISTORY line emptied toplines. */
-    g._ckptToplSlot = (g.flags.ins_chkpt ?? true)
-        ? (String(g._pending_message || g._resultMessage
-            || (g._toplEmptyAfterSuppress ? '' : (g._msg_history?.at(-1) ?? ''))) || null)
-        : null;
+    checkpoint_topline();
     if ((g.flags.ins_chkpt ?? true) && (g.iflags.purge_monsters | 0))
         await dmonsfree();
     if ((g.flags.ins_chkpt ?? true) && g.objs_deleted) dobjsfree();

@@ -1,3 +1,4 @@
+import { message_started, pline_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 // apply.js — C ref: apply.c.
 import { BOULDER } from './dig.js';
@@ -2854,6 +2855,7 @@ export async function doapply() {
                     await pline("You don't have that object.");
                     continue;
                 }
+                pline_started("You don't have that object.");
                 const moreMsg = "You don't have that object.--More--";
                 const _showMore = async () => {
                     g._pending_message = moreMsg;
@@ -3028,6 +3030,8 @@ export async function doapply() {
                 : 'You have no secondary weapon readied.';
             const _hide1 = wasSwap && msgtype_suppressed(msg1.slice(0, -'--More--'.length));
             const _hide2 = wasSwap && msgtype_suppressed(_msg2Base);
+            if (!_hide1) message_started(msg1.slice(0, -8));
+            if (wasSwap && !_hide2) message_started(_msg2Base);
             const _showMsg1 = async (m = msg1) => {
                 g._pending_message = m;
                 await flush_screen(1);
@@ -3171,6 +3175,7 @@ export async function doapply() {
                 await ff_movemon_phase();
             } else {
             g.moves = (g.moves || 1) + 1;
+            g.hero_seq = (g.moves << 3) + 1; // this path performs a complete wield turn.
             /* C allmain.c:261-263 — `if (flags.time && !svc.context.run)
              * disp.time_botl = TRUE;`; a travel's run=8 survives into this
              * command, so C keeps `T:' frozen through the wield turn. */
@@ -3220,6 +3225,7 @@ export async function doapply() {
              * turn, so the wield action can span more than one world turn. */
             while ((u.umovement | 0) < 12 /* NORMAL_SPEED */) {
                 g.moves = (g.moves || 1) + 1;
+            g.hero_seq = (g.moves << 3) + 1; // this path performs a complete wield turn.
                 time_botl_moves_incremented((g.moves | 0) - 1);
                 if (u.ublesscnt) u.ublesscnt = (u.ublesscnt | 0) - 1;
                 g.context.mon_moving = true;

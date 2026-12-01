@@ -1920,6 +1920,8 @@ export async function playChargen(ctx) {
         // C ref: role.c:2257 — the do/while re-prompts until [yna]; 'q'/ESC bails.
         for (;;) {
             const prompt = buildPickPrompt(st);
+            game._prevmsg = prompt + ' ';
+            game.iflags.last_msg = 0;
             const key = await read(ctx.baseWindow ? (prompt.length > 79 && (ctx.baseWindow[1] = prompt.slice(79)), tty_base_window_prompt(ctx.baseWindow, 0, prompt.slice(0, 79), []).screen)
                 : (asknameRetried ? withAsknameRetryLine(buildShallIPickFrame(asknameText, prompt), ASKNAME_ROW) : buildShallIPickFrame(asknameText, prompt)), promptCursor(prompt.length));
             let a = String.fromCharCode(key).toLowerCase();

@@ -1,3 +1,4 @@
+import { pline_started } from './display.js';
 // @ts-nocheck
 // lock.js — Door and lock operations.
 // C ref: nethack-c-v5/upstream/src/lock.c.
@@ -565,6 +566,7 @@ async function _ynq(query) {
     if (cq && cq.typ !== CMDQ_USER_INPUT) {
         if (cq.typ !== CMDQ_KEY) { cmdq_clear(CQ_CANNED); return 'q'; }
         const r = String.fromCharCode(cq.key & 255);
+        if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, cq.key);
         return 'ynq'.includes(r) ? r : 'q';
     }
     /* C cmd.c:5538 — query_menu answers the query with a PICK_ONE menu
@@ -572,6 +574,8 @@ async function _ynq(query) {
     if (g.iflags?.query_menu && g.iflags?.window_inited)
         return await yn_function(query, 'ynq', 'q', true);
     const prompt = query + ' [ynq] (q)';
+    g._prevmsg = prompt + ' ';
+    g.iflags.last_msg = 0;
     // C topl.c:389-392: the prior command's topline also precedes queued queries.
     await flush_pending_messages();
     if (g._pending_message) await force_more(g._pending_message);
@@ -606,7 +610,10 @@ async function _ynq(query) {
     let key;
     try { key = await nhgetch(); } finally { g._topl_suppress_history = _sh; }
     const ch = (typeof key === 'number') ? String.fromCharCode(key).toLowerCase() : '';
-    const _filed = (a) => putmsghistory(prompt + ' ' + a);
+    const _filed = (a) => {
+        if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
+        putmsghistory(prompt + ' ' + a);
+    };
     /* C topl.c:432-460 — ^P recalls history: the SUPPRESS_HISTORY prompt left
      * gt.toplines empty (nhgetch above armed _toplEmptyAfterSuppress reading
      * under _topl_suppress_history), so single mode needs two recalls ("need
@@ -911,6 +918,7 @@ function _forceEmit(msg, botl = capture_pre_movemon_botl()) {
 async function _forceEmitPaged(msg) {
     if (msgtype_suppressed(msg)) return;
     const botl = capture_pre_movemon_botl();
+    pline_started(msg);
     /* C topl.c:262-276 update_topl: after ESC at a --More-- (WIN_STOP) a pline
      * that fits is appended to toplines but never drawn; the live pline path
      * models that, the staged queue does not. */

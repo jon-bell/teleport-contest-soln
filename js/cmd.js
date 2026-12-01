@@ -1,3 +1,4 @@
+import { checkpoint_topline, pline_more } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -32,7 +33,7 @@ import { roguename, a_monnam } from './do_name.js';
 import { defended as _enl_defended } from './mondata.js';
 import { with_distant_name } from './objnam.js';
 import { genus } from './mon.js';
-import { TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
+import { message_started, TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
 import { retouch_equipment } from './artifact.js';
 import { status_r1_docorner, status_r1_menu_docrt, _threeStatusLines, _strengthStr, pline_flush_point, prepare_deferred_pline, lone_frame_run_flush, retouch_object_hero } from './display.js';
 import { allow_category, menu_class_present, u_safe_from_fatal_corpse } from './pickup.js';
@@ -1246,6 +1247,7 @@ async function tty_get_ext_cmd_inner() {
     /* C getline.c:67 custompline("%s ", query) runs pline.c:282, filing "# " in
      * gp.prevmsg, so a Norep() of the previous wait/search line prints again. */
     g._prevmsg = '# ';
+    g.iflags.last_msg = 0;
     /* C ref: win/tty/getline.c:56 `ttyDisplay->toplin = TOPLINE_SPECIAL_PROMPT;`
      * — for the whole of hooked_tty_getlin()'s read loop the topline is a
      * PROMPT, which (a) exempts it from redotoplin()'s more() (topl.c:139) and
@@ -3816,6 +3818,7 @@ export async function y_n_default(query, def) {
          * — the ANSWERED prompt is what the next remember_topl files, so a later
          * ^P recalls "Really save? [yn] (n) y", never the bare question. */
         const _answered = (a) => {
+            if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
             putmsghistory(`${prompt} ${a}`);
             g._toplEmptyAfterSuppress = false;
             /* The bare prompt still riding _pending_message (re-published by the
@@ -6835,7 +6838,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
         if (!msgtype_suppressed("You don't have that object.")) {
             // C invent.c:2059 You() reaches pline.c:274 before the pager.
             pline_flush_point();
-            await force_more("You don't have that object.");
+            await pline_more("You don't have that object.");
         }
         hadRetry = true;
         /* C topl.c:394 TOPLINE_SPECIAL_PROMPT: the re-prompt hard-wraps too. */
@@ -12070,6 +12073,19 @@ function sortloot_cmp(sli1, sli2, mode) {
  * mode && n > 1 — otherwise in list order with orderclass 0 (unclassified).
  * opts.filter(o) is filterfunc; with SORTLOOT_PETRIFY, opts.petrifies(o)
  * keeps a cockatrice corpse the filter rejects (invent.c:617-622). */
+// The Phase II Linux recorder sorts the index wrapper with glibc's merge sort.
+// Comparator call order matters: lazy classification discovers object types.
+function loot_sort(items, cmp) {
+    if (items.length < 2) return items;
+    const half = items.length >> 1, left = loot_sort(items.slice(0, half), cmp),
+        right = loot_sort(items.slice(half), cmp);
+    let a = 0, b = 0, i = 0;
+    while (a < left.length && b < right.length)
+        items[i++] = cmp(left[a], right[b]) <= 0 ? left[a++] : right[b++];
+    while (a < left.length) items[i++] = left[a++];
+    while (b < right.length) items[i++] = right[b++];
+    return items;
+}
 export function sortloot(list, mode, opts = {}) {
     const filterfunc = opts.filter || null;
     const augment = (mode & SORTLOOT_PETRIFY) !== 0;
@@ -12083,7 +12099,7 @@ export function sortloot(list, mode, opts = {}) {
                    disco: 0, inuse: 0, str: null });
     }
     if (mode && sli.length > 1) {
-        nh_qsort(sli, (a, b) => sortloot_cmp(a, b, mode));
+        loot_sort(sli, (a, b) => sortloot_cmp(a, b, mode));
         for (const x of sli) x.str = null;
     }
     return sli;
@@ -16876,6 +16892,7 @@ function _result_append_join(g, msg) {
     /* C pline.c:281: this message channel also clears the classification. */
     (g.iflags ||= {}).last_msg = PLNMSG_UNKNOWN;
     g._prevmsg = String(msg);
+    message_started(msg);
     /* C ref: win/tty/topl.c — ONE gt.toplines.  When the result channel is empty
      * but the LIVE topline already carries text an earlier step of this run
      * committed (js/allmain.js _run_commit_result, which sets _toplRunCommitted),
@@ -17631,6 +17648,8 @@ async function _ynq_cmd(query) {
         return await yn_function(query, 'ynq', 'q', true);
     if (queued) cmdq_pop(); // CMDQ_USER_INPUT requests the ordinary tty read.
     const prompt = query + ' [ynq] (q)';
+    g._prevmsg = prompt + ' ';
+    g.iflags.last_msg = 0;
     /* C ref: win/tty/topl.c:390-392 tty_yn_function —
      *     if (ttyDisplay->toplin == TOPLINE_NEED_MORE
      *         && (cw->flags & (WIN_STOP | WIN_NOSTOP)) != WIN_STOP)
@@ -17712,6 +17731,7 @@ async function _ynq_cmd(query) {
      * (df-xb363ae6b21 step 81). */
     /* C topl.c:531-536 clean_up: gt.toplines = prompt + key2txt(q); the prompt
      * was SUPPRESS_HISTORY, so the next remember_topl() files the ANSWERED line. */
+    if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, ch.charCodeAt(0));
     putmsghistory(`${prompt} ${key2txt(ch.charCodeAt(0))}`);
     g._toplEmptyAfterSuppress = false;
     /* C win/tty/topl.c:547-548 clears WIN_MESSAGE when cw->cury is nonzero. */
@@ -20094,6 +20114,7 @@ export async function makemap_prepost(pre, wiztower) {
          * including those just set by the room-entry greeting above.
          * Checkpoint defaults to On (optlist.h:225-227). */
         if (g.flags.ins_chkpt ?? true) {
+            checkpoint_topline();
             /* savelev(WRITING) first purges dead monsters (save.c:487-488) —
              * e.g. a statue trap's mk_trap_statue() leftover from the level
              * just loaded — so a no-time level teleport right after cannot
