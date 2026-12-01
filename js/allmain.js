@@ -1,4 +1,4 @@
-import { checkpoint_topline } from './display.js';
+import { checkpoint_topline, tty_cliparound, topline_started } from './display.js';
 // Phase II game-loop hooks (FIELDS.md, API.md Section 3):
 //   - Livesnap resume guards: js/livesnap.js importRecord() sets `game.context.move = 0` and
 //     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
@@ -9,7 +9,6 @@ import { checkpoint_topline } from './display.js';
 import { reroll_menu } from './invent.js';
 import { ext_hook } from './ext_host.js';
 import { hasHistorySeek } from './undo.js';
-import { tty_cliparound, topline_started } from './display.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
 // @ts-nocheck

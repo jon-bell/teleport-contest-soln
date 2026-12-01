@@ -1,4 +1,4 @@
-import { CQ_REPEAT } from './const.js';
+import { CQ_REPEAT, mon_offmap } from './const.js';
 import { message_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 import { ext_obj } from './ext_host.js';
@@ -206,7 +206,6 @@ import { Your } from './pline.js'; // relocate-fns
 import { _uprop } from './potion.js'; // relocate-fns
 import { altar_wrath } from './pray.js'; // relocate-fns
 import { melt_ice_zap, ubreatheu } from './zap.js'; // relocate-fns
-import { mon_offmap } from './const.js';
 export { PM_STALKER_E }; // relocate-fns
 export { _cnutritE }; // relocate-fns
 export { slime_dialogue, stoned_dialogue } from './timeout.js'; // relocate-fns

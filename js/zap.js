@@ -1,7 +1,7 @@
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
 //   - `wish_history_list()` exposes wish history for js/livesnap_fields.js `HISTORY.wishHistory` (`held()`).
 //   - `ext_attack_refused()` checks `attack_monster`/`hero_attack_monster`; `ext_door()` wraps door lines.
-import { pline_started } from './display.js';
+import { pline_started, message_started } from './display.js';
 import { object_material } from './mkobj_erosion_meta.js';
 import { msgtype_type } from './options.js';
 import { stateRoot } from './state.js';
@@ -110,9 +110,9 @@ import { glyph_is_invisible_at, unmap_object } from './display.js';
 import { NO_COLOR } from './terminal.js';
 import { flush_screen, newsym, feel_newsym, canspotmon, canseemon, _topl_joins_snapshot, _topline_more_pending, _defer_until_more_dismissed, tmp_at, zapdir_to_glyph, map_invisible, unmap_invisible, DISP_BEAM, DISP_CHANGE, DISP_END, DISP_FLASH, newsym_force, _topl_merge_result, shieldeff as shieldeff_real, explode_shield_effect, Deaf as _live_deaf_reading } from './display.js';
 import { pline, Norep } from './pline.js';
+import { topl_park_cursor, _topl_stash_result, flush_pending_messages, _more_never_dismissed } from './display.js';
 import { ext_door, ext_attack_refused } from './ext_host.js';
 import { OC_NAME } from './oc_name_data.js';
-import { topl_park_cursor, _topl_stash_result, flush_pending_messages, _more_never_dismissed, message_started } from './display.js';
 import { see_monsters, force_more, GLYPHCLS_INVIS, Unaware } from './display.js';
 import { Sting_effects } from './artifact.js';
 import { bot } from './botl.js';

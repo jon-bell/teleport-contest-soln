@@ -1,4 +1,4 @@
-import { pline_started } from './display.js';
+import { pline_started, msgtype_suppressed } from './display.js';
 // @ts-nocheck
 // lock.js — Door and lock operations.
 // C ref: nethack-c-v5/upstream/src/lock.c.
@@ -51,7 +51,6 @@ import { impossible, pline, pline_The, You_hear, You_cant, There } from './pline
 import { force_more, newsym, feel_newsym, flush_screen, docrt_flags, _darken_room_floor, show_glyph_cell, canseemon, Unaware, Deaf } from './display.js';
 import { mb_trapped } from './monmove.js';
 import { capture_pre_movemon_botl, _topl_joins_snapshot, commit_force_messages } from './display.js';
-import { msgtype_suppressed } from './display.js';
 import { topl_park_cursor, pline_flush_point, putmsghistory, feel_location, flush_pending_messages, _topl_stash_result } from './display.js';
 import { block_point, recalc_block_point, vision_recalc, unblock_point } from './vision.js';
 import { nhgetch } from './input.js';

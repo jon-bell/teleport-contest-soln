@@ -1,4 +1,4 @@
-import { checkpoint_topline, pline_more } from './display.js';
+import { checkpoint_topline, pline_more, message_started, topline_erased_by_parse } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -14,7 +14,7 @@ import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
 import { requestHistory } from './undo.js';
-import { ext_hook, ext_obj, Is_box, Is_container } from './ext_host.js';
+import { ext_hook, ext_obj, ext_object_hook, Is_box, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -24,7 +24,7 @@ import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, men
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
 import { delobj, assigninvlet } from './invent.js';
-import { o_on } from './invent.js';
+import { o_on, check_for_puzzling_nonmerge } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -34,7 +34,6 @@ import { defended as _enl_defended } from './mondata.js';
 import { with_distant_name } from './objnam.js';
 import { genus } from './mon.js';
 import { TOPL_LIMIT, objpile_attr, topl_recall_paint, topl_history_window_text, remember_stopped_toplines } from './display.js';
-import { message_started } from './display.js';
 import { retouch_equipment } from './artifact.js';
 import { status_r1_docorner, status_r1_menu_docrt, _threeStatusLines, _strengthStr, pline_flush_point, prepare_deferred_pline, lone_frame_run_flush, retouch_object_hero } from './display.js';
 import { allow_category, menu_class_present, u_safe_from_fatal_corpse } from './pickup.js';
@@ -252,7 +251,6 @@ import { ERODE_CRACK, ERODE_BURN, EF_DESTROY, EF_VERBOSE, CONTAINED_TOO } from '
 import { see_with_infrared, obj_to_glyph, tmp_at, DISP_END, DISP_FLASH, DISP_BEAM, DISP_TETHER, docrt_flags, show_travel_debug } from './display.js';
 import { bot, check_gold_symbol } from './botl.js';
 import { tty_repaint, tty_cliparound } from './display.js';
-import { topline_erased_by_parse } from './display.js';
 import { ECMD_TIME, ECMD_OK, ECMD_CANCEL, ECMD_FAIL, WT_TOOMUCH_DIAGONAL, DIR_W, DIR_NW, DIR_N, DIR_NE, DIR_E, DIR_SE, DIR_S, DIR_SW, DIR_UP, DIR_DOWN, SLT_ENCUMBER, MOD_ENCUMBER, OVERLOADED, TT_PIT, SPIKED_PIT, TT_BEARTRAP, TT_WEB, TT_LAVA, TT_INFLOOR, TT_BURIEDBALL, LADDER, CXN_ARTICLE, CXN_NOCORPSE } from './const.js';
 import { In_endgame, Is_stronghold, Is_knox_level, Is_botlevel, In_sokoban, IS_POOL, DB_MOAT, Is_firelevel as Is_firelevel_cmd } from './const.js';
 import { dunlev, builds_up, endgamelevelname, at_dgn_entrance, describe_level_buf, In_tutorial, on_level } from './dungeon.js';
@@ -326,7 +324,6 @@ import { lookaround, end_running, avoid_moving_on_trap, avoid_moving_on_liquid, 
 import { floorfood, corpse_floor_xname, doeat, morehungry, is_fainted, reset_faint, init_uhunger, start_tin, opentin, use_tin_opener, set_tin_variety, food_disappears, is_edible } from './eat.js';
 import { tinnable } from './apply.js';
 import { feel_cockatrice, getobj } from './invent.js';
-import { check_for_puzzling_nonmerge } from './invent.js';
 import { doname_with_cgender, doname_with_price_and_cgender } from './objnam.js';
 import { Align2amask } from "./const.js";
 import { eaten_stat } from './eat.js';
@@ -334,7 +331,6 @@ import { tin_ok as eat_tin_ok } from './eat.js';
 import { bless as bless_obj, curse as curse_obj, uncurse as uncurse_obj, unbless, copy_oextra, free_omid, unknwn_contnr_contents, is_treefruit, get_mtraits, fixup_oil } from './mkobj.js';
 import { oc_nutrition } from './food_props.js';
 import { bones_include_name, fix_ghostly_obj } from './bones.js';
-import { ext_object_hook } from './ext_host.js';
 import { ledger_no } from './dungeon.js';
 import { engr_reset_text_pointers, shtype_name, mklev, sp_levchn_lookup, can_hide_under_obj, engravings_list } from './mklev.js';
 import { revive_corpse } from './do.js';

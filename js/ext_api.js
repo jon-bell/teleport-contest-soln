@@ -129,13 +129,15 @@ const MAPCHR = { [STONE]: ' ', [VWALL]: '|', [SDOOR]: 'S', [SCORR]: 'H', [POOL]:
 const mapchr = (typ) => MAPCHR[typ] ?? (typ >= HWALL && typ <= DBWALL ? '-' : 'x');
 // The flags table of nhl_getmap, by terrain: each name with its bit of the
 // square's flags (stairs and ladders report their stairway instead).
-const DOOR_FLAGS = { broken: D_BROKEN, isopen: D_ISOPEN, closed: D_CLOSED, locked: D_LOCKED, trapped: D_TRAPPED };
-const TERRAIN_FLAGS = { [ALTAR]: { shrine: 8 }, [THRONE]: { looted: 1 }, [TREE]: { looted: 1, swarm: 2 },
-    [FOUNTAIN]: { looted: 1, warned: 2 }, [SINK]: { pudding: 1, dishwasher: 2, ring: 4 } };
+const TERRAIN_FLAGS = {
+    [DOOR]: { broken: D_BROKEN, isopen: D_ISOPEN, closed: D_CLOSED, locked: D_LOCKED, trapped: D_TRAPPED },
+    [ALTAR]: { shrine: 8 }, [THRONE]: { looted: 1 }, [TREE]: { looted: 1, swarm: 2 },
+    [FOUNTAIN]: { looted: 1, warned: 2 }, [SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
+};
 
 function getmap(x, y) {
     const loc = on_map(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
-    for (const [k, bit] of Object.entries(typ === DOOR ? DOOR_FLAGS : TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
+    for (const [k, bit] of Object.entries(TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
     if (typ === DOOR) flags.nodoor = bits === D_NODOOR;
     const stair = (typ === STAIRS || typ === LADDER) && stairway_at(x, y);
     if (stair) flags.up = !!stair.up;

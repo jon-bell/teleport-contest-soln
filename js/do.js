@@ -10,7 +10,7 @@ import { pline_started, pline_more, checkpoint_topline } from './display.js';
 //     landing via u_on_newpos when monster-free and ACCESSIBLE or ext_float_at(x, y), else falling
 //     back to enexto_out() (logging impossible() if none), then printing dfr_post_msg.
 //   - `hero_climb` hook: doup() ('<') calls ext_hook('hero_climb', ...) before "You can't go up here.".
-import { MIGR_RANDOM } from './const.js';
+import { MIGR_RANDOM, ACCESSIBLE } from './const.js';
 import { add_to_migration } from './mkobj.js';
 import { Soundeffect } from './mon.js';
 import { ext_hook, ext_level_id, ext_float_at, ext_stashes } from './ext_host.js';
@@ -131,7 +131,6 @@ import { setnotworn } from './worn.js';
 import { BlindedTimeout, HBlinded, incr_HBlinded, make_blinded, obj_resists, set_HBlinded } from './zap.js';
 import { finesse_ahriman } from './artifact.js'; // relocate-fns
 import { ALTAR, AM_NONE, Align2amask, FOUNTAIN, GRAVE, SINK, THRONE, T_LOOTED } from './const.js'; // relocate-fns
-import { ACCESSIBLE } from './const.js';
 import { make_grave } from './engrave.js'; // relocate-fns
 import { set_levltyp } from './mkmaze.js'; // relocate-fns
 import { next_level, prev_level, print_level_annotation, recbranch_mapseen } from './dungeon.js'; // relocate-fns
@@ -2120,7 +2119,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
                 if (!current && Array.isArray(owner?.timers))
                     owner.timers = owner.timers.filter((t) => t.arg?.a_obj !== item && t.arg?.a_uint !== item.o_id);
                 item.timed = 0;
-                for (let child = item.cobj; child; child = child.nobj) stop(child);
+                for (let c = item.cobj; c; c = c.nobj) stop(c);
             };
             stop(obj);
             maybe_reset_pick(obj);
@@ -2128,10 +2127,9 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
             if (current) obj_extract_self(obj);
             else {
                 let prev = null;
-                for (let item = owner[field]; item !== obj; item = item.nobj) prev = item;
+                for (let o = owner[field]; o !== obj; o = o.nobj) prev = o;
                 if (prev) prev.nobj = obj.nobj; else owner[field] = obj.nobj;
-                obj.nobj = obj.nexthere = null;
-                obj.where = OBJ_FREE;
+                Object.assign(obj, { nobj: null, nexthere: null, where: OBJ_FREE });
             }
             add_to_migration(obj);
             Object.assign(obj, { ox: level.dnum, oy: level.dlevel, owornmask: MIGR_RANDOM,
