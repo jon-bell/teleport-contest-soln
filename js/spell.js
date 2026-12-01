@@ -15,7 +15,7 @@ import { P_NONE, P_MASTER, P_GRAND_MASTER, MAX_SPELL_STUDY } from './const.js';
 import { P_SKILL } from './skills.js';
 import { roles } from './roles.js';
 import { nhgetch } from './input.js';
-import { force_more_pages, shieldeff, flush_screen, newsym, show_glyph_cell, topl_force_break_now, docrt } from './display.js';
+import { force_more_pages, shieldeff, flush_screen, newsym, show_glyph_cell, topl_force_break_now, docrt, pline_started } from './display.js';
 import { pline } from './pline.js';
 import { rn1 } from './rng.js';
 import { rn2, rnd } from './rnd.js';
@@ -2561,15 +2561,7 @@ async function study_book_already_known(spellName, booktype) {
      * y_n (Mac intel fsedge w25l-085 seg3 step 311, MSGTYPE=hide "(()|a)"). */
     const suppressed = msgtype_suppressed(msg);
     if (!suppressed) {
-        if (g.iflags) g.iflags.last_msg = 0;
-        g._prevmsg = msg;
-    }
-    /* C ref: pline + tty more() chain — pline sets the topline; the subsequent
-     * y_n in C calls topl.c more() to clear the line.  Mirror that loop. */
-    /* C pline.c:266-274 vpline() runs flush_screen() (display.c:2236 bot())
-     * before the You() above, so a pending botl (getobj's SET_BOTL, a just-
-     * advanced moves) is painted behind the --More--. */
-    if (!suppressed) {
+        pline_started(msg);
         await flush_screen(0);
         await topline_more_loop(msg);
     }
