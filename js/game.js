@@ -149,36 +149,62 @@ Object.defineProperty(rmProto, 'arboreal_sdoor', {
 });
 // A single map cell. Mirrors C's struct rm.  Declaring the display paint
 // fields here keeps cells in V8 fast in-object mode instead of dictionary mode.
-const EMPTY_LOC = {
-    typ: STONE, roomno: 0, lit: false, waslit: false, flags: 0, seenv: 0,
-    horizontal: false, edge: false, candig: false, disp_ch: ' ',
-    disp_is_warning: false, disp_color: NO_COLOR, disp_decgfx: false,
-    disp_attr: 0, gnew: 0, glyph_symidx: -1,
-};
-export function Location(s = EMPTY_LOC) {
-    this.typ = s.typ; this.roomno = s.roomno; this.lit = s.lit; this.waslit = s.waslit;
-    this.flags = s.flags; this.seenv = s.seenv; this.horizontal = s.horizontal; this.edge = s.edge;
-    this.candig = s.candig; this.disp_ch = s.disp_ch; this.disp_is_warning = s.disp_is_warning;
-    this.disp_color = s.disp_color; this.disp_decgfx = s.disp_decgfx; this.disp_attr = s.disp_attr;
-    this.gnew = s.gnew; this.glyph_symidx = s.glyph_symidx; this.remembered_glyph = s.remembered_glyph;
-    this.disp_glyph_color = s.disp_glyph_color; this.disp_glyph_ch = s.disp_glyph_ch;
-    this.disp_glyph_decgfx = s.disp_glyph_decgfx; this.disp_glyphmap_color = s.disp_glyphmap_color;
-    this.disp_cls = s.disp_cls; this.disp_cmap = s.disp_cmap; this.disp_warning_level = s.disp_warning_level;
-    this.disp_mon_pm = s.disp_mon_pm; this.disp_mon_kind = s.disp_mon_kind;
-    this.disp_mon_female = s.disp_mon_female; this.disp_obj_corpsenm = s.disp_obj_corpsenm;
-    this.disp_obj_otyp = s.disp_obj_otyp; this.disp_obj_pile = s.disp_obj_pile;
-    this.disp_obj_female = s.disp_obj_female; this.disp_obj_mod_id = s.disp_obj_mod_id;
-    this.disp_trap_type = s.disp_trap_type; this.disp_ttychar = s.disp_ttychar;
-    this.disp_framed = s.disp_framed; this.disp_nul_gbuf = s.disp_nul_gbuf;
-    this.disp_gnew_epoch = s.disp_gnew_epoch; this.disp_unmapped = s.disp_unmapped;
-    this.disp_flush_epoch = s.disp_flush_epoch; this.disp_forced_epoch = s.disp_forced_epoch;
-    this.disp_flushed_cell = s.disp_flushed_cell; this.disp_capture_cell = s.disp_capture_cell;
-    this.disp_capture_cache = s.disp_capture_cache; this.disp_swallow_sym = s.disp_swallow_sym;
-    this.lastseentyp = s.lastseentyp;
+export function Location(s) {
+    this.typ = s ? s.typ : STONE;
+    this.roomno = s ? s.roomno : 0;
+    this.lit = s ? s.lit : false;
+    this.waslit = s ? s.waslit : false;
+    this.flags = s ? s.flags : 0;
+    this.seenv = s ? s.seenv : 0;
+    this.horizontal = s ? s.horizontal : false;
+    this.edge = s ? s.edge : false;
+    this.candig = s ? s.candig : false;
+    this.disp_ch = s ? s.disp_ch : ' ';
+    this.disp_is_warning = s ? s.disp_is_warning : false;
+    this.disp_color = s ? s.disp_color : NO_COLOR;
+    this.disp_decgfx = s ? s.disp_decgfx : false;
+    this.disp_attr = s ? s.disp_attr : 0;
+    this.gnew = s ? s.gnew : 0;
+    this.glyph_symidx = s ? s.glyph_symidx : -1;
+    this.remembered_glyph = s?.remembered_glyph;
+    this.disp_glyph_color = s?.disp_glyph_color;
+    this.disp_glyph_ch = s?.disp_glyph_ch;
+    this.disp_glyph_decgfx = s?.disp_glyph_decgfx;
+    this.disp_glyphmap_color = s?.disp_glyphmap_color;
+    this.disp_cls = s?.disp_cls;
+    this.disp_cmap = s?.disp_cmap;
+    this.disp_warning_level = s?.disp_warning_level;
+    this.disp_mon_pm = s?.disp_mon_pm;
+    this.disp_mon_kind = s?.disp_mon_kind;
+    this.disp_mon_female = s?.disp_mon_female;
+    this.disp_obj_corpsenm = s?.disp_obj_corpsenm;
+    this.disp_obj_otyp = s?.disp_obj_otyp;
+    this.disp_obj_pile = s?.disp_obj_pile;
+    this.disp_obj_female = s?.disp_obj_female;
+    this.disp_obj_mod_id = s?.disp_obj_mod_id;
+    this.disp_trap_type = s?.disp_trap_type;
+    this.disp_ttychar = s?.disp_ttychar;
+    this.disp_framed = s?.disp_framed;
+    this.disp_nul_gbuf = s?.disp_nul_gbuf;
+    this.disp_gnew_epoch = s?.disp_gnew_epoch;
+    this.disp_unmapped = s?.disp_unmapped;
+    this.disp_flush_epoch = s?.disp_flush_epoch;
+    this.disp_forced_epoch = s?.disp_forced_epoch;
+    this.disp_flushed_cell = s?.disp_flushed_cell;
+    this.disp_capture_cell = s?.disp_capture_cell;
+    this.disp_capture_cache = s?.disp_capture_cache;
+    this.disp_swallow_sym = s?.disp_swallow_sym;
+    this.lastseentyp = s?.lastseentyp;
 }
 Location.prototype = rmProto;
-rmProto[CLONE] = (src, copies) => { const copy = new Location(src); copies.set(src, copy); return copy; };
-export const makeLocation = () => new Location();
+rmProto[CLONE] = (src, copies) => {
+    const copy = new Location(src);
+    copies.set(src, copy);
+    return copy;
+};
+export function makeLocation() {
+    return new Location();
+}
 // The dungeon level map. C ref: struct level.
 export class GameMap {
     constructor() {
