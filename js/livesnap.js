@@ -62,7 +62,7 @@
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
@@ -123,7 +123,7 @@ const typeOf = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 /** A module type has the record shape of the ruleset type it is `like` (4.1.1): its key -> that type's. */
 const likeTypes = new Map();
 function learnModuleTypes(bundle) {
-    const { objectTypes = [], monsterTypes = [] } = bundle.parts.global.extensions[MODULES] ?? {};
+    const { objectTypes = [], monsterTypes = [] } = bundle.parts.global.extensions?.[MODULES] ?? {};
     likeTypes.clear();
     for (const { key, like } of [...objectTypes, ...monsterTypes]) likeTypes.set(key, like);
 }
@@ -423,8 +423,8 @@ const vitalityState = (vitals, ctx) => mapEntries(monsterKey.all(), ([k, mndx]) 
 function restoreVitality(rows, eggs, ctx) {
     const vitals = {};
     for (const [key, mndx] of monsterKey.all()) {
-        const vital = decode(F.MONSTER_VITALITY, {}, rows[key], ctx);
-        if (eggs[key]) vital.mvflags |= MV_KNOWS_EGG;
+        const vital = rows?.[key] ? decode(F.MONSTER_VITALITY, {}, rows[key], ctx) : {};
+        if (eggs?.[key]) vital.mvflags |= MV_KNOWS_EGG;
         if (Object.values(vital).some(Boolean)) vitals[mndx] = vital;
     }
     return vitals;
@@ -902,8 +902,8 @@ function importLevel(part, base) {
 function importWorms(part) {
     const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
     for (const w of Object.values(part.entities.worms)) {
-        const n = Number(w.id.slice(5)), segs = F.wormSegments.dec(w.segments);
-        worms.wtails[n] = segs[0]; worms.wheads[n] = segs.at(-1); worms.wgrowtime[n] = Number(w.nextGrowthMove);
+        const n = Number(w.id.slice(5)), tail = F.wormSegments.dec(w.segments);
+        worms.wtails[n] = tail; worms.wheads[n] = members(tail, 'nseg').at(-1) ?? null; worms.wgrowtime[n] = Number(w.nextGrowthMove);
     }
     return worms;
 }
@@ -968,7 +968,7 @@ export async function importRecord(record) {
     // to preserve any post-polymorph sex-change name.
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
     game.pl_character = global.player.characterCode;
-    const wiz = global.extensions[WIZARD_OPTIONS];
+    const wiz = global.extensions?.[WIZARD_OPTIONS];
     if (wiz) Object.assign(game.iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) game.iflags.term_gone = 1;
@@ -1020,15 +1020,19 @@ export async function importRecord(record) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
     }
-    if (global.extensions[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
+    if (global.extensions?.[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
+    game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
     game.ffruit = linkList(global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: nativeText.dec(name) })), 'nextf');
     const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
-    if (presentation) {
-        decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
-        decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
-    }
+    if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
+    if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
+    // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
+    game.iflags.use_color = game.iflags.wc_color !== false;
+    delete game._gm_use_color;
+    delete game.iflags._blTerrain;
+    game.iflags.terrain_typ = MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
     // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
@@ -1072,7 +1076,7 @@ export async function importRecord(record) {
         game.dispCtx = rngContext(global.rng.display);
         // Re-entry can paint bot() once more, including over map row 20. Restore the
         // delivered fields and physical frame after that paint; do not evaluate bot() again.
-        const tty = structuredClone(presentation?.extensions[TTY_EXTENSION]);
+        const tty = structuredClone(presentation?.extensions?.[TTY_EXTENSION]);
         if (!tty) return;
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
@@ -1144,6 +1148,7 @@ function importKnowledge(global, ctx) {
     const { knowledge, progress, staticOverlays } = global;
     for (const [, col] of F.OBJECT_KNOWLEDGE) game[col] = {};
     for (const { key, cIndex } of registry.enums.object) {
+        if (!knowledge.objectTypeKnowledge[key]) continue;
         const row = decode(F.OBJECT_KNOWLEDGE, {}, knowledge.objectTypeKnowledge[key], ctx);
         for (const [col, val] of Object.entries(row)) if (val) game[col][cIndex] = val;
     }
@@ -1161,6 +1166,7 @@ function importKnowledge(global, ctx) {
     game.mvitals = restoreVitality(progress.monsterVitality, knowledge.eggKnowledge, ctx);
     game._artiexist = {};
     for (const [key, i] of artifactKey.all()) {
+        if (!progress.artifacts[key]) continue;
         const state = decode(F.ARTIFACT, {}, progress.artifacts[key], ctx);
         if (Object.values(state).some(Boolean)) game._artiexist[i] = state;
     }
@@ -1202,7 +1208,7 @@ function importHistory(history, messageWindow) {
     game._messageStarts = []; // bootstrap messages have no part in the restored tty stream.
     const msgs = history.messages.map(l => ({ ...l, text: nativeText.dec(l.text) }));
     const standing = history.pendingMessage && { ...history.pendingMessage, text: nativeText.dec(history.pendingMessage.text) };
-    const shown = messageWindow?.currentMessages.join('\n') ?? '';
+    const shown = messageWindow?.currentMessages?.join('\n') ?? '';
     const answered = !!standing && !!shown && standing.text !== shown && standing.text.startsWith(shown);
     const filedAtNextKey = standing?.text === shown || answered;
     // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
@@ -1219,6 +1225,7 @@ function importHistory(history, messageWindow) {
         _topl_answered: answered ? standing.text : null,
         _topl_suppress_once: !!shown && !standing,
         _topl_history_recall: shown && standing && !filedAtNextKey ? shown : null,
+        _msg_ring_imported: msgs.length >= Math.max(game.iflags.msg_history | 0, 20),
         _prevmsg: nativeText.dec(history.repeatSuppressionMessage),
         gamelog: history.gameLog.map(e => decode(F.GAME_LOG_ENTRY, {}, e, {})),
     });

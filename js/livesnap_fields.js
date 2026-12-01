@@ -93,7 +93,7 @@ const properties = {
         cIndex === DEAF ? { ...u.uprops[DEAF], intrinsic: ((u.uprops[DEAF]?.intrinsic | u.HDeaf) & ~TIMEOUT)
             | Math.max((u.uprops[DEAF]?.intrinsic | 0) & TIMEOUT, (u.HDeaf | 0) & TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
     dec: (w, ctx, g, u) => {
-        for (const { key, cIndex } of registry.enums.property) u.uprops[cIndex] = decode(PROPERTY, {}, w[key], ctx);
+        for (const { key, cIndex } of registry.enums.property) u.uprops[cIndex] = w?.[key] ? decode(PROPERTY, {}, w[key], ctx) : { intrinsic: 0, extrinsic: 0, blocked: 0 };
         u.HDeaf = u.uprops[DEAF].intrinsic;
     },
 };
@@ -118,7 +118,7 @@ const HUNGER = schemaChoice('hungerState', 'category');
 const SKILL = mapped('skillEntry', { current: 'skill', maximum: 'max_skill', advance: 'advance' });
 const skillMap = {
     enc: (skills, ctx) => mapEntries(registry.enums.skill, ({ key, cIndex }) => [key, encode(SKILL, skills?.[cIndex] ?? {}, ctx)]),
-    dec: (w, ctx) => registry.enums.skill.map(({ key }) => decode(SKILL, {}, w[key], ctx)),
+    dec: (w, ctx) => registry.enums.skill.map(({ key }) => w?.[key] ? decode(SKILL, {}, w[key], ctx) : { skill: 0, max_skill: 0, advance: 0 }),
 };
 /** Learned spells: spl_book[] up to its first empty (NO_SPELL) slot. */
 const SPELL = mapped('spellState', { spell: 'sp_id', level: 'sp_lev', knowledge: 'sp_know' });
@@ -317,9 +317,13 @@ const PARANOID_DEFAULT = 0xc20;
 const AUTOPICKUP_EXCEPTION = mapped('autopickupException', { action: ['grab', [true, false]] }, 'same');
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
+const compilePattern = p => {
+    try { return regcomp(p); }
+    catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
+};
 const messageRule = {
     enc: rule => ({ pattern: rule.pattern, action: MESSAGE_ACTIONS.enc(rule.type) }),
-    dec: w => ({ type: MESSAGE_ACTIONS.dec(w.action), regex: regcomp(w.pattern), pattern: w.pattern }),
+    dec: w => ({ type: MESSAGE_ACTIONS.dec(w.action), regex: compilePattern(w.pattern), pattern: w.pattern }),
 };
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
@@ -1199,7 +1203,7 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     lastMonsterCorpseDestroyed: '.gd.disintegested',
     savedMealHungerCategory: {
         enc: g => g._saved_hs ? HUNGER.enc(g._save_hs | 0) : null,
-        dec: (w, ctx, g) => { g._saved_hs = w !== null; g._saved_hs = w === null ? 0 : HUNGER.dec(w); },
+        dec: (w, ctx, g) => { g._saved_hs = w !== null; g._save_hs = w === null ? 0 : HUNGER.dec(w); },
     },
     lastShopkeeperPickComplaintMove: '._pickmovetime', deferredDecorPending: '.gd.decor_fumble_override',
     // makemon.c align_shift()'s cache is read only on the move it was made: on any other it is written neutral
@@ -1452,7 +1456,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
                 const ca = {};
                 if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
-                return { match: regcomp(pattern), color: ca.color, attr: ca.attr, origstr: pattern };
+                return { match: compilePattern(pattern), color: ca.color, attr: ca.attr, origstr: pattern };
             }) : null;
         },
     },
