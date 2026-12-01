@@ -8341,7 +8341,8 @@ function _status_sgr_fields(raw) {
             let run = 1;
             while (run < gap.length && hl.get(c + run) === h) run++;
             if (run < gap.length) gaps.set(c + run, { length: gap.length - run });
-            out += run === gap.length && gap.code ? gap.code
+            out += h ? ' '.repeat(run)
+                : run === gap.length && gap.code ? gap.code
                 : run < 5 ? ' '.repeat(run) : `\x1b[${run}C`;
             c += run - 1;
         } else out += row[c];
@@ -15455,12 +15456,6 @@ async function _pline_print(msg, alreadyFlushed, putmesg = null, ...args) {
          * more()s only when cury != 0, and more() left it at 0). */
         game._topl_win_stop = false;
         game._topl_win_stop_buf = null;
-        const _old = game._pending_message;
-        if (_old && _old.length > 0) {        /* topl.c:289 remember_topl() */
-            const h = _msg_history_arr();
-            if (h.length === 0 || h[h.length - 1] !== _old)
-                h.push(_old);
-        }
         game._pending_message = _txt;
         game._topl_joins = [];
         game._topl_joins_src = game._pending_message;

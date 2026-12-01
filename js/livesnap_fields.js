@@ -880,7 +880,7 @@ const trapKey = enumOf('trap');
  * magenta for a high altar (written null) and one gray for the three alignments, which the square itself tells apart.
  */
 const CLR_RED = 1, CLR_GRAY = 7, CLR_BRIGHT_MAGENTA = 13, AM_MASK = 7;
-const altarGlyphAlignment = (color, loc) => color === CLR_RED ? 'unaligned' : color === CLR_BRIGHT_MAGENTA ? null : alignMask.enc(loc?.flags & AM_MASK);
+const altarGlyphAlignment = (desc, loc) => desc.color === CLR_RED ? 'unaligned' : desc.color === CLR_BRIGHT_MAGENTA ? null : alignMask.enc(desc.altarAlign ?? (loc?.flags & AM_MASK));
 const STATUE = objectKey.dec('statue'), CORPSE = objectKey.dec('corpse');
 const sex = female => female ? 'female' : 'male';
 const objectDetail = g => g.mod_id ? { kind: 'object', object: `mod:${g.mod_id}` }
@@ -889,21 +889,21 @@ const objectDetail = g => g.mod_id ? { kind: 'object', object: `mod:${g.mod_id}`
     : g.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(g).class }
     : objectKey.toKey.has(g.otyp) ? { kind: 'object', object: objectKey.enc(g.otyp) }
     : { kind: 'appearance', appearance: objectSlot.enc(g.otyp) };
-// `altarGlyphAlignment(color, loc)` maps CLR_RED(1)->'unaligned', CLR_BRIGHT_MAGENTA(13)->null, else `loc.flags & AM_MASK`.
+// `altarGlyphAlignment(desc, loc)` maps CLR_RED(1)->'unaligned', CLR_BRIGHT_MAGENTA(13)->null, else `desc.altarAlign ?? (loc.flags & AM_MASK)`.
 // `glyph.dec` rebuilds port descriptors via `remembered_glyph_cell()` (js/display.js), including `'nothing'` and `'unexplored'`.
 export const glyph = {
     enc: (desc, ctx) => {
         if (desc?.nothing) return { kind: 'nothing' };
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
         switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
-        case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc(ctx.loc.typ === CORR ? S_ENGRCORR : S_ENGROOM) };
+        case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc((ctx.loc ? ctx.loc.typ === CORR : desc.bwengr) ? S_ENGRCORR : S_ENGROOM) };
         case 'cmap': {
             const cmap = desc.cmap >= 0 ? desc.cmap : (ctx.loc?.typ === 25 ? 19 : 0);
             if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
             return {
                 kind: 'terrain', symbol: mapSymbol.enc(cmap),
                 wallSet: cmap >= FIRST_WALL && cmap <= LAST_WALL ? ctx.wallSet : null,
-                altarAlignment: cmap === S_ALTAR ? altarGlyphAlignment(desc.color, ctx.loc) : null,
+                altarAlignment: cmap === S_ALTAR ? altarGlyphAlignment(desc, ctx.loc) : null,
             };
         }
         case 'trap': return { kind: 'trap', trap: trapKey.enc(desc.ttyp) };
@@ -922,7 +922,8 @@ export const glyph = {
             const cmap = mapSymbol.dec(w.symbol);
             if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: cmap === S_ENGRCORR });
             return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
-                ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA } });
+                ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA,
+                    ...w.altarAlignment && { altarAlign: alignMask.dec(w.altarAlignment) } } });
         }
         case 'trap': return remembered_glyph_cell({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
         case 'object': {
