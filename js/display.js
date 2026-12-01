@@ -523,6 +523,9 @@ const ANSI_COLOR = [
     96, // CLR_BRIGHT_CYAN   14
     97, // CLR_WHITE     15
 ];
+// NOMUX leaves foreground zero (default) when use_darkgray is disabled.
+export const ansiColor = color => color === CLR_BLACK && game.iflags?.wc2_darkgray === false
+    ? ANSI_DEFAULT : ANSI_COLOR[color] ?? ANSI_DEFAULT;
 // ── Terrain to display character + color + DEC flag ──
 // All entries verified against nethack-c/include/defsym.h PCHAR2 entries 90-152.
 // Walls (HWALL/VWALL/corners): defsym CLR_GRAY → JS NO_COLOR (ANSI default=39).
@@ -6060,7 +6063,7 @@ function _snapCellAt(x, y, trackEpyx = _needs_epyx_phys()) {
 /* A blank glyph the tty prints inverse or in a colour (S_air, a ghost's
  * S_ghost) is a cell of the screen, not a gap (wintty.c tty_print_glyph). */
 export const painted_blank = (attr, color) => !!(attr & 1)
-    || (ANSI_COLOR[color ?? NO_COLOR] ?? ANSI_DEFAULT) !== ANSI_DEFAULT;
+    || ansiColor(color ?? NO_COLOR) !== ANSI_DEFAULT;
 const _painted = (c) => c.ch && (c.ch !== ' ' || painted_blank(c.attr, c.color));
 
 // ── Serialize a map row with DEC line-drawing and ANSI colors ──
@@ -6227,7 +6230,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             output += '\x1b[7m';
             activeInverse = true;
         }
-        let wantAnsi = ANSI_COLOR[color] ?? ANSI_DEFAULT;
+        let wantAnsi = ansiColor(color);
         /* petattr:bold (wintty.c term_start_attr(ATR_BOLD)): the recording has
          * the bold SGR fused with the colour, \e[1;97m, and closed by \e[0m
          * right after the glyph.  attr bit 2 is terminal.js's ATR_BOLD. */
@@ -6445,7 +6448,7 @@ export function hitpointbar_status1(title, stats, align, ulevel, Upolyd) {
         const hpField = `HP:${curhp}(${maxhp0})`;
         const hh = (_hs ? _hs.hpTempRule : _status_hp_temp_rule(curhp, maxhp0))
             || _status_field_hilites(hpField).get(0);
-        if (hh && hh.color !== NO_COLOR) sgr = `\x1b[7;${ANSI_COLOR[hh.color] ?? ANSI_DEFAULT}m`;
+        if (hh && hh.color !== NO_COLOR) sgr = `\x1b[7;${ansiColor(hh.color)}m`;
     }
     if (game._hpbarPlain) {
         /* wintty.c:4600: a title-only update left tty_status[BL_TITLE].attr 0 */
@@ -6493,7 +6496,7 @@ function _status_hp_temp_rule(cur, max) {
  * bright-black, never plain 30; CLR_GRAY/NO_COLOR emit no colour code). */
 function _hl_color(name) {
     const c = match_str2clr(name, true);
-    return c >= 0 && c < 16 ? ANSI_COLOR[c] : undefined;
+    return c >= 0 && c < 16 ? ansiColor(c) : undefined;
 }
 /* A hilite_status rule added through the 'O' menu's getlin arm (botl.c:4212-
  * 4218) is stored as {fld, str, spec}: C keeps the typed text verbatim in
@@ -6570,7 +6573,7 @@ function _hilite_pick(fld, v, txt) {
     if (fld === 'title' && game._statusRulesPending) {
         const saved = game._statusFieldColors?.title;
         if (saved && saved.text.slice(String(game.plname || '').length + 5) === txt?.trimEnd())
-            return saved.rule ? { col: ANSI_COLOR[saved.rule.color], attr: saved.rule.attr } : null;
+            return saved.rule ? { col: ansiColor(saved.rule.color), attr: saved.rule.attr } : null;
     }
     let rule = null, exact = false, minV = Infinity, maxV = -Infinity, abs = false;
     for (const r of _hilite_rules()) {
@@ -7936,7 +7939,7 @@ export function status_hpbar_attr_eval() {
         const rk = tm[1].slice(String(game.plname || '').length + 5);
         const pr = t.rule ? null : _hilite_pick('title', 0, rk);
         game._hpbarTitleHl = t.rule
-            ? { col: ANSI_COLOR[t.rule.color] ?? ANSI_DEFAULT, attr: t.rule.attr | 0 }
+            ? { col: ansiColor(t.rule.color), attr: t.rule.attr | 0 }
             : pr ? { col: pr.col, attr: (pr.attr | 0) | (pr.bold ? ATR_BOLD : 0) } : null;
     }
 }
@@ -8270,7 +8273,7 @@ function _status_sgr_open(h) {
      * formatter, rather than inherit them (for example gold's bold rule). */
     const codes = [0];
     codes.push(..._status_attr_codes(h.attr));
-    if (h.color !== NO_COLOR) codes.push(ANSI_COLOR[h.color] ?? ANSI_DEFAULT);
+    if (h.color !== NO_COLOR) codes.push(ansiColor(h.color));
     return `\x1b[${codes.join(';')}m`;
 }
 export function _status_sgr(raw) {
@@ -15397,9 +15400,15 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
              * remembered it yet: update_topl:266-269 extends gt.toplines,
              * and remember_topl:170-191 will store that entire joined line.
              * Extend our early entry too, including repeated messages. */
-            if (h.length && h[h.length - 1] === _buf)
+            if (h.length && h[h.length - 1] === _buf) {
                 h[h.length - 1] = game._topl_win_stop_buf;
-            else if (_txt.length > 0)
+                // The early-filed entry keeps its original move. Retire this
+                // joined pline too if its entry's metadata was already filed.
+                if (h.length === game._msg_moves?.length) {
+                    const starts = game._messageStarts, i = starts.findLastIndex(s => s.text === _txt);
+                    if (i >= 0) starts.splice(i, 1);
+                }
+            } else if (_txt.length > 0)
                 h.push(game._topl_win_stop_buf);
             return;
         }
