@@ -147,8 +147,7 @@ const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
 const DEC_GRAPHICS = ' ◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·';
 const DEC_FIRST = 0x5f;
 const CSI = /\x1b\[([\d;]*)(.)/y;
-const ATTR_INVERSE = 1, ATTR_BOLD = 2, ATTR_UNDERLINE = 4;
-const SGR_ATTR = { 1: ATTR_BOLD, 4: ATTR_UNDERLINE, 7: ATTR_INVERSE };
+const SGR_ATTR = { 1: 2, 4: 4, 7: 1 }; // bold, underline, inverse
 const CTRL_Y = 0x19, CTRL_Z = 0x1a;
 const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
 
@@ -162,45 +161,40 @@ const rowCacheText = Array(ROWS), rowCacheIn = Int32Array.from({ length: ROWS },
 const rowCacheOut = new Int32Array(ROWS), rowCacheCells = Array(ROWS);
 
 function decodeRow(line, state) {
+    if (!line) return { cells: BLANK_ROW, out: state };
     let color = (state >>> 4) === 256 ? 'default' : (state >>> 4);
     let attr = (state >>> 1) & 7, graphics = (state & 1) !== 0;
-    const selectGraphicRendition = code => {
-        if (code === 0) { color = 'default'; attr = 0; }
-        else if (code === 39) color = 'default';
-        else if (code >= 30 && code <= 37) color = code - 30;
-        else if (code >= 90 && code <= 97) color = code - 90 + 8;
-        else attr |= SGR_ATTR[code] ?? 0;
-    };
-    if (!line) return { cells: BLANK_ROW, out: state };
     if (HIGH_BYTE.test(line)) line = frameTextUtf8(line);
     const cells = Array(COLS).fill(BLANK_CELL);
     let col = 0;
     for (let i = 0; i < line.length; i++) {
         const c = line.charCodeAt(i);
-        if (c === 0x0e) graphics = true;
-        else if (c === 0x0f) graphics = false;
+        if (c === 0x0e || c === 0x0f) graphics = c === 0x0e;
         else if (c === 0x1b) {
             CSI.lastIndex = i;
             const match = CSI.exec(line);
             if (match) {
-                const [sequence, params, final] = match;
+                const [seq, params, final] = match;
                 if (final === 'C') col = Math.min(col + (Number(params) || 1), COLS);
-                else if (final === 'm') (params || '0').split(';').forEach(code => selectGraphicRendition(Number(code)));
-                i += sequence.length - 1;
+                else if (final === 'm') for (const s of (params || '0').split(';')) {
+                    const code = Number(s);
+                    if (!code) { color = 'default'; attr = 0; }
+                    else if (code === 39) color = 'default';
+                    else if (code >= 30 && code <= 37) color = code - 30;
+                    else if (code >= 90 && code <= 97) color = code - 82;
+                    else attr |= SGR_ATTR[code] ?? 0;
+                }
+                i += seq.length - 1;
             } else {
                 if (col < COLS) cells[col] = Object.freeze({ ch: '\x1b', color, attr });
                 col++;
             }
         } else {
             let shown;
-            if (c < 0x80) {
-                shown = graphics ? DEC_GRAPHICS[c - DEC_FIRST] ?? line[i] : line[i];
-            } else {
-                shown = String.fromCodePoint(line.codePointAt(i));
-                i += shown.length - 1;
-            }
+            if (c < 0x80) shown = graphics ? DEC_GRAPHICS[c - DEC_FIRST] ?? line[i] : line[i];
+            else { shown = String.fromCodePoint(line.codePointAt(i)); i += shown.length - 1; }
             if (col < COLS) {
-                cells[col] = shown === ' ' && color === 'default' && attr === 0
+                cells[col] = shown === ' ' && color === 'default' && !attr
                     ? BLANK_CELL : Object.freeze({ ch: shown, color, attr });
             }
             col++;
@@ -251,13 +245,14 @@ let liveSession = null;
 // Two things outside `game` change as a game is played and go back with it: what
 // NethackGame carries from one terminal capture to the next, and the host's
 // storage, kept as the number of journalled writes to take back.
-const CAPTURE_FIELDS = ['_nhgetchCount', '_lastRngIdx'];
 stateRoot(() => liveSession && {
-    capture: Object.fromEntries(CAPTURE_FIELDS.map(field => [field, liveSession.nhGame[field]])),
+    nhg: liveSession.nhGame._nhgetchCount,
+    rng: liveSession.nhGame._lastRngIdx,
     writes: liveSession.journal.length,
 }, saved => {
     if (!saved) return;
-    Object.assign(liveSession.nhGame, saved.capture);
+    liveSession.nhGame._nhgetchCount = saved.nhg;
+    liveSession.nhGame._lastRngIdx = saved.rng;
     liveSession.storage?.takeBack(liveSession.journal.splice(saved.writes));
 });
 
@@ -380,7 +375,7 @@ class Session {
         this.building = false;
         game._prevLevelFlushFrame = null;
         if (game._lastFlushFrame?.level !== game.level) game._lastFlushFrame = null;
-        for (const captured of ['_screens', '_cursors', '_blankFrames', '_animByStep', '_rngSlices']) this.nhGame[captured].length = 0;
+        for (const k of '_screens _cursors _blankFrames _animByStep _rngSlices'.split(' ')) this.nhGame[k].length = 0;
     }
 
     // Abandon the game's call chain where it waits for a key.
@@ -394,17 +389,10 @@ class Session {
     // Retain only the latest captured screen/cursor (jsmain.js reads _cursors.at(-1))
     // so long sessions and catchUp() replays do not pile up per-keystroke frames.
     trimCapture() {
-        const g = this.nhGame;
-        const blank = g._blankFrames.at(-1);
-        const isBlank = blank?.at === g._screens.length;
-        if (g._screens.length > 1) {
-            g._screens[0] = g._screens.at(-1); g._screens.length = 1;
-            g._cursors[0] = g._cursors.at(-1); g._cursors.length = 1;
-        }
-        g._blankFrames.length = 0;
+        const g = this.nhGame, blank = g._blankFrames.at(-1), isBlank = blank?.at === g._screens.length;
+        for (const k of ['_screens', '_cursors']) if (g[k].length > 1) { g[k][0] = g[k].at(-1); g[k].length = 1; }
+        g._blankFrames.length = g._animByStep.length = g._rngSlices.length = 0;
         if (isBlank) g._blankFrames.push({ at: g._screens.length, cursor: blank.cursor });
-        g._animByStep.length = 0;
-        g._rngSlices.length = 0;
     }
 
     // Bring the game to the history cursor after undo or redo: restore the
@@ -537,19 +525,18 @@ class Session {
     }
 }
 
-export async function createSession(config, context = {}) {
+async function openSession(config, context, record, shouldThrow) {
     await liveSession?.close();   // the port holds one game per module graph
-    const session = liveSession = new Session(config, context.storage);
+    const session = liveSession = new Session(config, context.storage, record);
     await session.advance(() => session.launch(() => session.begin()));
-    if (session.crash instanceof ExtensionError) throw session.crash;   // a module refused when loaded
+    if (shouldThrow(session.crash)) throw session.crash;
     return { session, observation: session.arrive() };
 }
 
+export const createSession = (config, context = {}) =>
+    openSession(config, context, null, err => err instanceof ExtensionError);
+
 export async function importLivesnap(record, config = record?.config, context = {}) {
     checkRecord(record, config);
-    await liveSession?.close();
-    const session = liveSession = new Session(config, context.storage, record);
-    await session.advance(() => session.launch(() => session.begin()));
-    if (session.crash) throw session.crash;   // a record this engine could not rebuild is refused
-    return { session, observation: session.arrive() };
+    return openSession(config, context, record, Boolean);
 }

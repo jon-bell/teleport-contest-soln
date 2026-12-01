@@ -150,16 +150,13 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
             if (proto === Object.prototype) { copy = { ...value }; src = copy; }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
-            else if (ArrayBuffer.isView(value)) {
-                copy = value instanceof DataView
+            else if (ArrayBuffer.isView(value))
+                return copies.set(value, copy = value instanceof DataView
                     ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
-                    : value.slice();
-                return copies.set(value, copy), copy;
-            } else if (value instanceof RegExp) {
-                copy = new RegExp(value.source, value.flags);
-                copy.lastIndex = value.lastIndex;
-                return copies.set(value, copy), copy;
-            } else if (value instanceof Date) return copies.set(value, copy = new Date(value.getTime())), copy;
+                    : value.slice()), copy;
+            else if (value instanceof RegExp)
+                return copy = new RegExp(value.source, value.flags), copy.lastIndex = value.lastIndex, copies.set(value, copy), copy;
+            else if (value instanceof Date) return copies.set(value, copy = new Date(value.getTime())), copy;
             else if (value instanceof ArrayBuffer) return copies.set(value, copy = value.slice(0)), copy;
             else { copy = { __proto__: proto, ...value }; src = copy; }
         }
