@@ -337,8 +337,10 @@ const commandBindings = {
                 .map(b => [g.Cmd.spkeys[b.nhkf], b.name]),
         ].sort((a, b) => a[0] - b[0]).map(([key, command]) => ({ key: key2txt(key), command }));
     },
-    dec: w => {
-        // derivations.json: rebuild command table from ruleset defaults + directionKeyLayout + restOnSpace first
+    dec: (w, ctx, g) => {
+        // derivations.json: rebuild command table cleanly from ruleset defaults + directionKeyLayout + restOnSpace first
+        g.Cmd.cmdbinds = null;
+        delete g._command_binding_statics;
         reset_commands(true);
         reset_commands(false);
         for (const { key, command } of w)
@@ -479,7 +481,7 @@ const BILL_RECHECK = -1000;
 const SHOPKEEPER = mapped('shopkeeperExtra', {
     parentMonster, shopType: 'shoptype', shopRoom: 'shoproom', homePosition: 'shk', doorPosition: 'shd', shopLevel: 'shoplevel',
     bill: countedList('bill', 'billct', record(BILL_ENTRY, Object), { setCount: true }),
-    occupancyRecheckPending: ['bill_p', { enc: v => v === BILL_RECHECK, dec: w => w ? BILL_RECHECK : 0 }],
+    occupancyRecheckPending: ['bill_p', { enc: v => v === BILL_RECHECK, dec: (w, ctx, eshk) => w ? BILL_RECHECK : eshk.bill }],
     breakSequence: 'break_seq', sequenceWasPeaceful: ['seq_peaceful', flag],
     visitCount: 'visitct', customerName: 'customer', shopkeeperName: 'shknam',
 }, { booleans: bool, auto: 'snake' });

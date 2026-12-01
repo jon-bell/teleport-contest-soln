@@ -827,7 +827,10 @@ function importDungeon(dungeon, knowledge, ctx) {
         const seen = decode(F.LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(b => b.id === seen.br.id);
         const key = `${seen.lev.dnum}:${seen.lev.dlevel}`;
-        game._mapseen_features[key] = { ...seen.feat, oracle: seen.flags.oracle };
+        game._mapseen_features[key] = {
+            ...seen.feat, oracle: seen.flags.oracle,
+            castle: seen.flags.castle, castletune: seen.flags.castletune, ludios: seen.flags.ludios,
+        };
         game._level_msrooms[key] = seen.msrooms;
         for (const [fl, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`][key] = seen.flags[fl];
         return Object.assign(seen, seen.lev);
@@ -1096,7 +1099,11 @@ export async function importRecord(record) {
         // Re-entry can paint bot() once more, including over map row 20. Restore the
         // delivered fields and physical frame after that paint; do not evaluate bot() again.
         const tty = structuredClone(presentation?.extensions?.[TTY_EXTENSION]);
-        if (!tty) return;
+        if (!tty) {
+            // Initial import bot() wrote only one _blPctSlots bank; mirror it so the first HP/Pw drop is not read as UP.
+            for (const s of Object.values(game._blPctSlots ?? {})) s.fill(s[0] || s[1]);
+            return;
+        }
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
