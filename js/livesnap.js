@@ -612,7 +612,7 @@ function globalDocument(ctx) {
 // deferred flushes, and symset changes). These caches have no core wire fields;
 // the optional presentation extension preserves them for self reloads. Reference
 // records without it use the specified docrt + drawnGlyphs reconstruction.
-const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore'.split(' ');
+const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX'.split(' ');
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
 function ttyField(key, value, offset) {
@@ -623,12 +623,18 @@ function ttyField(key, value, offset) {
 const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 // Private `org.mazesofmenace.tty.v1` (`TTY_EXTENSION`) holds `screen`, `unwrappedMessages` (`_getlin_hist`),
 // `fields` (TTY_FIELDS with `_ckptToplHistoryLength` & `_msg_semantics` rebased by `-_msg_history.length`
-// via `ttyField`), `options` (TTY_OPTIONS), `paint`, `buffer`, plus `nativeText` added by `unbox()`.
+// via `ttyField`), `options` (TTY_OPTIONS), `paint`, `buffer`, optional `r1wipe` (statuslines:3 partial
+// row-1 overlay), plus `nativeText` added by `unbox()`.
 // On import, `installRng` restores `_getlin_hist`, `TTY_FIELDS` (rebased `+game._msg_history.length`),
-// `TTY_OPTIONS`, `tty.buffer` via `drawGlyph()` under `in_docrt = true`, `tty.paint` (`disp_ch`/`disp_color`/
-// `disp_decgfx`/`disp_attr`, clearing `disp_capture_cell`/`disp_capture_cache` + `invalidate_map_row`), and
-// returns `game._screen_output = tty.screen`. Reference saves omit `tty.v1` and use `docrt()` + `restoreMap()`.
+// `TTY_OPTIONS`, `_r1wipe`, `tty.buffer` via `drawGlyph()` under `in_docrt = true`, `tty.paint`
+// (`disp_ch`/`disp_color`/`disp_decgfx`/`disp_attr`, clearing `disp_capture_cell`/`disp_capture_cache`
+// + `invalidate_map_row`), and returns `game._screen_output = tty.screen`. Reference saves omit `tty.v1`
+// and use `docrt()` + `restoreMap()`.
 const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
+const r1WipeWire = (w, dec) => w && {
+    ...w, lvl: dec ? game.level : undefined,
+    ...mapEntries(['cell', 'over', 'overDel'].filter(k => w[k]), k => [k, dec ? new Map(w[k]) : [...w[k]]]),
+};
 function presentationDocument(level, topline, ctx) {
     const painted = (game._inMovemonMore ? game._paintedSnapshot : capture_painted_frame())?.cells;
     const drawnGlyphs = [], buffer = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
@@ -656,6 +662,7 @@ function presentationDocument(level, topline, ctx) {
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
+            ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
         }) },
     };
 }
@@ -1107,6 +1114,7 @@ export async function importRecord(record) {
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
+        game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
         game.program_state.in_docrt = true;
         try { for (const { x, y, glyph: wire } of tty.buffer) drawGlyph(x, y, game.level.locations[x][y], wire, ctx); }
         finally { game.program_state.in_docrt = false; }
