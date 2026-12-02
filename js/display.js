@@ -14751,14 +14751,15 @@ function _flush_screen_repaint(mode) {
     // Applied after _buildScreenOutput, which is this port's paint step and
     // walks the terminal cursor across every cell it writes; C's repaint loop
     // and the cursor it leaves behind are the same statement.
-    if (_forcedCurs && !mode) {
+    const writtenCursor = _forcedCurs || _last_flush_status_end;
+    if (writtenCursor && !mode) {
         const disp = game?.nhDisplay;
         if (disp) {
-            disp.cursorCol = _forcedCurs[0];
-            disp.cursorRow = _forcedCurs[1];
+            disp.cursorCol = writtenCursor[0];
+            disp.cursorRow = writtenCursor[1];
         }
     }
-    if (_forcedCurs || mode) {
+    if (writtenCursor || mode) {
         _cursor_after_pline = false;
         _topline_up_at_map_cursor = !String(game._screen_output).startsWith('\n');
     }

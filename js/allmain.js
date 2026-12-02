@@ -188,7 +188,7 @@ import { MONS, S_EEL_FF, _uasmon_mlet } from './fastforward.js';
 import { mcalcmove } from './mon.js'; // relocate-fns
 import { depth as dungeon_depth } from './dungeon.js'; // relocate-fns
 import { makemon } from './makemon.js'; // relocate-fns
-import { msgtype_type } from './options.js';
+import { msgtype_type, parseNethackrc } from './options.js';
 import { obj_sanity_check } from './mkobj.js'; // relocate-fns
 import { levl_sanity_check, you_sanity_check } from './wizcmds.js'; // relocate-fns
 import { levitation_dialogue, slip_or_trip } from './timeout.js'; // relocate-fns
@@ -1042,15 +1042,17 @@ export async function newgame() {
                 await docrt();
             }
             g.iflags.nofollowers = false;
-        }
+        } else rcfile_mention_decor(); /* C allmain.c:588 */
     }
     rcfile_mention_decor(); /* C allmain.c:588,601 */
 }
 /* C cfgfiles.c:2062 rcfile_only_this_option(opt_mention_decor): the options
  * file's own setting of mention_decor, when it has one, takes effect now. */
 export function rcfile_mention_decor() {
-    if (game.rc_mention_decor === undefined) return;
-    game.flags.mention_decor = game.rc_mention_decor;
+    // Re-reading also selects fresh CHOOSE sections and consumes their RNG.
+    const value = parseNethackrc(game._hilite_rc, 'mention_decor').flags.mention_decor;
+    if (value === undefined) return;
+    game.flags.mention_decor = value;
     game.iflags.prev_decor = PROPS.STONE; /* C options.c:5433 */
 }
 // C ref: hack.c:4161 nomul(nval) — cancel running and queued commands,
