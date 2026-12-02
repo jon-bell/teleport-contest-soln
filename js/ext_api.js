@@ -329,9 +329,9 @@ const OPERATIONS = {
             }
             ext_views.heroCache = base;
         }
-        // Views contain only JSON data; copy the cached hero and inventory so
+        // Hero and inventory records have only scalar fields; copy both so
         // one listener cannot change what the next listener sees.
-        const view = cloneData(base);
+        const view = { ...base, inventory: base.inventory.map(item => ({ ...item })) };
         if (oid != null) view.carries = !!locate(game.invent, oid);
         return view;
     },
