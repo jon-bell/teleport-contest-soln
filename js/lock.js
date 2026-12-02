@@ -6,8 +6,9 @@ import { pline_started, msgtype_suppressed } from './display.js';
 //   - `pick_lock`: pick_lock() calls ext_pick_lock(tool, x, y, box?) before starting; false cancels (0 RNG).
 //   - `#force` on module artifact box: forcelock() passes `destroyit && !(ext_obj(box) && box.oartifact)`
 //     to breakchestlock() so the lock breaks without destroying the artifact, then fires `object_used` 'broken'.
-//   - `door_message`: doopen_indir(), doclose(), picklock(), pick_lock(), and doorlock() wrap door
-//     lines in ext_door() (pick_line() passes `game.xlock.door?.x`, which is undefined for box locks).
+//   - `door_message`: doopen_indir(), doclose(), picklock(), pick_lock(), and doorlock() arm
+//     ext_door() before Phase I door plines (and wrap b_trapped()); pick_door() passes
+//     `game.xlock.door?.x`, which is undefined for box locks.
 // Direction input helpers below also port cmd.c. Drawbridge predicates are
 // local to avoid the dokick.js import cycle.
 import { game } from './gstate.js';

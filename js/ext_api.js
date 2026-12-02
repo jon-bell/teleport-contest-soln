@@ -582,8 +582,9 @@ const OPERATIONS = {
     // Set, replace, or clear (text === null) the farlook/landmark map_description
     // at absolute (x, y) in `game.level.mapdesc["x,y"]`, then redraw via newsym (0 RNG).
     // Consumers: js/display.js show_glyph_cell()/map_landmark() (glyph/color override),
-    // js/cmd.js _tree_class_description() (farlook `;` reads level.mapdesc["x,y"]?.text),
-    // and js/ext_permute.js (hides mapdesc during slide animation, shifts keys on commit).
+    // js/cmd.js _do_look_lookat() (farlook `;` reads level.mapdesc["x,y"]?.text unless
+    // target.kind is in NOT_MAP_SYMBOLS), and js/ext_permute.js (hides mapdesc during
+    // slide animation, shifts keys on commit).
     'map.setDescription': (_, x, y, text, color, glyph) => {
         on_map(x, y);
         require_ok(text !== null || (color == null && glyph == null), 'bad clear');

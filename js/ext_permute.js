@@ -9,10 +9,11 @@
 //      rectangle `i` moves to the slot of `rectangles[order[i] - 1]`; options
 //      holding exactly one of `animationStep` (default 1) or `animationWeights`.
 //   2. Atomic refusal check (`structures`): before mutating anything, checks
-//      every indivisible structure (room, up/down arrival region, trap +
-//      launch/teledest endpoints, conjoined pits, long worm, drawbridge +
-//      portcullis) so every cell of a structure receives the same displacement
-//      vector; otherwise returns `{ ok: false, reason }` untouched.
+//      every indivisible structure — `'split_room'` (level.rooms), `'split_arrival'`
+//      (updest/dndest), `'split_trap'` (trap + launch/launch2/teledest), `'split_pit'`
+//      (conjoined pits), `'split_worm'` (head + worm_tail_cells), `'split_drawbridge'`
+//      (drawbridge + portcullis) — so every cell of a structure receives the same
+//      displacement vector; otherwise returns `{ ok: false, reason }` untouched.
 //   3. Sliding animation (`frame_offsets` + `animate`): captures displayed
 //      cells of non-stone moving rectangles, settles unseen messages (`--More--`
 //      matching wintty display_nhwindow(WIN_MESSAGE, FALSE)), and paints each

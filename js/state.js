@@ -7,22 +7,27 @@
 //
 // Public API:
 //   stateRoot(get, set)      a module declares mutable state it keeps outside `game`
-//   stateShared(...objects)  a module declares static objects no snapshot may copy
+//   stateShared(...objects)  defines non-enumerable `[IMMUTABLE]: true` on extensible
+//                            static tables (else `shared` Set) so cloneGraph skips them
 //   IMMUTABLE                symbol on value objects (terminal cells, paint caches)
 //                            that never mutate and can be shared by reference
+//   CLONE                    symbol for custom cloners (js/game.js GameMap/Location)
 //   captureState()           independent deep copy of `game` and every registered root
 //   applyState(snapshot)     install a fresh copy of `snapshot` into live state in place
-//                            (snapshot stays reusable for later undos/redos)
+//                            (reuses dying live `game.level.locations` via `copies._reuseLocs`)
 //   resetState()             restore every root to its first-load value (fresh process)
 //
 // Data structures and flow:
 //   - `roots` holds { get, set } entries registered beside module-level declarations.
 //     A single `cloneGraph` pass clones { game, roots } together so cross-root aliases
-//     (e.g., light_base -> objects, wheads -> worm segments, gr.regions -> monsters)
-//     survive intact.  Roots without `set` are container singletons refilled in place.
-//   - `frozen` / `twin` implement lazy structural sharing for inactive dungeon levels
-//     in `game.levelStore`: a stored level with no references from outside levelStore
-//     is cloned once and reused across keyframes until the hero re-enters or mutates it.
+//     survive intact.  `refill(target, source)` refills in-place targets keeping identity:
+//     TypedArrays use `.set()` (returns false), Maps/Sets `.clear()` (returns source),
+//     Arrays zero `.length` (returns null), plain objects delete only keys missing from
+//     `source` (`!Object.hasOwn`) before `Object.assign` (returns target).
+//   - `startPass()` thaws stale/re-entered `frozen` entries (`thaw()` clears `twin` pairs
+//     and `frozen`) and seeds `copies` with self-mapped handles (`game.mockStorage`,
+//     `game.gl.luacore`, `game.gl.luathemes`); `copyStoredLevel()` freezes untouched
+//     `game.levelStore` entries in bidirectional `twin`/`frozen` maps unless aliased outside.
 //   - `pristine` captures module-load state once on the first resetState() call.
 //
 // Stack-safety invariant:

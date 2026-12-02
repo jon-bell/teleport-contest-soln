@@ -8,9 +8,11 @@
 //     monster > top floor object from source square without updating map memory;
 //     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
 //     Module monster colors resolve at the target, as map_glyphinfo does.
-//     Reflected objects retain native pile and gender highlighting.
-//   - Extension slide frames use resolved paint, preserving captured symsets
-//     and landmark symbols without remapping them a second time.
+//     Reflected objects retain native pile and gender highlighting via `_glyph_attr(cell)`
+//     and `cell.objpile` passed into `show_glyph_cell()`.
+//   - Extension slide frames pass `resolved = true` to `show_glyph_cell(..., resolved = false)`
+//     so both symset-override and IBM/rogue_ibm_terrain remapping (`!resolved && ...`) are
+//     skipped, preserving captured symsets and landmark symbols without double-remapping.
 //   - Livesnap drawnGlyphs & history: capture_painted_frame() / _capture_painted_cells()
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
 //     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
