@@ -1,4 +1,5 @@
-import { ansiColor, checkpoint_topline, pline_more, message_started } from './display.js';
+import { ansiColor } from './display.js';
+import { checkpoint_topline, pline_more, message_started } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
