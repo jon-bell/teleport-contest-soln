@@ -559,6 +559,7 @@ class Session {
         if (liveSession === this) liveSession = null;
         await this.unwind();
         this.history.frames.length = this.history.points.length = 0;
+        this.journal.length = 0;
         this.record = null;
         takeHistoryRequest();
     }
