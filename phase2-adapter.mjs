@@ -394,7 +394,7 @@ class Session {
             game._prevLevelFlushFrame = null;
             const screen = installRng();
             if (screen !== undefined) this.nhGame._screens[this.nhGame._screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
-            this.rngSeen = getRngLog().fill(null).length;
+            this.rngSeen = getRngLog().length;
         };
         this.building = false;
         game._prevLevelFlushFrame = null;
@@ -437,7 +437,7 @@ class Session {
         }
         this.history.captureAt = this.history.replayPos = -1;
         takeHistoryRequest();   // a replayed '#' prompt asks for nothing
-        this.rngSeen = getRngLog().fill(null).length;
+        this.rngSeen = getRngLog().length;
         this.trimCapture();
         this.history.live = true;
         this.warmRestore = true;
@@ -460,10 +460,10 @@ class Session {
         this.trimCapture();
         const log = getRngLog();
         const rng = [];
-        // Only log positions are game state; delivered entries can be released.
+        // Keep canonical calls for diagnostic readers; compact delivered trace strings.
         for (let i = this.rngSeen; i < log.length; i++) {
             if (RNG_CALL.test(log[i])) rng.push(log[i]);
-            log[i] = null;
+            else log[i] = '^';
         }
         this.rngSeen = log.length;
         const phase = this.ended ? 'terminal'
