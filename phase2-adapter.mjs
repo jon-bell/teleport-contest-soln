@@ -12,7 +12,8 @@
 //       (0x5f..0x7e), CSI C, inline CSI m SGR (0/39, 30..37->0..7, 90..97->8..15, 1=2/4=4/7=1),
 //       and >=5 identical styled blank runs coalesced to BLANK_CELL.
 //     - rng & animationFrames (observe()): decode _animByStep, then trimCapture() (_screens/_cursors
-//       to 1, clear _animByStep/_rngSlices); filter getRngLog() (js/rng.js) from rngSeen without slice.
+//       to 1, clear _animByStep/_rngSlices); filter getRngLog() (js/rng.js) from rngSeen without slice,
+//       compacting diagnostic payloads while keeping canonical calls for direct readers.
 //   Clock: env { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 } ->
 //     js/calendar.js getnow() (+ js/display.js session_tz_seconds()) -> u.ubirthday.
 //   Isolation: openSession() (createSession/importLivesnap) closes `liveSession` via unwind();
@@ -161,6 +162,18 @@ let decodedText, decodedCells, decodedScreen;
 const rowCacheText = Array(ROWS), rowCacheIn = Int32Array.from({ length: ROWS }, () => -1);
 const rowCacheOut = new Int32Array(ROWS), rowCacheCells = Array(ROWS);
 
+// Animation frames repeatedly paint the same immutable glyph/style combinations.
+const cellCache = new Map();
+function styledCell(ch, color, attr) {
+    const key = ch.codePointAt(0) * 256 + (color === 'default' ? 16 : color) * 8 + attr;
+    let cell = cellCache.get(key);
+    if (!cell) {
+        if (cellCache.size === 4096) cellCache.clear();
+        cellCache.set(key, cell = Object.freeze({ ch, color, attr }));
+    }
+    return cell;
+}
+
 function decodeRow(line, state) {
     if (!line) return { cells: BLANK_ROW, out: state };
     let color = (state >>> 4) === 256 ? 'default' : (state >>> 4);
@@ -187,7 +200,7 @@ function decodeRow(line, state) {
                 }
                 i += seq.length - 1;
             } else {
-                if (col < COLS) cells[col] = Object.freeze({ ch: '\x1b', color, attr });
+                if (col < COLS) cells[col] = styledCell('\x1b', color, attr);
                 col++;
             }
         } else {
@@ -197,7 +210,7 @@ function decodeRow(line, state) {
             if (col < COLS) {
                 modes[col] = graphics;
                 cells[col] = shown === ' ' && color === 'default' && !attr
-                    ? BLANK_CELL : Object.freeze({ ch: shown, color, attr });
+                    ? BLANK_CELL : styledCell(shown, color, attr);
             }
             col++;
         }
@@ -326,6 +339,8 @@ class Session {
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
+        // C emits tty input boundaries even when the fuzzer supplies the answer.
+        display.readFuzzerKey = display.readKey;
         this.display = this.nhGame._pendingDisplay = display;
         this.history = new History(config.historyLimit);
         this.count = null;       // keys typed at a command boundary so far, while they form a count
@@ -458,7 +473,11 @@ class Session {
         this.trimCapture();
         const log = getRngLog();
         const rng = [];
-        for (let i = this.rngSeen; i < log.length; i++) if (RNG_CALL.test(log[i])) rng.push(log[i]);
+        // Discard trace payloads after observation; keep canonical calls for direct readers.
+        for (let i = this.rngSeen; i < log.length; i++) {
+            if (RNG_CALL.test(log[i])) rng.push(log[i]);
+            else log[i] = '^';
+        }
         this.rngSeen = log.length;
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
@@ -515,7 +534,7 @@ class Session {
 
     async step(key) {
         if (liveSession !== this) throw new Error('phase2-adapter: this session is closed');
-        if (this.ended) return this.observe();
+        if (this.ended || String(key) === '') return this.history.live ? this.observe() : this.show(this.history.point);
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
         const undone = this.undoMoves(code);
@@ -550,8 +569,12 @@ class Session {
     }
 
     async close() {
-        if (liveSession === this) liveSession = null;
+        if (liveSession !== this) return;
+        liveSession = null;
         await this.unwind();
+        this.history.frames.length = this.history.points.length = 0;
+        this.journal.length = 0;
+        this.record = null;
         takeHistoryRequest();
     }
 }

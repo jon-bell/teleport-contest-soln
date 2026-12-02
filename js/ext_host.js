@@ -201,6 +201,7 @@ export function ext_selector_accept(ids) {
 // one module instance across games in this process without retaining 4.5 MB/run.
 const IMPORT_FROM = /^[ \t]*(?:import|export)\b[^'"`;]*?\bfrom\s*(['"])(.+?)\1|^[ \t]*import\s*(['"])(.+?)\3/gm;
 function module_url(files, path, urls = new Map(), importers = []) {
+    if (urls.has(path)) return urls.get(path);
     if (importers.includes(path)) throw new Error(`${path} imports itself`);
     if (/\bimport\s*\(/.test(files[path])) throw new Error(`${path} uses import()`);
     const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
@@ -210,9 +211,21 @@ function module_url(files, path, urls = new Map(), importers = []) {
             throw new Error(`${path} imports ${specifier}, which is not a file of the module`);
         return statement.replace(specifier, module_url(files, target, urls, [...importers, path]));
     });
-    if (!urls.has(path))
-        urls.set(path, 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(source))));
+    urls.set(path, 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(source))));
     return urls.get(path);
+}
+
+// Keep one compiled module tree across launches, keyed by its exact source bytes.
+// Rebuilding nested data URLs otherwise allocates several MiB on every reload.
+let cachedModuleKey, cachedModuleUrl;
+function module_entry_url(files, entry) {
+    const key = JSON.stringify([entry, Object.entries(files).sort()]);
+    if (key !== cachedModuleKey) {
+        const url = module_url(files, entry);
+        cachedModuleKey = key;
+        cachedModuleUrl = url;
+    }
+    return cachedModuleUrl;
 }
 
 // Static preflight: verify every api.<op> reference (direct, bracketed,
@@ -251,7 +264,7 @@ export async function ext_load() {
         try {
             const { ext_api, ext_provides } = await import('./ext_api.js');
             check_api_uses(listed.files, ext_provides);
-            const mod = { ...listed, ...await import(module_url(listed.files, listed.entry)), listeners: {} };
+            const mod = { ...listed, ...await import(module_entry_url(listed.files, listed.entry)), listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('no install(api)');
             if (mod.definition) check_definition(mod);
             for (const [name, build] of Object.entries(mod.levels ?? {}))
