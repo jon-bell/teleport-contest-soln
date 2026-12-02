@@ -8,7 +8,7 @@
 //       (js/cmd.js parse() / cleared in readchar_core(); also set in play() before readKey() on
 //       #undo/#redo/cancelled-'#' seeks); else 'prompt'.
 //     - screen (decodeScreen/decodeCells/decodeRow): per-row cached VT100/ANSI -> 24x80 frozen
-//       { ch, color, attr } + clamped cursor (visible: true); SO/SI (0x0e/0x0f) DEC_GRAPHICS
+//       { ch, color, attr } + cursor (visible: true); SO/SI (0x0e/0x0f) DEC_GRAPHICS
 //       (0x5f..0x7e), CSI C, inline CSI m SGR (0/39, 30..37->0..7, 90..97->8..15, 1=2/4=4/7=1),
 //       and >=5 identical styled blank runs coalesced to BLANK_CELL.
 //     - rng & animationFrames (observe()): decode _animByStep, then trimCapture() (_screens/_cursors
@@ -247,8 +247,8 @@ function decodeScreen(text, cursor) {
         decodedText = text;
     }
     const [cursorCol, cursorRow] = cursor ?? [0, 0];
-    const clamp = (value, size) => Math.min(Math.max(value | 0, 0), size - 1);
-    const row = clamp(cursorRow, ROWS), col = clamp(cursorCol, COLS);
+    // C's raw terminal cursor counts lines beyond the shadow grid without scrolling.
+    const row = cursorRow | 0, col = cursorCol | 0;
     if (decodedScreen?.cells !== decodedCells || decodedScreen.cursor.row !== row || decodedScreen.cursor.col !== col)
         decodedScreen = Object.freeze({ cells: decodedCells, cursor: Object.freeze({ row, col, visible: true }) });
     return decodedScreen;
