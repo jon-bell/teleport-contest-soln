@@ -326,6 +326,8 @@ class Session {
             this.awaitedKey = { resolve, reject };
             this.parked();
         });
+        // C emits tty input boundaries even when the fuzzer supplies the answer.
+        display.readFuzzerKey = display.readKey;
         this.display = this.nhGame._pendingDisplay = display;
         this.history = new History(config.historyLimit);
         this.count = null;       // keys typed at a command boundary so far, while they form a count
@@ -392,7 +394,7 @@ class Session {
             game._prevLevelFlushFrame = null;
             const screen = installRng();
             if (screen !== undefined) this.nhGame._screens[this.nhGame._screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
-            this.rngSeen = getRngLog().length;
+            this.rngSeen = getRngLog().fill(null).length;
         };
         this.building = false;
         game._prevLevelFlushFrame = null;
@@ -435,7 +437,7 @@ class Session {
         }
         this.history.captureAt = this.history.replayPos = -1;
         takeHistoryRequest();   // a replayed '#' prompt asks for nothing
-        this.rngSeen = getRngLog().length;
+        this.rngSeen = getRngLog().fill(null).length;
         this.trimCapture();
         this.history.live = true;
         this.warmRestore = true;
@@ -458,7 +460,11 @@ class Session {
         this.trimCapture();
         const log = getRngLog();
         const rng = [];
-        for (let i = this.rngSeen; i < log.length; i++) if (RNG_CALL.test(log[i])) rng.push(log[i]);
+        // Only log positions are game state; delivered entries can be released.
+        for (let i = this.rngSeen; i < log.length; i++) {
+            if (RNG_CALL.test(log[i])) rng.push(log[i]);
+            log[i] = null;
+        }
         this.rngSeen = log.length;
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
@@ -515,7 +521,7 @@ class Session {
 
     async step(key) {
         if (liveSession !== this) throw new Error('phase2-adapter: this session is closed');
-        if (this.ended) return this.observe();
+        if (this.ended || String(key) === '') return this.history.live ? this.observe() : this.show(this.history.point);
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
         const undone = this.undoMoves(code);
@@ -552,6 +558,8 @@ class Session {
     async close() {
         if (liveSession === this) liveSession = null;
         await this.unwind();
+        this.history.frames.length = this.history.points.length = 0;
+        this.record = null;
         takeHistoryRequest();
     }
 }

@@ -136,30 +136,33 @@ function copyStoredLevel(ledger, entry, copies) {
 // level's object stands for its twin when `useTwins`; met during a normal
 // capture (`useTwins` false), it shows the level is referenced outside
 // levelStore and must be thawed.
-function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere } = {}) {
+function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere, detached = false } = {}) {
     const pending = [];
     const copyOf = value => {
-        if (typeof value !== 'object' || value === null || value[IMMUTABLE] || (shared.size && shared.has(value))) return value;
+        if (typeof value !== 'object' || value === null || (!detached && (value[IMMUTABLE] || (shared.size && shared.has(value))))) return value;
         let copy = copies.get(value);
         if (copy !== undefined) return copy;
         if (elsewhere && (copy = elsewhere(value)) !== undefined) return copy;
-        if (frozen.size) {
+        if (!detached && frozen.size) {
             const pair = twin.get(value);
             if (pair && useTwins) return pair.other;
             if (pair) thaw(pair.entry);
         }
         const cloneFn = value[CLONE];
-        if (cloneFn) return cloneFn(value, copies, copyOf);
+        if (cloneFn) return cloneFn(value, copies, copyOf, detached);
         // Only containers need a second pass to reconnect their children.
         let src = false;
-        if (Array.isArray(value)) { copy = value.slice(); src = null; }
+        if (Array.isArray(value)) { copy = value.slice(); src = detached ? Object.assign(copy, value) : null; }
         else {
             const proto = Object.getPrototypeOf(value);
-            if (proto === Object.prototype) { copy = Object.assign({}, value); src = copy; }
+            if (proto === Object.prototype) { copy = { ...value }; src = copy; }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
             else if (ArrayBuffer.isView(value))
-                copy = value instanceof DataView
+                copy = detached
+                    ? new value.constructor(copyOf(value.buffer), value.byteOffset,
+                        value instanceof DataView ? value.byteLength : value.length)
+                    : value instanceof DataView
                     ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
                     : value.slice();
             else if (value instanceof RegExp) {
@@ -184,7 +187,7 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
         if (src === null) {
             for (let i = 0; i < copy.length; i++) {
                 const v = copy[i];
-                if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[i] = copyOf(v);
+                if (typeof v === 'object' && v !== null && (detached || !v[IMMUTABLE])) copy[i] = copyOf(v);
             }
         } else if (copy instanceof Map) {
             for (const [k, v] of src) copy.set(copyOf(k), copyOf(v));
@@ -193,12 +196,16 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
         } else {
             for (const k of Object.keys(src)) {
                 const v = src[k];
-                if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[k] = copyOf(v);
+                if (typeof v === 'object' && v !== null && (detached || !v[IMMUTABLE])) copy[k] = copyOf(v);
             }
         }
     }
     return result;
 }
+
+// Save files need a detached copy even of immutable paint cells and stored levels.
+// Detached mode keeps prototypes, array properties and shared buffer identities.
+export const copyGraph = value => cloneGraph(value, new Map(), { detached: true });
 
 export function captureState() {
     const copies = startPass();

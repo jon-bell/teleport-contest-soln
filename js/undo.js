@@ -65,7 +65,7 @@ export class History {
     captureAt = -1; // target log index to cache during catchUp replay
     replayPos = -1;
     constructor(limit = 100, keyframeEvery = KEYFRAME_EVERY) {
-        this.limit = limit;
+        this.limit = Number.isInteger(limit) ? Math.max(1, Math.min(250, limit)) : 100;
         this.keyframeEvery = keyframeEvery;
     }
 
