@@ -150,25 +150,27 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
         }
         const cloneFn = value[CLONE];
         if (cloneFn) return cloneFn(value, copies, copyOf);
-        let src = null;
-        if (Array.isArray(value)) copy = value.slice();
+        // Only containers need a second pass to reconnect their children.
+        let src = false;
+        if (Array.isArray(value)) { copy = value.slice(); src = null; }
         else {
             const proto = Object.getPrototypeOf(value);
             if (proto === Object.prototype) { copy = Object.assign({}, value); src = copy; }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
             else if (ArrayBuffer.isView(value))
-                return copies.set(value, copy = value instanceof DataView
+                copy = value instanceof DataView
                     ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
-                    : value.slice()), copy;
-            else if (value instanceof RegExp)
-                return copy = new RegExp(value.source, value.flags), copy.lastIndex = value.lastIndex, copies.set(value, copy), copy;
-            else if (value instanceof Date) return copies.set(value, copy = new Date(value.getTime())), copy;
-            else if (value instanceof ArrayBuffer) return copies.set(value, copy = value.slice(0)), copy;
+                    : value.slice();
+            else if (value instanceof RegExp) {
+                copy = new RegExp(value.source, value.flags);
+                copy.lastIndex = value.lastIndex;
+            } else if (value instanceof Date) copy = new Date(value.getTime());
+            else if (value instanceof ArrayBuffer) copy = value.slice(0);
             else { copy = { __proto__: proto, ...value }; src = copy; }
         }
         copies.set(value, copy);
-        pending.push(src, copy);
+        if (src !== false) pending.push(src, copy);
         return copy;
     };
     for (const original of inPlace) {
@@ -185,13 +187,12 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere 
                 if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[i] = copyOf(v);
             }
         } else if (copy instanceof Map) {
-            for (const [k, v] of src) copy.set(typeof k === 'object' && k !== null ? copyOf(k) : k, typeof v === 'object' && v !== null ? copyOf(v) : v);
+            for (const [k, v] of src) copy.set(copyOf(k), copyOf(v));
         } else if (copy instanceof Set) {
-            for (const v of src) copy.add(typeof v === 'object' && v !== null ? copyOf(v) : v);
+            for (const v of src) copy.add(copyOf(v));
         } else {
-            const keys = Object.keys(src);
-            for (let i = 0; i < keys.length; i++) {
-                const k = keys[i], v = src[k];
+            for (const k of Object.keys(src)) {
+                const v = src[k];
                 if (typeof v === 'object' && v !== null && !v[IMMUTABLE]) copy[k] = copyOf(v);
             }
         }
