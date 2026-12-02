@@ -65,7 +65,9 @@ export class History {
     captureAt = -1; // target log index to cache during catchUp replay
     replayPos = -1;
     constructor(limit = 100, keyframeEvery = KEYFRAME_EVERY) {
-        this.limit = Number.isInteger(limit) ? Math.max(1, Math.min(250, limit)) : 100;
+        limit ??= 100;
+        if (!Number.isInteger(limit)) throw new RangeError('historyLimit must be an integer');
+        this.limit = Math.max(1, Math.min(250, limit));
         this.keyframeEvery = keyframeEvery;
     }
 

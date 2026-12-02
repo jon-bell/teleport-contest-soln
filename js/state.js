@@ -12,6 +12,7 @@
 //   IMMUTABLE                symbol on value objects (terminal cells, paint caches)
 //                            that never mutate and can be shared by reference
 //   CLONE                    symbol for custom cloners (js/game.js GameMap/Location)
+//   copyGraph(value)         detached save copy, including immutable cells and buffer aliases
 //   captureState()           independent deep copy of `game` and every registered root
 //   applyState(snapshot)     install a fresh copy of `snapshot` into live state in place
 //                            (reuses dying live `game.level.locations` via `copies._reuseLocs`)
