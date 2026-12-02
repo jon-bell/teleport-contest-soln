@@ -209,9 +209,13 @@ export function Location(s) {
     copyLocation(this, s || DEFAULT_LOC);
 }
 Location.prototype = rmProto;
-rmProto[CLONE] = (src, copies) => {
+rmProto[CLONE] = (src, copies, copyOf, detached) => {
     const copy = new Location(src);
     copies.set(src, copy);
+    if (detached) {
+        Object.assign(copy, src);
+        for (const key of Object.keys(copy)) copy[key] = copyOf(copy[key]);
+    }
     return copy;
 };
 export function makeLocation() {
@@ -257,11 +261,11 @@ export class GameMap {
         return this.locations[x]?.[y] || null;
     }
 }
-GameMap.prototype[CLONE] = (src, copies, copyOf) => {
+GameMap.prototype[CLONE] = (src, copies, copyOf, detached) => {
     const copy = { __proto__: GameMap.prototype, ...src };
     copies.set(src, copy);
     const locs = src.locations;
-    if (locs) {
+    if (locs && !detached) {
         const reuse = copies._reuseLocs;
         if (reuse && reuse.length === locs.length && reuse[0]?.length === locs[0]?.length) {
             copies._reuseLocs = null;
@@ -281,6 +285,6 @@ GameMap.prototype[CLONE] = (src, copies, copyOf) => {
         }
     }
     for (const k of Object.keys(copy))
-        if (k !== 'locations' && typeof copy[k] === 'object' && copy[k] !== null) copy[k] = copyOf(copy[k]);
+        if ((k !== 'locations' || detached) && typeof copy[k] === 'object' && copy[k] !== null) copy[k] = copyOf(copy[k]);
     return copy;
 };

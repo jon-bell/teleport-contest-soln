@@ -6999,6 +6999,7 @@ async function readchar_core(cc) {
      * and the (char) return remain. */
     if (g.iflags?.debug_fuzzer) {
         const sym0 = randomkey();
+        g.program_state.command_boundary = false;
         g.program_state.input_state = 0; // otherInp
         return (sym0 << 24) >> 24;
     }

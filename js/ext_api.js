@@ -291,7 +291,11 @@ function ext_description(text, color, glyph) {
 }
 
 const own_mon = (fn) => (mod, mid, ...args) => { const mon = own_monster(mod, mid); return mon ? fn(mon, ...args) : false; };
-const own_mon_async = (fn) => async (mod, mid, ...args) => { const mon = own_monster(mod, mid); return mon ? await fn(mon, ...args) : false; };
+// Async operations must also return a Promise when the monster is absent.
+const own_mon_async = (fn) => {
+    const scoped = own_mon(fn);
+    return async (...args) => scoped(...args);
+};
 const set_square = (x, y, typ, flags, horizontal) => {
     set_levltyp(x, y, typ);
     Object.assign(game.level.at(x, y), { flags, horizontal });
@@ -310,12 +314,8 @@ const OPERATIONS = {
     hero: (_, oid) => {
         let base = ext_views.heroCache;
         if (!base) {
-            const { u } = game, inventory = [];
-            for (let obj = game.invent; obj; obj = obj.nobj) {
-                const view = object_view(obj);
-                view.lit = !!obj.lamplit;
-                inventory.push(view);
-            }
+            const { u } = game;
+            const inventory = obj_chain(game.invent).map((obj) => ({ ...object_view(obj), lit: !!obj.lamplit }));
             base = {
                 x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
                 dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
@@ -329,9 +329,9 @@ const OPERATIONS = {
             }
             ext_views.heroCache = base;
         }
-        const srcInv = base.inventory, inventory = Array(srcInv.length);
-        for (let i = 0; i < srcInv.length; i++) inventory[i] = { ...srcInv[i] };
-        const view = { ...base, inventory };
+        // Views contain only JSON data; copy the cached hero and inventory so
+        // one listener cannot change what the next listener sees.
+        const view = cloneData(base);
         if (oid != null) view.carries = !!locate(game.invent, oid);
         return view;
     },

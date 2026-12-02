@@ -18,6 +18,7 @@ import { olfaction } from './mondata.js';
 //                         note above restore_saved_game() below.
 
 import { game } from './gstate.js';
+import { copyGraph } from './state.js';
 import { init_rect } from './rect.js';
 import { align_str } from './insight.js';
 import { setuwep } from './wield.js';
@@ -33,7 +34,7 @@ import { restore_luadata, l_nhcore_call, NHCORE_RESTORE_OLD_GAME } from './nhlua
 import { regions_rest_snapshot } from './region.js';
 import { restore_timer_order, restore_timers_level, run_timers } from './timeout.js';
 import { mon_catchup_elapsed_time } from './dog.js';
-import { stored_level, saved_state_for, savefile_name, NOT_SAVED, isSavedGameKey, merge_c_struct, SAVED_CONTAINER_FIELDS, C_FLAG_FIELDS, C_CONTEXT_FIELDS } from './save.js';
+import { stored_level, savefile_name, NOT_SAVED, isSavedGameKey, merge_c_struct, SAVED_CONTAINER_FIELDS, C_FLAG_FIELDS, C_CONTEXT_FIELDS } from './save.js';
 import { vfsReadFile, vfsDeleteFile, vfsWriteFile } from './storage.js';
 import { docrt, cls, clear_glyph_buffer, see_monsters, _topline_more_pending, flush_screen, reglyph_darkroom, reset_glyphmap } from './display.js';
 import { max_rank_sz } from './botl.js';
@@ -708,10 +709,10 @@ export async function dorecover(save) {
     /* C restore.c:797 REST_GSTATE ... :925 `program_state.restoring = 0;`
      * ("affects bot() so clear before docrt()"). */
     g.program_state.restoring = REST_GSTATE;
-    // C first reads the current level before restoring the saved globals.
-    // restore.c:811 allocates a first copy; :893-898 rewinds and reads the
-    // original save again.
-    const firstLevel = saved_state_for(save.body);
+    // C first reads only the current level, then rewinds to read the whole save
+    // (restore.c:811,893-898). Copy that level without decoding every stored level twice.
+    const { level, fmon, __worms, __bubbles } = save.state;
+    const firstLevel = copyGraph({ level, fmon, __worms, __bubbles });
     g.program_state.in_getlev = 1;
     rest_rooms(firstLevel.level);
     restmonchn_data(firstLevel.fmon);
@@ -1149,6 +1150,8 @@ export async function restore_preamble() {
     g.context = g.context || {};
     g.context.move = 0;
     g.program_state.in_moveloop = 1;
+    const { rcfile_mention_decor } = await import('./allmain.js');
+    rcfile_mention_decor(); /* C allmain.c:601, resuming */
 }
 
 /* C restore.c:1035 trickery(reason) */

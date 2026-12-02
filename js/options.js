@@ -898,12 +898,15 @@ function wc_set_window_colors(op) {
     return true;
 }
 
-export function parseNethackrc(rc) {
+// `only` implements a deferred rcfile_only_this_option reread, including CHOOSE.
+export function parseNethackrc(rc, only = null) {
     // C startup zeros gr.rfilter before reading any options. Keep the filter
     // available to both role_init and the played character-selection menu.
-    roleGlobals.rfilter.roles.fill(false);
-    roleGlobals.rfilter.mask = 0;
-    game.rc_rolefilter = roleGlobals.rfilter;
+    if (!only) {
+        roleGlobals.rfilter.roles.fill(false);
+        roleGlobals.rfilter.mask = 0;
+        game.rc_rolefilter = roleGlobals.rfilter;
+    }
     const vals = (game.roleoptvals ||= Array.from({ length: 4 }, () => Array(7).fill(null)));
     // C options.c:758-771: this parser handles rc_file_opt (phase 3).
     const facetStates = Object.fromEntries(['role', 'race', 'gender', 'align'].map((facet, i) => [facet, {
@@ -958,6 +961,7 @@ export function parseNethackrc(rc) {
     const bool_dup_seen = new Set();
     const cfgerr_base = (game._config_errors || []).filter(m => typeof m === 'string').length;
     for (const rawLine of rc_logical_lines(rc)) {
+        if (only && !/^[ \t]*OPTI(?:O(?:NS?)?)?[ \t]*[:=]/i.test(rawLine)) continue;
         if (config_error_secure()
             && (game._config_errors || []).filter(m => typeof m === 'string').length > cfgerr_base)
             break;
@@ -1104,6 +1108,7 @@ export function parseNethackrc(rc) {
             }
             const menusep = menuopts.search(/[:=]/);
             const menuname = (menusep < 0 ? menuopts : menuopts.slice(0, menusep)).replace(C_SPACE_EDGES, '').toLowerCase();
+            if (only && !(menuname.length >= 3 && only.startsWith(menuname))) continue;
             const menuval = menusep < 0 ? '' : menuopts.slice(menusep + 1);
             if (viaAlias(menuopts)) lineAliasSticky = true;   /* C options.c:610 */
             /* C options.c:620-628: duplicate_opt_detection() + complain_about_duplicate()
