@@ -1,4 +1,4 @@
-import { pline_started, pline_more, msgtype_suppressed } from './display.js';
+import { ansiColor, pline_started, pline_more, msgtype_suppressed } from './display.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
 import { ext_object_hook } from './ext_host.js';
@@ -1775,9 +1775,8 @@ async function dispinv_inuse_menu(lets, altLabel, want_reply = true) {
                 && !((g.iflags.menuobjsyms | 0) & 4)) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 0 ? `\x1b[${(g.iflags?.wc2_darkgray ?? true) ? 90 : 34}m${sym}\x1b[39m`
-                    : (gc >= 1 && gc <= 6) ? `\x1b[${30 + gc}m${sym}\x1b[39m`
-                    : (gc >= 9 && gc <= 15) ? `\x1b[${90 + gc - 8}m${sym}\x1b[39m` : sym;
+                const symTxt = gc === 7 || gc === 8 ? sym
+                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             windowLines.push(txt);

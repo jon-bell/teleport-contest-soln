@@ -62,6 +62,11 @@
 //      and ^P recall cursor LAST so import reports `rng: []` regardless of bootstrap draws.
 //      For our own saves it also restores the tty extension after the re-entry paint;
 //      the adapter replaces that initial captured screen with the restored physical paint.
+//   Core presentation has no live status-highlight timers, the tty viewport, or
+//   unpainted control-glyph residue. The tty sidecar retains these physical details;
+//   records without it resume from docrt() and their semantic drawn glyphs.
+//   Continuation paints share the inventory ANSI color mapper. Animation cursors follow
+//   direct status writes and Escape-suppressed pline flushes, including deferred pages.
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
@@ -629,7 +634,7 @@ function globalDocument(ctx) {
 // deferred flushes, and symset changes). These caches have no core wire fields;
 // the optional presentation extension preserves them for self reloads. Reference
 // records without it use the specified docrt + drawnGlyphs reconstruction.
-const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX'.split(' ');
+const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX _ttyClipY _ttyClipYmax'.split(' ');
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
 function ttyField(key, value, offset) {
@@ -1087,6 +1092,9 @@ export async function importRecord(record) {
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
     if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) newclipping();
+    // Reuse the saved viewport before docrt parks the import cursor on the hero.
+    const ttyFields = presentation?.extensions?.[TTY_EXTENSION]?.fields;
+    if (ttyFields) for (const k of ['_ttyClipY', '_ttyClipYmax']) if (k in ttyFields) game[k] = ttyFields[k];
     // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
     game.iflags.use_color = game.iflags.wc_color !== false;
     delete game._gm_use_color;

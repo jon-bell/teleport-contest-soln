@@ -8,7 +8,7 @@
 import { nh_qsort } from './nhsort.js';
 import { money_cnt } from './hack.js';
 import { CONFUSION, Is_rogue_level, OVERLOADED, P_LANCE, P_MORNING_STAR, P_POLEARMS, P_QUARTERSTAFF, P_UNICORN_HORN, SATIATED, SICK, SLIMED, SLT_ENCUMBER, STARVED, TT_LAVA, gs } from './const.js';
-import { _flush_screen_in_progress, COIN_CLASS_DISP, _ROLE_NAME_TO_IDX, _ROLE_RANKS, _capture_botl, _disp_Blind, _equipView, _hallucinating_dsp, _live_deaf, _live_flying, _live_lev, _mon_mlevel, _statusLine1, _statusLine1Raw, _statusLine2, _statusLine2Parts, _statusRows3, status_row3_laid_out, _status_sgr, _threeStatusLines, status_xp_bot_eval, status_hpbar_attr_eval, status_r1_hpbar_bot_note, suppress_map_output } from './display.js';
+import { status_cursor_after_bot, _flush_screen_in_progress, COIN_CLASS_DISP, _ROLE_NAME_TO_IDX, _ROLE_RANKS, _capture_botl, _disp_Blind, _equipView, _hallucinating_dsp, _live_deaf, _live_flying, _live_lev, _mon_mlevel, _statusLine1, _statusLine1Raw, _statusLine2, _statusLine2Parts, _statusRows3, status_row3_laid_out, _status_sgr, _threeStatusLines, status_xp_bot_eval, status_hpbar_attr_eval, status_r1_hpbar_bot_note, suppress_map_output } from './display.js';
 import { bimanual } from './do_wear.js';
 import { game } from './gstate.js';
 import { humanoid } from './makemon.js';
@@ -374,8 +374,10 @@ export async function bot() {
         && (game?.u?.uhp | 0) !== -1 && !game._botlHeldEat) {
         const _rows = String(game._screen_output).split('\n');
         if (_rows.length >= 24 && !_threeStatusLines()) {
+            const previous = _rows.slice();
             _rows[22] = _status_sgr(_statusLine1());
             _rows[23] = _status_sgr(_statusLine2());
+            if (!_flush_screen_in_progress()) status_cursor_after_bot(previous, _rows.slice(22), game.disp?.botlx);
             game._screen_output = _rows.join('\n');
         }
     }
@@ -447,6 +449,11 @@ export async function bot() {
         game._carryStatusClip = null;
         game._statusUpdateAll = false; // botl.c:1679, after the enabled paint
         game._statusHilitesResetNow = false;
+        if (_threeStatusLines() && !_flush_screen_in_progress()) {
+            const previous = String(game._screen_output || '').split('\n');
+            if (previous.length === 24) status_cursor_after_bot(previous,
+                _statusRows3().map(row => _status_sgr(row)), game.disp.botlx);
+        }
     }
     // C ref: botl.c:277 — bot() resets disp flags after rendering
     if (game && game.disp) {

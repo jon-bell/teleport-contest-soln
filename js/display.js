@@ -9723,10 +9723,12 @@ const unpainted_topline = () => String(game._pending_message
 /* Whether the tty cursor still stands where the last pline left it: no flush
  * since has printed on the map or parked the cursor on the hero. */
 let _cursor_after_pline = false;
+// A direct status paint can leave the animation cursor away from both map and topline.
+let _cursor_after_status;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
-stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor],
-    saved => { [_cursor_after_pline, _topline_up_at_map_cursor] = saved; });
+stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status],
+    saved => { [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status] = saved; });
 
 export function anim_frame_info() {
     const screen = game._screen_output;
@@ -9742,10 +9744,10 @@ export function anim_frame_info() {
     let text = unpainted_topline();
     /* Clearing a message off the top line homes the cursor
      * (wintty.c tty_clear_nhwindow), where it stands likewise. */
-    if (!text && (_cursor_after_pline || _topline_up_at_map_cursor) && screen.startsWith('\n'))
+    if (!text && !_cursor_after_status && (_cursor_after_pline || _topline_up_at_map_cursor) && screen.startsWith('\n'))
         return { screen, owed: 0, cursor: [0, 0, 1] };
     if (!text || text.endsWith('--More--'))
-        return { screen, owed: 0 };
+        return { screen, owed: 0, cursor: _cursor_after_status };
     const rows = screen.split('\n');
     if (rows.length < 2)
         return { screen, owed: 0 };
@@ -9798,7 +9800,7 @@ export function anim_frame_info() {
      *    wipes the line (wintty.c:2277-2283) and paging resumes from it: the
      *    frame is then due only after the pages of the text from that
      *    message on (e.g. "The steam vortex engulfs you!" after an ESC).
-     * Each entry is null or { screen, more }: the topline at the delay, and
+     * Each entry is null or { screen, more, cursor? }: the topline at the delay, and
      * how many further --More-- dismissals precede it. */
     const urgent = game._topl_urgent_marks || [];
     const pagesFrom = (t, tj) => {
@@ -9834,14 +9836,17 @@ export function anim_frame_info() {
             escScreens.push(pagesFrom(text.slice(laterUrgent),
                 joins.filter(j => j >= laterUrgent).map(j => j - laterUrgent)));
         else
-            escScreens.push({ screen: withTopl(forced ? '' : owner), more: 0 });
+            escScreens.push({ screen: withTopl(forced ? '' : owner), more: 0,
+                // Later suppressed plines still flush_screen(1), moving the cursor off the owner.
+                cursor: forced || segs.length > 1
+                    ? [game.nhDisplay?.cursorCol ?? 0, game.nhDisplay?.cursorRow ?? 0, 1] : undefined });
         if (!text) break;
     }
     /* A pline since the last print on the map left the tty cursor at the end
      * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
      * does not move it (display.c:2343). */
     const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
-        ? [_topl_visualLen(text), 0, 1] : undefined;
+        ? [_topl_visualLen(text), 0, 1] : _cursor_after_status;
     return { screen: withTopl(text), owed, escScreens, cursor };
 }
 /* The cells a one-row --More-- page left on row 0 when it was dismissed by
@@ -10424,6 +10429,17 @@ function _status_changed_end(prevRows, last) {
     while (e < cur.length && cur[e] !== ' ' && cur[e] !== '(')
         e++;
     return e;
+}
+/** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
+export function status_cursor_after_bot(prevRows, statusRows, reset) {
+    const last = statusRows.at(-1);
+    const col = reset ? _status_plain_len(last) : _status_changed_end(prevRows, last);
+    if (col >= 0 || statusRows.some((row, i) => row !== prevRows[24 - statusRows.length + i])) {
+        // render_status() visits every row; an unchanged final row leaves its cursor at column zero.
+        _cursor_after_status = [Math.max(0, col), 23, 1];
+        _cursor_after_pline = false;
+        return _cursor_after_status;
+    }
 }
 function _status_plain_len(status1) {
     return String(status1 || '').replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(+n))
@@ -14587,6 +14603,7 @@ function _flush_screen_repaint(mode) {
         _flush_ran_bot = _last_flush_forced_cursor = false;
         _last_flush_status_end = null;
         _cursor_after_pline = _topline_up_at_map_cursor = false;
+        _cursor_after_status = undefined;
         return;
     }
     /* C display.c:2220-2221 returns before bot(), the gnew walk and curs()
@@ -14713,18 +14730,9 @@ function _flush_screen_repaint(mode) {
     _last_flush_status_end = null;
     if (_flush_ran_bot && !mode && !_forcedCurs) {
         const rows = String(game._screen_output || '').split('\n');
-        const last = rows[rows.length - 1];
-        /* wintty.c:4660-4730: bot() with no changed field writes nothing, so
-         * the tty cursor stays where the caller's curs() put it. */
-        const _sce = rows.length === 24 ? _status_changed_end(_prevRows, last) : 0;
-        if (rows.length === 24 && _sce >= 0 && _status_plain_len(last) > 0)
-            _last_flush_status_end = [_sce, 23];
-        /* wintty.c:4660-4730 check_fields() redraws changed fields only.
-         * BL_RESET forces every field, including the unchanged row tail;
-         * an ordinary BL_FLUSH retains the changed-field endpoint above. */
-        /* a blanked status (nothing to print) leaves the caller's curs() standing */
-        if (rows.length === 24 && _flush_had_botlx && _status_plain_len(last) > 0)
-            _last_flush_status_end = [_status_plain_len(last), 23];
+        if (rows.length === 24 && _status_plain_len(rows[23]) > 0)
+            _last_flush_status_end = status_cursor_after_bot(_prevRows,
+                rows.slice(_threeStatusLines() ? 21 : 22), _flush_had_botlx)?.slice(0, 2) ?? null;
     }
     /* gnew cells printed (display.c:2256) — but not under delay_flushing,
      * where C's flush returned before the print loop (display.c:2225). */
@@ -14759,6 +14767,7 @@ function _flush_screen_repaint(mode) {
         }
     }
     if (_forcedCurs || mode) {
+        _cursor_after_status = undefined;
         _cursor_after_pline = false;
         _topline_up_at_map_cursor = !String(game._screen_output).startsWith('\n');
     }
@@ -15761,7 +15770,12 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
         await _pline_stop();
     }
     _more_park_mark(rngAtEntry);
-    } finally { if (unpainted_topline() !== _shown) _cursor_after_pline = true; }
+    } finally {
+        if (unpainted_topline() !== _shown) {
+            _cursor_after_pline = true;
+            _cursor_after_status = undefined;
+        }
+    }
 }
 
 /* C youprop.h:399 `#define Unaware (gm.multi < 0 && (unconscious() || is_fainted()))`.

@@ -1,4 +1,4 @@
-import { checkpoint_topline, pline_more, message_started } from './display.js';
+import { ansiColor, checkpoint_topline, pline_more, message_started } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -2364,8 +2364,8 @@ export async function inventory_menu_legacy(opts) {
             const og = obj_to_glyph(obj);
             const sym = og.ch; // C wintty.c:1475-1483 draws the glyph itself (random under Hallucination)
             const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-            const symTxt = (gc >= 1 && gc <= 6) ? `\x1b[${30 + gc}m${sym}\x1b[39m`
-                : (gc >= 9 && gc <= 15) ? `\x1b[${90 + gc - 8}m${sym}\x1b[39m` : sym;
+            const symTxt = gc === 7 || gc === 8 ? sym
+                : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // C wintty.c:1383-1390: conditional glyphs require no headers.
             const showGlyph = (g.iflags?.use_menu_glyphs ?? true)
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (opts?.title || special));
@@ -2428,9 +2428,8 @@ export async function inventory_menu_legacy(opts) {
                 && !((g.iflags.menuobjsyms | 0) & 4)) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 0 ? `\x1b[${(g.iflags?.wc2_darkgray ?? true) ? 90 : 34}m${sym}\x1b[39m`
-                    : (gc >= 1 && gc <= 6) ? `\x1b[${30 + gc}m${sym}\x1b[39m`
-                    : (gc >= 9 && gc <= 15) ? `\x1b[${90 + gc - 8}m${sym}\x1b[39m` : sym;
+                const symTxt = gc === 7 || gc === 8 ? sym
+                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             /* C windows.c:1803-1807 add_menu: menucolors match the doname string; tty colours it after the selector */
@@ -5991,8 +5990,8 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
             /* C termcap.c:1285 — hilites[CLR_GRAY] is the empty nilstring, and
              * wintty.c toggle_menu_attr skips NO_COLOR: a CLR_GRAY glyph is
              * printed with no SGR at all (the terminal default), not ESC[37m. */
-            const symTxt = (gc >= 1 && gc <= 6) ? `\x1b[${30 + gc}m${sym}\x1b[39m`
-                : (gc >= 9 && gc <= 15) ? `\x1b[${90 + gc - 8}m${sym}\x1b[39m` : sym;
+            const symTxt = gc === 7 || gc === 8 ? sym
+                : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // bit 4 suppresses them when any identifier-zero header exists.
             const showGlyph = (g.iflags?.use_menu_glyphs ?? true)
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (_specialHdr || _queryHdr));
@@ -6032,9 +6031,8 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4)) {
                 const sym = og.ch ?? def_oc_syms_chars[obj.oclass | 0];
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 0 ? `\x1b[${(g.iflags?.wc2_darkgray ?? true) ? 90 : 34}m${sym}\x1b[39m`
-                    : (gc >= 1 && gc <= 6) ? `\x1b[${30 + gc}m${sym}\x1b[39m`
-                    : (gc >= 9 && gc <= 15) ? `\x1b[${90 + gc - 8}m${sym}\x1b[39m` : sym;
+                const symTxt = gc === 7 || gc === 8 ? sym
+                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             windowLines.push(txt);
