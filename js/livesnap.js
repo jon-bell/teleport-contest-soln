@@ -646,7 +646,8 @@ const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 // Private `org.mazesofmenace.tty.v1` (`TTY_EXTENSION`) holds `screen` (`_screen_output`),
 // `unwrappedMessages` (`_getlin_hist`), `fields` (TTY_FIELDS with `_ckptToplHistoryLength` &
 // `_msg_semantics` rebased by `-_msg_history.length` via `ttyField`), `options` (TTY_OPTIONS),
-// `paint`, `buffer`, optional `r1wipe` (statuslines:3 partial row-1 overlay via `r1WipeWire`),
+// `paint`, `buffer`, `epyx` (physical paint retained under control-byte glyphs),
+// optional `r1wipe` (statuslines:3 partial row-1 overlay via `r1WipeWire`),
 // plus `nativeText` added by `unbox()`.
 // `presentationDocument()` also builds `messageWindow: { currentMessages: topline ? [topline] : [],
 // requiresAcknowledgement: !!topline && topline === standing, stagedMessages: standing ? [standing] : [] }`
@@ -689,6 +690,7 @@ function presentationDocument(level, topline, ctx) {
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
+            epyx: game._epyxPhys ? [...game._epyxPhys] : null,
             ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
         }) },
     };
@@ -1160,11 +1162,14 @@ export async function importRecord(record) {
         game.program_state.in_docrt = true;
         try { for (const { x, y, glyph: wire } of tty.buffer) drawGlyph(x, y, game.level.locations[x][y], wire, ctx); }
         finally { game.program_state.in_docrt = false; }
+        game._epyxPhys = tty.epyx && new Map(tty.epyx);
         const paint = new Map(tty.paint.map(([at, ...cell]) => [at, cell]));
         for (let y = 0; y < ROWNO; y++) {
             for (let x = 1; x < COLNO; x++) {
                 const loc = game.level.locations[x][y];
-                [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
+                // Control glyphs keep their buffer identity and the physical paint beneath it.
+                if (loc.disp_ch !== '\x01')
+                    [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
                 loc.disp_capture_cell = loc.disp_capture_cache = null;
             }
             invalidate_map_row(y);
