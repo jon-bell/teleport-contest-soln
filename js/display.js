@@ -10434,7 +10434,9 @@ function _status_changed_end(prevRows, last) {
 export function status_cursor_after_bot(prevRows, statusRows, reset) {
     const last = statusRows.at(-1);
     const col = reset ? _status_plain_len(last) : _status_changed_end(prevRows, last);
-    if (col >= 0 || statusRows.some((row, i) => row !== prevRows[24 - statusRows.length + i])) {
+    // Map row 20 can cover status row 1; compare its text only when that status row is intact.
+    if (col >= 0 || statusRows.some((row, i) => (statusRows.length !== 3 || i > 0 || game._status1Whole)
+        && row !== prevRows[24 - statusRows.length + i])) {
         // render_status() visits every row; an unchanged final row leaves its cursor at column zero.
         _cursor_after_status = [Math.max(0, col), 23, 1];
         _cursor_after_pline = false;
