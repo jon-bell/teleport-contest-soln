@@ -16,7 +16,7 @@ import { sf_init } from './sfbase.js';
 import { reset_commands, update_rest_on_space } from './cmd.js';
 import { set_configfile_for_session } from './cfgfiles.js';
 import { gs, H_DEC, H_IBM, H_UNK, PRIMARYSET, INFRAVISION, RUN_LEAP, MAX_MSG_HISTORY, SYM_BOULDER, def_warnsyms } from './const.js';
-import { apply_customizations, glyphrep_to_custom_map_entries, purge_all_custom_entries, clear_all_glyphmap_colors, glyphid_cache_status, fill_glyphid_cache, free_glyphid_cache } from './glyphs.js';
+import { apply_customizations, glyphrep_to_custom_map_entries, purge_all_custom_entries, clear_all_glyphmap_colors, glyphid_cache_status, free_glyphid_cache } from './glyphs.js';
 import { free_all_glyphmap_u } from './utf8map.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import monsPack from './makemon_mons.json' with { type: 'json' };
@@ -151,8 +151,7 @@ export class NethackGame {
         purge_all_custom_entries();
         clear_all_glyphmap_colors();
         free_all_glyphmap_u();
-        // C options.c:7154-7155 caches glyph IDs before parsing the rc.
-        if (!glyphid_cache_status()) fill_glyphid_cache();
+        // Glyph IDs are cached on the first custom glyph directive.
         init_symbols(); // C options.c initoptions_init, before reading the rc
         /* C options.c:7201 initoptions_init — default warning symbols before rc. */
         (g.gw ||= {}).warnsyms = def_warnsyms.map(w => w.ch.charCodeAt(0));
@@ -1122,3 +1121,6 @@ export async function runSegment(input, prevGame = null) {
     }
     return nhGame;
 }
+
+// The adapter loads the engine together at session creation.
+export { moveloop_core, getRngLog };

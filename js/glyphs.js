@@ -711,6 +711,7 @@ export function glyphrep_to_custom_map_entries(op, glyphptr) {
         to_custom_symbol_find.unicode_val = c_unicode;
     to_custom_symbol_find.extraval = glyphptr;
     to_custom_symbol_find.callback = to_custom_symset_entry_callback;
+    if (c_glyphid.startsWith('G_') && !glyphid_cache) fill_glyphid_cache();
     reslt = glyph_find_core(c_glyphid, to_custom_symbol_find);
     return reslt;
 }
