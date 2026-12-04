@@ -706,7 +706,7 @@ export async function keepdogs(pets_only) {
                 continue;
             }
 
-            num_segs = mon_leave(mtmp);
+            num_segs = await mon_leave(mtmp);
             await relmon(mtmp, 'mydogs'); /* C: relmon(mtmp, &gm.mydogs) — see relmon's header on the slot-name convention */
             mtmp.mx = 0;
             mtmp.my = 0;
@@ -1222,7 +1222,7 @@ function In_W_tower_dog(x, y, lev) {
 /* C ref: dog.c:728-763 mon_leave(struct monst *mtmp) — returns the worm
  * segment count, which migrate_to_level stashes in the overloaded wormno
  * field.  RNG-free. */
-function mon_leave(mtmp) {
+async function mon_leave(mtmp) {
     let num_segs = 0; /* return value */
 
     /* set minvent's obj->no_charge to 0 */
@@ -1241,7 +1241,7 @@ function mon_leave(mtmp) {
     if (mtmp.wormno) {
         const cnt = count_wsegs(mtmp), mx = mtmp.mx, my = mtmp.my;
         num_segs = Math.min(cnt, MAX_NUM_WORMS - 1);
-        wormgone(mtmp);
+        await wormgone(mtmp);
         if (mx) place_monster(mtmp, mx, my, !mtmp._mapRemoved);
     }
 
@@ -1268,7 +1268,7 @@ export async function migrate_to_level(mtmp, tolev, xyloc, cc) {
     }
 
     /* prepare to take mtmp off the map */
-    const num_segs = mon_leave(mtmp);
+    const num_segs = await mon_leave(mtmp);
     /* take off map and move mtmp from fmon list to migrating_mons */
     mtmp.mstate &= ~TERRAIN_FALLOUT_MASK;
     await relmon(mtmp, 'migrating_mons'); /* mtmp->mx,my retain their value */

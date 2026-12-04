@@ -9864,7 +9864,9 @@ export function anim_frame_info() {
     /* A pline since the last print on the map left the tty cursor at the end
      * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
      * does not move it (display.c:2343). */
-    const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
+    const cursor = (_cursor_after_pline
+        || (owed && !_topline_up_at_map_cursor && !_cursor_after_status))
+        && _topl_visualLen(text) < TOPL_CO
         ? [_topl_visualLen(text), 0, 1] : _cursor_after_status;
     return { screen: withTopl(text), owed, escScreens, cursor };
 }
@@ -10131,7 +10133,9 @@ export function flush_gnew_cells_over_window() {
         let rowCells = null;
         for (let x = 1; x < COLNO; x++) {
             const loc = lvl.at(x, y);
-            if (!loc || !((loc.disp_gnew_epoch | 0) >= epoch0)) continue;
+            // Restored cells can carry old-process stamps beyond this clock.
+            if (!loc || !((loc.disp_gnew_epoch | 0) >= epoch0
+                && loc.disp_gnew_epoch <= _flush_epoch)) continue;
             rowCells ??= _tty_row_cells(render_map_row(y));
             out.set((y + 1) * COLNO + (x - 1), rowCells[x - 1] || { ch: ' ', paint: ' ' });
         }
@@ -11158,7 +11162,7 @@ function _topl_wordwrap(text, width) {
      * the next row (a recorded topline wrapping "following:  -More"). */
     const plain = String(text || '');
     // update_topl copies a short message verbatim, including leading blanks.
-    if (plain.length < TOPL_CO && width === TOPL_CO - 1)
+    if (_topl_visualLen(plain) < TOPL_CO && width === TOPL_CO - 1)
         return _topl_hardwrap(plain);
     /* ^P recall of a getlin line: redotoplin's putsyms() hard-wraps (topl.c:121-142). */
     if (game._topl_recall_hardwrap && width === TOPL_CO - 1)
