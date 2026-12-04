@@ -176,7 +176,7 @@ import { which_armor } from './worn.js';
 import { ENV } from './hostenv.js';
 import { nhgetch } from './input.js';
 import { raw_print, reset_raw_mode } from './rawterm.js';
-import { get_configfile, config_error_secure } from './cfgfiles.js';
+import { get_configfile, config_error_secure, config_error_init, config_error_done } from './cfgfiles.js';
 import { dobjsfree, clear_splitobjs } from './mkobj.js';
 import { see_nearby_monsters } from './mon.js';
 import { maybe_shuffle_customizations } from './glyphs.js';
@@ -1054,8 +1054,11 @@ export async function newgame() {
  * file's own setting of mention_decor, when it has one, takes effect now. */
 export async function rcfile_mention_decor() {
     // Re-reading also selects fresh CHOOSE sections and consumes their RNG.
+    // C rcfile() opens an error frame: in_lua routes errors to Lua's list.
+    config_error_init(true, '', false);
     const value = parseNethackrc(game._hilite_rc, 'mention_decor').flags.mention_decor;
     await report_config_errors(true); // parseoptions rejects overlong entries before the option filter
+    config_error_done();
     if (value === undefined) return;
     game.flags.mention_decor = value;
     game.iflags.prev_decor = PROPS.STONE; /* C options.c:5433 */

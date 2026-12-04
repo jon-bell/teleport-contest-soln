@@ -11157,6 +11157,9 @@ function _topl_wordwrap(text, width) {
      * therefore keeps its earlier blanks on the upper row and the rest leads
      * the next row (a recorded topline wrapping "following:  -More"). */
     const plain = String(text || '');
+    // update_topl copies a short message verbatim, including leading blanks.
+    if (plain.length < TOPL_CO && width === TOPL_CO - 1)
+        return _topl_hardwrap(plain);
     /* ^P recall of a getlin line: redotoplin's putsyms() hard-wraps (topl.c:121-142). */
     if (game._topl_recall_hardwrap && width === TOPL_CO - 1)
         return _topl_hardwrap(plain);
