@@ -1185,13 +1185,10 @@ export async function panic(_msg) {
      * xwaitforspace(" ") (getline.c:230-257, cbreak): Return/Newline, ESC,
      * space or the dismiss_more key end the wait; any other key rings the
      * bell and is read again.  Keys after that one are never read: the
-     * process exits below, so they make no frames.  Input running out
-     * (EOF/hangup, getline.c:236-239) also ends the wait, and the error save
-     * below is still written before the process goes. */
-    let hangup = null;
+     * process exits below, so they make no frames.  Abandoning a session
+     * while this read is pending must not run the later save-file writes. */
     for (;;) {
-        let raw;
-        try { raw = await nhgetch(); } catch (e) { hangup = e; break; }
+        const raw = await nhgetch();
         const c = typeof raw === 'number' ? raw : (raw?.charCodeAt(0) ?? 0);
         if (c === 10 || c === 13 || c === 27 || c === 32
             || c === (game._ttyDismissMore | 0)) {
@@ -1205,7 +1202,6 @@ export async function panic(_msg) {
     if (game.program_state.something_worth_saving && !game.iflags.debug_fuzzer)
         vfsWriteFile(savefile_name(String(game.plname || '').split('-')[0].replace(/,/g, ' ')) + '.e', '1');
     game._preNhgetchHook = null;
-    if (hangup) throw hangup;
     const { nh_terminate } = await import('./end.js');
     await nh_terminate(1, 'panic');
 }

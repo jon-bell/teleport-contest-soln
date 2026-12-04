@@ -2025,7 +2025,7 @@ export async function mreadmsg(mtmp, otmp) {
          * silently under !flags.acoustics/Deaf (pline.c:441), leaving
          * muse.c:887's PLNMSG_enum marker intact so :911 skips trycall(). */
         if (tpindicator)
-            flash_mon(mtmp); /* C muse.c:284-285; consumes display RNG. */
+            await flash_mon(mtmp); /* C muse.c:284-285; consumes display RNG. */
     }
     if (mtmp.mconf) {
         /* C muse.c:286-288 */

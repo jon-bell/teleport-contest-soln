@@ -4380,7 +4380,7 @@ stateRoot(() => {
 /* C mon.c:6077 flash_mon + display.c:1305 flash_glyph_at.  Temporarily grant
  * visibility to the square, alternate the monster with its remembered
  * background, then restore both vision and the normal map cell. */
-export function flash_mon(mon) {
+export async function flash_mon(mon) {
     const x = mon.mx | 0, y = mon.my | 0;
     let count = couldsee(x, y) ? 8 : 4;
     if (!_sparkle_on())
@@ -4390,7 +4390,7 @@ export function flash_mon(mon) {
     if (row)
         row[x] = saved | IN_SIGHT | COULD_SEE;
     try {
-        flash_glyph_at(x, y, mon_to_glyph(mon), count);
+        await flash_glyph_at(x, y, mon_to_glyph(mon), count);
     } finally {
         if (row)
             row[x] = saved;

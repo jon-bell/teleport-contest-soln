@@ -1152,7 +1152,7 @@ export async function restore_preamble() {
     g.context.move = 0;
     g.program_state.in_moveloop = 1;
     const { rcfile_mention_decor } = await import('./allmain.js');
-    rcfile_mention_decor(); /* C allmain.c:601, resuming */
+    await rcfile_mention_decor(); /* C allmain.c:601, resuming */
 }
 
 /* C restore.c:1035 trickery(reason) */

@@ -756,7 +756,9 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                 /* three status rows: each of rows 21/22 is its own botl line
                  * (wintty.c:3650-3684 clears all of them from offx), and the cut
                  * leaves no painted blanks at the row end. */
-                output += priorCol != null
+                output += rows3 && screenRow === 21 && game._statusCornerClips?.[21] !== undefined
+                    ? status // docorner_status_row already restored the map beyond the clip
+                    : priorCol != null
                     ? (rows3
                         ? _overlay_status_line(status, Math.max(0, priorCol - 2), '').replace(/ +$/, '')
                         : _overlay_status_line(status, Math.max(0, priorCol - 2), ''))
