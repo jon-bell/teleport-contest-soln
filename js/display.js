@@ -10196,7 +10196,7 @@ function _save_body_cache(s, paint, rows3) {
     const nl = s.indexOf('\n');
     if (nl >= 0) Object.assign(_SCREEN_BODY_CACHE, {
         level: game.level, gen: paint.gen, botlSeq: game._botlPaintSeq | 0,
-        moves: game.moves | 0, rows3, tail: s.slice(nl), screen: s,
+        moves: game.moves | 0, rows3, phys: game._epyxPhys, tail: s.slice(nl), screen: s,
     });
 }
 function _buildScreenOutput() {
@@ -10247,10 +10247,10 @@ function _buildScreenOutput() {
     const _row0Fast = !!_paint && !(g._inMovemonMore || g._levelgenPaintFreeze
         || g._physBlankToDocrt || g._docrtTextBackdrop || g._map_blanked
         || g._status_blanked || g._tutorialStatusOverride || _prompt_physical_status_rows()
-        || _status_blank_after_docrt() || g._epyxPhys || g._ttyClipYmax !== undefined
+        || _status_blank_after_docrt() || g._ttyClipYmax !== undefined
         || g._map_corner || g._statusCornerClips
         || g.disp?.botl || g.disp?.botlx || g.disp?.time_botl);
-    if (_row0Fast && _c.level === g.level && _c.gen === _paint.gen && _c.botlSeq === (g._botlPaintSeq | 0)
+    if (_row0Fast && _c.level === g.level && _c.phys === g._epyxPhys && _c.gen === _paint.gen && _c.botlSeq === (g._botlPaintSeq | 0)
         && _c.moves === (g.moves | 0) && _c.rows3 === _rows3 && _c.screen === g._screen_output) {
         g._screen_output = _c.screen = _toplStr(g._pending_message || g._topl_sticky || '') + _c.tail;
         if (display.grid) {
