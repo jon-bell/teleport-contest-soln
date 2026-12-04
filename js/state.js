@@ -204,19 +204,24 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
                 copy = { ...value };
                 // Inspect the spread copy so getters are invoked exactly once.
                 if (sharing) {
-                    const keys = Object.keys(copy).concat(Object.getOwnPropertySymbols(copy));
-                    const previous = leaves.get(value);
-                    let leaf = true, same = previous && keys.length === previous.keys.length;
-                    for (let i = 0; i < keys.length; i++) {
-                        const k = keys[i], v = copy[k];
-                        if (v !== null && typeof v === 'object' && !v[IMMUTABLE]) { leaf = false; break; }
-                        same &&= k === previous.keys[i] && Object.is(v, previous.copy[k]);
-                    }
-                    if (leaf) {
-                        if (same) copy = previous.copy;
-                        else leaves.set(value, { keys, copy });
-                        copies.set(value, copy);
-                        return copy;
+                    const keys = Object.keys(copy);
+                    // Tiny records cost less to copy than to maintain in the cache.
+                    if (keys.length >= 4) {
+                        const symbols = Object.getOwnPropertySymbols(copy);
+                        if (symbols.length) keys.push(...symbols);
+                        const previous = leaves.get(value);
+                        let leaf = true, same = previous && keys.length === previous.keys.length;
+                        for (let i = 0; i < keys.length; i++) {
+                            const k = keys[i], v = copy[k];
+                            if (v !== null && typeof v === 'object' && !v[IMMUTABLE]) { leaf = false; break; }
+                            same &&= k === previous.keys[i] && Object.is(v, previous.copy[k]);
+                        }
+                        if (leaf) {
+                            if (same) copy = previous.copy;
+                            else leaves.set(value, { keys, copy });
+                            copies.set(value, copy);
+                            return copy;
+                        }
                     }
                 }
                 src = copy;
@@ -312,7 +317,9 @@ export function applyState(snapshot) {
     });
     const state = cloneGraph(snapshot, copies, { inPlace, useTwins: true });
     for (const [ledger, entry] of stored ?? []) {
-        if (storedImages.has(entry)) levels.defer(ledger, entry);
+        const live = twin.get(entry)?.other;
+        if (frozen.has(live)) levels.set(ledger, live);
+        else if (storedImages.has(entry)) levels.defer(ledger, entry);
         else levels.set(ledger, cloneGraph(entry, copies, { useTwins: true }));
     }
     roots.forEach((root, i) => root.set?.(state.roots[i]));
