@@ -20,7 +20,7 @@
 import { object_material } from './mkobj_erosion_meta.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot, IMMUTABLE } from './state.js';
-import { ext_mon, ext_reflection, ext_reflections } from './ext_host.js';
+import { ext_mon, ext_reflection, ext_reflections, ext_water_name } from './ext_host.js';
 import { SYM_PCHAR, PARKEDMONSTER, COPYRIGHT_BANNER_C } from './const.js';
 import { hcolor } from './do_name.js';
 import { decode_mixed } from './windows.js';
@@ -1598,7 +1598,8 @@ export function pager_water_classes(x, y, glyph) {
                                     [48, [WATER]], [40, [LAVAPOOL]], [41, [LAVAWALL]]]) {
             waterbodyNames[idx] = types.map(typ => {
                 loc.typ = typ;
-                const text = waterbody_name(x, y);
+                /* A module water name stays out of the match list; lookat() names it. */
+                const text = typ === MOAT && ext_water_name(x, y) ? 'moat' : waterbody_name(x, y);
                 return text === 'pool of water' ? 'pool' : text === 'molten lava' ? 'lava' : text;
             });
         }
