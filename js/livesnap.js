@@ -1090,9 +1090,10 @@ export async function importRecord(record) {
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
     game.ffruit = linkList(global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: nativeText.dec(name) })), 'nextf');
     const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
+    const statusLines = game.iflags.wc2_statuslines ?? 2;
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
-    newclipping();
+    if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
     const ttyFields = presentation?.extensions?.[TTY_EXTENSION]?.fields;
     if (ttyFields) for (const k of ['_ttyClipY', '_ttyClipYmax']) if (k in ttyFields) game[k] = ttyFields[k];
