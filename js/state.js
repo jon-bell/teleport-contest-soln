@@ -191,10 +191,10 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         if (leaf) {
             copy = copies._leaves?.get(value);
             if (copy && twin.has(copy)) copy = undefined;
-            if (copy) {
-                for (const k of Reflect.ownKeys(copy)) if (!Object.hasOwn(value, k)) delete copy[k];
-                Object.assign(copy, value);
-            } else copy = Array.isArray(value) ? value.slice() : { ...value };
+            const keys = copy && Reflect.ownKeys(copy);
+            if (copy && (keys.length !== leaf.keys.length || keys.some((k, i) => k !== leaf.keys[i]))) copy = undefined;
+            if (copy) Object.assign(copy, value);
+            else copy = Array.isArray(value) ? value.slice() : { ...value };
             if (copies._leaves && !Array.isArray(value)) liveLeaves.set(value, copy);
             leaves.set(copy, leaf);
             copies.set(value, copy);
