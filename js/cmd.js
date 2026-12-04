@@ -4196,7 +4196,7 @@ async function doextlist(restoreExtPrompt = false) {
             if (pages.length > 1 || rows.length >= 24 || wideMenu) {
                 g._screen_output = rows.join('\n');
                 /* a lone (end) page keeps tty_end_menu's trailing space in the cursor column */
-                set_cursor(footer.length + (wideMenu ? 1 : 0), pages[page].length);
+                set_cursor(footer.length + (pages.length === 1 ? 1 : 0), pages[page].length);
             } else {
                 /* wintty.c:1908 tty_end_menu: a menu shorter than the screen is
                  * a right-aligned overlay at offx = cols - maxcol - 2; the map
