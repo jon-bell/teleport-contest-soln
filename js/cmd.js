@@ -1880,9 +1880,9 @@ export async function getobj_get_count(inkey) {
 
 /* C cmd.c:parse. Keep the assignment to last_command_count before the
  * repeat/previous-message/named-command tests, exactly as in the C source. */
-async function parse(starts_command) {
+async function parse(starts_command, resuming = false) {
     const g = game;
-    let foo, bind;
+    if (resuming) return await parse_input(starts_command);
     g.iflags.in_parse = true;
     g.command_count = 0;
     g.context.move = true;
@@ -1896,6 +1896,14 @@ async function parse(starts_command) {
     g.program_state.input_state = 1; // commandInp
     /* Phase II observation phase 'command': until the key that starts a command is read. */
     g.program_state.command_boundary = starts_command;
+    return await parse_input(starts_command);
+}
+
+// The checkpoint precedes tty_nhgetch housekeeping; restoring repeats only input.
+async function parse_input(starts_command) {
+    const g = game;
+    let foo, bind;
+    if (starts_command) g._captureUndo?.();
 
     if (!g.Cmd.num_pad || (foo = await readchar()) === g.Cmd.spkeys[NHKF_COUNT]) {
         g.program_state.input_state = 1;
@@ -14247,7 +14255,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
 
 // C cmd.c:rhack. Prefixes loop inside this invocation; repeat recursively
 // enters the same dispatcher. Keyboard and queued entries share execution.
-export async function rhack(key) {
+export async function rhack(key, resuming = false) {
     /* a menu search's ^P history-window corner belongs to that menu only */
     game._menu_search_corner = null;
     const g = game;
@@ -14289,7 +14297,8 @@ export async function rhack(key) {
                 await do_death_sequence();
                 return;
             }
-            key = await parse(!prefix_seen);
+            key = await parse(!prefix_seen, resuming);
+            resuming = false;
             g._pending_message = '';
             if (!key && cmdq_peek(CQ_CANNED)) continue;
         }
