@@ -1797,7 +1797,7 @@ export async function launch_obj(otyp, x1, y1, x2, y2, style) {
 
     let dist = distmin(x1, y1, x2, y2);
     let x = x1, y = y1;
-    const bhitpos = (g.bhitpos ||= { x: 0, y: 0 });
+    const bhitpos = g.bhitpos = ((g.gb ||= {}).bhitpos ||= { x: 0, y: 0 });
     bhitpos.x = x1; bhitpos.y = y1;
     const dx = Math.sign(x2 - x1) | 0;
     const dy = Math.sign(y2 - y1) | 0;

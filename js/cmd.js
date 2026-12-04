@@ -20506,6 +20506,8 @@ async function read_yn(prompt, acceptQ) {
     const g = game;
     restore_command_topline();
     const choices = acceptQ ? 'ynq' : 'yn';
+    // C cmd.c:5530: a confirmation clobbers the last message classification.
+    (g.iflags ||= {}).last_msg = PLNMSG_UNKNOWN;
     /* C cmd.c:5513-5516 yn_function: for the fuzzer, usually force a valid
      * response (rn2(20) then rn2(len)); the rare 1-in-20 falls to the
      * windowport.  ESC is not in ynchars/ynqchars so no re-pick applies. */
