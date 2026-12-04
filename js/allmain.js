@@ -2798,7 +2798,9 @@ async function _faithful_turn_over_stale_yn() {
 /* allmain.c:559: NetHack's own end-of-turn callbacks, then the extension
  * modules' end_turn listeners; with any such listener, the screen is then
  * brought up to date (phase2/extensions/API.md, "The end of a command"). */
-async function end_turn_callbacks() {
+export async function end_turn_callbacks() {
+    /* A command that already ran its world turn ran this end too (apply.js doapply). */
+    if (game._endTurnDone) return void (game._endTurnDone = false);
     if (game._pendingDeath || game.program_state?.gameover || hasHistorySeek(false)) return;
     await nh_callback_run(NHCB_END_TURN);
     const clean = game._redrawClean;
