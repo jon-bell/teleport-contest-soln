@@ -264,7 +264,7 @@ export function wseg_at(worm, x, y) {
 
 /* C worm.c:145-167 toss_wsegs(curr, display_update) — drop this segment and
  * every one after it. */
-async function toss_wsegs(curr, display_update) {
+async function toss_wsegs(curr, display_update, worm = null) {
     let nxtseg;
 
     while (curr) {
@@ -274,7 +274,10 @@ async function toss_wsegs(curr, display_update) {
            need to check curr->wx for genocided while migrating_mon */
         if (curr.wx) {
             // C rm.h EXTRA_SANITY_CHECKS is enabled in this WIP build.
-            if (!m_at(curr.wx, curr.wy))
+            // A dying head stays in C's grid even though m_at skips zero HP.
+            const dyingHead = worm && worm.mhp <= 0 && !worm._mapRemoved
+                && curr.wx === worm.mx && curr.wy === worm.my;
+            if (!m_at(curr.wx, curr.wy) && !dyingHead)
                 await cutworm_impossible("no monster to remove");
             remove_monster(curr.wx, curr.wy);
 
@@ -691,7 +694,7 @@ export async function wormgone(worm) {
      *  position in level.monsters[][].  (That happens when removing
      *  the hidden tail segment which is co-located with the head.)
      */
-    await toss_wsegs(wtails[wnum], true);
+    await toss_wsegs(wtails[wnum], true, worm);
 
     wheads[wnum] = wtails[wnum] = null;
     wgrowtime[wnum] = 0;

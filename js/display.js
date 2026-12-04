@@ -9864,9 +9864,7 @@ export function anim_frame_info() {
     /* A pline since the last print on the map left the tty cursor at the end
      * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
      * does not move it (display.c:2343). */
-    const cursor = (_cursor_after_pline
-        || (owed && !_topline_up_at_map_cursor && !_cursor_after_status))
-        && _topl_visualLen(text) < TOPL_CO
+    const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
         ? [_topl_visualLen(text), 0, 1] : _cursor_after_status;
     return { screen: withTopl(text), owed, escScreens, cursor };
 }
@@ -14057,6 +14055,10 @@ function flush_screen_point(mode) {
     _flush_screen_flushing++;
     try { _flush_screen_repaint(mode); }
     finally { _flush_screen_flushing--; }
+    // A no-op flush(0) preserves the cursor left by the deferred pline's tail.
+    if (!mode && !_topline_up_at_map_cursor && !_cursor_after_status
+        && _topl_more_pages(unpainted_topline()).length > 1)
+        _cursor_after_pline = true;
 }
 export async function flush_screen(mode, repaint = true) {
     // pline.c:283-284 blocks inside MSGTYP_STOP before its caller resumes.
