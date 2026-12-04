@@ -16211,7 +16211,12 @@ function _glyph_at(x, y) {
         && (!loc.disp_cls || (loc.disp_cls === GLYPHCLS_CMAP && loc.disp_cmap == null))) return null;
     /* GLYPH_UNEXPLORED keeps its identity when SYMBOLS=S_unexplored paints it non-blank. */
     if (loc.disp_cls === GLYPHCLS_UNEXPLORED) return null;
-    return { ch, symbol: loc.disp_ttychar, dec: !!loc.disp_decgfx, cls: loc.disp_cls ?? 'cmap',
+    /* A module landmark (API.md, map_description) is drawn over the square's
+     * own map symbol, which glyph_at() and farlook still see. */
+    const own = game.level.mapdesc?.[`${x},${y}`]?.glyph && loc.disp_cmap != null
+        && cmap_glyph(loc.disp_cmap);
+    return { ch: own ? own.ch : ch, symbol: own ? null : loc.disp_ttychar,
+             dec: !!(own ? own.dec : loc.disp_decgfx), cls: loc.disp_cls ?? 'cmap',
              isWarning: !!loc.disp_is_warning, warningLevel: loc.disp_warning_level,
              otyp: loc.disp_obj_otyp, corpsenm: loc.disp_obj_corpsenm,
              objpile: !!loc.disp_obj_pile, objFemale: !!loc.disp_obj_female,
