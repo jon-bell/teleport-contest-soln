@@ -15349,14 +15349,15 @@ function _tree_class_description(tg, dglyph) {
 
 /* Farlook of a square an extension module describes (phase2/extensions/
  * API.md, api.des.map_description): where a map symbol is shown, the module's
- * text stands in place of the symbol's own explanation. */
+ * text stands in place of the symbol's own explanation, and of lookat()'s
+ * where pager.c:1595 calls it (found > 1 || need_to_look). */
 const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered'.split(' ');
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
     const text = game.level.mapdesc?.[`${x},${y}`]?.text;
     const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
     return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, needsLook: true, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+        : { ...target, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 
 async function native_lookat(x, y) {
