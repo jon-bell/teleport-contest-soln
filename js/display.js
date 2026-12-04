@@ -9745,6 +9745,10 @@ let _cursor_after_pline = false;
 let _cursor_after_status;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
+export function note_pline_cursor() {
+    _cursor_after_pline = true;
+    _cursor_after_status = undefined;
+}
 stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status],
     saved => { [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status] = saved; });
 
@@ -14055,10 +14059,6 @@ function flush_screen_point(mode) {
     _flush_screen_flushing++;
     try { _flush_screen_repaint(mode); }
     finally { _flush_screen_flushing--; }
-    // A no-op flush(0) preserves the cursor left by the deferred pline's tail.
-    if (!mode && !_topline_up_at_map_cursor && !_cursor_after_status
-        && _topl_more_pages(unpainted_topline()).length > 1)
-        _cursor_after_pline = true;
 }
 export async function flush_screen(mode, repaint = true) {
     // pline.c:283-284 blocks inside MSGTYP_STOP before its caller resumes.
@@ -15812,8 +15812,7 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
     _more_park_mark(rngAtEntry);
     } finally {
         if (unpainted_topline() !== _shown) {
-            _cursor_after_pline = true;
-            _cursor_after_status = undefined;
+            note_pline_cursor();
         }
     }
 }
