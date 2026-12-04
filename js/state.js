@@ -72,11 +72,12 @@ export function stateShared(...objects) {
 //   - mockStorage is owned by the host and rolled back via phase2-adapter.mjs's journal
 //   - luacore / luathemes are Lua VMs whose closures bind their environment and cannot
 //     be graph-cloned (Lua gameplay state lives in `game` / nhlua.js stateRoots).
-function startPass() {
+function startPass(live = false) {
     for (const [entry, { ledger }] of frozen)
         if ((game.levelStore && Map.prototype.get.call(game.levelStore, ledger)) !== entry
             || entry.level === game.level) thaw(entry);
     const copies = new Map();
+    copies._live = live;
     for (const handle of [game.mockStorage, game.gl?.luacore, ...Object.values(game.gl?.luathemes ?? {})])
         if (handle) copies.set(handle, handle);
     return copies;
@@ -111,7 +112,7 @@ class StoredLevels extends Map {
     get(key) {
         let entry = super.get(key);
         if (this.pending.delete(key)) {
-            entry = cloneGraph(entry, startPass(), { useTwins: true });
+            entry = cloneGraph(entry, startPass(true), { useTwins: true });
             super.set(key, entry);
         }
         return entry;
@@ -309,7 +310,7 @@ export function captureState() {
 }
 
 export function applyState(snapshot) {
-    const copies = startPass();
+    const copies = startPass(true);
     const stored = snapshot.game.levelStore, levels = stored && new StoredLevels();
     if (stored) copies.set(stored, levels);
     // Reuse the dying live level's Location grid in place (new GameMap identity
