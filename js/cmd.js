@@ -16216,7 +16216,7 @@ function _glyph_at(x, y) {
     const own = game.level.mapdesc?.[`${x},${y}`]?.glyph && loc.disp_cmap != null
         && cmap_glyph(loc.disp_cmap);
     return { ch: own ? own.ch : ch, symbol: own ? null : loc.disp_ttychar,
-             dec: !!(own ? own.dec : loc.disp_decgfx), cls: loc.disp_cls ?? 'cmap',
+             dec: !!(own ? own.decgfx : loc.disp_decgfx), cls: loc.disp_cls ?? 'cmap',
              isWarning: !!loc.disp_is_warning, warningLevel: loc.disp_warning_level,
              otyp: loc.disp_obj_otyp, corpsenm: loc.disp_obj_corpsenm,
              objpile: !!loc.disp_obj_pile, objFemale: !!loc.disp_obj_female,
