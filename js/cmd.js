@@ -3777,6 +3777,7 @@ function Confusion_hero() {
 // activators (<space>, <return>) and ESC, which select the default.
 export async function y_n_default(query, def) {
     const g = game;
+    g.iflags.last_msg = PLNMSG_UNKNOWN;
     // C cmd.c:5538: query_menu is handled before the tty topline reader.
     if (g.iflags?.query_menu && g.iflags?.window_inited)
         return await yn_function(query, 'yn', def, true);

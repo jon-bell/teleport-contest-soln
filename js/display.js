@@ -15213,6 +15213,7 @@ export function checkpoint_topline() {
     // Deferred output may still contain several update_topl pages. C has
     // already filed all but the last when save_currentstate copies toplines.
     const pages = buf === last || g._getlin_hist?.has(buf) ? [buf] : _topl_more_pages(buf, _topl_joins_snapshot(buf));
+    if (pages.length > 1 && !pages.at(-1)) pages.pop();
     const text = pages.at(-1);
     g._ckptToplSlot = (g.flags.ins_chkpt ?? true) ? text || null : null;
     g._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(last) : 0);
