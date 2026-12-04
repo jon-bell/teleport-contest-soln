@@ -47,6 +47,8 @@ const shared = new Set();
 // Capture-only leaf copies: no mutable children, cycles, or live restore targets.
 // Weak keys release entries with their live objects when a history is discarded.
 const leaves = new WeakMap();
+// Restoring an image seeds the live copy's next capture with this same metadata.
+const leafImages = new WeakMap();
 let pristine = null;
 
 /** Declare module-level state.  A container that is never reassigned needs no
@@ -182,6 +184,13 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         }
         const cloneFn = value[CLONE];
         if (cloneFn) return cloneFn(value, copies, copyOf, detached);
+        const leaf = !sharing && !detached && leafImages.get(value);
+        if (leaf) {
+            copy = Array.isArray(value) ? value.slice() : { ...value };
+            leaves.set(copy, leaf);
+            copies.set(value, copy);
+            return copy;
+        }
         // Share unchanged scalar/immutable rows, including the terminal grid.
         // Apply and detached copies must allocate their own mutable arrays.
         if (sharing && Array.isArray(value) && value.length >= 16
@@ -191,6 +200,7 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             for (let i = 0; same && i < value.length; i++)
                 same = Object.is(value[i], previous[i]) && (i in value) === (i in previous);
             copy = same ? previous : value.slice();
+            if (!same) leafImages.set(copy, copy);
             leaves.set(value, copy);
             copies.set(value, copy);
             return copy;
@@ -214,7 +224,11 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
                     }
                     if (leaf) {
                         if (same) copy = previous.copy;
-                        else leaves.set(value, { keys, copy });
+                        else {
+                            const image = { keys, copy };
+                            leaves.set(value, image);
+                            leafImages.set(copy, image);
+                        }
                         copies.set(value, copy);
                         return copy;
                     }
@@ -312,7 +326,9 @@ export function applyState(snapshot) {
     });
     const state = cloneGraph(snapshot, copies, { inPlace, useTwins: true });
     for (const [ledger, entry] of stored ?? []) {
-        if (storedImages.has(entry)) levels.defer(ledger, entry);
+        const live = twin.get(entry)?.other;
+        if (frozen.has(live)) levels.set(ledger, live);
+        else if (storedImages.has(entry)) levels.defer(ledger, entry);
         else levels.set(ledger, cloneGraph(entry, copies, { useTwins: true }));
     }
     roots.forEach((root, i) => root.set?.(state.roots[i]));
