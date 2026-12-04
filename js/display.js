@@ -5679,7 +5679,10 @@ export async function level_transition_arrival_more(msg, oldPaint) {
             r1whole: _frame.r1whole,
             r1physical: _frame.r1physical,
         };
+        g._moreRngMark = _frame.rngMark ?? null;
+        g._moreMoves = _frame.turn;
         const _morc = await _topl_more(_pg);
+        g._moreRngMark = g._moreMoves = null;
         if (_morc === 27) {
             /* wintty.c:2277-2283: a LATER urgent message clears WIN_STOP and
              * wipes the window, so paging resumes from it (placebc_core's
