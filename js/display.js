@@ -11325,6 +11325,7 @@ export function _pline_flush_frame_record(off, msg) {
         msg,
         level: g.level,     /* the level whose map was painted (arrival pager) */
         rngMark: (getRngLog() || []).length, /* draws made before this pline: C's more() blocks inside it */
+        turn: g.moves,
         flushEpoch: _flush_epoch, /* later flush_screen paints supersede a standing line */
         mm: !!g._inMovemonBlock,   /* plined from inside movemon (allmain.c:250) */
         mmExit: g._movemonExitSeq | 0, /* movemon loops finished before this pline */
@@ -12195,6 +12196,7 @@ export function topl_force_break_after(msg, clears = false, fullLine = null, cel
         frame: { cells: cells || _capture_painted_cells(),
                  /* draws made before this display_nhwindow: C's more() blocks inside it */
                  rngMark: (getRngLog() || []).length,
+                 turn: game.moves,
                  statusBlankAfterDocrt: game._statusBlankAfterDocrt === true,
                  moves: botl && botl === game._lastPaintedBotl
                      && game._botlPaintedMoves != null
@@ -13417,10 +13419,11 @@ export async function force_more(committed, dismissMore, alreadyPainted = false,
         /* pline.c:274-277 + topl.c update_topl more(): as in flush_screen's pager,
          * C blocks INSIDE the pline that raised this page, so a recording that
          * ends here drew nothing past it (runSegment trims to the mark). */
-        g._moreRngMark = (_fbFrame && _fbFrame.rngMark != null) ? _fbFrame.rngMark
-            : (_nextPlineFrame && _pf && _pf.rngMark != null) ? _pf.rngMark : null;
+        const rngFrame = _fbFrame?.rngMark != null ? _fbFrame : _nextPlineFrame ? _pf : null;
+        g._moreRngMark = rngFrame?.rngMark ?? null;
+        g._moreMoves = rngFrame?.turn;
         _morc = await _topl_more(_pages[i], dismissMore);
-        g._moreRngMark = null;
+        g._moreRngMark = g._moreMoves = null;
         if (_usePlineFrame || _fbFrame || _staleSnap || _ownFlushSuperseded) g._paintedSnapshot = _sv;
         if (_morc === 27 && i === _pages.length - 2 && _pages[i + 1] === 'You die...'
             && _pages[i].length + 2 + _pages[i + 1].length >= TOPL_LIMIT) {
@@ -14274,10 +14277,12 @@ async function _flush_screen_body(mode, repaint = true) {
          * inside its OWN pline, so the own-flush fallback frame marks it too. */
         const _ownWrapPage = !_plineFrameRaisedPage && _topl_wordwrap(committed, TOPL_CO - 1).length > 1
             && !(_topl_joins_for(fullTopl) || []).some((j) => j > consumed && j < consumed + committed.length);
-        game._moreRngMark = (_forcedFrame && _forcedFrame.rngMark != null) ? _forcedFrame.rngMark
-            : ((_plineFrameRaisedPage || _ownWrapPage) && plineFrame && plineFrame.rngMark != null) ? plineFrame.rngMark : null;
+        const rngFrame = _forcedFrame?.rngMark != null ? _forcedFrame
+            : (_plineFrameRaisedPage || _ownWrapPage) ? plineFrame : null;
+        game._moreRngMark = rngFrame?.rngMark ?? null;
+        game._moreMoves = rngFrame?.turn;
         const _morc = await _topl_more(committed);
-        game._moreRngMark = null;
+        game._moreRngMark = game._moreMoves = null;
         const _late = game._flushLateMsgs;
         game._flushLateMsgs = null;
         if (_late && _late.length) {
