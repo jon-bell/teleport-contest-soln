@@ -220,22 +220,24 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         else {
             const proto = Object.getPrototypeOf(value);
             if (proto === Object.prototype) {
-                // Avoid spreading unchanged leaves, reading each getter only once.
+                // Avoid spreading large unchanged leaves; small records copy faster natively.
                 const previous = sharing && leaves.get(value);
-                let keys = previous && Reflect.ownKeys(value);
-                const sameKeys = previous && keys.length === previous.keys.length
+                let keys = previous && previous.keys.length >= 32 && Reflect.ownKeys(value);
+                const sameKeys = keys && keys.length === previous.keys.length
                     && keys.every((k, i) => k === previous.keys[i]);
                 copy = sameKeys ? previous.copy : { ...value };
                 if (sharing) {
                     if (!sameKeys) keys = Reflect.ownKeys(copy);
-                    let leaf = true, same = !!sameKeys;
-                    for (const k of keys) {
+                    let leaf = true, same = previous && keys.length === previous.keys.length;
+                    for (let i = 0; i < keys.length; i++) {
+                        const k = keys[i];
                         if (sameKeys && !Object.prototype.propertyIsEnumerable.call(value, k)) {
                             if (same) { copy = { ...copy }; same = false; }
                             delete copy[k];
                             continue;
                         }
                         const v = sameKeys ? value[k] : copy[k];
+                        if (!sameKeys) same &&= k === previous.keys[i] && Object.is(v, previous.copy[k]);
                         if (sameKeys && !Object.is(v, previous.copy[k])) {
                             if (same) { copy = { ...copy }; same = false; }
                             copy[k] = v;
@@ -246,7 +248,8 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
                         }
                     }
                     if (leaf) {
-                        if (!same) {
+                        if (same) copy = previous.copy;
+                        else {
                             const image = { keys: sameKeys ? Reflect.ownKeys(copy) : keys, copy };
                             leaves.set(value, image);
                             leafImages.set(copy, image);
