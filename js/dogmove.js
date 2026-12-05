@@ -1646,7 +1646,7 @@ function find_friends(mtmp, mtarg, maxdist) {
             else {
                 /* Quest leaders and guardians are always seen */
                 const pmndx = (pal.mndx ?? pal.mnum ?? -1) | 0;
-                const ps = (pmndx >= 0 && pmndx < _MSOUND.length) ? (_MSOUND[pmndx] | 0) : 0;
+                const ps = pal.data?.msound ?? _MSOUND[pmndx] ?? 0;
                 if (ps === MS_LEADER_DM || ps === MS_GUARDIAN_DM)
                     return 1;
             }
@@ -1696,7 +1696,7 @@ function score_targ(mtmp, mtarg) {
         if (mtarg !== game.u) {
             /* C dogmove.c:766-769 — never target quest friendlies. */
             const tmndx = (mtarg?.mndx ?? mtarg?.mnum ?? -1) | 0;
-            const tsound = (tmndx >= 0 && tmndx < _MSOUND.length) ? (_MSOUND[tmndx] | 0) : 0;
+            const tsound = mtarg.data?.msound ?? _MSOUND[tmndx] ?? 0;
             if (tsound === MS_LEADER_DM || tsound === MS_GUARDIAN_DM)
                 return -5000;
             /* C dogmove.c:750-774 — protect coaligned priests/minions. */
