@@ -13128,6 +13128,8 @@ export async function force_more(committed, dismissMore, alreadyPainted = false,
         if (g._topl_win_stop_buf != null && String(committed ?? '') === g._pending_message
             && g._topl_history_recall === g._pending_message)
             return 0;
+        // Preserve gt.toplines before pline borrows the painted result channel.
+        g._topl_win_stop_buf ??= String(g._pending_message || g._topl_last_more_committed || '');
         g._pline_no_vision_recalc = true;
         try {
             await pline(String(committed ?? ''));
