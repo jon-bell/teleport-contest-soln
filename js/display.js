@@ -10462,12 +10462,15 @@ function _status_changed_end(prevRows, last) {
     return e;
 }
 export function status_cursor_after_time(old) {
-    const row = _threeStatusLines() ? _statusRows3().at(-1) : _statusLine2();
+    const rows = _threeStatusLines() && _statusRows3().map(row => _status_sgr(row));
+    if (rows && status_cursor_after_bot(String(game._screen_output).split('\n'), rows, false)?.[0])
+        return;
+    const row = rows ? rows.at(-1) : _statusLine2();
     const text = String(row).replace(/\x1b\[[0-9;]*m/g, '');
     const match = /\bT:\d+/.exec(text);
     if (match) {
         // C check_fields: a wider clock also moves and redraws fields to its right.
-        _cursor_after_status = [String(old).length === match[0].length - 2
+        _cursor_after_status = [!_painted_version_text() && String(old).length === match[0].length - 2
             ? match.index + match[0].length : _status_plain_len(row), 23, 1];
         _cursor_after_pline = false;
     }
@@ -10481,8 +10484,8 @@ export function status_cursor_after_bot(prevRows, statusRows, reset) {
         && row !== prevRows[24 - statusRows.length + i])) {
         // C check_fields/render_status re-indent conditions even when their text is unchanged.
         const parts = statusRows.length === 3 && !status_row3_laid_out() ? _statusLine2Parts() : null;
-        const indented = parts?.conds && _status_plain_len(last)
-            > _status_plain_len(`${parts.desc}${parts.time}${parts.conds}`);
+        const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
+            > _status_plain_len(`${parts.desc}${parts.time}${parts.conds}`));
         _cursor_after_status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
         _cursor_after_pline = false;
         return _cursor_after_status;
