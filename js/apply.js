@@ -4081,7 +4081,7 @@ async function _doapply_break_wand(obj) {
     for (let i = 0; i <= N_DIRS; i++) {
         const x = obj.ox + xdir[i], y = obj.oy + ydir[i];
         /* C apply.c:4038-4039 gb.bhitpos.x = x = obj->ox + xdir[i]; ... */
-        game.bhitpos = { x, y };
+        g.bhitpos = (g.gb ||= {}).bhitpos = { x, y };
         if (!isok(x, y)) continue;
         if (otyp === WAN_DIGGING) {
             /* C apply.c:4034 dig_check(BY_OBJECT, x, y) -- js/dig.js's own

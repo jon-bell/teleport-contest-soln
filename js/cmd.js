@@ -6578,6 +6578,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
      * "prompt " in gp.prevmsg, so a later Norep() of the same text as the
      * message BEFORE the prompt (makemon.c:1492) is not read as a repeat. */
     g._prevmsg = prompt + ' ';
+    g.iflags.last_msg = PLNMSG_UNKNOWN;
     try {
         g._pending_message = prompt;
         tty_repaint(1);
@@ -6658,7 +6659,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
                  * Mac macx2 arm t24-a-regex-v021 (MSGTYPE=hide "x{0,255}"). */
                 if (g.iflags?.debug_fuzzer || msgtype_suppressed('No count allowed with this command.'))
                     await pline('No count allowed with this command.');
-                else await force_more('No count allowed with this command.');
+                else await pline_more('No count allowed with this command.');
                 hadRetry = true;
                 /* C topl.c:394 TOPLINE_SPECIAL_PROMPT: the re-prompt hard-wraps too. */
                 if (g.vision_full_recalc) vision_recalc(0);

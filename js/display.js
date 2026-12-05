@@ -14886,6 +14886,9 @@ export async function cls() {
         game._topl_win_stop = true;
         game._topl_win_stop_buf ??= String(game._topl_last_more_committed || '');
     }
+    // cls clears the screen, but C retains gt.toplines for the next pline.
+    if (game._topl_win_stop && game._pending_message)
+        game._topl_win_stop_buf ??= game._pending_message;
     /* C display.c:2197: clearing the map also requests a full status redraw. */
     game.disp ??= {};
     game.disp.botlx = 1;
