@@ -427,14 +427,15 @@ export function tty_text_window_utf8_line(line) {
             // later signed bytes pass to putchar and leave their cell blank.
             // Keep skips one byte wide until first-byte handling is finished.
             const painted = rest.replace(/[\x80-\xff]/g, '\x80');
+            const finish = text => text.replace(/\x80/g, start ? '\x1b[0m ' + start : ' ');
             if (!utf8 && first.charCodeAt(0) >= 0x80) {
                 const x = first.charCodeAt(0) ^ 0x80;
                 const xs = x < 32 || x === 127 ? ' ' : dec ? `\x0e${String.fromCharCode(x)}\x0f` : String.fromCharCode(x);
                 const second = rest.length && rest.charCodeAt(0) < 0x80 ? rest[0] : xs;
-                return start + ' ' + second + painted.slice(1) + end;
+                return finish(start + ' ' + second + painted.slice(1) + end);
             }
-            return (utf8 ? ' ' : '') + start + (utf8 ? (painted || first) : first + painted) + end;
-        }).replace(/\x80/g, '\x1b[1C');
+            return finish((utf8 ? ' ' : '') + start + (utf8 ? (painted || first) : first + painted) + end);
+        });
 }
 /* The first n cells of a window line: the DEC shift bytes around a g_putch
  * first cell (tty_text_window_utf8_line) occupy none. */
