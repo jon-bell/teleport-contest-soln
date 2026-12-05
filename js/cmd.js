@@ -14450,7 +14450,7 @@ export async function rhack(key, resuming = false) {
                 else if ((res & (ECMD_OK | ECMD_TIME)) === ECMD_OK) {
                     const keepMulti = g._folded_time_multi | 0;
                     g._folded_time_multi = 0;
-                    reset_cmd_vars(g.multi < 0);
+                    reset_cmd_vars(g.multi < 0 && !keepMulti);
                     if (keepMulti < 0) g.multi = keepMulti;
                 }
                 if (res & ECMD_TIME) {
