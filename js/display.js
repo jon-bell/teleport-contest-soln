@@ -9745,8 +9745,8 @@ let _cursor_after_pline = false;
 let _cursor_after_status;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
-export function note_pline_cursor() {
-    _cursor_after_pline = true;
+export function note_pline_cursor(on = true) {
+    _cursor_after_pline = on;
     _cursor_after_status = undefined;
 }
 stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status],
@@ -14847,6 +14847,7 @@ export function clear_glyph_buffer() {
             /* C display.c:2089-2103,2140: copy nul_gbuf verbatim; its ttychar
              * is a literal blank, independent of the active symbol set. */
             loc.disp_ch = ' ';
+            loc.disp_flush_epoch = -1;
             loc.disp_capture_cache = null;
             loc.disp_capture_cell = null;
             loc.disp_color = NO_COLOR;
