@@ -1108,10 +1108,13 @@ export function parseNethackrc(rc, only = null) {
                 menunegated = !menunegated;
             }
             const menusep = menuopts.search(/[:=]/);
-            const menuname = (menusep < 0 ? menuopts : menuopts.slice(0, menusep)).replace(C_SPACE_EDGES, '').toLowerCase();
+            let menuname = (menusep < 0 ? menuopts : menuopts.slice(0, menusep)).replace(C_SPACE_EDGES, '').toLowerCase();
             if (only && !(menuname.length >= 3 && only.startsWith(menuname))) continue;
             const menuval = menusep < 0 ? '' : menuopts.slice(menusep + 1);
             if (viaAlias(menuopts)) lineAliasSticky = true;   /* C options.c:610 */
+            const boolAlias = lineAliasSticky && OPTION_DEFINITIONS.find(d => d.type === 'B'
+                && d.name !== 'female' && d.alias && match_optname(menuopts, d.alias, d.alias.length, true));
+            if (boolAlias) menuname = boolAlias.name;
             /* C options.c:620-628: duplicate_opt_detection() + complain_about_duplicate()
              * for every compound option that lacks dupeok, before its optfn runs. */
             lineDupDone = false;
@@ -1680,7 +1683,7 @@ export function parseNethackrc(rc, only = null) {
                 ? ALLOPT.find(r => r[1] === 'B' && r[0].toLowerCase().startsWith(menuname)) : null;
             if (boolRow) {
                 if (bool_dup_seen.has(boolRow[0]))
-                    config_error_add(`boolean option specified multiple times: ${boolRow[0]}`);
+                    config_error_add(`boolean option specified multiple times: ${boolRow[0]}${boolAlias ? ` (via alias: ${boolAlias.alias})` : ''}`);
                 bool_dup_seen.add(boolRow[0]);
                 const boolDef = OPTION_DEFINITIONS.find(d => d.type === 'B' && d.name === boolRow[0]);
                 if (boolDef && !boolDef.negateok) {
