@@ -10447,8 +10447,11 @@ export function status_cursor_after_bot(prevRows, statusRows, reset) {
     // Map row 20 can cover status row 1; compare its text only when that status row is intact.
     if (col >= 0 || statusRows.some((row, i) => (statusRows.length !== 3 || i > 0 || game._status1Whole)
         && row !== prevRows[24 - statusRows.length + i])) {
-        // render_status() visits every row; an unchanged final row leaves its cursor at column zero.
-        _cursor_after_status = [Math.max(0, col), 23, 1];
+        // C check_fields/render_status re-indent conditions even when their text is unchanged.
+        const parts = statusRows.length === 3 && !status_row3_laid_out() ? _statusLine2Parts() : null;
+        const indented = parts?.conds && _status_plain_len(last)
+            > _status_plain_len(`${parts.desc}${parts.time}${parts.conds}`);
+        _cursor_after_status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
         _cursor_after_pline = false;
         return _cursor_after_status;
     }
