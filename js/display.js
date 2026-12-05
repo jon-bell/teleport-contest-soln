@@ -15623,13 +15623,14 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
     if (_urgentNow)
         (game._topl_urgent_marks ||= []).push(String(msg));
     const previousLoneFrame = game._lonePlineFrame;
-    /* topl.c:261-266: text shown by show_topl() (getpos.c:652 autodescribe)
-     * isn't in gt.toplines, so a message is not appended to it.  Only the
-     * fuzzer, whose keys bypass tty_nhgetch(), still finds that line awaiting
-     * --More--; its more() returns at once (topl.c:209) and the message
-     * replaces the line. */
-    if (game.iflags?.debug_fuzzer && prev && game._topl_show_only === prev)
+    /* show_topl() leaves text on screen without putting it in gt.toplines.
+     * Queued Lua input, like the fuzzer, can leave it awaiting acknowledgement. */
+    if (prev && game._topl_show_only === prev) {
+        if (!game.iflags?.debug_fuzzer)
+            await force_more(prev, undefined, true);
+        game._topl_show_only = null;
         prev = '';
+    }
     if (prev && prev.length > 0) {
         /* C topl.c:262-265: this pair joins onto gt.toplines only when the
          * combined length fits the CO-1-8 reserve, the incoming line is not
