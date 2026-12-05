@@ -1111,21 +1111,22 @@ function _monster_glyph_id(mndx, female, kind) {
 
 export function display_glyph_number(glyph, loc = null) {
     if (!glyph && !loc) return -1;
+    if (glyph?.nothing) return GLYPH_NOTHING_OFF;
     const cls = glyph?.cls ?? loc?.disp_cls;
     /* A supplied glyph is authoritative: loc.disp_* describes what is
      * currently PAINTED at the square (a warning number drawn over it by
      * newsym), not the remembered glyph the caller is comparing (C's
      * lev->glyph, e.g. lock.c:830-839 door->glyph != oldglyph).  Only fall
      * back to loc.disp_* when no glyph was passed. */
-    if (glyph ? glyph.isWarning : loc?.disp_is_warning) {
-        const wl = glyph ? glyph.warningLevel : loc?.disp_warning_level;
+    if (glyph ? glyph.isWarning || cls === 'warning' : loc?.disp_is_warning) {
+        const wl = glyph ? glyph.warningLevel ?? glyph.level : loc?.disp_warning_level;
         return Number.isInteger(wl) && wl >= 0 ? GLYPH_WARNING_OFF + wl : -1;
     }
     if (cls === GLYPHCLS_MON) {
-        const mndx = glyph?.monPm ?? loc?.disp_mon_pm;
+        const mndx = glyph?.monPm ?? glyph?.pm ?? loc?.disp_mon_pm;
         if (!Number.isInteger(mndx) || mndx < 0) return -1;
-        const fem = !!(glyph?.monFemale ?? loc?.disp_mon_female);
-        const kind = glyph?.monKind ?? loc?.disp_mon_kind ?? 'normal';
+        const fem = !!(glyph?.monFemale ?? glyph?.female ?? loc?.disp_mon_female);
+        const kind = glyph?.monKind ?? glyph?.kind ?? loc?.disp_mon_kind ?? 'normal';
         return _monster_glyph_id(mndx, fem, kind);
     }
     if (cls === GLYPHCLS_OBJ) {
@@ -1152,13 +1153,20 @@ export function display_glyph_number(glyph, loc = null) {
     if (cls === GLYPHCLS_NOTHING) return GLYPH_NOTHING_OFF;
     if (cls === GLYPHCLS_UNEXPLORED) return GLYPH_UNEXPLORED_OFF;
     if (cls === GLYPHCLS_CMAP || cls === GLYPHCLS_ENGR) {
-        const cm = glyph?.cmap ?? loc?.disp_cmap ?? (cls === GLYPHCLS_ENGR
-            ? ((glyph?.ch === '#' || loc?.typ === CORR) ? 24 : 21) : null);
+        const cm = glyph?.cmap ?? (cls === GLYPHCLS_ENGR
+            ? ((glyph?.bwengr || glyph?.ch === '#' || loc?.typ === CORR) ? 24 : 21) : loc?.disp_cmap);
         if (!Number.isInteger(cm) || cm < 0) return -1;
         if (cm === 0) return GLYPH_CMAP_STONE_OFF;
-        if (cm >= 1 && cm <= 11) return _wall_glyph_offset() + (cm - 1);
+        if (cm >= 1 && cm <= 11) return (glyph?.wallSet
+            ? GLYPH_CMAP_MAIN_OFF + 11 * ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'].indexOf(glyph.wallSet)
+            : _wall_glyph_offset()) + (cm - 1);
         if (cm >= 12 && cm <= 32) return GLYPH_CMAP_A_OFF + (cm - 12);
-        if (cm === 33) return GLYPH_ALTAR_OFF;
+        if (cm === 33) {
+            const mask = glyph?.altarAlign ?? loc?.flags ?? AM_NEUTRAL;
+            return GLYPH_ALTAR_OFF + (glyph?.color === CLR_BRIGHT_MAGENTA || (mask & AM_SANCTUM) === AM_SANCTUM ? 4
+                : glyph?.color === CLR_RED ? 0 : (mask & AM_MASK) === AM_LAWFUL ? 3
+                : (mask & AM_MASK) === AM_NEUTRAL ? 2 : (mask & AM_MASK) === AM_CHAOTIC ? 1 : 0);
+        }
         if (cm >= 34 && cm <= 73) return GLYPH_CMAP_B_OFF + (cm - 34);
         if (cm >= 74 && cm <= 77) return GLYPH_ZAP_OFF + (cm - 74);
         if (cm >= 78 && cm <= 87) return GLYPH_CMAP_C_OFF + (cm - 78);
