@@ -6432,7 +6432,7 @@ export function hitpointbar_status1(title, stats, align, ulevel, Upolyd) {
         ? game._paintedSnapshot.botl
         /* botl.c:279 — u.uhp == -1 leaves the last paint (bar percent
          * included) on the terminal; the title text already comes from it. */
-        : ((((game.u.uhp | 0) === -1 || game._botlFrozenDeath) && game._lastPaintedBotl
+        : ((((game.u.uhp | 0) === -1 || game._botlFrozenDeath || game._botlPaintHeld) && game._lastPaintedBotl
             && game._lastPaintedBotl.umonnum != null) ? game._lastPaintedBotl : null);
     /* repad_with_dashes (botl.c:2168) when critically_low_hp(TRUE) (pray.c:113) */
     /* botl.c:1036-1038: gameover sets u.uhp to -1; the blstat is clamped to 0 */
