@@ -9188,9 +9188,9 @@ export async function tty_restore_menu() {
 /* C unixmain.c:259-261: before dorecover()'s docrt() the topline pages over
  * the base window, which still shows tty's copyright banner (rows 4-7) unless
  * restore_menu() erased it.  Same channel and read hook as js/chargen_ui.js. */
-export async function tty_restore_base_topline(bannerShown) {
+export async function tty_restore_base_topline(bannerShown, background) {
     const { COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B, COPYRIGHT_BANNER_D } = await import('./const.js');
-    const background = Array(13).fill('');
+    background = background?.slice() ?? Array(13).fill('');
     if (bannerShown)
         [COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B,
          COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D]
@@ -9592,7 +9592,7 @@ export function tty_base_window_messages(background, read) {
             if (choices.includes(ch)) return ch;
         }
     }
-    return { put, yn, finish() {
+    return { put, yn, stopped() { return stopped; }, finish() {
         /* restore_msghistory (topl.c:701-702): a standing TOPLINE_NEED_MORE
          * becomes NON_EMPTY, so the remembered text is no longer paged. */
         remember();
@@ -10460,6 +10460,17 @@ function _status_changed_end(prevRows, last) {
     while (e < cur.length && cur[e] !== ' ' && cur[e] !== '(')
         e++;
     return e;
+}
+export function status_cursor_after_time(old) {
+    const row = _threeStatusLines() ? _statusRows3().at(-1) : _statusLine2();
+    const text = String(row).replace(/\x1b\[[0-9;]*m/g, '');
+    const match = /\bT:\d+/.exec(text);
+    if (match) {
+        // C check_fields: a wider clock also moves and redraws fields to its right.
+        _cursor_after_status = [String(old).length === match[0].length - 2
+            ? match.index + match[0].length : _status_plain_len(row), 23, 1];
+        _cursor_after_pline = false;
+    }
 }
 /** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
 export function status_cursor_after_bot(prevRows, statusRows, reset) {
