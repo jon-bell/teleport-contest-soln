@@ -2776,6 +2776,7 @@ export async function doapply() {
                 await pline('No count allowed with this command.');
                 continue;
             }
+            pline_started('No count allowed with this command.');
             const moreMsg = 'No count allowed with this command.--More--';
             const _showMore = async () => {
                 g._pending_message = moreMsg;
