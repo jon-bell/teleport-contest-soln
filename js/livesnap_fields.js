@@ -1179,7 +1179,13 @@ const tipsShown = {
  *     and restores both `g._saved_hs = w !== null` and `g._save_hs = w === null ? 0 : HUNGER.dec(w)`;
  *     `resumeWish` also causes `importRecord()` to set `game.iflags.term_gone = 1`.
  */
+// A transfer scheduled by a free end_turn hook is still pending at the prompt.
+const TRANSFER_LANDING = 'ai.mazesofmenace.phase2.transfer-landing';
 export const COMMAND_CONTEXT = mapped('commandContextState', {
+    extensions: {
+        enc: g => g.ext?.transfer ? { [TRANSFER_LANDING]: structuredClone(g.ext.transfer) } : {},
+        dec: (w, ctx, g) => { if (w?.[TRANSFER_LANDING]) g.ext.transfer = structuredClone(w[TRANSFER_LANDING]); },
+    },
     wizardCount: 'no_of_wizards', runMode: 'run', startingPet: 'startingpet_mid', startingPetSpecies: 'startingpet_typ',
     currentFruit: ['.svc.context.current_fruit', historic('fruit')],
     mysteriousForceCounter: 'mysteryforce', randomizedEscapeIntroducer: 'rndencode', warningLevel: 'warnlevel',
