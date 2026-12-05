@@ -926,6 +926,10 @@ function _wall_glyph_offset() {
         : Is_knox_level(uz) ? GLYPH_CMAP_KNOX_OFF
         : In_sokoban(uz) ? GLYPH_CMAP_SOKO_OFF : GLYPH_CMAP_MAIN_OFF;
 }
+export function wall_glyph_set() {
+    // C display.h packs eleven wall symbols in each dungeon's glyph family.
+    return ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'][(_wall_glyph_offset() - GLYPH_CMAP_MAIN_OFF) / 11];
+}
 function _wall_color(cmap = 1) {
     const offset = _wall_glyph_offset();
     const cc = glyphmap[offset + cmap - 1]?.customcolor;

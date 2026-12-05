@@ -922,7 +922,7 @@ export const glyph = {
             if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
             return {
                 kind: 'terrain', symbol: mapSymbol.enc(cmap),
-                wallSet: cmap >= FIRST_WALL && cmap <= LAST_WALL ? ctx.wallSet : null,
+                wallSet: cmap >= FIRST_WALL && cmap <= LAST_WALL ? desc.wallSet ?? ctx.wallSet : null,
                 altarAlignment: cmap === S_ALTAR ? altarGlyphAlignment(desc, ctx.loc) : null,
             };
         }
@@ -941,7 +941,7 @@ export const glyph = {
         case 'terrain': {
             const cmap = mapSymbol.dec(w.symbol);
             if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: cmap === S_ENGRCORR });
-            return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap] },
+            return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap], wallSet: w.wallSet },
                 ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA,
                     ...w.altarAlignment && { altarAlign: alignMask.dec(w.altarAlignment) } } });
         }
