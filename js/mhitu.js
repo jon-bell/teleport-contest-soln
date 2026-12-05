@@ -2394,7 +2394,7 @@ export async function mhitm_adtyping_u(mtmp, mattk, mhm) {
             if (!mtmp.mcan && !rn2(10)) {
                 if (!Deaf(game)) {
                     if (Blind(game))
-                        pline("You hear laughter.");
+                        await You_hear("laughter.");
                     else
                         pline("%s chuckles.", Monnam(mtmp));
                 }
