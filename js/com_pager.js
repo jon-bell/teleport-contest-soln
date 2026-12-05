@@ -425,7 +425,8 @@ export function tty_text_window_utf8_line(line) {
         (_, start, first, rest, end) => {
             // C wintty.c:1825-1834: only the first byte can use g_putch;
             // later signed bytes pass to putchar and leave their cell blank.
-            const painted = rest.replace(/[\x80-\xff]/g, ' ');
+            // Keep skips one byte wide until first-byte handling is finished.
+            const painted = rest.replace(/[\x80-\xff]/g, '\x80');
             if (!utf8 && first.charCodeAt(0) >= 0x80) {
                 const x = first.charCodeAt(0) ^ 0x80;
                 const xs = x < 32 || x === 127 ? ' ' : dec ? `\x0e${String.fromCharCode(x)}\x0f` : String.fromCharCode(x);
@@ -433,7 +434,7 @@ export function tty_text_window_utf8_line(line) {
                 return start + ' ' + second + painted.slice(1) + end;
             }
             return (utf8 ? ' ' : '') + start + (utf8 ? (painted || first) : first + painted) + end;
-        });
+        }).replace(/\x80/g, '\x1b[1C');
 }
 /* The first n cells of a window line: the DEC shift bytes around a g_putch
  * first cell (tty_text_window_utf8_line) occupy none. */
