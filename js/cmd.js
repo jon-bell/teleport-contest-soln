@@ -4603,7 +4603,7 @@ export async function doprev_message(liveTopline) {
      * the full arm (:68-72) walks all `rows`.  This port's history already
      * carries the live topline as its last entry. */
     const _noLiveTopl = liveTopline === undefined
-        && (_comboWindow ? !!g._prevmsg_emptyTopl : !!g._toplEmptyAfterSuppress);
+        && (!history.length || (_comboWindow ? !!g._prevmsg_emptyTopl : !!g._toplEmptyAfterSuppress));
     const _recentN = _pmw === 'r'
         ? (_noLiveTopl ? _ring - 1 : _ring)
         : _ring + (_noLiveTopl ? 0 : 1);
