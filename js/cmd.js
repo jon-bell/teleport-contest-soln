@@ -2830,7 +2830,7 @@ async function _run_pickinv_menu(windowLines, lineItems, selectables, opts) {
     /* row_refresh() reprinted map y=20 over status row 1 from offx; render_status
      * cl_end()s only if finalx shrank, so the map tail survives (wintty.c:3684-3702,
      * 5251-5256) — as _display_pickinv_window does for inventory menus. */
-    if (WIN_COL !== 0 && endRow + 1 >= 22 && _threeStatusLines())
+    if (WIN_COL !== 0 && endRow + 2 >= 22 && _threeStatusLines())
         status_r1_docorner(Math.max(1, WIN_COL - 1), true);
     /* C wintty.c:3717-3721 docorner() tail: when the dismissed overlay window
      * reached the status rows (ymax = maxrow + 1 = nitems + 2 = endRow + 2,

@@ -685,7 +685,7 @@ export async function do_symset(rogueflag, preserveStatus = false) {
                 set.name = sl.name;
                 ready_to_switch = true;
                 // Tty rows retain their old charset until their window clears.
-                if (wasDec && sl.handling !== 2) game._decStaleFrom = 0;
+                if (!rogueflag && wasDec && sl.handling !== 2) game._decStaleFrom = 0;
             }
         } else if (chosen === -1) clear_symsetentry(which_set, true);
         else nothing_to_do = true;
