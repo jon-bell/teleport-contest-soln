@@ -6941,17 +6941,11 @@ function _statusLine2Parts() {
      * the subsequent unfaint callback, so retain the FAINTED label while the
      * faint message is still the committed topline. */
     const _faintTop = `${game._resultMessage || ''} ${game._pending_message || ''}`;
-    /* ...but a lone faint pline with no frozen frame behind it is the frame
-     * AFTER the countdown ran out: unfaint (eat.c:3336-3343) has already
-     * clamped u.uhs to FAINTING and Hear_again may have cleared Deaf, and C's
-     * status row shows exactly that ("Fainting", no Deaf). */
-    /* A drained more() may retain its snapshot.  Only an active page freezes
-     * status; after unfaint's SET_BOTL, bot() paints FAINTING (eat.c:3339-3342,
-     * allmain.c:473-475) even if WIN_STOP hides the wake-up message. */
-    const _postUnfaint = !game._resultMessage
-        && !(game._inMovemonMore && game._paintedSnapshot)
-        && (/^You faint from lack of food.(  You regain consciousness.)?$/.test(game._pending_message || '')
-            || /You faint from lack of food\..*  You (?:regain consciousness|can move again)\.$/.test(game._pending_message || ''));
+    /* C unfaint (eat.c:3341-3349) has clamped hunger and cleared temporary
+     * deafness when multi reaches zero. Only an active page can retain the
+     * earlier paint; a result-channel message can still hold the faint text. */
+    const _postUnfaint = (u.uhs | 0) === 4 && (game.multi | 0) >= 0
+        && !(game._inMovemonMore && game._paintedSnapshot);
     /* unmul's wake-up pline paged --More-- (the unfaint callback's Hear_again
      * pline raised it): unfaint already clamped u.uhs to FAINTING (eat.c:3336). */
     const _wakePage = !game._resultMessage
