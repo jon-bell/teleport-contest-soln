@@ -6115,7 +6115,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         cache = rows[y] = { xlo, xhi, noGap, cells: [] };
     const rogueMap = rogue_graphics();
     const rogueColor = rogue_ibm_color();
-    const decAllowed = !rogueMap && (dec_mode() || generic_symset()
+    const decAllowed = !rogueMap && (!gs.symset?.[PRIMARYSET]?.handling || dec_mode() || generic_symset()
         || (game._decStaleFrom != null && screenY + 1 >= game._decStaleFrom));
     const u = game.u;
     const heroColor = rogueMap && !rogueColor && game.iflags?.use_color !== false
@@ -18366,8 +18366,11 @@ export function glyphid_table() {
     const swallowParts = ['top left', 'top center', 'top right', 'middle left',
         'middle right', 'bottom left', 'bottom center', 'bottom right'];
     for (let i = 0; i < nm; i++)
-        for (let j = 0; j < 8; j++)
+        for (let j = 0; j < 8; j++) {
             cmap('swallow ' + monNames[i] + ' ' + swallowParts[j], 88 + j, MON_MCOLOR[i]);
+            if (!monMattkPack.mattk[i].some(a => a.aatyp === 11 /* AT_ENGL */))
+                glyphs[glyphs.length - 1].id = null;
+        }
     for (const [i, type] of ['dark', 'noxious', 'muddy', 'wet', 'magical', 'fiery', 'frosty'].entries())
         for (let j = 0; j < 9; j++) cmap(type + ' ' + symbol_name(96 + j).slice(2), 96 + j, _EXPL_COLORS[i]);
     for (let i = 0; i < 6; i++) add('warning' + i, SYM_OFFSETS.W + i, DEF_WARNSYMS[i].color);

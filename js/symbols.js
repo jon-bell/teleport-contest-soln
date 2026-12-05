@@ -664,7 +664,8 @@ export async function do_symset(rogueflag, preserveStatus = false) {
                 const id = sl.idx + 2;
                 if (name != null && strcmpi(sl.name, name)) defindx = id;
                 menu.add_menu(id, 0, ATR_NONE,
-                    sl.name.padEnd(biggest + 2) + ' ' + (sl.desc || ''),
+                    (game.iflags?.menu_tab_sep ? sl.name + '\t'
+                        : sl.name.padEnd(biggest + 2) + ' ') + (sl.desc || ''),
                     false, id === defindx);
             }
         }

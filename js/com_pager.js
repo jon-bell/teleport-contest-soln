@@ -215,7 +215,7 @@ function render_map_row_clipped(y, clipX) {
          * dismissed over since still hold their old SO-shifted bytes (game._decStaleFrom);
          * a repainted row prints the stored char raw. */
         const dec = !rogueMap && !!loc?.disp_decgfx
-            && (dec_mode() || generic_symset() || (game._decStaleFrom != null && y + 1 >= game._decStaleFrom));
+            && (!gs.symset?.[PRIMARYSET]?.handling || dec_mode() || generic_symset() || (game._decStaleFrom != null && y + 1 >= game._decStaleFrom));
         const inGmCorner = !!(game._gm_corner
             && (game._gm_corner.rects ?? [game._gm_corner])
                 .some(r => x >= r.col - 1 && y + 1 < r.rows));
