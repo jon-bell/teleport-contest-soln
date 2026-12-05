@@ -10648,13 +10648,13 @@ export function _status_row1_map_overlay(status1) {
      * remainder is then the bar's prefix and keeps its inverse run (wintty.c:3684). */
     const barClose = status1.startsWith('[') ? status1.indexOf('] ') : -1;
     const barEnd = status1.startsWith('[') ? (barClose < 0 ? status1.length : barClose + 1) : 0;
-    status1 = status1.slice(0, barEnd) + status1.slice(barEnd).replace(/\x1b\[[0-9;]*m/g, '');
     /* a pending whole-row rewrite (BL_RESET, botl.c:1670) already painted every row-1 field over map y=20 */
     /* a frozen --More-- page carries its own latch (see _r1Whole in the caller) */
     const _latch = (game._inMovemonMore && game._paintedSnapshot
                     && game._paintedSnapshot.r1whole !== undefined)
         ? game._paintedSnapshot.r1whole : !!game._status1Whole;
     if (_latch || _map_row20_clipped()) return _status_row1_whole_with_tail(status1);
+    status1 = status1.slice(0, barEnd) + status1.slice(barEnd).replace(/\x1b\[[0-9;]*m/g, '');
     const y = ROWNO - 1;
     /* do.c:1720,1840-1841: delayed flushing keeps the departure map on
      * the terminal until docrt(), including plines during level generation.

@@ -604,7 +604,6 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
      * _status_sgr() has already turned such a byte into a cursor move, which
      * tokenises as a blank in the field's attributes, so the title read as
      * changed and was repainted over the map row.  Hand it the raw row. */
-    const rowStatusRaw = (r) => docorner_status_row(r, st3[r - 21]);
     const statusStillBlank = (game._statusBlankAfterDocrt === true)
         || (!!_prevRows && _prevRows.length >= 24
         && (rows3 ? _prevRows[21] === '' : true)
@@ -811,7 +810,7 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                  * there (map glyphs where they wiped the title), not the title. */
                 let clipped = _overlay_status_line(
                     rows3 && screenRow === 21 && !game._status1Whole
-                        ? _status_row1_map_overlay(rowStatusRaw(21)) : rowStatus(screenRow),
+                        ? docorner_status_row(21, _status_row1_map_overlay(st3[0])) : rowStatus(screenRow),
                     leftStatus, '');
                 let run = Math.max(1, col - leftStatus);
                 const base0 = run;
@@ -830,7 +829,7 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                  * including map cells that already erased status row 1. */
                 output += _overlay_status_line(
                     rows3 && screenRow === 21
-                        ? _status_row1_map_overlay(rowStatusRaw(21)) : rowStatus(screenRow),
+                        ? docorner_status_row(21, _status_row1_map_overlay(st3[0])) : rowStatus(screenRow),
                     statusClipCol, '');
                 /* wintty.c:3703-3714: docorner()'s row_refresh() then reprints the
                  * gbuf cells of map y=20 (screen row 21 under statuslines:3)
@@ -845,7 +844,7 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                             if (col + n > statusClipCol)
                                 tail += `\x1b[${col + n - Math.max(col, statusClipCol)}C`;
                             col += n;
-                        } else if (t.startsWith('\x1b')) tail += t;
+                        } else if (/^[\x0e\x0f\x1b]/.test(t)) tail += t;
                         else { if (col >= statusClipCol) tail += t; col++; }
                     }
                     if (/\S/.test(tail.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')))
@@ -860,7 +859,7 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                  * the tail past the text can still show map glyphs. */
                 output += game._status1Whole
                     ? docorner_status_row(21, _status_row1_whole_with_tail(st3[0]))
-                    : _status_row1_map_overlay(rowStatusRaw(21));
+                    : docorner_status_row(21, _status_row1_map_overlay(st3[0]));
             }
             else {
                 output += rowStatus(screenRow);
