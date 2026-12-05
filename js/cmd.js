@@ -19974,6 +19974,8 @@ export async function yn_function(query, choices, defchoice, addcmdq = false, op
                 res = defchoice ?? '\0'; /* might be '\0' */
             }
         }
+    } else if (opts.confirmation) {
+        res = await paranoid_ynq(false, query, false);
     } else {
         res = await yn_function_menu(query, choices, defchoice, opts);
         if (res === null) res = await _yn_prompt(query, choices, defchoice, opts);

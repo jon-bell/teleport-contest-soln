@@ -632,7 +632,7 @@ async function getbones_load(f) {
     g.program_state.reading_bonesfile = 1;
 
     if (wizard()) {
-        if (await yn_function('Get bones?', 'yn', 'n', true) === 'n') {
+        if (await yn_function('Get bones?', 'yn', 'n', true, { confirmation: true }) === 'n') {
             g.program_state.reading_bonesfile = 0;
             return false;
         }
@@ -740,7 +740,7 @@ async function getbones_load(f) {
     u.uroleplay.numbones = (u.uroleplay.numbones | 0) + 1;
 
     if (wizard()) {
-        if (await yn_function('Unlink bones?', 'yn', 'n', true) === 'n')
+        if (await yn_function('Unlink bones?', 'yn', 'n', true, { confirmation: true }) === 'n')
             return ok;
     }
     /* C bones.c:739-748 delete_bonesfile(); a failure means another game won
