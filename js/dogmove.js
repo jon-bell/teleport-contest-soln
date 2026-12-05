@@ -2318,7 +2318,7 @@ export async function mondied_dm(mdef, mondead_only = false) {
     if (mdef.isshk) await shkgone(mdef); // C mon.c:2784-2785
     /* C mon.c:2786-2787 m_detach(): if (mtmp->wormno) wormgone(mtmp); */
     if (mdef.wormno)
-        wormgone_real(mdef);
+        await wormgone_real(mdef);
     /* C mon.c:2799-2801 m_detach() tail: hero is thrown from his steed when it
      * dies or gets genocided. */
     if (game.u && mdef === game.u.usteed)

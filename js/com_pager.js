@@ -425,14 +425,16 @@ export function tty_text_window_utf8_line(line) {
         (_, start, first, rest, end) => {
             // C wintty.c:1825-1834: only the first byte can use g_putch;
             // later signed bytes pass to putchar and leave their cell blank.
-            const painted = rest.replace(/[\x80-\xff]/g, ' ');
+            // Keep skips one byte wide until first-byte handling is finished.
+            const painted = rest.replace(/[\x80-\xff]/g, '\x80');
+            const finish = text => text.replace(/\x80/g, start ? '\x1b[0m ' + start : ' ');
             if (!utf8 && first.charCodeAt(0) >= 0x80) {
                 const x = first.charCodeAt(0) ^ 0x80;
                 const xs = x < 32 || x === 127 ? ' ' : dec ? `\x0e${String.fromCharCode(x)}\x0f` : String.fromCharCode(x);
                 const second = rest.length && rest.charCodeAt(0) < 0x80 ? rest[0] : xs;
-                return start + ' ' + second + painted.slice(1) + end;
+                return finish(start + ' ' + second + painted.slice(1) + end);
             }
-            return (utf8 ? ' ' : '') + start + (utf8 ? (painted || first) : first + painted) + end;
+            return finish((utf8 ? ' ' : '') + start + (utf8 ? (painted || first) : first + painted) + end);
         });
 }
 /* The first n cells of a window line: the DEC shift bytes around a g_putch
@@ -756,7 +758,9 @@ export function build_window_screen(windowLines, WIN_COL, uacStep0, statusClipAr
                 /* three status rows: each of rows 21/22 is its own botl line
                  * (wintty.c:3650-3684 clears all of them from offx), and the cut
                  * leaves no painted blanks at the row end. */
-                output += priorCol != null
+                output += rows3 && screenRow === 21 && game._statusCornerClips?.[21] !== undefined
+                    ? status // docorner_status_row already restored the map beyond the clip
+                    : priorCol != null
                     ? (rows3
                         ? _overlay_status_line(status, Math.max(0, priorCol - 2), '').replace(/ +$/, '')
                         : _overlay_status_line(status, Math.max(0, priorCol - 2), ''))

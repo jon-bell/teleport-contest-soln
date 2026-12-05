@@ -2596,8 +2596,11 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     /* C symbols.c:238-240 and display.c:2653: decoded cmap overrides
      * apply with every primary symset, including default ASCII and DEC.
      * Resolve by glyph identity so remembered terrain uses the same override. */
-    const cmapOverride = cls === GLYPHCLS_CMAP && !rogue_graphics()
-        && game.go?.ov_primary_syms?.[cmap ?? _default_cmap_at(loc, ch, loc.disp_glyph_color)];
+    const cmapIndex = cls === GLYPHCLS_CMAP && !rogue_graphics() && game.go?.ov_primary_syms
+        ? (cmap ?? _default_cmap_at(loc, ch, loc.disp_glyph_color)) : -1;
+    const cmapOverride = cmapIndex >= 0
+        && game.go.ov_primary_syms[cmapIndex === 20 && !game._symsetDarkroomPending
+            ? (_darkroom_alias_blank() ? SYM_OFFSETS.X : 19) : cmapIndex];
     const _ovCmap = cmapOverride && cmap == null ? _default_cmap_at(loc, ch, loc.disp_glyph_color) : cmap;
     /* C display.c:2653,2864: stomach cells use showsyms for every set,
      * including the hand-modelled IBM/DEC sets and SYMBOLS overrides. */
@@ -3437,7 +3440,7 @@ export function shieldeff(x, y) {
 
 /* C display.c:1305-1324.  Leave the remembered background displayed without
  * newsym(): detection callers may be changing the square's visibility. */
-export function flash_glyph_at(x, y, glyph, repeatcount) {
+export async function flash_glyph_at(x, y, glyph, repeatcount) {
     const loc = game.level.at(x, y);
     const background = game.level.flags?.hero_memory
         ? (loc.remembered_glyph ?? { ch: ' ', color: NO_COLOR, cls: GLYPHCLS_UNEXPLORED })
@@ -3452,6 +3455,11 @@ export function flash_glyph_at(x, y, glyph, repeatcount) {
             show_glyph_cell(x, y, glyph.ch, glyph.color, !!(glyph.decgfx ?? glyph.dec),
                             _glyph_attr(glyph), glyph.cls ?? GLYPHCLS_CMAP, !!glyph.isWarning,
                             glyph.otyp, glyph.corpsenm, glyph.ttyp, glyph.cmap, !!glyph.objpile, glyph.warningLevel);
+        }
+        // show_glyph's mention_map pline completes before C takes this frame.
+        if (game._mentionMapPending) {
+            await game._mentionMapPending;
+            await flush_pending_messages();
         }
         flush_screen_point(1);
         nh_delay_output();
@@ -8094,7 +8102,7 @@ function _status_temp_hilites(row, cells) {
          * that result, including a fresh rule awaiting its next timer stamp.
          * BL_XP uses the latched status clock; fields first evaluated at a
          * read boundary use the completed paint's live count. */
-        const hiliteMoves = fname === 'experience-level'
+        const hiliteMoves = fname === 'experience-level' || fname === 'experience'
             ? (game.bl_hilite_moves | 0) : (game.moves | 0);
         /* botl.c:1577: a changed field selects a fresh rule; its old
          * timeout must not immediately expire that new highlight. */
@@ -9737,6 +9745,10 @@ let _cursor_after_pline = false;
 let _cursor_after_status;
 /* Whether the top line held a message when a flush last moved the cursor. */
 let _topline_up_at_map_cursor = false;
+export function note_pline_cursor() {
+    _cursor_after_pline = true;
+    _cursor_after_status = undefined;
+}
 stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status],
     saved => { [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status] = saved; });
 
@@ -9836,7 +9848,8 @@ export function anim_frame_info() {
         joins = sp[2] || [];
         const segs = _topl_remainder_segments(text, joins);
         const owner = segs[0] || '';
-        const forced = _topl_force_break_here(committed.slice(lastStart), segs);
+        const forced = _topl_force_break_here(committed.slice(lastStart), segs)
+            || _topl_visualLen(committed.slice(lastStart)) >= TOPL_CO;
         let laterUrgent = -1;
         for (let m = 1; m < segs.length && laterUrgent < 0; m++)
             if (urgent.includes(segs[m])) laterUrgent = joins[m - 1] + 2;
@@ -10122,7 +10135,9 @@ export function flush_gnew_cells_over_window() {
         let rowCells = null;
         for (let x = 1; x < COLNO; x++) {
             const loc = lvl.at(x, y);
-            if (!loc || !((loc.disp_gnew_epoch | 0) >= epoch0)) continue;
+            // Restored cells can carry old-process stamps beyond this clock.
+            if (!loc || !((loc.disp_gnew_epoch | 0) >= epoch0
+                && loc.disp_gnew_epoch <= _flush_epoch)) continue;
             rowCells ??= _tty_row_cells(render_map_row(y));
             out.set((y + 1) * COLNO + (x - 1), rowCells[x - 1] || { ch: ' ', paint: ' ' });
         }
@@ -11151,6 +11166,9 @@ function _topl_wordwrap(text, width) {
      * therefore keeps its earlier blanks on the upper row and the rest leads
      * the next row (a recorded topline wrapping "following:  -More"). */
     const plain = String(text || '');
+    // update_topl copies a short message verbatim, including leading blanks.
+    if (_topl_visualLen(plain) < TOPL_CO && width === TOPL_CO - 1)
+        return _topl_hardwrap(plain);
     /* ^P recall of a getlin line: redotoplin's putsyms() hard-wraps (topl.c:121-142). */
     if (game._topl_recall_hardwrap && width === TOPL_CO - 1)
         return _topl_hardwrap(plain);
@@ -15797,8 +15815,7 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
     _more_park_mark(rngAtEntry);
     } finally {
         if (unpainted_topline() !== _shown) {
-            _cursor_after_pline = true;
-            _cursor_after_status = undefined;
+            note_pline_cursor();
         }
     }
 }
