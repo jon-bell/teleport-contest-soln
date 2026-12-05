@@ -4384,7 +4384,7 @@ export async function handler_disclose(preserveStatus = false) {
     const cur = [...(game.flags?.end_disclose || END_DISCLOSE_DEFAULT)];
     const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
     DISCLOSURE_NAMES.forEach((n, i) => m.add_menu(i + 1, DISCLOSURE_OPTIONS[i], ATR_NONE,
-        `${n.padEnd(12)}[${cur[i]}${DISCLOSURE_OPTIONS[i]}]`, false, false));
+        `${game.iflags.menu_tab_sep ? n + '\t' : n.padEnd(12)}[${cur[i]}${DISCLOSURE_OPTIONS[i]}]`, false, false));
     m.end_menu('Change which disclosure options categories:');
     const { count, picks } = await m.select_menu(PICK_ANY);
     const disc = new Array(DISCLOSURE_NAMES.length).fill(0);
