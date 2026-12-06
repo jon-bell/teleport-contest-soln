@@ -7680,6 +7680,8 @@ export function status_xp_bot_eval() {
         status_fieldname(_hlSpecText(spec).split('/')[0].trim()) === 'experience-level')) return;
     const hist = (game._blTemp ||= {});
     const val = u.ulevel | 0, pc = _xl_percentage(val);
+    // C BL_GOLD's symbol change sets update_all for the following fields.
+    if (game._hpbarEval?.encReset) delete hist['experience-level'];
     let h = hist['experience-level'];
     if (!h || h.xpc == null) {
         if (!game._statusEverPainted || game._statusUpdateAll || game._statusHilitesResetNow) {
