@@ -14017,7 +14017,12 @@ export async function occupation_force_more(committed, frame, framesMoves, frame
         g._paintedSnapshot = { cells: plineFrame.cells, moves: plineFrame.moves,
                               botl: plineFrame.botl, r1whole: plineFrame.r1whole,
                               r1physical: plineFrame.r1physical };
+    // C blocks inside the incoming pline, before later occupation turns.
+    const incoming = plineContext?.frame || plineFrame;
+    g._moreRngMark = incoming?.rngMark ?? null;
+    g._moreMoves = incoming?.turn;
     const morc = await _topl_more(committed);
+    g._moreRngMark = g._moreMoves = null;
     // Page-cleanup: drop the snapshot we installed (so the post-dismiss render uses the
     // live buffer), matching flush_screen's post-more() snapshot drop.  Leave any
     // pre-existing snapshot we did not install alone.
