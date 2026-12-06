@@ -1226,9 +1226,11 @@ function drawGlyph(x, y, loc, wire, ctx) {
 /** What timebot() does with `moves` equal to the turn the exporter's status line showed (FIELDS.md, "Status time shown"). */
 async function showStatusTime(shown) {
     const { moves } = game;
+    await bot();
     game.moves = shown; game.disp.time_botl = true;
-    await timebot();
+    timebot();
     game.moves = moves;
+    game._timeBotlFrozenMoves = shown;
 }
 
 function importKnowledge(global, ctx) {
