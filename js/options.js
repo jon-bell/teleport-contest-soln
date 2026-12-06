@@ -294,7 +294,7 @@ export function hilite_status_config_error(op) {
                         if (attrnames.some(a => a.name && nrm(a.name) === nrm(sf))) continue;
                         const c = match_str2clr(sf, true);
                         if (c >= 16)
-                            return ret(["Unknown color '%s'", sf, "bad color %d", c]);
+                            return ret(["Unknown color '%s'", sf.slice(0, 60), "bad color %d", c]);
                     }
                 }
             }
@@ -331,7 +331,7 @@ export function hilite_status_config_error(op) {
                 if (attrnames.some(a => a.name && nrm(a.name) === nrm(sf))) continue;
                 const c = match_str2clr(sf, true);
                 if (c >= 16 || coloridx !== -1) {
-                    const e = c >= 16 ? ["Unknown color '%s'", sf, "bad color '%s'", `${c} ${coloridx}`]
+                    const e = c >= 16 ? ["Unknown color '%s'", sf.slice(0, 60), "bad color '%s'", `${c} ${coloridx}`]
                         : ["bad color '%s'", `${c} ${coloridx}`];
                     if (successes > 0) e.accepted = hsbuf.slice(0, i).join('/');
                     return e;
@@ -1433,11 +1433,11 @@ export function parseNethackrc(rc, only = null) {
                 }
                 continue;
             }
-            /* C options.c:5099-5101 pfxfn_font(do_set): a font_ prefix whose
+            /* C options.c:5099-5101 pfxfn_font(do_set): a font prefix whose
              * name is no font_<win>/font_size_<win> option complains, returns
              * FALSE (== optn_err), and parseoptions() :674-681 then adds the
              * bad-suffix line. */
-            if (menuname.startsWith('font_')
+            if (menuname.startsWith('font')
                 && !/^font_(map|menu|message|status|text|size_(map|menu|message|status|text))$/.test(menuname)) {
                 config_error_add("Unknown %s parameter '%s'", 'font', menuopts);
                 config_error_add("bad option suffix variation '%s'", menuopts.split(':')[0]);
@@ -1456,7 +1456,7 @@ export function parseNethackrc(rc, only = null) {
                 menuopts = buffer.value;
 
             }
-            if (menuname && !ALLOPT.some(r => r[0].toLowerCase().startsWith(menuname)) && menuname !== 'permadeaf') {
+            if ((!menuname || !ALLOPT.some(r => r[0].toLowerCase().startsWith(menuname))) && menuname !== 'permadeaf') {
                 config_error_add("Unknown option '%s'", menuopts);
                 continue;
             }
@@ -2805,10 +2805,10 @@ function push_status_field_hilite(op) {
 
 /* C options.c:1861-1876 optfn_hilite_status(do_set) reached from doset()'s
  * getlin path (options.c:8944-8953 -> parseoptions): parse_status_hl1() keeps
- * the rule exactly as the config-file path above does.  Returns the first
- * config_error text (or null) so the caller can pline it. */
+ * the rule exactly as the config-file path above does.  Returns the
+ * config_error texts (or null) so the caller can pline each in order. */
 export function optfn_hilite_status_set(op) {
-    if (!op) return "Value is mandatory for hilite_status";
+    if (!op) return ["Value is mandatory for hilite_status"];
     const hlerr = hilite_status_config_error(op);
     if (hlerr?.accepted?.includes('/')) store_status_hilite(hlerr.accepted);
     if (hlerr) {
@@ -2817,7 +2817,10 @@ export function optfn_hilite_status_set(op) {
                 game.iflags.hilite_delta = 3;
             return null;
         }
-        return hlerr[0].replace('%s', hlerr[1]);
+        const errors = [];
+        for (let i = 0; i < hlerr.length; i += 2)
+            errors.push(nh_sprintf(hlerr[i], [hlerr[i + 1]]));
+        return errors;
     }
     /* botl.c:2593-2640 parse_status_hl1(): parse_status_hl2() (which stores a
      * rule) only runs for a token with at least one '/'; "1" stores nothing. */
@@ -5047,11 +5050,10 @@ export async function doset() {
                             statusRefreshed = true;
                         }
                     } else if (abuf !== '\x1b' && ent.row.name === 'hilite_status') {
-                        const hlmsg = optfn_hilite_status_set(mungspaces(abuf));
                         // C cfgfiles.c:1552-1562 config_erradd(): interactive
                         // option errors get a period unless already punctuated.
-                        if (hlmsg) await pline('%s%s', hlmsg,
-                            /[.!?]$/.test(hlmsg) ? '' : '.');
+                        for (const hlmsg of optfn_hilite_status_set(mungspaces(abuf)) || [])
+                            await pline('%s%s', hlmsg, /[.!?]$/.test(hlmsg) ? '' : '.');
                     } else if (abuf !== '\x1b' && ent.row.name === 'statushilites') {
                         optfn_statushilites_set(g.iflags, mungspaces(abuf));
                     } else if (abuf !== '\x1b' && (ent.row.name === 'crash_email' || ent.row.name === 'crash_name')) {
