@@ -18367,9 +18367,7 @@ export function glyphid_table() {
              * position of S_<class> in loadsyms, not to objects[i].oc_class. */
             const customidx = i < 17 ? SYM_OFFSETS.O + i + 1 : null;
             const u = customidx !== null ? primary_unicode_symbol(customidx) : 0;
-            // C glyph_is_normal_piletop_obj excludes the generic slots.
-            add((i > 0 && i < 18 ? '' : prefix) + name, symidx, game._objColors?.[i] ?? MKOBJ_OC_COLOR[i], u, customidx);
-            if (prefix && i === 17) glyphs[glyphs.length - 1].id = '';
+            add(prefix + name, symidx, game._objColors?.[i] ?? MKOBJ_OC_COLOR[i], u, customidx);
             if (skip || name == null) glyphs[glyphs.length - 1].id = null;
         }
     };
