@@ -6065,6 +6065,13 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
             } else if (game._physBlankToDocrt)
                 _PHYS_BLANK.cells.delete(key);
         }
+    // C docorner's final row_refresh leaves the cursor after its last glyph.
+    if (ymax <= ROWNO) {
+        const y = ymax - 2 + (game._ttyClipY | 0);
+        let x = COLNO - 1, loc;
+        while (x >= xmin && (!(loc = lvl.at(x, y)) || loc.disp_cls === GLYPHCLS_UNEXPLORED)) x--;
+        return [x < xmin ? xmin - 1 : x - (loc.disp_ch === ROGUE_HERO_CH ? 1 : 0), ymax - 1];
+    }
 }
 function _needs_epyx_phys() {
     if (game._epyxPhys || rogue_graphics() || generic_symset()) return true;
@@ -10472,9 +10479,9 @@ export function status_cursor_after_bot(prevRows, statusRows, reset) {
     if (col >= 0 || statusRows.some((row, i) => (statusRows.length !== 3 || i > 0 || game._status1Whole)
         && row !== prevRows[24 - statusRows.length + i])) {
         // C check_fields/render_status re-indent conditions even when their text is unchanged.
-        const parts = statusRows.length === 3 && !status_row3_laid_out() ? _statusLine2Parts() : null;
+        const parts = statusRows.length === 3 ? _statusLine2Parts() : null;
         const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
-            > _status_plain_len(`${parts.desc}${parts.time}${parts.conds}`));
+            > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
         _cursor_after_status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
         _cursor_after_pline = false;
         return _cursor_after_status;
