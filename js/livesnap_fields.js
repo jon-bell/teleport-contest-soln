@@ -332,9 +332,9 @@ const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? code
 const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
 // Linux reference records (no `tty.v1` presentation extension: `ctx.referenceGnuErePatterns =
 // !presentation?.extensions?.[TTY_EXTENSION]` set in js/livesnap.js `importRecord()`) may contain
-// GNU ERE syntax absent from ordinary rc patterns; the two explicit flags retain it on reference import.
+// GNU ERE syntax absent from the ordinary BSD rc parser; `regcomp(p, ctx.referenceGnuErePatterns)` enables glibc mode.
 const compilePortableGnuErePattern = (p, ctx) => {
-    try { return regcomp(p, ctx.referenceGnuErePatterns, ctx.referenceGnuErePatterns); }
+    try { return regcomp(p, ctx.referenceGnuErePatterns); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
 const messageRule = {
