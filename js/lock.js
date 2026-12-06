@@ -586,7 +586,6 @@ async function _ynq(query) {
     if (g.iflags?.query_menu && g.iflags?.window_inited)
         return await yn_function(query, 'ynq', 'q', true);
     const prompt = query + ' [ynq] (q)';
-    const wrapped = topl_park_cursor(null, prompt + ' ')[1] > 0;
     g._prevmsg = prompt + ' ';
     g.iflags.last_msg = 0;
     // C topl.c:389-392: the prior command's topline also precedes queued queries.
@@ -606,7 +605,7 @@ async function _ynq(query) {
          * custompline, so a prompt wider than the row hard-wraps onto row 1
          * with no --More-- (redotoplin, topl.c:139); same as getobj's prompt. */
         const savedEcho = g._topl_prompt_echo, savedWritten = g._topl_prompt_written;
-        if (wrapped) {
+        if (topl_park_cursor(null, prompt + ' ')[1] > 0) {
             pline_flush_point();
             g._topl_prompt_echo = true;
         }
@@ -626,6 +625,8 @@ async function _ynq(query) {
     const _filed = (a) => {
         if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
         putmsghistory(prompt + ' ' + a);
+        if (topl_park_cursor(null, prompt + ' ')[1])
+            g._topl_sticky = g._topl_sticky_prompt = null;
     };
     /* C topl.c:432-460 — ^P recalls history: the SUPPRESS_HISTORY prompt left
      * gt.toplines empty (nhgetch above armed _toplEmptyAfterSuppress reading
@@ -653,13 +654,13 @@ async function _ynq(query) {
         /* C ynq: only y/n/q are accepted; ESC/space/CR/LF → default 'q'. */
         if (key === 27 || key === 32 || key === 13 || key === 10) {
             g._pending_message = '';
-            g._topl_sticky = wrapped ? null : prompt;
+            g._topl_sticky = prompt;
             _filed('q');
             return 'q';
         }
         if (ch === 'y' || ch === 'n' || ch === 'q') {
             g._pending_message = '';
-            g._topl_sticky = g._topl_sticky_prompt = wrapped ? null : prompt;
+            g._topl_sticky = g._topl_sticky_prompt = prompt;
             _filed(ch);
             return ch;
         }
