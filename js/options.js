@@ -1079,6 +1079,8 @@ export function parseNethackrc(rc, only = null) {
             if (cfgerr) config_error_add(cfgerr);
             continue;
         }
+        // C's deferred rcfile reread leaves parseoptions' phase flags set.
+        if (only) (game.go ||= {}).opt_initial = true;
         // parseoptions() handles the suffix recursively before the first
         // entry. Across RC lines, the ordinary file order is retained.
         for (const optText of optMatch[1].split(',').reverse()) {
@@ -1112,6 +1114,9 @@ export function parseNethackrc(rc, only = null) {
             if (only && !(menuname.length >= 3 && only.startsWith(menuname))) continue;
             const menuval = menusep < 0 ? '' : menuopts.slice(menusep + 1);
             if (viaAlias(menuopts)) lineAliasSticky = true;   /* C options.c:610 */
+            const compoundAlias = option_state().allopt.find(r => r.type === 'C'
+                && r.alias === menuname && r.name !== 'paranoid_confirmation');
+            if (compoundAlias) menuname = compoundAlias.name;
             const boolAlias = lineAliasSticky && OPTION_DEFINITIONS.find(d => d.type === 'B'
                 && d.name !== 'female' && d.alias && match_optname(menuopts, d.alias, d.alias.length, true));
             if (boolAlias) menuname = boolAlias.name;
@@ -1147,7 +1152,7 @@ export function parseNethackrc(rc, only = null) {
                     config_error_add('The playmode option may not both have a value and be negated.');
                     continue;
                 }
-                const op = menuval.replace(C_SPACE_EDGES, '');
+                const op = menuval;
                 if (duplicate || !op) continue;
                 if (/^normal/i.test(op) || /^play$/i.test(op)) {
                     result.flags.debug = result.flags.explore = false;
@@ -1191,10 +1196,16 @@ export function parseNethackrc(rc, only = null) {
                 continue;
             }
             if (!menunegated && !menuval && option_state().allopt.some(r =>
-                'align_message align_status tile_height tile_width crash_email crash_name soundlib'.split(' ').includes(r.name)
+                'align_message align_status tile_height tile_width crash_email crash_name soundlib fruit pettype warnings vary_msgcount whatis_coord whatis_filter'.split(' ').includes(r.name)
                 && ((menuname.length >= r.minmatch && r.name.startsWith(menuname)) || menuname === r.alias))) {
                 config_error_add("Missing parameter for '%s'", menuopts); continue;
             }
+            if (menunegated && menuval && ['tile_height', 'tile_width', 'msg_window'].includes(menuname)) {
+                config_error_add('The %s option may not both have a value and be negated.', menuname);
+                continue;
+            }
+            if (!menuval && menuname === 'mouse_support' && menuopts.length > 13)
+                config_error_add("Missing parameter for '%s'", menuopts);
             /* C options.c optfn_term_cols / optfn_term_rows (do_set): atol()
              * (LP64 long, saturating) and `ltmp <= 0L || ltmp >= (long)
              * LARGEST_INT` (32767) -> "Invalid %s: %ld"
@@ -1642,7 +1653,7 @@ export function parseNethackrc(rc, only = null) {
              * value reads as 0 and is only legal when it starts with '0'. */
             if (menuname.length >= 5 && 'mouse_support'.startsWith(menuname)
                 && !menunegated && menusep >= 0 && menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, '')) {
-                const msop = menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, '');
+                const msop = menuopts.slice(menusep + 1);
                 const msmode = c_atoi(msop) || 0;
                 if (msmode < 0 || msmode > 2 || (msmode === 0 && msop[0] !== '0')) {
                     config_error_add("Illegal %s parameter '%s'", 'mouse_support', msop);
@@ -1721,13 +1732,13 @@ export function parseNethackrc(rc, only = null) {
             }
             if (menuname.length >= 5 && 'menustyle'.startsWith(menuname)) {
                 optfn_menustyle_set(result.flags, menuopts,
-                    menusep < 0 ? '' : menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, ''), menunegated);
+                    menusep < 0 ? '' : menuopts.slice(menusep + 1), menunegated);
                 continue;
             }
             /* C options.c:2190 optfn_menu_headings(do_set) + coloratt.c:261
              * color_attr_parse_str: "color&attr" (either order) or one of them. */
             if (menuname.length >= 6 && 'menu_headings'.startsWith(menuname)) {
-                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, '');
+                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1);
                 if (!op) {
                     result.iflags.menu_headings = { color: 8 /* NO_COLOR */, attr: menunegated ? 0 : 7 };
                 } else if (menunegated) {
@@ -1741,7 +1752,7 @@ export function parseNethackrc(rc, only = null) {
             }
             // C options.c:2299-2308: atoi, accept only menuinvertmode 0..2.
             if (menuname.length >= 5 && 'menuinvertmode'.startsWith(menuname)) {
-                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, '');
+                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1);
                 const mode = c_atoi(op) || 0;
                 if (op && (mode < 0 || mode > 2))
                     config_error_add(`Illegal menuinvertmode parameter '${op}'`);
@@ -1753,7 +1764,7 @@ export function parseNethackrc(rc, only = null) {
              * use_menu_glyphs = bits 1 or 2 (options.c:7450). */
             if (menuname.length >= 7 && 'menu_objsyms'.startsWith(menuname)) {
                 const OBJSYM_NAMES = ['none', 'headers', 'entries', 'both', 'conditional', 'one-or-other'];
-                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, '');
+                const op = menusep < 0 ? '' : menuopts.slice(menusep + 1);
                 let osyms;
                 if (menunegated) osyms = 0;
                 else if (!op) osyms = 1;
@@ -1815,11 +1826,15 @@ export function parseNethackrc(rc, only = null) {
                 /* C options.c:620-623 duplicate_opt_detection() runs before the
                  * option function (optlist.h sortdiscoveries is not dupeok). */
                 compoundDuplicate('sortdiscoveries');
-                if (optfn_sortdiscoveries_set(menusep < 0 ? '' : menuopts.slice(menusep + 1).replace(C_SPACE_EDGES, ''), menunegated, result.flags, menuopts))
+                if (optfn_sortdiscoveries_set(menusep < 0 ? '' : menuopts.slice(menusep + 1), menunegated, result.flags, menuopts))
                     continue;
             }
-            let negated = trimmed.startsWith('!');
-            let stripped = negated ? trimmed.slice(1) : trimmed;
+            let negated = menunegated;
+            let stripped = menuopts;
+            // A bare compound still runs its setter with an empty value.
+            const genericCompound = compoundAlias ?? option_state().allopt.find(r => r.type === 'C'
+                && match_optname(menuopts, r.name, r.minmatch, true));
+            if (genericCompound && menusep < 0) stripped += ':';
             // C options.c:5192-5244 optfn_boolean: parameters select the
             // boolean value; storage still uses the option's native address.
             if (boolRow && getBooleanStorage().has(boolRow[0].toLowerCase())) {
@@ -1848,8 +1863,8 @@ export function parseNethackrc(rc, only = null) {
             }
             const colonIdx = stripped.search(/[:=]/);
             if (colonIdx >= 0) {
-                const key = stripped.slice(0, colonIdx).replace(C_SPACE_EDGES, '').toLowerCase();
-                const val = stripped.slice(colonIdx + 1).replace(C_SPACE_EDGES, '');
+                const key = genericCompound?.name ?? stripped.slice(0, colonIdx).replace(C_SPACE_EDGES, '').toLowerCase();
+                const val = stripped.slice(colonIdx + 1);
                 if (key === 'name') {
                     // C options.c:2561,6865-6870: nmcpy copies at most
                     // PL_NSIZ-1 bytes from the UTF-8 rc file, without sanitizing.
@@ -1902,6 +1917,10 @@ export function parseNethackrc(rc, only = null) {
                     }
                 }
                 else if (key === 'pettype' || key === 'pet') {
+                    if (!val) {
+                        if (negated) result.preferred_pet = 'n';
+                        continue;
+                    }
                     result.flags.pettype = val;
                     /* optfn_pettype do_set (options.c:3207-3227): first letter */
                     switch (String(val || '').charAt(0).toLowerCase()) {
@@ -1971,7 +1990,7 @@ export function parseNethackrc(rc, only = null) {
                 else if (key === 'msg_window')
                 {
                     /* C options.c:2475-2493: bare => 'f'; else lowc(*op), s/c/f/r only */
-                    const c = val ? val.charAt(0).toLowerCase() : 'f';
+                    const c = val ? val.charAt(0).toLowerCase() : negated ? 's' : 'f';
                     if ('scfr'.includes(c))
                         result.iflags.prevmsg_window = c;
                     else
@@ -1981,6 +2000,8 @@ export function parseNethackrc(rc, only = null) {
                     if (negated ? !val : !!val)
                         result.iflags.msg_history = negated ? 0 : (c_atoi(val) || 0);
                 }
+                else if (key === 'crash_email' || key === 'crash_name')
+                    (game.gc ||= {})[key] = val;
                 /* C options.c:3627-3656 optfn_runmode().  str_start_is()
                  * accepts abbreviations; an unknown value (:3646-3649) or a
                  * missing one (:3651-3654) is a config error (optn_err) that
@@ -2095,6 +2116,7 @@ export function parseNethackrc(rc, only = null) {
                 }
                 else if (key === 'paranoid_confirmation' || key === 'paranoid_confirm') {
                     if (negated && val) config_error_add('!%s does not accept a value', 'paranoid_confirmation'); // C :2902
+                    if (!negated && !val) config_error_add("%s requires a value; use 'none' to cancel all", 'paranoid_confirmation');
                     const existing = (result.flags.paranoia_bits != null)
                         ? result.flags.paranoia_bits
                         : PARANOID_CONFIRMATION_DEFAULT_BITS;
@@ -3853,6 +3875,7 @@ export async function doset_simple() {
             g._status_blanked = false;
             titleErased = false;   /* a pick ends select_menu; the next one repaints */
             if (entry.kind === 'bool') {
+                g.go.opt_initial = false; // parseoptions(buf, FALSE, FALSE)
                 const { obj, fld } = simpleBox(entry);
                 obj[fld] = !flagOn(entry);
                 /* C options.c:5353-5361 optfn_boolean: re-letter inventory under !fixinv. */
@@ -3949,6 +3972,7 @@ export async function doset_simple() {
                 /* C: if (abuf[0] == '\033') continue; — cancel applies nothing
                  * and falls through to the menu redraw. */
                 if (abuf !== '\x1b') {
+                    g.go.opt_initial = false;
                     const result = await entry.set(abuf);
                     /* cfgfiles.c:1560 config_erradd plines the error before
                      * options.c:8958 preference_update recreates status. */
@@ -4471,7 +4495,7 @@ export async function handler_petattr(preserveStatus = false) {
         /* C: iflags.hilite_pet = (wc2_petattr != ATR_NONE); the port's storage
          * is the wc_hilite_pet spelling (optlist.h:366, flag.h:508 alias). */
         iflags.wc_hilite_pet = tmp !== 0;
-        (game.go ||= {}).opt_need_redraw = true;
+        if (!game.go?.opt_initial) (game.go ||= {}).opt_need_redraw = true;
     }
 }
 
@@ -4791,6 +4815,7 @@ export async function doset() {
                 const ent = rows[a - 1];
                 if (!ent) continue;
                 if (ent.kind === 'bool') {
+                    g.go.opt_initial = false; // parseoptions(buf, FALSE, FALSE)
                     /* C: Sprintf(buf, "%s%s", *addr ? "!" : "", name);
                      *    parseoptions(buf, FALSE, FALSE);
                      * which lands in optfn_boolean and flips the storage. */
@@ -4926,7 +4951,7 @@ export async function doset() {
                     await pline("'versinfo' %s %d.",
                         vi1 === vi0 ? 'not changed, still' : 'changed to', vi1);
                     /* options.c:4530-4533: a change sets go.opt_need_redraw */
-                    if (vi1 !== vi0) { g.go.opt_need_redraw = true; needVisuals = true; }
+                    if (vi1 !== vi0 && !g.go.opt_initial) { g.go.opt_need_redraw = true; needVisuals = true; }
                     statusRefreshed = true;
                 } else if (ent.row.name === 'runmode') {
                     await drainTopline();
@@ -5034,6 +5059,7 @@ export async function doset() {
                     g._status_blanked = !statusRefreshed;
                     const abuf = await getlin(`Set ${ent.row.name} to what?`);
                     g._status_blanked = false;
+                    if (abuf !== '\x1b') g.go.opt_initial = false;
                     if (abuf !== '\x1b' && ent.row.name === 'fruit') {
                         /* C options.c:1725-1760 optfn_fruit(do_set) — see the
                          * PAGES 'fruit' entry above for why writing pl_fruit
