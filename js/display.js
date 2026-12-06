@@ -7031,9 +7031,8 @@ function _statusLine2Parts() {
                                    ? !!game._botlPaintedFlying : undefined),
                             (_p2s && _p2s.sickType !== undefined) ? _p2s.sickType | 0
                                 // potion.c:165-175 clears usick_type before the cure pline.
-                                // Until the next flagged flush, more() keeps bot()'s last paint.
-                                : ((game._pending_message || '').endsWith('--More--')
-                                   && game._botlPaintedSickType != null
+                                // Every status snapshot retains that condition until a flagged flush.
+                                : (game._botlPaintedSickType != null
                                    ? game._botlPaintedSickType | 0 : undefined),
                             (_p2s && _p2s.levitating !== undefined) ? !!_p2s.levitating : undefined,
                             (_p2s && _p2s.slimed !== undefined) ? !!_p2s.slimed
