@@ -161,7 +161,7 @@ function withDefaults(value, node, expand) {
         } else if (expand && isDef) out[k] = structuredClone(prop.default);
     }
     for (const k of Object.keys(value))
-        if (!(k in props)) out[k] = withDefaults(value[k], at?.additionalProperties, expand);
+        if (!Object.hasOwn(props, k)) out[k] = withDefaults(value[k], at?.additionalProperties, expand);
     return out;
 }
 
