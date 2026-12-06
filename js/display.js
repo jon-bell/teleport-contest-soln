@@ -92,7 +92,7 @@ import { PLINE_NOREPEAT, OVERRIDE_MSGTYPE, MAX_MSG_HISTORY, def_warnsyms } from 
 // C ref: invent.c audit a2_invent_68 (loop closure: _delobj_useupf already renamed to delobj_core in js/cmd.js:5177 by a2_invent_67; unchecked arms in sortloot_cmp, merged, consume_obj_charge, only_here verified faithful)
 import { game } from './gstate.js';
 import { nh_delay_output, anim_more_dismissed } from './animframes.js';
-import { getnow } from './calendar.js';
+import { getnow, utc } from './calendar.js';
 import { nextmbuf } from './do_name.js';
 import { TER_DETECT, TER_MAP } from './const.js';
 import { nh_basename } from './files.js';
@@ -18277,7 +18277,7 @@ export function recorder_localtime(t) {
     const yr = d.getUTCFullYear(), mon = d.getUTCMonth(), mday = d.getUTCDate();
     return { tm_year: yr - 1900, tm_mon: mon, tm_mday: mday,
              tm_hour: d.getUTCHours(), tm_min: d.getUTCMinutes(), tm_sec: d.getUTCSeconds(),
-             tm_yday: Math.floor((Date.UTC(yr, mon, mday) - Date.UTC(yr, 0, 1)) / 86400000),
+             tm_yday: Math.floor((utc(yr, mon, mday) - utc(yr, 0, 1)) / 86400000),
              tm_wday: d.getUTCDay() };
 }
 
@@ -18287,7 +18287,7 @@ export function recorder_time_from_yyyymmddhhmmss(buf) {
     const number = (start, end) => parseInt(buf.slice(start, end), 10) || 0;
     const y = number(0, 4), m = number(4, 6) - 1, day = number(6, 8);
     const h = number(8, 10), min = number(10, 12), s = number(12, 14);
-    const utcApprox = Date.UTC(y, m, day, h, min, s) / 1000;
+    const utcApprox = utc(y, m, day, h, min, s) / 1000;
     // C calendar.c:158-169 (patch 001) copies the recording moment's
     // tm_isdst into mktime(), even for a saved winter date. Do not infer
     // DST from buf: save.c:288 / restore.c:617 can shift the birthday.
