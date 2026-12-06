@@ -2471,7 +2471,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
     const objModId = _pendingObjModId;
@@ -2619,7 +2619,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     const rogueOverride = rogue_graphics() && (gs.symset?.[1]?.name
         || game.go?.ov_rogue_syms?.some(sym => sym !== 0));
     // Extension slide frames pass resolved=true (arguments[14]) to skip remapping.
-    if (!arguments[14]) {
+    if (!resolved) {
     if (isWarning || cmapOverride || rogueOverride || ((generic_symset() || (!rogue_graphics()
         && (cls === GLYPHCLS_SWALLOW || cls === GLYPHCLS_UNEXPLORED
             || cls === GLYPHCLS_NOTHING))) && !decgfx)) {
