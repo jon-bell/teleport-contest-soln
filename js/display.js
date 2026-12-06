@@ -10861,6 +10861,27 @@ export function _status_row1_map_overlay(status1) {
     }
     return out.replace(/(?: +|\x1b\[\d+C)+$/, '');
 }
+export function raw_more_background(output, status2 = _statusLine2()) {
+    const g = game;
+    /* read_wizkit()'s raw_printf starts a blank nomux capture (patch 006).
+     * Later bot() paints only the changed AC field; more() retains the rest
+     * of that background (wintty.c tty_status_update, files.c:2487). */
+    if (g._map_blanked && !_threeStatusLines()) {
+        const rows = output.split('\n');
+        const moreRows = rows.findIndex(r => r.endsWith('--More--')) + 1;
+        /* docorner() of the dismissed legacy window repainted the rows it
+         * covered (_map_corner); everything else is still blank. */
+        const keep = g._map_corner ? Math.min(g._map_corner.ymax, 22) : moreRows;
+        const blanked = rows.slice(0, Math.max(moreRows, keep));
+        while (blanked.length < 23) blanked.push('');
+        /* the AC field sits at its column in status line 2 (botl.c) */
+        const ac = /AC:-?\d+/.exec(status2.replace(/\x1b\[[0-9;]*m/g, ''));
+        blanked.push(ac ? `\x1b[${ac.index}C${ac[0]}` : '');
+        output = blanked.join('\n');
+    }
+    return output;
+}
+
 function _buildScreenOutputWithMoreRows(rows) {
     const display = game?.nhDisplay;
     if (!display)
@@ -10896,7 +10917,7 @@ function _buildScreenOutputWithMoreRows(rows) {
                    : _r1Live && !_r1Whole ? _status_row1_map_overlay(_r3[0])
                    : _r1Live ? _status_row1_whole_with_tail(_r3[0])
                    : _statusOut3(_r3[0])) + '\n' + _statusOut3(_r3[1]) + '\n' + _statusOut3(_r3[2]);
-        game._screen_output = _docrt_text_frame(output, M);
+        game._screen_output = raw_more_background(_docrt_text_frame(output, M));
         return;
     }
     const _promptStatusRows = _promptStatusRows3?.slice(-2);
@@ -10905,7 +10926,7 @@ function _buildScreenOutputWithMoreRows(rows) {
      * --More-- frame included (wintty.c tty_putstatusfield / term_start_color). */
     output += (_promptStatusRows?.[0] ?? (_blankStatus ? '' : _status_sgr(_statusLine1()))) + '\n'; /* row 22 */
     output += (_promptStatusRows?.[1] ?? (_blankStatus ? '' : _status_sgr(_statusLine2())));        /* row 23 */
-    game._screen_output = _docrt_text_frame(output, M);
+    game._screen_output = raw_more_background(_docrt_text_frame(output, M));
     if (display.grid) {
         display.clearScreen();
         for (let r = 0; r < M; r++) {
