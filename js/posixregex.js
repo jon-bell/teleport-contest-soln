@@ -84,13 +84,14 @@ const GNU_ESCAPES = {
     '`': '^', "'": '$',
 };
 
-/* posixregex.c uses REG_EXTENDED | REG_NOSUB. The Linux recorder uses
- * GNU matching semantics; keep diagnostic wording independent of that choice. */
-export function regcomp(s, glibc = true) {
+/* posixregex.c uses REG_EXTENDED | REG_NOSUB. Ordinary ERE keeps BSD bounds
+ * and literal numeric/anchor escapes. Linux reference imports opt into GNU
+ * behavior; other syntax extensions and diagnostic wording are independent. */
+export function regcomp(s, glibc = true, linux = false) {
     s = String(s);
     let next = 0, groups = 0;
     const closedGroups = new Set();
-    const end = s.length, dupmax = glibc ? 32767 : DUPMAX;
+    const end = s.length, dupmax = glibc && linux ? 32767 : DUPMAX;
     const MORE = () => next < end;
     const MORE2 = () => next + 1 < end;
     const PEEK = () => s.charCodeAt(next);
@@ -260,8 +261,10 @@ export function regcomp(s, glibc = true) {
         case '\\': {
             REQUIRE(MORE(), REG_EESCAPE);
             const code = GETNEXT(), ch = String.fromCharCode(code);
-            if (glibc && /[1-9]/.test(ch)) REQUIRE(closedGroups.has(+ch), REG_ESUBREG);
-            atom = glibc ? GNU_ESCAPES[ch] ?? (/[1-9]/.test(ch) ? '\\' + ch : lit(code)) : lit(code);
+            // BSD ERE quotes digits and anchors literally; Linux reference saves retain GNU escapes.
+            if (glibc && linux && /[1-9]/.test(ch)) REQUIRE(closedGroups.has(+ch), REG_ESUBREG);
+            atom = glibc && (linux || !/[1-9`']/.test(ch))
+                ? GNU_ESCAPES[ch] ?? (/[1-9]/.test(ch) ? '\\' + ch : lit(code)) : lit(code);
             break;
         }
         case '{': /* okay as ordinary except if digit follows */
