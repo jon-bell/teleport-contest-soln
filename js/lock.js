@@ -916,7 +916,8 @@ export async function forcelock() {
     /* C lock.c:252 — breakchestlock(box, destroyit), destroyit = !picktyp && !rn2(3). */
     const destroyit = !x.picktyp && !rn2(3);
     /* a module's artifact box is never destroyed: its lock breaks */
-    await breakchestlock(box, destroyit && !(ext_obj(box) && box.oartifact));
+    const protectedModuleArtifact = ext_obj(box) && box.oartifact;
+    await breakchestlock(box, destroyit && !protectedModuleArtifact);
     reset_pick();
     return 0;
 }
