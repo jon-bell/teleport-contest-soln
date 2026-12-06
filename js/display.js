@@ -7454,8 +7454,9 @@ function _status_field_hilites(row) {
         if (!saved || saved.text !== text || pc0.has(field)) {
             pc0.delete(field);
             const colors = [];
+            // The tty retains delivered colors while highlighting is disabled.
             for (let i = 0; i < text.length; i++)
-                colors.push(game.iflags?.hilite_delta ? cells.get(start + i) : undefined);
+                colors.push(cells.get(start + i));
             saved = delivered[field] = { text, colors };
         }
         for (let i = 0; i < saved.colors.length; i++)
