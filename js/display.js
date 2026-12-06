@@ -1284,7 +1284,7 @@ function symset_remap_cell(loc, ch, color, cls, objectType, trapType, cmap = nul
         }
     }
     const out = { ...symset_cell(sym, rogue_graphics() ? 1 : 0), ttychar: sym,
-                  utf8: customsymbols && ((ocUtf8 && !!primary_unicode_symbol(idx))
+                  utf8: customsymbols && activeHandling === H_UTF8 && ((ocUtf8 && !!primary_unicode_symbol(idx))
                       || customGlyphUtf8) };
     /* display.c:2938-2941: S_litcorr is CLR_WHITE only when it shares the dark
      * corridor's symbol; a symset giving it its own symbol keeps defsym gray. */
@@ -6127,7 +6127,8 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         cache = rows[y] = { xlo, xhi, noGap, cells: [] };
     const rogueMap = rogue_graphics();
     const rogueColor = rogue_ibm_color();
-    const decAllowed = !rogueMap && (!gs.symset?.[PRIMARYSET]?.handling || dec_mode() || generic_symset()
+    const decAllowed = rogueMap ? ![H_IBM, H_UTF8].includes(gs.symset?.[1]?.handling)
+        : (!gs.symset?.[PRIMARYSET]?.handling || dec_mode() || generic_symset()
         || (game._decStaleFrom != null && screenY + 1 >= game._decStaleFrom));
     const u = game.u;
     const heroColor = rogueMap && !rogueColor && game.iflags?.use_color !== false
@@ -6214,8 +6215,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
          * cell.color is the same paint either way. */
         const color = (rogueMap && !rogueColor && !cell.held)
             ? (rogue_hero_showrace_cell(x, y, null) ? CLR_WHITE : NO_COLOR) : (cell.color ?? NO_COLOR);
-        /* rogue_syms is defsyms[] — plain ASCII, so nothing on a Rogue level's
-         * map is ever in DEC line-drawing mode (C symbols.c:186-207). */
+        /* C g_putch uses the active symbol handler, including roguesymset. */
         /* C g_putch: SO shift follows the live symset handling; rows untouched since
          * a DEC->other change keep their old bytes (com_pager render_map_row_clipped) */
         const dec = !!cell.dec && decAllowed;
