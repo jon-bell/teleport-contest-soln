@@ -381,6 +381,11 @@ class Session {
         await this.nhGame.start();
         if (!this.record) return;
         const installRng = await livesnap.importPortableSave(this.record);
+        // Restored message rows are already displayed; they owe no new more().
+        const messageWindow = this.record.game.parts.presentation?.messageWindow;
+        game._importedMessageWindow = game._pending_message ? { ...messageWindow,
+            currentMessages: [game._pending_message.replace(/ +(?=\n|$)/g, '')] } : messageWindow;
+        game._topl_show_only = game._pending_message;
         this.nhGame._beforeChargen = this.record = null;
         this.atPrompt = () => {
             game._prevLevelFlushFrame = null;
@@ -514,6 +519,9 @@ class Session {
             return this.show(point);
         }
         if (!history.live) await this.restoreCommandCheckpoint();
+        if (game._importedMessageWindow) {
+            game._importedMessageWindow = game._topl_show_only = null;
+        }
         // UNDO.md "Undo conduct": bump reserved1 before the first key of a branching
         // move.  If that move turns out to be #undo/#redo or a cancelled '#' prompt,
         // arrive() calls seek() and discards the live state, taking this bump back.
@@ -535,7 +543,10 @@ class Session {
         if (this.count !== '') throw new Error('phase2-adapter: not at a command boundary');
         if (!this.history.live) await this.restoreCommandCheckpoint();
         const topLine = this.history.point.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
-        return (await loadLivesnap()).exportPortableSave(this.config, topLine);
+        const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
+        if (game._importedMessageWindow)
+            record.game.parts.presentation.messageWindow = structuredClone(game._importedMessageWindow);
+        return record;
     }
 
     async close() {

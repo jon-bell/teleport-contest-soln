@@ -3836,7 +3836,7 @@ function _render_monster_glyph(x, y, mon, loc, tg, map_memory, worm_tail, detect
             ? NO_COLOR : CLR_YELLOW;
     mcol = _monster_customcolor(mndx, !!mon.female,
         mon.mtame && !_hallu ? 'pet' : detectedOnly ? 'detected' : 'normal', mcol);
-    const _pa = (game.iflags?.wc2_petattr | 0) || 7 /* ATR_INVERSE */;
+    const _pa = game.iflags?.wc2_petattr ?? 7 /* ATR_INVERSE */;
     /* wc2_petattr holds C's ATR_* numbering (wintype.h); terminal.js's differ. */
     const petAttr = (mon.mtame && !_hallu && game.iflags?.wc_hilite_pet)
         ? (_pa === 7 ? 1 : _pa === 1 ? 2 : _pa === 4 ? 4 : 0) : 0;
@@ -6032,7 +6032,7 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
                  * prints it; cells outside docorner retain their old paint.
                  * Pet highlighting takes precedence over inverse attributes. */
                 if (loc.disp_mon_kind === 'pet') {
-                    const _pa = (game.iflags?.wc2_petattr | 0) || 7;
+                    const _pa = game.iflags?.wc2_petattr ?? 7;
                     loc.disp_attr = game.iflags?.wc_hilite_pet
                         ? (_pa === 7 ? 1 : _pa === 1 ? 2 : _pa === 4 ? 4 : 0)
                         : _wizmgender_attr(loc.disp_mon_female);
@@ -10265,8 +10265,10 @@ function _buildScreenOutput() {
          * bytes.  The extended-command echo already includes that separator
          * in _pending_message.  Do not append another space at column 79:
          * topl.c:331-332 wraps only BEFORE writing the next character. */
-        if (_topl_visualLen(promptLine) > TOPL_CO - 1) {
+        if (promptLine.includes('\n') || _topl_visualLen(promptLine) > TOPL_CO - 1) {
             _buildScreenOutputWithMoreRows(_topl_hardwrap(promptLine));
+            if (game._importedMessageWindow)
+                display.setCursor(game.u.ux - 1, map_curs_row(game.u.uy));
             return;
         }
     }
