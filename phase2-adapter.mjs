@@ -381,6 +381,8 @@ class Session {
         await this.nhGame.start();
         if (!this.record) return;
         const installRng = await livesnap.importPortableSave(this.record);
+        // Redraw rebuilds internal buffers; presentation stays as delivered until input.
+        game._importedPresentation = structuredClone(this.record.game.parts.presentation);
         // Restored message rows are already displayed; they owe no new more().
         const messageWindow = this.record.game.parts.presentation?.messageWindow;
         game._importedMessageWindow = game._pending_message ? { ...messageWindow,
@@ -520,6 +522,7 @@ class Session {
             return this.show(point);
         }
         if (!history.live) await this.restoreCommandCheckpoint();
+        game._importedPresentation = null;
         if (game._importedMessageWindow) {
             game._importedMessageWindow = game._topl_show_only = null;
         }
@@ -545,6 +548,8 @@ class Session {
         if (!this.history.live) await this.restoreCommandCheckpoint();
         const topLine = this.history.point.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
         const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
+        if (game._importedPresentation)
+            record.game.parts.presentation = structuredClone(game._importedPresentation);
         if (game._importedMessageWindow)
             record.game.parts.presentation.messageWindow = structuredClone(game._importedMessageWindow);
         return record;
