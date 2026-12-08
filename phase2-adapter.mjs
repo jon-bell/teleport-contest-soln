@@ -585,5 +585,18 @@ export const createSession = (config, context = {}) =>
 
 export async function importLivesnap(record, config = record?.config, context = {}) {
     (await loadLivesnap()).validatePortableSaveBeforeSessionClose(record, config);
+    const bindings = record.game.parts.global.gameplayFlags.commandBindings ?? [];
+    if (bindings.length) {
+        const { txt2key } = await import('./js/options.js');
+        const keys = new Set();
+        for (const { key } of bindings) {
+            const code = txt2key(key);
+            // Portable spellings can alias one byte (^J and <enter>, for example).
+            if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
+                || !code || keys.has(code))
+                throw new Error('livesnap: invalid or duplicate command binding key');
+            keys.add(code);
+        }
+    }
     return openSession(config, context, record, Boolean);
 }
