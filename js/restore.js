@@ -734,6 +734,10 @@ export async function dorecover(save) {
     }
     // C win/tty/topl.c:696-737 keeps this launch's history after the saved messages.
     g._msg_history = [...(g._msg_history ?? []), ...recentMessages];
+    // C restore.c:1554-1577 restores strings without their old message timestamps.
+    g._messageStarts = [];
+    g._msg_moves = [];
+    g._topl_move = null;
     {
         const _halluc = g.u?.uprops?.[HALLUC]?.intrinsic || 0;
         const _crash = _halluc && g.u?.uswallow;
