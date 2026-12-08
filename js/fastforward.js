@@ -732,16 +732,6 @@ function allmain_u_wipe_engr() {
         u_wipe_engr(rnd(3));
     }
 }
-async function demigod_harassment() {
-    /* C allmain.c:362-369 — invulnerability pauses Wizard harassment. */
-    if (game.u.uevent.udemigod && !game.u.uinvulnerable) {
-        if (game.u.udg_cnt) --game.u.udg_cnt;
-        if (!game.u.udg_cnt) {
-            await intervene();
-            game.u.udg_cnt = rn1(200, 50);
-        }
-    }
-}
 export async function vomiting_dialogue_ff() {
     const u = game.u;
     const p = u?.uprops?.[VOMITING];
@@ -997,12 +987,7 @@ async function fastforward_step_generic_turn_nodochug() {
     await invault();
     /* C ref: allmain.c:413 u_wipe_engr condition — dynamic DEX lookup. */
     allmain_u_wipe_engr();
-    await demigod_harassment();
-    /* C allmain.c:374-377: level activity also runs on generic turns. */
-    if (Is_waterlevel(game.u.uz) || Is_airlevel(game.u.uz))
-        await movebubbles();
-    else if (game.level?.flags?.fumaroles)
-        await fumaroles();
+    await demigod_level_activity();
 }
 /* Generic turn for steps 11+ — includes dochug dispatch before mcalcmove.
  * C ref: allmain.c:253 movemon() loop fires dochug for each monster with
@@ -1077,12 +1062,7 @@ async function fastforward_step_generic_turn() {
     await invault();
     /* C ref: allmain.c:413 u_wipe_engr condition — dynamic DEX lookup. */
     allmain_u_wipe_engr();
-    await demigod_harassment();
-    /* C allmain.c:374-377: wielding a tool can spend this whole turn. */
-    if (Is_waterlevel(game.u.uz) || Is_airlevel(game.u.uz))
-        await movebubbles();
-    else if (game.level?.flags?.fumaroles)
-        await fumaroles();
+    await demigod_level_activity();
 }
 
 export const FF_FAITHFUL = !(typeof process !== 'undefined'
@@ -1174,7 +1154,19 @@ export async function ff_head_phase_post() {
     if (game.u?.uhave?.amulet)
         await amulet();
     allmain_u_wipe_engr();
-    await demigod_harassment();
+    await demigod_level_activity();
+}
+
+// Shared tail of the faithful and generic once-per-turn upkeep.
+async function demigod_level_activity() {
+    /* C allmain.c:362-369 — invulnerability pauses Wizard harassment. */
+    if (game.u.uevent.udemigod && !game.u.uinvulnerable) {
+        if (game.u.udg_cnt) --game.u.udg_cnt;
+        if (!game.u.udg_cnt) {
+            await intervene();
+            game.u.udg_cnt = rn1(200, 50);
+        }
+    }
     /* C allmain.c:374-377 — "vision will be updated as bubbles move":
      *     if (Is_waterlevel(&u.uz) || Is_airlevel(&u.uz)) movebubbles();
      *     else if (svl.level.flags.fumaroles) fumaroles(); */
