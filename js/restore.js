@@ -793,6 +793,9 @@ export async function dorecover(save) {
          * (REST_LEVELS: monster catch-up skipped) and straight back out
          * through restlevelfile() -> savelev(), which keeps its timestamp. */
         rest_rooms(snap.level);
+        /* its rest_engravings() stamps every engraving with the restored
+         * svm.moves (engrave.c:1639), and restlevelfile() saves that back */
+        for (const ep of snap.engravings?.values() ?? []) ep.engr_time = g.moves;
         /* that getlev()'s restobjchn reads (restore.c:281-282) clear this
          * snapshot's bypass bits before restlevelfile() writes it back */
         restobjchn_clear_level_bypass(snap.fmon, snap.fobj,
