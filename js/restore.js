@@ -722,6 +722,7 @@ export async function dorecover(save) {
     delete g._base_topline;
     await bubbles_copy_snapshot(firstLevel.__bubbles, firstLevel.level);
     g.program_state.in_getlev = 0;
+    const recentMessages = g._msg_history ?? [];
     if (!await restgamestate(save.state)) {
         // C restore.c:813-822: discard this save and let main start a new game.
         await baseTopline?.flush();
@@ -730,6 +731,8 @@ export async function dorecover(save) {
         g.program_state.restoring = 0;
         return 0;
     }
+    // C win/tty/topl.c:696-737 keeps this launch's history after the saved messages.
+    g._msg_history = [...(g._msg_history ?? []), ...recentMessages];
     {
         const _halluc = g.u?.uprops?.[HALLUC]?.intrinsic || 0;
         const _crash = _halluc && g.u?.uswallow;
