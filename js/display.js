@@ -92,7 +92,7 @@ import { PLINE_NOREPEAT, OVERRIDE_MSGTYPE, MAX_MSG_HISTORY, def_warnsyms } from 
 // C ref: invent.c audit a2_invent_68 (loop closure: _delobj_useupf already renamed to delobj_core in js/cmd.js:5177 by a2_invent_67; unchecked arms in sortloot_cmp, merged, consume_obj_charge, only_here verified faithful)
 import { game } from './gstate.js';
 import { nh_delay_output, anim_more_dismissed } from './animframes.js';
-import { getnow, utc } from './calendar.js';
+import { utc } from './calendar.js';
 import { nextmbuf } from './do_name.js';
 import { TER_DETECT, TER_MAP } from './const.js';
 import { nh_basename } from './files.js';
@@ -3655,69 +3655,6 @@ export function unmap_object(x, y) {
     }
 }
 
-// C ref: display.c:455-477 _map_location MAP_OBJECT_AT — compute the glyph that
-// the hero REMEMBERS at (x,y): object (vobj_at) > seen trap > engraving > terrain.
-// This is what map_object()/map_trap()/map_background() write to lev->glyph, used
-// for the remembered-terrain layer under a monster and for out-of-sight cells.
-function _map_location_glyph(x, y, loc, tg) {
-    const obj = game.level?.levelObjects?.[x]?.[y] ?? null;
-    if (obj !== null && !covers_objects(x, y)) {
-        const otyp = (obj.otyp | 0);
-        /* C display.c:2788-2821 MG_OBJPILE -> wintty.c:3930 ATR_INVERSE. */
-        const pileTop = _obj_is_piletop(obj);
-        if (otyp === STATUE) {
-            const scnm = (obj.corpsenm | 0);
-            const smlet = _mon_mlet(scnm);
-            return { ch: monster_symbol(smlet), color: CLR_WHITE, decgfx: false,
-                     objpile: pileTop, cls: GLYPHCLS_OBJ, otyp,
-                     female: ((obj.spe | 0) & CORPSTAT_GENDER) === CORPSTAT_FEMALE,
-                     corpsenm: scnm };
-        }
-        const oc = (otyp >= 0 && otyp < MKOBJ_OC_CLASS.length)
-            ? MKOBJ_OC_CLASS[otyp] : (obj.oclass | 0);
-        const och = _object_sym(otyp, oc) ?? '?';
-        const isCorpse = (otyp === CORPSE);
-        const corpsenm = (obj.corpsenm | 0);
-        // C ref: display.h:966 obj_to_glyph — generic (undiscovered) potion/gem/
-        // spellbook uses objects[oclass].oc_color = CLR_GRAY (generic glyph).
-        const isGeneric = !isCorpse && !(obj.dknown | 0) && !obj.mod_id && !_display_hallucinating()
-            && _obj_is_generic(otyp, oc);
-        const shufCol = obj.mod_id ? undefined : game._objColors?.[otyp];
-        const ocol = isGeneric
-            ? (MKOBJ_OC_COLOR[oc] ?? CLR_GRAY)
-            : (isCorpse
-                ? _mon_mcolor(corpsenm, 7)
-                : (shufCol !== undefined
-                    ? shufCol
-                    : ((otyp >= 0 && otyp < MKOBJ_OC_COLOR.length)
-                        ? MKOBJ_OC_COLOR[otyp]
-                        : (OCLASS_COLOR[oc] ?? 7))));
-        return { ch: och, color: ocol, decgfx: false, objpile: pileTop,
-                 cls: GLYPHCLS_OBJ, otyp,
-                 ...(obj.mod_id && { mod_id: obj.mod_id }),
-                 corpsenm: isCorpse ? corpsenm : undefined };
-    }
-    const trap = t_at(x, y);
-    if (trap && (trap.tseen | 0) && !covers_traps(x, y)) {
-        const ttyp = (trap.ttyp | 0);
-        const tg2 = trap_table_entry(ttyp);
-        if (tg2) return { ch: tg2.ch, color: tg2.color, decgfx: false, cls: GLYPHCLS_TRAP, ttyp };
-    }
-    const styp = loc.typ;
-    /* C display.c:462-464 — the engraving arm takes covers_traps() too.  It can
-     * never fire here (spot_shows_engravings is ROOM/CORR/ICE and none of those
-     * is a pool or lava), so this is structural faithfulness, not a behaviour
-     * change; kept so the cascade reads arm-for-arm against C. */
-    if ((styp === ROOM || styp === CORR || styp === ICE) && !covers_traps(x, y)) {
-        const ep = engr_at(x, y);
-        if (ep !== null) {
-            const eCh = engraving_symbol(styp === CORR);
-            return { ch: eCh, color: engraving_color(), decgfx: false,
-                     bwengr: (styp === CORR), cls: GLYPHCLS_ENGR };
-        }
-    }
-    return _terrain_memory_glyph(loc, tg);
-}
 // C display.c show_mon_or_warn: showing a monster or warning retires the
 // remembered invisible marker, while preserving a visible object beneath it.
 function show_mon_or_warn(x, y, ch, color, decgfx, attr, cls, warning = false, warningLevel = null, monGlyph = -1) {
@@ -17335,7 +17272,7 @@ function spot_shows_engravings(x, y) {
 
 /* C ref: display.h:966 vobj_at(x,y) — the top VISIBLE object of the pile.  This
  * port keeps the per-tile pile head in game.level.levelObjects[x][y] (same
- * source _map_location_glyph and see_nearby_objects already read). */
+ * source see_nearby_objects already reads). */
 function vobj_at(x, y) {
     return game.level?.levelObjects?.[x]?.[y] ?? null;
 }

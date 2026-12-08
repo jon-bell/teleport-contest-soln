@@ -401,7 +401,7 @@ import { Yobjnam2, objName as _objName_full, thesimpleoname } from './objnam.js'
 import { dec_mode, generic_symset, see_monsters, see_objects, see_traps } from './display.js';
 import { Norep as _Norep } from './pline.js';
 import { PICK_NONE, PICK_ONE, PICK_ANY } from './const.js';
-import { TtyMenu, tty_menu_text, menu_heading_text, menu_heading_attr_text } from './tty_menu.js';
+import { TtyMenu, tty_menu_text, menu_heading_text } from './tty_menu.js';
 import { prepare_discoveries, get_sortdisco, discovery_line, disco_output_sorted, discovery_entries, discovery_special_rows, show_special_discoveries, discovery_class_title } from './o_init.js';
 import { def_oc_syms_chars, def_char_to_objclass, MAXOCLASSES } from './drawing.js';
 import { SYM_BOULDER } from './const.js';
@@ -15150,7 +15150,7 @@ function _getpos_symbol_search(c, cx, cy) {
     return null;
 }
 
-import { getpos_hilitefunc, getpos_getvalid, set_getpos_hilitefunc, set_getpos_getvalid } from './getpos.js';
+import { getpos_hilitefunc, getpos_getvalid } from './getpos.js';
 
 
 
