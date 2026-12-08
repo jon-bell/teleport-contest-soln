@@ -17,6 +17,7 @@
 //   Clock: env { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 } ->
 //     js/calendar.js getnow() (+ js/display.js session_tz_seconds()) -> u.ubirthday.
 //   Isolation: openSession() (createSession/importLivesnap) closes `liveSession` via unwind();
+//     close() releases the game and module roots, then yields for pending garbage collection.
 //     js/jsmain.js start() calls js/state.js resetState(); js/ext_host.js ext_load() calls
 //     ext_build_types() -> ext_forget_types() (js/ext_types.js) whenever loaded.length || typesBuilt.
 //
@@ -138,7 +139,7 @@ import { DEC_TO_UNICODE } from './js/terminal.js';
 let livesnap;
 const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
 import { ext_configure, ExtensionError } from './js/ext_host.js';
-import { applyState, captureState, stateRoot } from './js/state.js';
+import { applyState, captureState, resetState, stateRoot } from './js/state.js';
 import { History, hasHistorySeek, takeHistoryRequest } from './js/undo.js';
 
 const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
@@ -260,7 +261,7 @@ stateRoot(() => liveSession && {
     rng: liveSession.nhGame._lastRngIdx,
     writes: liveSession.journal.length,
 }, saved => {
-    if (!saved) return;
+    if (!saved || !liveSession) return;
     liveSession.nhGame._nhgetchCount = saved.nhg;
     liveSession.nhGame._lastRngIdx = saved.rng;
     liveSession.storage?.takeBack(liveSession.journal.splice(saved.writes));
@@ -544,8 +545,12 @@ class Session {
         this.history.points.length = 0;
         this.history.frame = null;
         this.journal.length = 0;
-        this.record = null;
+        this.config = this.record = null;
         takeHistoryRequest();
+        resetState();
+        this.nhGame = this.display = this.storage = this.awaitedKey = this.atPrompt = null;
+        // End the microtask chain so pending garbage collection can finish between games.
+        await new Promise(resolve => setTimeout(resolve, 0));
     }
 }
 
