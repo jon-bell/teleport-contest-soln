@@ -281,15 +281,12 @@ function module_url(files, path, urls = new Map(), importers = []) {
 
 // Keep one compiled module tree across launches, keyed by its exact source bytes.
 // Rebuilding nested data URLs otherwise allocates several MiB on every reload.
-let cachedModuleKey, cachedModuleUrl;
+let cachedModule;
 function module_entry_url(files, entry) {
     const key = JSON.stringify([entry, Object.entries(files).sort()]);
-    if (key !== cachedModuleKey) {
-        const url = module_url(files, entry);
-        cachedModuleKey = key;
-        cachedModuleUrl = url;
-    }
-    return cachedModuleUrl;
+    if (key !== cachedModule?.key)
+        cachedModule = { key, url: module_url(files, entry) };
+    return cachedModule.url;
 }
 
 // Static preflight: verify every api.<op> reference (direct, bracketed,
