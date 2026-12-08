@@ -382,8 +382,8 @@ class Session {
         const installRng = await livesnap.importPortableSave(this.record);
         // Restored message rows are already displayed; they owe no new more().
         const messageWindow = this.record.game.parts.presentation?.messageWindow;
-        game._importedMessageWindow = messageWindow && { ...messageWindow,
-            currentMessages: game._pending_message ? [game._pending_message.replace(/ +(?=\n|$)/g, '')] : [] };
+        game._importedMessageWindow = game._pending_message ? { ...messageWindow,
+            currentMessages: [game._pending_message.replace(/ +(?=\n|$)/g, '')] } : messageWindow;
         game._topl_show_only = game._pending_message;
         this.nhGame._beforeChargen = this.record = null;
         this.atPrompt = () => {
