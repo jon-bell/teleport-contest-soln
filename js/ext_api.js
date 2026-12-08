@@ -52,7 +52,7 @@ import { place_monster } from './steed.js';
 import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import { obj_extract_self, place_object, mksobj, weight, bless, curse, unbless, uncurse, add_to_migration, add_to_container } from './mkobj.js';
-import { hold_another_object, useup, useupf, update_inventory, freeinv, sobj_at } from './invent.js';
+import { hold_another_object, useup, useupf, update_inventory, freeinv } from './invent.js';
 import { oname, christen_monst } from './do_name.js';
 import { discover_artifact, exist_artifact } from './artifact.js';
 import { _artiexist, The, aobjnam } from './objnam.js';
@@ -64,7 +64,7 @@ import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
 import { tamedog, migrate_to_level } from './dog.js';
 import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
-import { map_background, map_object, map_trap, canspotmon, Hallucination, newsym, native_newsym, show_reflection, display_glyph_number } from './display.js';
+import { canspotmon, Hallucination, newsym, native_newsym, show_reflection, display_glyph_number } from './display.js';
 import { LOADSYMS } from './symbols.js';
 import { colornames } from './coloratt.js';
 import { NO_COLOR } from './terminal.js';
@@ -72,6 +72,7 @@ import { cansee, Blind, recalc_block_point, vision_recalc } from './vision.js';
 import { acurr } from './attrib.js';
 import { dist2 } from './hacklib.js';
 import { t_at } from './trap.js';
+import { premap_detect } from './detect.js';
 import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
 import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
@@ -79,7 +80,7 @@ import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A
     FOUNTAIN, THRONE, SINK, ALTAR, LAVAPOOL, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED,
     ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF, ONAME_KNOW_ARTI,
     MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY, GP_AVOID_MONPOS,
-    SVALL, W_NONDIGGABLE, W_NONPASSWALL, BOULDER, ACH_SOKO_PRIZE, SYM_PCHAR } from './const.js';
+    ACH_SOKO_PRIZE, SYM_PCHAR } from './const.js';
 import * as SPLEV from './sp_lev.js';
 import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
@@ -610,23 +611,9 @@ const OPERATIONS = {
         on_map(x1, y1);
         on_map(x2, y2);
         require_ok(x1 <= x2 && y1 <= y2, 'bad rect');
-        const each = (visit) => { for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++) visit(x, y, game.level.at(x, y)); };
-        each((x, y, loc) => {
-            if (loc.typ === STONE && (loc.wall_info & (W_NONDIGGABLE | W_NONPASSWALL))) return;
-            loc.seenv = SVALL;
-            // Keep live `waslit` on currently visible squares so save/restore vision agrees.
-            if (!cansee(x, y)) loc.waslit = true;
-            if (loc.typ === SDOOR) loc.wall_info = 0;
-            map_background(x, y, 1);
-            const boulder = sobj_at(BOULDER, x, y);
-            if (boulder) map_object(boulder, 1);
-        });
-        for (const trap of chain(game.ftrap, 'ntrap')) {
-            if (trap.tx < x1 || trap.tx > x2 || trap.ty < y1 || trap.ty > y2) continue;
-            trap.tseen = 1;
-            map_trap(trap, 1);
-        }
-        each((x, y) => { if (cansee(x, y) || (x === game.u.ux && y === game.u.uy)) newsym(x, y); });
+        premap_detect([x1, y1, x2, y2]);
+        for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
+            if (cansee(x, y) || (x === game.u.ux && y === game.u.uy)) newsym(x, y);
     },
     // Turn rock, floor, a wall or water into floor or water, with NetHack's
     // own consequences for whoever and whatever is there.
