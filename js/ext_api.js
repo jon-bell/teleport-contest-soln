@@ -727,10 +727,9 @@ export function ext_api(mod) {
     });
     const api = {};
     for (const [name, operation] of Object.entries(OPERATIONS)) {
-        const path = name.split('.'), last = path.pop();
-        path.reduce((group, part) => (group[part] ??= {}), api)[last] = operation.bind(null, mod);
+        const [group, key] = name.split('.');
+        const target = key ? (api[group] ??= guard({}, `api.${group}`)) : api;
+        target[key ?? group] = operation.bind(null, mod);
     }
-    for (const [key, value] of Object.entries(api))
-        if (typeof value === 'object') api[key] = guard(value, `api.${key}`);
     return guard(api, 'api');
 }
