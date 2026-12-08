@@ -4594,11 +4594,19 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, {
                 const frame = g._eatPreEffectFrame;
                 let committed = segs[0];
                 let committedEnd = committed.length;
-                let ownerAfterEsc = false;
+                let ownerAfterEsc = false, stoppedTopline;
                 for (const seg of segs.slice(1)) {
                     /* topl.c:257-300: the owner of an ESC'd more() turned WIN_STOP
                      * live, so every later pline of this rhack is swallowed. */
                     if (ownerAfterEsc) {
+                        // C topl.c:262-290 updates gt.toplines even while WIN_STOP hides it.
+                        const hidden = stoppedTopline ?? committed;
+                        if (_topl_joins_committed(hidden, seg))
+                            stoppedTopline = hidden + '  ' + seg;
+                        else {
+                            (g._msg_history ||= []).push(hidden);
+                            stoppedTopline = seg;
+                        }
                         committedEnd += 2 + seg.length;
                         continue;
                     }
@@ -4622,7 +4630,7 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, {
                 if (ownerAfterEsc) {
                     g._topl_win_stop_armed = false;
                     g._topl_win_stop = true;
-                    g._topl_win_stop_buf = committed;
+                    g._topl_win_stop_buf = stoppedTopline ?? committed;
                     _startOwnerLine = committed;
                 }
                 text = committed;
