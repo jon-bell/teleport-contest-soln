@@ -1,3 +1,4 @@
+import { remember_stopped_toplines } from './display.js';
 import { checkpoint_topline, topline_started } from './display.js';
 // Phase II game-loop hooks (FIELDS.md, API.md Section 3):
 //   - Livesnap resume guards: js/livesnap.js importRecord() sets `game.context.move = 0` and
@@ -2014,6 +2015,7 @@ async function eat_occupation_turn() {
         const partUrgent = (_fromPreEat && preEatUrgent.has(part))
             || (g._topl_urgent_marks || []).includes(part);
         if (partUrgent && g._topl_win_stop) {
+            remember_stopped_toplines(); // C wintty.c:2347-2348 clears and remembers it.
             g._topl_win_stop = false;
             g._topl_win_stop_buf = null;
             _committed = '';
