@@ -12082,6 +12082,20 @@ function sortloot_cmp(sli1, sli2, mode) {
  * when mode && n > 1 — otherwise in list order with orderclass 0 (unclassified).
  * opts.filter(o) is filterfunc; with SORTLOOT_PETRIFY, opts.petrifies(o)
  * keeps a cockatrice corpse the filter rejects (invent.c:617-622). */
+// glibc's merge sort, as on the Linux host the reference games run on: the
+// order of comparisons decides which objects loot_classify() observes first,
+// and so the order of object discoveries.
+function loot_sort(items, cmp) {
+    if (items.length < 2) return items;
+    const half = items.length >> 1, left = loot_sort(items.slice(0, half), cmp),
+        right = loot_sort(items.slice(half), cmp);
+    let a = 0, b = 0, i = 0;
+    while (a < left.length && b < right.length)
+        items[i++] = cmp(left[a], right[b]) <= 0 ? left[a++] : right[b++];
+    while (a < left.length) items[i++] = left[a++];
+    while (b < right.length) items[i++] = right[b++];
+    return items;
+}
 export function sortloot(list, mode, opts = {}) {
     const filterfunc = opts.filter || null;
     const augment = (mode & SORTLOOT_PETRIFY) !== 0;
@@ -12095,7 +12109,7 @@ export function sortloot(list, mode, opts = {}) {
                    disco: 0, inuse: 0, str: null });
     }
     if (mode && sli.length > 1) {
-        nh_qsort(sli, (a, b) => sortloot_cmp(a, b, mode));
+        loot_sort(sli, (a, b) => sortloot_cmp(a, b, mode));
         for (const x of sli) x.str = null;
     }
     return sli;
