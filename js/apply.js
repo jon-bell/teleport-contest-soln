@@ -3177,6 +3177,7 @@ export async function doapply() {
                 u.umovement = ((u.umovement || 0) - 12) | 0;
                 await run_pending_terrain_effects(); /* C allmain.c:208-211 */
                 await ff_movemon_phase();
+                g.hero_seq = (g.hero_seq | 0) + 1; // C allmain.c:397, even without a new turn.
             } else {
             g.moves = (g.moves || 1) + 1;
             g.hero_seq = (g.moves << 3) + 1; // this path performs a complete wield turn.
