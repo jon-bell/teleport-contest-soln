@@ -3436,8 +3436,11 @@ export async function doapply() {
                     /* topl.c:232-235 more(): ESC sets WIN_STOP, so every later
                      * pline of this wield turn is skipped (update_topl:257) and
                      * raises no further page before getdir's prompt. */
-                    if ((await await_topl_more_dismiss(_showPg)) === 27)
+                    if ((await await_topl_more_dismiss(_showPg)) === 27) {
+                        // C topl.c:286 remembers intermediate buffers even under WIN_STOP.
+                        (g._msg_history ||= []).push(..._pgs.slice(_i + 1, -1));
                         break;
+                    }
                 }
                 g._pending_message = _pgs[_pgs.length - 1];
             }
