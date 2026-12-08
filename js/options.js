@@ -53,7 +53,9 @@ import { optfn_sortdiscoveries_set, get_sortdisco } from './o_init.js';
 // the native storage field (for example, flags.goldX) from the matched row.
 let booleanStorage;
 function getBooleanStorage() {
-    return booleanStorage ??= new Map(DOSET_BOOLS.map(row => [row.name.toLowerCase(), row]));
+    // optlist.h:603-604: accepted in tty config even though its menu omits it.
+    return booleanStorage ??= new Map([...DOSET_BOOLS, { name: 'popup_dialog', box: 'iflags', fld: 'wc_popup_dialog' }]
+        .map(row => [row.name.toLowerCase(), row]));
 }
 const MAXOCLASSES = 18; /* objclass.h:141 */
 

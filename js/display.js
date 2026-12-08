@@ -9515,7 +9515,8 @@ export function tty_base_window_messages(background, read) {
     async function put(message, urgent = false) {
         const type = msgtype_type(message);
         if (type === 'hide' || (type === 'norep' && previous === message)) return;
-        previous = message;
+        message_started(message, game.moves ?? 0);
+        previous = game._prevmsg = message; // C pline.c:282, including restore's base window.
         /* wintty.c:2277-2283: an urgent message clears a standing WIN_STOP
          * (tty_clear_nhwindow) and sets the one-shot WIN_NOSTOP. */
         if (urgent && stopped) {
