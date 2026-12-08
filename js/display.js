@@ -10611,9 +10611,7 @@ export function _status_row1_whole_with_tail(status1) {
             let e = x;
             while (e + 1 < COLNO && isMap(e + 1) === m) e++;
             out += m ? render_map_row(y, x, e, true)
-                : cells.slice(x - 1, e).join('')
-                    .replace(/(?:\x1b\[[0-9;]*m \x1b\[0m){5,}/g,
-                        (r) => `\x1b[${r.split(' ').length - 1}C`);
+                : cells.slice(x - 1, e).join('');
             x = e + 1;
         }
         return out.replace(/ +$/, '');
