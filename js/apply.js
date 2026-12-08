@@ -3334,6 +3334,11 @@ export async function doapply() {
                 if ((g.multi | 0) < 0) g._folded_time_multi = g.multi | 0;
                 return ECMD_OK;
             }
+            // C cmd.c:3771-3775: the canned doapply starts a new repeat command.
+            if (!g.gi?.in_doagain) {
+                cmdq_clear(CQ_REPEAT);
+                cmdq_add_ec(CQ_REPEAT, 'doapply');
+            }
             /* C allmain.c:454-470 — the wield turn ends at moveloop_core's tail, so
              * the once-per-input hallucination redraw (see_monsters/see_objects/
              * see_traps, display-rng draws) runs BEFORE the canned doapply reaches
