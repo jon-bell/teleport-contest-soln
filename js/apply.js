@@ -3018,6 +3018,7 @@ export async function doapply() {
             let _swapSetDone = false, _swapExtra = '';
             if (wasSwap && _swapWeldMsg === null) {
                 const _base = msg1.slice(0, -8);
+                if (!msgtype_suppressed(_base)) message_started(_base); // C wield.c:226, before setuwep's plines.
                 g._pending_message = _base;
                 await setuwep(selObj);
                 _swapSetDone = true;
@@ -3032,7 +3033,7 @@ export async function doapply() {
                 : 'You have no secondary weapon readied.';
             const _hide1 = wasSwap && msgtype_suppressed(msg1.slice(0, -'--More--'.length));
             const _hide2 = wasSwap && msgtype_suppressed(_msg2Base);
-            if (!_hide1) message_started(msg1.slice(0, -8));
+            if (!_hide1 && !_swapSetDone) message_started(msg1.slice(0, -8));
             if (wasSwap && !_hide2) message_started(_msg2Base);
             const _showMsg1 = async (m = msg1) => {
                 g._pending_message = m;
