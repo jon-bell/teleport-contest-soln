@@ -255,23 +255,35 @@ let liveSession = null;
 
 // Two things outside `game` change as a game is played and go back with it: what
 // NethackGame carries from one terminal capture to the next, and the host's
-// storage, kept as the number of journalUndoStorage writes to take back.
+// storage, kept as the position in its reversible write journal.
 stateRoot(() => liveSession && {
     nhg: liveSession.nhGame._nhgetchCount,
     rng: liveSession.nhGame._lastRngIdx,
-    writes: liveSession.journal.length,
+    writes: liveSession.storage?.position ?? 0,
 }, saved => {
     if (!saved || !liveSession) return;
     liveSession.nhGame._nhgetchCount = saved.nhg;
     liveSession.nhGame._lastRngIdx = saved.rng;
-    liveSession.storage?.takeBack(liveSession.journal.splice(saved.writes));
+    liveSession.storage?.seek(saved.writes);
 });
 
 // The host's storage with every write journalUndoStorage as [key, value replaced].
 function journalUndoStorage(storage, journal) {
+    let position = 0;
     const write = (key, change) => {
-        journal.push([key, storage.getItem(key)]);
+        const previous = storage.getItem(key);
         change();
+        journal.length = position;
+        journal.push([key, previous]);
+        position++;
+    };
+    // Crossing a write swaps the file with its saved value. Crossing it again
+    // redoes it, without running gameplay or retaining a second file copy.
+    const swap = index => {
+        const entry = journal[index], current = storage.getItem(entry[0]);
+        if (entry[1] === null) storage.removeItem(entry[0]);
+        else storage.setItem(entry[0], entry[1]);
+        entry[1] = current;
     };
     return {
         getItem: key => storage.getItem(key),
@@ -279,11 +291,10 @@ function journalUndoStorage(storage, journal) {
         removeItem: key => write(key, () => storage.removeItem(key)),
         key: index => storage.key(index),
         get length() { return storage.length; },
-        takeBack(writes) {
-            for (const [key, replaced] of writes.reverse()) {
-                if (replaced === null) storage.removeItem(key);
-                else storage.setItem(key, replaced);
-            }
+        get position() { return position; },
+        seek(target) {
+            while (position > target) swap(--position);
+            while (position < target) swap(position++);
         },
     };
 }
@@ -488,7 +499,10 @@ class Session {
             numberPad: game.Cmd.num_pad,
         };
         if (request) history.join(point);
-        else history.commit(point);
+        else {
+            history.commit(point);
+            this.journal.length = this.storage?.position ?? 0;
+        }
         this.count = '';
         return observation;
     }
