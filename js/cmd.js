@@ -10521,7 +10521,7 @@ const _CB_TER_DETECT = 0x20; /* TER_DETECT, detect.c use_crystal_ball()/furnitur
  * (u.ulycn >= LOW_PM || hates_silver(youmonst.data)). */
 function _retouch_ag(obj) {
     const u = game.u || {};
-    return (object_material(obj) | 0) === 14 /* SILVER */
+    return object_material(obj) === 14 /* SILVER */
         && (((u.ulycn | 0) >= LOW_PM && (u.ulycn | 0) !== 0)
             || hates_silver(game.youmonst?.data || {}));
 }
@@ -11961,7 +11961,7 @@ function _sortloot_classify_core(obj, discovered) {
         k = _sortloot_food_subclass(obj);
         break;
     case _SL_GEM_CLASS:
-        switch (object_material(obj) | 0) {
+        switch (object_material(obj)) {
         case _SL_GEMSTONE: k = !seen ? 1 : !discovered ? 2 : 3; break;
         case _SL_GLASS:    k = !seen ? 1 : !discovered ? 2 : 4; break;
         default:           k = !seen ? 5 : (otyp !== _SL_ROCK) ? (!discovered ? 6 : 7) : 8; break;
@@ -19349,7 +19349,7 @@ function pooleffects_lava_flag_inventory() {
             if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
-        const organic = (object_material(obj) | 0) <= 8;
+        const organic = object_material(obj) <= 8;
         const fireproof = (MKOBJ_OC_OPROP[obj.otyp | 0] | 0) === FIRE_RES;
         const potion = (obj.oclass | 0) === 8;
         if ((organic || potion) && !obj.oerodeproof && !fireproof
@@ -19448,7 +19448,7 @@ export async function pooleffects_lava_effects() {
     /* C trap.c:6858-6869 — boots burn first, so that water walking is gone
        before the sink test below. */
     if (u.uarmf && (u.uarmf.in_use
-                    || ((object_material(u.uarmf) | 0) <= 8
+                    || (object_material(u.uarmf) <= 8
                         && !u.uarmf.oerodeproof))) {
         const boots = u.uarmf;
         await pline(`${Yobjnam2(boots, 'burst')} into flame!`);

@@ -5109,7 +5109,7 @@ export function can_carry(mtmp, otmp) {
     /* objects[otyp].oc_material: MKOBJ_OC_MATERIAL is the RUNTIME table --
      * o_init.js shuffle writes the swapped materials back into it
      * (C o_init.c:141-146), so a shuffled silver appearance is seen here. */
-    if (((object_material(otmp) | 0) === SILVER_DM) && mon_hates_silver(mtmp)
+    if ((object_material(otmp) === SILVER_DM) && mon_hates_silver(mtmp)
         && (otyp !== BELL_OF_OPENING_DM
             || (((mtmp.data?.mflags3 | 0) & M3_COVETOUS_DM) === 0 /* !is_covetous */)))
         return 0;
