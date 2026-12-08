@@ -2542,11 +2542,14 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
      * symset (dat/symbols Enhanced1 `G_fountain: U+2320/0-150-255`): the
      * cmap-A/B blocks map 1:1 onto GLYPH_CMAP_A_OFF/GLYPH_CMAP_B_OFF
      * (display.h cmap_to_glyph); walls and altars use per-branch/alignment
-     * glyphs and are not resolved here. */
-    if (cls === GLYPHCLS_CMAP && game.iflags?.use_color !== false
+     * glyphs and are not resolved here. Unexplored/nothing glyphs have their
+     * own custom colors even when their terminal character is a blank. */
+    if ((cls === GLYPHCLS_CMAP || cls === GLYPHCLS_UNEXPLORED || cls === GLYPHCLS_NOTHING)
+        && game.iflags?.use_color !== false
         && game.iflags?.customcolors !== false) {
-        const cm = cmap ?? _default_cmap_at(loc, ch, color);
-        const gl = cm >= 12 && cm <= 32 ? GLYPH_CMAP_A_OFF + cm - 12
+        const cm = cls === GLYPHCLS_CMAP ? (cmap ?? _default_cmap_at(loc, ch, color)) : -1;
+        const gl = cls === GLYPHCLS_UNEXPLORED ? GLYPH_UNEXPLORED_OFF
+            : cls === GLYPHCLS_NOTHING ? GLYPH_NOTHING_OFF : cm >= 12 && cm <= 32 ? GLYPH_CMAP_A_OFF + cm - 12
             : cm >= 34 && cm <= 73 ? GLYPH_CMAP_B_OFF + cm - 34 : -1;
         const cc = gl >= 0 ? glyphmap[gl]?.customcolor : 0;
         if (cc && (cc & NH_BASIC_COLOR)) color = cc & 0xff;
@@ -10142,7 +10145,7 @@ export function tty_splice_row(left, right, x) {
         let j = i;
         if (cells[i].ch === ' ')
             while (j < cells.length && cells[j].ch === ' ' && cells[j].paint === cells[i].paint) j++;
-        if (j - i >= 5) { out += `\x1b[${j - i}C`; i = j; continue; }
+        if (j - i >= 5 && cells[i].paint === ' ') { out += `\x1b[${j - i}C`; i = j; continue; }
         if (j === i) j = i + 1;
         for (; i < j; i++) out += cells[i].paint;
     }
@@ -10608,9 +10611,7 @@ export function _status_row1_whole_with_tail(status1) {
             let e = x;
             while (e + 1 < COLNO && isMap(e + 1) === m) e++;
             out += m ? render_map_row(y, x, e, true)
-                : cells.slice(x - 1, e).join('')
-                    .replace(/(?:\x1b\[[0-9;]*m \x1b\[0m){5,}/g,
-                        (r) => `\x1b[${r.split(' ').length - 1}C`);
+                : cells.slice(x - 1, e).join('');
             x = e + 1;
         }
         return out.replace(/ +$/, '');
@@ -10866,7 +10867,7 @@ export function _status_row1_map_overlay(status1) {
                 });
         x = e + 1;
     }
-    return out.replace(/(?: +|\x1b\[\d+C)+$/, '');
+    return out.replace(/(?: |\x1b\[\d+C)+$/, '');
 }
 export function raw_more_background(output, status2 = _statusLine2()) {
     const g = game;
