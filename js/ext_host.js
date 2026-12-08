@@ -494,17 +494,15 @@ const STATE_DEPTH = 256, VALUE_DEPTH = 5, STRING_LIMIT = 1048576;
 
 // The JSON clone of `value` that a save can hold, or a throw.
 export function ext_storable(key, value) {
-    if (key === '__proto__') throw new TypeError(`api.state.set: a save cannot hold ${key}`);
-    if (value === undefined || value === null || typeof value === 'boolean') return value ?? null;
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value === 'string') {
-        if (value.length > STRING_LIMIT && [...value].length > STRING_LIMIT)
-            throw new TypeError(`api.state.set: a save cannot hold ${key}`);
+    if (key === '__proto__' || typeof value === 'string') {
+        check(key, value, VALUE_DEPTH);
         return value;
     }
+    if (value === undefined || value === null || typeof value === 'boolean') return value ?? null;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
     if (Array.isArray(value) && !value.length) return [];
     const clone = JSON.parse(JSON.stringify(value));
-    const check = (name, member, depth) => {
+    function check(name, member, depth) {
         // Fast-path UTF-16 length <= STRING_LIMIT before counting code points.
         if (name === '__proto__' || depth > STATE_DEPTH
             || (typeof member === 'string' && member.length > STRING_LIMIT && [...member].length > STRING_LIMIT)
@@ -512,7 +510,7 @@ export function ext_storable(key, value) {
             throw new TypeError(`api.state.set: a save cannot hold ${name}`);
         if (member && typeof member === 'object')
             for (const [inner, value] of Object.entries(member)) check(inner, value, depth + 1);
-    };
+    }
     check(key, clone, VALUE_DEPTH);
     return clone;
 }
