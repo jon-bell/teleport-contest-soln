@@ -38,6 +38,7 @@ import { stored_level, savefile_name, NOT_SAVED, isSavedGameKey, merge_c_struct,
 import { vfsReadFile, vfsDeleteFile, vfsWriteFile } from './storage.js';
 import { docrt, cls, clear_glyph_buffer, see_monsters, _topline_more_pending, flush_screen, reglyph_darkroom, reset_glyphmap } from './display.js';
 import { checkpoint_topline } from './display.js';
+import { _remember_and_clear_topl } from './save.js';
 import { max_rank_sz } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { pline, You } from './pline.js';
@@ -923,8 +924,8 @@ export async function dorecover(save) {
     /* C restore.c:932-933: finish docrt's notice pages before clearing them. */
     if (_topline_more_pending())
         await flush_screen(1, false);
-    /* C restore.c:933 clear_nhwindow(WIN_MESSAGE) — see the note above. */
-    g._pending_message = '';
+    /* C restore.c:980 clear_nhwindow(WIN_MESSAGE) remembers docrt's final notice. */
+    _remember_and_clear_topl(g);
     /* C restore.c:948 welcome(FALSE) / :949 check_special_room(FALSE).  The
      * welcome pline is deliberately NOT emitted here: it is the head of the
      * startup message queue that moveloop_preamble's moon/Friday-13th plines
