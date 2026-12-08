@@ -9,8 +9,8 @@
 //       #undo/#redo/cancelled-'#' seeks); else 'prompt'.
 //     - screen (decodeScreen/decodeCells/decodeRow): per-row cached VT100/ANSI -> 24x80 frozen
 //       { ch, color, attr } + cursor (visible: true); SO/SI (0x0e/0x0f) DEC_GRAPHICS
-//       (0x5f..0x7e), CSI C, inline CSI m SGR (0/39, 30..37->0..7, 90..97->8..15, 1=2/4=4/7=1),
-//       and >=5 identical styled blank runs coalesced to BLANK_CELL.
+//       (0x5f..0x7e), CSI C, inline CSI m SGR (0/39, 30..37->0..7, 90..97->8..15, 1=2/4=4/7=1);
+//       styled blanks keep their colour and attributes, as the judge's reference screens do.
 //     - rng & animationFrames (observe()): decode _animByStep, then trimCapture() (_screens/_cursors
 //       to 1, clear _animByStep/_rngSlices); filter getRngLog() (js/rng.js) from rngSeen without slice,
 //       compacting diagnostic payloads while keeping canonical calls for direct readers.
@@ -141,7 +141,7 @@ import { ext_configure, ExtensionError } from './js/ext_host.js';
 import { applyState, captureState, stateRoot } from './js/state.js';
 import { History, hasHistorySeek, takeHistoryRequest } from './js/undo.js';
 
-const ROWS = 24, COLS = 80, STYLED_BLANK_RUN_MIN = 5;
+const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
 const CSI = /\x1b\[([\d;]*)(.)/y;
 const SGR_ATTR = { 1: 2, 4: 4, 7: 1 }; // bold, underline, inverse
@@ -174,7 +174,7 @@ function decodeRow(line, state) {
     let color = (state >>> 4) === 256 ? 'default' : (state >>> 4);
     let attr = (state >>> 1) & 7, graphics = (state & 1) !== 0;
     if (HIGH_BYTE.test(line)) line = frameTextUtf8(line);
-    const cells = Array(COLS).fill(BLANK_CELL), modes = [];
+    const cells = Array(COLS).fill(BLANK_CELL);
     let col = 0;
     for (let i = 0; i < line.length; i++) {
         const c = line.charCodeAt(i);
@@ -184,7 +184,13 @@ function decodeRow(line, state) {
             const match = CSI.exec(line);
             if (match) {
                 const [seq, params, final] = match;
-                if (final === 'C') col = Math.min(col + (Number(params) || 1), COLS);
+                if (final === 'C') {
+                    // The recorder writes five or more blanks as one skip, keeping their
+                    // colour and attributes; a shorter skip passes over unpainted cells.
+                    const end = Math.min(col + (Number(params) || 1), COLS);
+                    if (end - col >= KIT_RUN_MIN && (attr || color !== 'default')) cells.fill(styledCell(' ', color, attr), col, end);
+                    col = end;
+                }
                 else if (final === 'm') for (const s of (params || '0').split(';')) {
                     const code = Number(s);
                     if (!code) { color = 'default'; attr = 0; }
@@ -203,24 +209,11 @@ function decodeRow(line, state) {
             if (c < 0x80) shown = graphics ? DEC_TO_UNICODE[line[i]] ?? line[i] : line[i];
             else { shown = String.fromCodePoint(line.codePointAt(i)); i += shown.length - 1; }
             if (col < COLS) {
-                modes[col] = graphics;
                 cells[col] = shown === ' ' && color === 'default' && !attr
                     ? BLANK_CELL : styledCell(shown, color, attr);
             }
             col++;
         }
-    }
-    // The kit RLE replaces five identical styled blanks with a cursor skip.
-    // Coalesce redundant SGR wrappers too, as C's cell serializer does.
-    for (let start = 0; start < COLS;) {
-        const a = cells[start];
-        let end = start + 1;
-        if (a.ch === ' ' && (a.attr || a.color !== 'default')) {
-            while (end < COLS && cells[end].ch === ' ' && cells[end].attr === a.attr
-                && cells[end].color === a.color && modes[end] === modes[start]) end++;
-            if (end - start >= STYLED_BLANK_RUN_MIN) cells.fill(BLANK_CELL, start, end);
-        }
-        start = end;
     }
     return { cells: Object.freeze(cells), out: (graphics ? 1 : 0) | (attr << 1) | ((color === 'default' ? 256 : color) << 4) };
 }
@@ -228,7 +221,7 @@ function decodeRow(line, state) {
 // decodeRow() unpacks (color<<4 | attr<<1 | graphics), converts high bytes via frameTextUtf8(),
 // toggles DECgraphics on 0x0e (SO) / 0x0f (SI), using the shared terminal glyph table,
 // skips columns on CSI C, maps CSI m SGR codes inline (0 reset, 39 default color, 30..37 -> 0..7,
-// 90..97 -> 8..15, SGR_ATTR 1=bold/2, 4=ul/4, 7=inv/1), and coalesces >=5 styled blanks to BLANK_CELL.
+// 90..97 -> 8..15, SGR_ATTR 1=bold/2, 4=ul/4, 7=inv/1).
 function decodeCells(text) {
     const lines = text.split('\n');
     const cells = Array(ROWS);
