@@ -154,8 +154,7 @@ const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
 const HIGH_BYTE = /[\x80-\xff]/;
 const BLANK_ROW = Object.freeze(Array(COLS).fill(BLANK_CELL));
 let decodedText, decodedCells, decodedScreen;
-const rowCacheText = Array(ROWS), rowCacheIn = Int32Array.from({ length: ROWS }, () => -1);
-const rowCacheOut = new Int32Array(ROWS), rowCacheCells = Array(ROWS);
+const rowCache = Array(ROWS);
 
 // Animation frames repeatedly paint the same immutable glyph/style combinations.
 const cellCache = new Map();
@@ -224,22 +223,14 @@ function decodeRow(line, state) {
 // 90..97 -> 8..15, SGR_ATTR 1=bold/2, 4=ul/4, 7=inv/1).
 function decodeCells(text) {
     const lines = text.split('\n');
-    const cells = Array(ROWS);
     let state = 256 << 4;
-    for (let r = 0; r < ROWS; r++) {
-        const line = r < lines.length ? lines[r] : '';
-        if (rowCacheText[r] === line && rowCacheIn[r] === state) {
-            cells[r] = rowCacheCells[r];
-            state = rowCacheOut[r];
-        } else {
-            const decoded = decodeRow(line, state);
-            rowCacheText[r] = line;
-            rowCacheIn[r] = state;
-            rowCacheOut[r] = state = decoded.out;
-            cells[r] = rowCacheCells[r] = decoded.cells;
-        }
-    }
-    return Object.freeze(cells);
+    return Object.freeze(Array.from({ length: ROWS }, (_, r) => {
+        const line = lines[r] ?? '', cached = rowCache[r];
+        const row = cached?.line === line && cached.input === state ? cached
+            : (rowCache[r] = { line, input: state, ...decodeRow(line, state) });
+        state = row.out;
+        return row.cells;
+    }));
 }
 
 function decodeScreen(text, cursor) {
