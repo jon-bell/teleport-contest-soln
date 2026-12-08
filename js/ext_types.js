@@ -40,23 +40,15 @@
 //   - Undo / redo: types are static for the session and need no rebuild.
 //   - Livesnap import: ext_load() rebuilds the exact same indexes before
 //     importRecord() decodes monster/artifact keys (livesnap_codecs.js).
-import monsPack from './makemon_mons.json' with { type: 'json' };
-import monArmedPack from './makemon_mons_armed.json' with { type: 'json' };
-import monMsizePack from './makemon_msize.json' with { type: 'json' };
-import monMrPack from './makemon_mr.json' with { type: 'json' };
 import monAcPack from './makemon_ac.json' with { type: 'json' };
-import monMattkPack from './makemon_mattk.json' with { type: 'json' };
-import monMsoundPack from './makemon_msound.json' with { type: 'json' };
-import monPmnamesPack from './makemon_pmnames.json' with { type: 'json' };
-import monMconveysPack from './makemon_mconveys.json' with { type: 'json' };
 import corpsePack from './eat_corpse_data.json' with { type: 'json' };
-import { NUMMONS } from './pm.generated.js';
 import { NATTK, SPBOOK_CLASS, COIN_CLASS } from './const.js';
 import { NO_COLOR } from './terminal.js';
 import { OC_NAME } from './oc_name_data.js';
 import { MKOBJ_OC_CLASS } from './mkobj_data.js';
 import { colornames } from './coloratt.js';
 import { mstrength } from './mondata.js';
+import { NUMMONS, MONS, MON_HAS_WEAP_ATK, MONS_MSIZE, MONS_MR, MONS_MATTK, MONS_MSOUND, MONS_PMNAMES, MONS_MCONVEYS } from './makemon.js';
 import { ext_types } from './ext_host.js';
 import { find_objtype } from './sp_lev.js';
 import { ARTILIST, ARTI_NOGEN } from './objnam.js';
@@ -91,15 +83,15 @@ const MONS_ROW = { mlevel: 1, difficulty: 2, geno: 3, maligntyp: 4, mresists: 5,
 // for every gender; has_weap_atk is derived from the overridden `mattk`.
 const col = (table, field) => [table, (type, like) => type[field] ?? table[like]];
 const MONSTER_COLUMNS = [
-    [monsPack.mons, (t) => t.row],
+    [MONS, (t) => t.row],
     col(monAcPack.ac, 'ac'),
-    col(monMrPack.mr, 'magic_resistance'),
-    col(monMsizePack.msize),
-    col(monMconveysPack.mconveys),
-    [monMattkPack.mattk, (t) => t.mattk],
-    [monArmedPack.has_weap_atk, (t) => Number(t.mattk.some((a) => a.aatyp === ATTACK_TYPE.weapon))],
-    [monMsoundPack.msound, (t, like) => (t.sound ? SOUND[t.sound] : monMsoundPack.msound[like])],
-    [monPmnamesPack.pmnames, (t) => [null, null, t.name]],
+    col(MONS_MR, 'magic_resistance'),
+    col(MONS_MSIZE),
+    col(MONS_MCONVEYS),
+    [MONS_MATTK, (t) => t.mattk],
+    [MON_HAS_WEAP_ATK, (t) => Number(t.mattk.some((a) => a.aatyp === ATTACK_TYPE.weapon))],
+    [MONS_MSOUND, (t, like) => (t.sound ? SOUND[t.sound] : MONS_MSOUND[like])],
+    [MONS_PMNAMES, (t) => [null, null, t.name]],
     [corpsePack.names, (t) => t.name],
     col(corpsePack.cwt, 'weight'),
     col(corpsePack.cnutrit, 'nutrition'),
@@ -124,14 +116,14 @@ const color_of = (name) => colornames.find((entry) => entry.name === name && ent
 
 function monster_type(mod, spec, specText) {
     // Only native species (< NUMMONS) qualify as `like` templates (API.md Section 2).
-    const like = monPmnamesPack.pmnames.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
-    const row = [...(monsPack.mons[like] ?? named({}, spec.like, 'monster'))];
+    const like = MONS_PMNAMES.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
+    const row = [...(MONS[like] ?? named({}, spec.like, 'monster'))];
     const type = { ...spec, mods: new Set([mod]), specText, like,
         name: spec.name ?? default_name(spec.id), row };
     if (row[MONS_ROW.geno] & G_UNIQ) throw new Error(`${spec.id} is like a unique monster`);
     if (!valid_ranges(spec, MONSTER_RANGES)
         || !isPlain(type.name) || (spec.killer !== undefined && !isPlain(spec.killer))
-        || monPmnamesPack.pmnames.some((names) => names.includes(type.name)))
+        || MONS_PMNAMES.some((names) => names.includes(type.name)))
         type_error(spec.id);
     for (const [field, index] of [['level', MONS_ROW.mlevel], ['speed', MONS_ROW.mmove], ['alignment', MONS_ROW.maligntyp]])
         row[index] = spec[field] ?? row[index];
@@ -151,7 +143,7 @@ function monster_type(mod, spec, specText) {
     const none = { aatyp: 0, adtyp: 0, damn: 0, damd: 0 };
     if (spec.attacks !== undefined && (!Array.isArray(spec.attacks) || spec.attacks.length > NATTK))
         throw new Error(`${spec.id} has too many attacks`);
-    type.mattk = !spec.attacks ? monMattkPack.mattk[like] : Array.from({ length: NATTK }, (unused, slot) => {
+    type.mattk = !spec.attacks ? MONS_MATTK[like] : Array.from({ length: NATTK }, (unused, slot) => {
         const attack = spec.attacks[slot];
         if (attack && (!intRange(attack.dice, 0, 100) || !intRange(attack.sides, 0, 100)))
             throw new Error(`${spec.id} has an attack out of range`);
@@ -217,7 +209,7 @@ export function ext_build_types(loaded) {
         };
         addAll(objects, (id) => ext_types.objects[id], (s, t) => { ext_types.objects[s.id] = object_type(mod.id, s, t); });
         addAll(monsters, (id) => Object.values(ext_types.monsters).find((m) => m.id === id), (s, t) => {
-            const mndx = monsPack.mons.length, type = { ...monster_type(mod.id, s, t), mndx };
+            const mndx = MONS.length, type = { ...monster_type(mod.id, s, t), mndx };
             for (const [table, row] of MONSTER_COLUMNS) table[mndx] = row(type, type.like);
             // Recompute monster difficulty after all MONSTER_COLUMNS rows exist (API.md Section 2).
             type.row[MONS_ROW.difficulty] = mstrength(mndx);
