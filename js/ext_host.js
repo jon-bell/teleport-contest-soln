@@ -70,7 +70,8 @@ import { game } from './gstate.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
 
 const MODULE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+\.mjs$/;
-const isString = (pattern) => (value) => typeof value === 'string' && pattern.test(value);
+export const isString = (pattern) => (value) => typeof value === 'string' && pattern.test(value);
+export const intRange = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 
 // module.json: every field it may hold, with the test its value must pass.
 const MODULE_JSON = {
@@ -341,8 +342,7 @@ export async function ext_load() {
             mod.install(mod.api);
             if (mod.notices !== undefined && !Array.isArray(mod.notices)) throw new Error('bad notices');
             for (const { title, text } of mod.notices ?? [])
-                if (typeof title !== 'string' || typeof text !== 'string'
-                    || !/^[ -~]{1,60}$/.test(title) || !/^([ -~]{0,79}(\n|$))*$/.test(text))
+                if (!isString(/^[ -~]{1,60}$/)(title) || !isString(/^([ -~]{0,79}(\n|$))*$/)(text))
                     throw new Error(`bad notice "${title}"`);
         } catch (error) {
             throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);

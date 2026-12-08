@@ -40,7 +40,7 @@ import { object_material } from './mkobj_erosion_meta.js';
 import { game } from './gstate.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
-import { cloneData, ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError } from './ext_host.js';
+import { isString, cloneData, ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError } from './ext_host.js';
 import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
 import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';
@@ -273,7 +273,7 @@ const DES_PLAIN = 'door engraving exclusion feature ladder level_flags level_ini
 
 // A map description as a level keeps it: { text, glyph?, color? }, or a throw.
 function ext_description(text, color, glyph) {
-    require_ok(typeof text === 'string' && /^[^\0\r\n]{1,160}$/.test(text), 'bad text');
+    require_ok(isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
     require_ok(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph)
         || LOADSYMS.some((s) => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
     require_ok(color == null || (typeof color === 'string'
@@ -402,7 +402,7 @@ const OPERATIONS = {
         return true;
     },
     passage: (_, text) => {
-        require_ok(typeof text === 'string' && /^[ -~\n]{0,65536}$/.test(text), 'bad passage');
+        require_ok(isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
         return dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
     },
 
