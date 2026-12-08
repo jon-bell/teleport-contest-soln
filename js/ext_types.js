@@ -5,8 +5,7 @@
 //
 // How the three type kinds are represented (and why they differ):
 //   - Monsters -> REAL species indexes starting at NUMMONS (383), appended to
-//     every per-species parallel table in MONSTER_COLUMNS (plus any external
-//     tables registered via ext_monster_column()) and indexed in
+//     every per-species parallel table in MONSTER_COLUMNS and indexed in
 //     `ext_types.monsters[mndx]`.  Appending gives NetHack's field/flag tests
 //     the overridden stats automatically while ensuring species-equality checks
 //     (e.g. touch_petrifies, gremlin water-split) never match a module type.
@@ -105,13 +104,14 @@ const MONSTER_COLUMNS = [
     col(corpsePack.cwt, 'weight'),
     col(corpsePack.cnutrit, 'nutrition'),
 ];
-// An engine file with a per-species table of its own adds it here.
-export const ext_monster_column = (table, row) => { MONSTER_COLUMNS.push([table, row]); };
-
 const PLAIN_NAME = /^[ -9;-~]{1,40}$/;   // 1 to 40 printable characters, no ':'
 const isPlain = (s) => typeof s === 'string' && PLAIN_NAME.test(s);
 const intRange = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 const within = (value, low, high) => value === undefined || intRange(value, low, high);
+const valid_ranges = (spec, ranges) => ranges.every(([field, low, high]) => within(spec[field], low, high));
+const MONSTER_RANGES = [['level', 0, 49], ['speed', 0, 60], ['ac', -40, 10],
+    ['magic_resistance', 0, 100], ['alignment', -20, 20], ['weight', 0, 30000], ['nutrition', 0, 30000]];
+const type_error = (id) => { throw new Error(`${id} has a field out of range or a name in use`); };
 const canonical = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.entries(x).sort()) : x));
 const named = (table, word, what) => {
@@ -129,15 +129,12 @@ function monster_type(mod, spec, specText) {
     const type = { ...spec, mods: new Set([mod]), specText, like,
         name: spec.name ?? default_name(spec.id), row };
     if (row[MONS_ROW.geno] & G_UNIQ) throw new Error(`${spec.id} is like a unique monster`);
-    if (!within(spec.level, 0, 49) || !within(spec.speed, 0, 60) || !within(spec.ac, -40, 10)
-        || !within(spec.magic_resistance, 0, 100) || !within(spec.alignment, -20, 20)
-        || !within(spec.weight, 0, 30000) || !within(spec.nutrition, 0, 30000)
+    if (!valid_ranges(spec, MONSTER_RANGES)
         || !isPlain(type.name) || (spec.killer !== undefined && !isPlain(spec.killer))
         || monPmnamesPack.pmnames.some((names) => names.includes(type.name)))
-        throw new Error(`${spec.id} has a field out of range or a name in use`);
-    row[MONS_ROW.mlevel] = spec.level ?? row[MONS_ROW.mlevel];
-    row[MONS_ROW.mmove] = spec.speed ?? row[MONS_ROW.mmove];
-    row[MONS_ROW.maligntyp] = spec.alignment ?? row[MONS_ROW.maligntyp];
+        type_error(spec.id);
+    for (const [field, index] of [['level', MONS_ROW.mlevel], ['speed', MONS_ROW.mmove], ['alignment', MONS_ROW.maligntyp]])
+        row[index] = spec[field] ?? row[index];
     row[MONS_ROW.geno] = (row[MONS_ROW.geno] & ~G_GENO) | G_NOGEN;
     const set = (index, bit, on) => { if (on !== undefined) row[index] = (on ? row[index] | bit : row[index] & ~bit) >>> 0; };
     set(MONS_ROW.geno, G_NOCORPSE, spec.no_corpse);
@@ -179,7 +176,7 @@ function object_type(mod, spec, specText) {
         || OC_NAME.includes(type.name) || Object.values(ext_types.objects).some((other) => other.name === type.name)
         || (spec.holds === false && !type.box)
         || (spec.fixed !== undefined && (typeof spec.fixed !== 'string' || !/^[ -~]{1,80}$/.test(spec.fixed))))
-        throw new Error(`${spec.id} has a field out of range or a name in use`);
+        type_error(spec.id);
     if (spec.material !== undefined) type.material = named(MATERIAL, spec.material, 'material');
     return type;
 }
@@ -193,7 +190,7 @@ function artifact_type(mod, spec, objects, specText) {
     const type = { ...spec, mods: new Set([mod]), specText, object, index: ARTILIST.length + 1 };
     if (!isPlain(spec.name) || !within(spec.cost, 0, 100000)
         || ARTILIST.some((other) => other.name.toLowerCase() === spec.name.toLowerCase()))
-        throw new Error(`${spec.id} has a field out of range or a name in use`);
+        type_error(spec.id);
     ARTILIST.push({ name: spec.name, otyp: object.like, mod_id: object.id,
         cost: BigInt(spec.cost ?? object.cost ?? OC_COST[object.like]) });
     ARTI_NOGEN.add(type.index);
