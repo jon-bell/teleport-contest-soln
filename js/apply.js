@@ -2747,6 +2747,7 @@ export async function doapply() {
              * "prompt " in gp.prevmsg, so a later Norep() of the same text as the
              * message BEFORE the prompt (makemon.c:1492) is not read as a repeat. */
             g._prevmsg = qbuf + ' ';
+            g.iflags.last_msg = 0; // C pline.c:281, custompline overrides MSGTYPE hiding.
             await flush_screen(1);
             set_cursor(qbuf.length + 1, 0);
             /* C topl.c:537-539 — tty_yn_function rewrites gt.toplines as
