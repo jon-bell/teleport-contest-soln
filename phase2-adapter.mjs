@@ -457,7 +457,8 @@ class Session {
         this.rngSeen = end;
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
-        const turn = Math.max((game._moreMoves ?? game.moves) | 0, 0);
+        // Livesnap move counters can exceed the signed 32-bit range.
+        const turn = Math.max(game._moreMoves ?? game.moves ?? 0, 0);
         return { phase, turn, screen: decodeScreen(text, cursor), rng, animationFrames };
     }
 
