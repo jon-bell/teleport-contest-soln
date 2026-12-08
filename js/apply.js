@@ -9,6 +9,7 @@ import { update_inventory } from './invent.js';
 import { ext_object_used } from './invent.js';
 import { ext_obj } from './ext_host.js';
 import { obj_extract_self } from './mkobj.js';
+import { clear_splitobjs } from './mkobj.js';
 import { sobj_at } from './invent.js';
 import { change_luck } from './attrib.js'; // relocate-fns
 import { BUFSZ, ECMD_TIME, HALLUC, HALLUC_RES, M_AP_TYPMASK, NO_TRAP_FLAGS, PLNMSG_MON_TAKES_OFF_ITEM, RLOC_MSG, RLOC_NONE } from './const.js'; // relocate-fns
@@ -3300,6 +3301,7 @@ export async function doapply() {
             else if (u.uburied)
                 under_ground(0);
             see_nearby_monsters(); /* C allmain.c:436, also on the folded wield turn */
+            clear_splitobjs(); // C allmain.c:444, before the canned command.
             const _cannedSurvived = !!cmdq_peek(CQ_CANNED);
             cmdq_clear(CQ_CANNED);
             /* C allmain.c:515-531: when a counted apply (`2a`) wields the tool on

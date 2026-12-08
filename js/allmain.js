@@ -1697,6 +1697,7 @@ async function faithful_moveloop_turn() {
     else if (g.u && g.u.uburied)
         under_ground(0);
     see_nearby_monsters(); // C allmain.c:436, after terrain/vision upkeep
+    clear_splitobjs(); // C allmain.c:444, including internal repeat/countdown passes.
     if (_heroTrace) {
         const u = g.u || {};
         pushRngLogEntry(
