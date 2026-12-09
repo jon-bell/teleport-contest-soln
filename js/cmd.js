@@ -12768,12 +12768,12 @@ function _rhack_cmd_move(res) {
 // The shared rhack owns prefix/repeat control and the common ECMD tail.
 // Legacy callee adapters below still need paired return/state migrations.
 /* C insight.c:3145 doborn(): "died born" table of monster creation/death counts. */
-async function doborn_cmd() {
+async function showWizbornDiedBornTotals() {
     const g = game;
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
-    let nborn = 0, ndied = 0;
+    let totalBorn = 0, totalDied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
         const mv = g.mvitals?.[i];
         if (!mv) continue;
@@ -12782,11 +12782,11 @@ async function doborn_cmd() {
             lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
-            nborn += mv.born | 0;
-            ndied += mv.died | 0;
+            totalBorn += mv.born | 0;
+            totalDied += mv.died | 0;
         }
     }
-    lines.push('', fmt(ndied, nborn, ' ', ''));
+    lines.push('', fmt(totalDied, totalBorn, ' ', ''));
     g._pending_message = '';
     await display_text_window(lines);
     return ECMD_OK;
@@ -14031,7 +14031,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         return true;
     case "doborn": {
         /* C insight.c:3145 doborn() — #wizborn, an NHW_TEXT window, no turn. */
-        outcome.value = await doborn_cmd();
+        outcome.value = await showWizbornDiedBornTotals();
         g.context.move = 0;
     }
         return true;

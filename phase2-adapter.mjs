@@ -387,7 +387,7 @@ class Session {
     // build drew and printed is forgotten; the record's PRNG states go in once
     // the game loop has reached the command prompt, so nothing it does on the
     // way can move them.
-    async begin() {
+    async bootstrapGameAndImportLivesnap() {
         this.building = !!this.record;
         await this.nhGame.start();
         if (!this.record) return;
@@ -476,7 +476,7 @@ class Session {
     }
 
     // What undo and redo report: the stored screen and turn of a history point.
-    show(point) {
+    showUndoRedoBoundary(point) {
         this.count = '';
         return { phase: 'command', turn: point.turn, screen: point.screen, rng: [], animationFrames: [] };
     }
@@ -484,13 +484,13 @@ class Session {
     // The game has stopped.  At a command boundary the keys typed since the last
     // one are filed (UNDO.md): #undo, #redo and a cancelled '#' prompt leave a
     // request and are not moves; anything else is.
-    arrive() {
+    recordCommandBoundaryOrSeekHistory() {
         const observation = this.observe();
         if (observation.phase !== 'command') return observation;
         const { history } = this;
         const request = takeHistoryRequest();
         if (request && (request.moves !== undefined || history.hasTail)) {
-            return this.show(history.seek(request.moves ?? 0));
+            return this.showUndoRedoBoundary(history.seek(request.moves ?? 0));
         }
         const point = {
             screen: observation.screen,
@@ -510,7 +510,7 @@ class Session {
     // UNDO.md "^Z": the number of moves this key takes back, or 0 when the key
     // is for the game.  Digits typed at a command boundary (after 'n' when the
     // number pad is on) are the count; an all-zero count leaves ^Z to the game.
-    undoMoves(code) {
+    countedUndoMovesAtCommandBoundary(code) {
         const count = this.count;
         this.count = null;
         if (count === null) return 0;
@@ -525,15 +525,15 @@ class Session {
 
     async step(key) {
         if (liveSession !== this) throw new Error('phase2-adapter: this session is closed');
-        if (this.ended || String(key) === '') return this.history.live ? this.observe() : this.show(this.history.point);
+        if (this.ended || String(key) === '') return this.history.live ? this.observe() : this.showUndoRedoBoundary(this.history.point);
         const { history } = this;
         const code = String(key).charCodeAt(0) & 0xff;
-        const undone = this.undoMoves(code);
+        const undone = this.countedUndoMovesAtCommandBoundary(code);
         // Restore on ^Z itself so the next move starts from the settled boundary.
         if (undone) {
             const point = history.seek(-undone);
             if (!history.live) await this.restoreCommandCheckpoint();
-            return this.show(point);
+            return this.showUndoRedoBoundary(point);
         }
         if (!history.live) await this.restoreCommandCheckpoint();
         game._importedPresentation = null;
@@ -549,7 +549,7 @@ class Session {
         // Normalize CR to LF so replays match NetHack's tty Enter handling.
         history.pending = true;
         await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
-        const observation = this.arrive();
+        const observation = this.recordCommandBoundaryOrSeekHistory();
         // After #undo/#redo, catch up now rather than on the next key, which
         // forward play would otherwise pay for.
         if (!history.live) await this.restoreCommandCheckpoint();
@@ -589,9 +589,9 @@ async function openSession(config, context, record, shouldThrow) {
     ({ NethackGame, moveloop_core, getRngLog } = await import('./js/jsmain.js'));
     await liveSession?.close();   // the port holds one game per module graph
     const session = liveSession = new Session(config, context.storage, record);
-    await session.advance(() => session.launch(() => session.begin()));
+    await session.advance(() => session.launch(() => session.bootstrapGameAndImportLivesnap()));
     if (shouldThrow(session.crash)) throw session.crash;
-    return { session, observation: session.arrive() };
+    return { session, observation: session.recordCommandBoundaryOrSeekHistory() };
 }
 
 export const createSession = (config, context = {}) =>

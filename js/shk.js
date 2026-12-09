@@ -159,6 +159,10 @@ import { unplacebc, placebc } from './ball.js';
 import { obj_typename } from './objnam.js';
 import { bill_dummy_object } from './mkobj.js';
 
+function shopkeeperDoorwayHasShopRoom(roomno) {
+    return !(roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET));
+}
+
 // SELL_NORMAL constant from hack.h:1070
 const SELL_NORMAL = 0;
 // SELL_DELIBERATE / SELL_DONTSELL from hack.h:73-74
@@ -1938,45 +1942,45 @@ export async function stolen_container(obj, shkp, price = 0, ininv = false) {
 /* C shk.c:3760 stolen_value().  The bill mutation happens before credit and
  * anger accounting, matching C's ordering; callers which need the displayed
  * warning must await this because the shared message helpers are async. */
-export async function stolen_value(obj, x, y, peaceful, silent) {
-    if (!obj) return 0;
+export async function stolen_value(stolenObject, x, y, peaceful, silent) {
+    if (!stolenObject) return 0;
     let value = 0;
     let gvalue = 0;
     let billamt = 0;
-    const owner = await find_objowner(obj, x | 0, y | 0);
+    const owner = await find_objowner(stolenObject, x | 0, y | 0);
     const rooms = in_rooms(x | 0, y | 0, SHOPBASE);
     const roomno = owner ? (ESHK(owner)?.shoproom | 0) : (rooms[0] | 0);
-    const wasUnpaid = !!obj.unpaid;
-    const cCount = Has_contents(obj)
-        ? count_contents(obj, true, false, true, false) : 0;
-    const uCount = Has_contents(obj)
-        ? count_contents(obj, true, false, false, false) : 0;
+    const wasUnpaid = !!stolenObject.unpaid;
+    const cCount = Has_contents(stolenObject)
+        ? count_contents(stolenObject, true, false, true, false) : 0;
+    const uCount = Has_contents(stolenObject)
+        ? count_contents(stolenObject, true, false, false, false) : 0;
 
     const billOwner = { value: null };
-    const isBillable = await billable(billOwner, obj, roomno, true);
+    const isBillable = await billable(billOwner, stolenObject, roomno, true);
     let shkp = billOwner.value;
     let bp = null;
     if (!isBillable) {
-        bp = (await onbill(obj, shkp, false));
+        bp = (await onbill(stolenObject, shkp, false));
         if (bp) {
-            shkp = billOwner.value || (await find_objowner(obj, x | 0, y | 0));
+            shkp = billOwner.value || (await find_objowner(stolenObject, x | 0, y | 0));
             billamt = (bp.bquan | 0) * (bp.price | 0);
-            if (shkp) await sub_one_frombill(obj, shkp);
+            if (shkp) await sub_one_frombill(stolenObject, shkp);
         }
         if (!bp && !uCount) return 0;
     }
     if (!shkp) return 0;
 
-    if ((obj.oclass | 0) === COIN_CLASS) {
-        gvalue += obj.quan | 0;
+    if ((stolenObject.oclass | 0) === COIN_CLASS) {
+        gvalue += stolenObject.quan | 0;
     } else {
         if (billamt) value += billamt;
-        else if (!obj.no_charge)
-            value += get_pricing_units(obj) * get_cost(obj, shkp);
-        if (Has_contents(obj)) {
-            const ininv = (obj.where | 0) === OBJ_INVENT;
-            value += (await stolen_container(obj, shkp, 0, ininv));
-            if (!ininv) gvalue += contained_gold(obj, true);
+        else if (!stolenObject.no_charge)
+            value += get_pricing_units(stolenObject) * get_cost(stolenObject, shkp);
+        if (Has_contents(stolenObject)) {
+            const containerOnPerson = (stolenObject.where | 0) === OBJ_INVENT;
+            value += (await stolen_container(stolenObject, shkp, 0, containerOnPerson));
+            if (!containerOnPerson) gvalue += contained_gold(stolenObject, true);
         }
     }
     if ((gvalue + value) === 0) return 0;
@@ -2001,7 +2005,7 @@ export async function stolen_value(obj, x, y, peaceful, silent) {
             const still = creditUse ? 'still ' : '';
             let text = `${still}owe ${shkname(shkp)} ${value} ${currency(value)}`;
             if (uCount) text += ` for ${wasUnpaid ? 'it and ' : ''}${cCount > uCount ? 'some of ' : ''}its contents`;
-            else if ((obj.oclass | 0) !== COIN_CLASS) text += ` for ${obj.quan > 1 ? 'them' : 'it'}`;
+            else if ((stolenObject.oclass | 0) !== COIN_CLASS) text += ` for ${stolenObject.quan > 1 ? 'them' : 'it'}`;
             await You_real(`${text}!`);
         }
     } else {
@@ -2776,11 +2780,11 @@ export async function fix_shop_damage() {
 
 /* C ref: shk.c:5826 block_entry — shopkeeper blocks broken-door entry? */
 export function block_entry(x, y) {
-    const g = game;
-    const u = g.u;
+    const shopGame = game;
+    const u = shopGame.u;
 
     /* player must be on a broken door */
-    const loc = g.level?.locations?.[u.ux | 0]?.[u.uy | 0];
+    const loc = shopGame.level?.locations?.[u.ux | 0]?.[u.uy | 0];
     if (!loc) return false;
     if (!(IS_DOOR(loc.typ) && loc.doormask === D_BROKEN))
         return false;
@@ -2788,7 +2792,7 @@ export function block_entry(x, y) {
     /* x,y must be in a shop room */
     const shops = in_rooms(x, y, SHOPBASE);
     const roomno = shops.length > 0 ? shops[0] : 0;
-    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
+    if (!shopkeeperDoorwayHasShopRoom(roomno))
         return false;
 
     const shkp = shop_keeper(roomno);
@@ -2819,15 +2823,15 @@ export function block_entry(x, y) {
 
 /* C ref: shk.c:5792 block_door — shopkeeper blocks a door */
 export function block_door(x, y) {
-    const g = game;
-    const u = g.u;
+    const shopGame = game;
+    const u = shopGame.u;
 
     const shops = in_rooms(x, y, SHOPBASE);
     const roomno = shops.length > 0 ? shops[0] : 0;
-    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
+    if (!shopkeeperDoorwayHasShopRoom(roomno))
         return false;
 
-    const loc = g.level?.locations?.[x]?.[y];
+    const loc = shopGame.level?.locations?.[x]?.[y];
     if (!loc)
         return false;
     if (!IS_DOOR(loc.typ))
@@ -4852,21 +4856,21 @@ export async function alter_cost(obj, amt) {
  * and re-prices the entries whose object is of type oindx (or any gem when
  * oindx is STRANGE_OBJECT).  Called by o_init.c discover_object (:489) and
  * undiscover_object (:521).  RNG-free. */
-export function gem_learned(oindx) {
-    for (let shkp = next_shkp(game.fmon, true); shkp;
-         shkp = next_shkp(shkp.nmon, true)) {
-        const eshkp = ESHK(shkp);
-        if (!eshkp || !eshkp.bill_p) continue;
-        for (let bi = 0; bi < (eshkp.billct | 0); ++bi) {
-            const bp = eshkp.bill_p[bi];
+export function repriceIdentifiedGemBillEntries(identifiedGemTypeIndex) {
+    for (let billingShopkeeper = next_shkp(game.fmon, true); billingShopkeeper;
+         billingShopkeeper = next_shkp(billingShopkeeper.nmon, true)) {
+        const shopkeeperBill = ESHK(billingShopkeeper);
+        if (!shopkeeperBill || !shopkeeperBill.bill_p) continue;
+        for (let billIndex = 0; billIndex < (shopkeeperBill.billct | 0); ++billIndex) {
+            const billEntry = shopkeeperBill.bill_p[billIndex];
             /* used up items are on the billobjs list, which find_oid()
                doesn't search, so they won't be found and aren't repriced */
-            const obj = find_oid(bp.bo_id >>> 0);
-            if (!obj)
+            const billedObject = find_oid(billEntry.bo_id >>> 0);
+            if (!billedObject)
                 continue;
-            if ((oindx | 0) !== STRANGE_OBJECT ? ((obj.otyp | 0) === (oindx | 0))
-                                  : ((obj.oclass | 0) === GEM_CLASS_SHK))
-                bp.price = get_cost(obj, shkp);
+            if ((identifiedGemTypeIndex | 0) !== STRANGE_OBJECT ? ((billedObject.otyp | 0) === (identifiedGemTypeIndex | 0))
+                                  : ((billedObject.oclass | 0) === GEM_CLASS_SHK))
+                billEntry.price = get_cost(billedObject, billingShopkeeper);
         }
     }
 }
