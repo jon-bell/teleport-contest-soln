@@ -20245,12 +20245,12 @@ async function handler_rebind_keys_add(keyfirst) {
         }
         /* remember the command, not the binding; bind_key() either
            overwrites the binding in place or frees it */
-        const prevcmd = cmdbind_get(key);
-        const prev = prevcmd?.cmd;
+        const previousKeyBinding = cmdbind_get(key);
+        const previousCommandBeforeRebinding = previousKeyBinding?.cmd;
         if (bind_key(key, cmdstr, true)) {
-            if (prevcmd && prev !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prev.name}" to "${cmdstr}".`);
-            else if (!prevcmd)
+            if (previousKeyBinding && previousCommandBeforeRebinding !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${previousCommandBeforeRebinding.name}" to "${cmdstr}".`);
+            else if (!previousKeyBinding)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');

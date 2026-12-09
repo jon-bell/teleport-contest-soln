@@ -6698,12 +6698,12 @@ export async function hmon_hitmon(mon, obj, thrown, dieroll) {
     const uwep = u.uwep || null;
     const uarm = u.uarm || null;
     const uarms = u.uarms || null;
-    const gt_twohits = (game.gt && game.gt.twohits) ? (game.gt.twohits | 0) : 0;
+    const twoWeaponHitCount = (game.gt && game.gt.twohits) ? (game.gt.twohits | 0) : 0;
 
     const hmd = {
         dmg: 0,
         thrown,
-        twohits: thrown ? 0 : gt_twohits,
+        twohits: thrown ? 0 : twoWeaponHitCount,
         dieroll,
         mdat: mon.data,
         use_weapon_skill: false,
@@ -6731,7 +6731,7 @@ export async function hmon_hitmon(mon, obj, thrown, dieroll) {
         retval: false,
     };
 
-    await _hmon_hitmon_do_hit(hmd, mon, obj, u, uwep);
+    await hmon_hitmon_dispatchWeaponAndConsumable(hmd, mon, obj, u, uwep);
     if (hmd.doreturn)
         return hmd.retval;
 
@@ -6827,7 +6827,7 @@ export async function hmon_hitmon(mon, obj, thrown, dieroll) {
 }
 
 /* uhitm.c:1388 hmon_hitmon_do_hit */
-async function _hmon_hitmon_do_hit(hmd, mon, obj, u, uwep) {
+async function hmon_hitmon_dispatchWeaponAndConsumable(hmd, mon, obj, u, uwep) {
     await hmon_hitmon_do_hit(hmd, mon, obj, _hmon_hitmon_weapon, _hmon_hitmon_misc_obj);
 }
 

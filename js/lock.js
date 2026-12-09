@@ -1082,16 +1082,16 @@ export async function doforce() {
     const picktyp = (is_blade_force(uwep) && !is_pick_force(uwep)) ? 1 : 0;
 
     g.xlock = g.xlock || { usedtime: 0, picktyp: 0, chance: 0, door: null, box: null, magic_key: false };
-    const x = g.xlock;
+    const forceLockAttempt = g.xlock;
 
     /* C lock.c:709 — resume an interrupted force attempt. */
-    if (x.usedtime && x.box && picktyp === x.picktyp) {
+    if (forceLockAttempt.usedtime && forceLockAttempt.box && picktyp === forceLockAttempt.picktyp) {
         await pline('You resume your attempt to force the lock.');
         set_occupation(forcelock, 'forcing the lock', 0);
         return ECMD_TIME;
     }
 
-    x.box = null;
+    forceLockAttempt.box = null;
     const lvlObjs = g.level?.levelObjects;
     for (let otmp = lvlObjs?.[u.ux | 0]?.[u.uy | 0] ?? null; otmp; otmp = otmp.nexthere) {
         if (!_Is_box(otmp)) continue;
@@ -1121,17 +1121,17 @@ export async function doforce() {
         _topl_stash_result();
         g._forceMsgs = [];
         g._forceMsgBotls = [];
-        x.box = otmp;
-        x.door = null;
-        x.chance = (WEAPON_WLDAM[uwep.otyp | 0] | 0) * 2; /* objects[uwep].oc_wldam * 2 */
-        x.picktyp = picktyp;
-        x.magic_key = false;
-        x.usedtime = 0;
+        forceLockAttempt.box = otmp;
+        forceLockAttempt.door = null;
+        forceLockAttempt.chance = (WEAPON_WLDAM[uwep.otyp | 0] | 0) * 2; /* objects[uwep].oc_wldam * 2 */
+        forceLockAttempt.picktyp = picktyp;
+        forceLockAttempt.magic_key = false;
+        forceLockAttempt.usedtime = 0;
         break;
     }
 
     /* C lock.c:752 — set up the occupation (or "decide not to force"). */
-    if (x.box) {
+    if (forceLockAttempt.box) {
         set_occupation(forcelock, 'forcing the lock', 0);
     } else {
         await pline('You decide not to force the issue.');

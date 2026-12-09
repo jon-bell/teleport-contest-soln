@@ -94,6 +94,12 @@ import { CLR_BRIGHT_BLUE, CLR_RED, NO_COLOR } from './terminal.js'; // relocate-
 import { selftouch as _rt_selftouch, t_at } from './trap.js'; // relocate-fns
 import { bypass_obj as _rt_bypass_obj, clear_bypasses as _rt_clear_bypasses, nxt_unbypassed_obj as _rt_nxt_unbypassed_obj, which_armor as _rt_which_armor } from './worn.js'; // relocate-fns
 
+export function appendModuleArtifactExcludedFromRandomGeneration(spec, object, type) {
+    ARTILIST.push({ name: spec.name, otyp: object.like, mod_id: object.id,
+        cost: BigInt(spec.cost ?? object.cost ?? OC_COST[object.like]) });
+    ARTI_NOGEN.add(type.index);
+}
+
 /* C ref: artifact.c:2275-2293 arti_speak() — a speaking artifact (SPFX_SPEAK) whispers
  * a rumor.  doapply's tail (apply.c:4421-4423) calls it for any applied artifact. */
 export async function arti_speak(obj) {

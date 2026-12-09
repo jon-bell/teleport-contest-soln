@@ -43,7 +43,7 @@ import monPmnamesPack from './makemon_pmnames.json' with { type: 'json' }; // re
 import { is_youmonst } from './mhitm.js';
 import { coyotename, distant_monnam, hliquid, y_monnam } from './do_name.js'; // relocate-fns
 import { mkobj as _fl_mkobj, dealloc_obj, mksobj } from './mkobj.js';
-import { engr_at } from './engrave.js'; // relocate-fns
+import { engr_at, truncateEngravingDescriptionPreservingGlyph } from './engrave.js'; // relocate-fns
 import { is_treefruit } from './mkobj.js'; // relocate-fns
 import { MKOBJ_OC_CLASS } from './mkobj_data.js'; // relocate-fns
 import { closed_door } from './monmove.js'; // relocate-fns
@@ -1220,8 +1220,8 @@ async function look_engrs(nearby) {
                  * (pager.c:2219). */
                 const engravingCoordinateAndGlyphPrefix = `${_coord_field(coord_desc(x, y, cmode), cmode)}  ${_encglyph(glyph)} `;
                 /* guard against potential overflow; C counts each glyph encoded */
-                const encodedObscuringGlyphLength = untruncatedObscuringGlyph ? untruncatedObscuringGlyph.length + ENCGLYPH_LEN - 1 : 0;
-                engravingDescription = engravingDescription.slice(0, BUFSZ - engravingCoordinateAndGlyphPrefix.length - ENCGLYPH_LEN - encodedObscuringGlyphLength);
+                engravingDescription = truncateEngravingDescriptionPreservingGlyph(
+                    engravingDescription, engravingCoordinateAndGlyphPrefix, untruncatedObscuringGlyph, ENCGLYPH_LEN);
                 engravingLines.push(engravingCoordinateAndGlyphPrefix + pager_mixed_text(engravingDescription + untruncatedObscuringGlyph));
             }
         }
