@@ -67,6 +67,69 @@
 //   records without it resume from docrt() and their semantic drawn glyphs.
 //   Continuation paints share the inventory ANSI color mapper. Animation cursors follow
 //   direct status writes and Escape-suppressed pline flushes, including deferred pages.
+function importWorms(part) {
+    const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
+    for (const w of Object.values(part.entities.worms)) {
+        const n = Number(w.id.slice(5)), tail = F.wormSegments.dec(w.segments);
+        worms.wtails[n] = tail; worms.wheads[n] = members(tail, 'nseg').at(-1) ?? null; worms.wgrowtime[n] = Number(w.nextGrowthMove);
+    }
+    return worms;
+}
+
+function portableLaunchConfigWithoutHistoryLimitOrDisabledModules(config) {
+    return {
+        tzOffset: 0, ...mapEntries(CONFIG_KEYS.filter(k => config[k] !== undefined), k => [k, config[k]]),
+        ...ext_loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
+    };
+}
+
+function exportPortablePrngStreams() {
+    return {
+        core: exportIsaac64Stream(game.coreCtx), display: exportIsaac64Stream(game.dispCtx),
+        // FIELDS.md 4.4: `lua` is a reserved stream that gameplay never draws from;
+        // emit a fresh ISAAC64 context seeded from the 8 little-endian bytes of seed.
+        lua: exportIsaac64Stream(isaac64_init(seedBytes(game.currentSeed))),
+    };
+}
+
+function restorePortablePrngStreamsAfterImportDraws(savedPrngStreams) {
+    game.coreCtx = restoreIsaac64Stream(savedPrngStreams.core);
+    game.dispCtx = restoreIsaac64Stream(savedPrngStreams.display);
+}
+
+async function redrawImportedMapPreservingDiscoverySpottingAndEngravingKnowledge(global, ctx, activeMons, colors, symbols) {
+    // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
+    const savedMonsterSpotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
+    const savedObjectDiscovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
+    const savedEngravingKnowledge = [..._engr_map.values()].map(e => [e, e.erevealed]);
+    const savedPunishmentFeeling = game.u.bc_felt;
+    // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
+    assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
+    // Reapplying an unchanged set would erase its installed branch wall colors.
+    if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
+    if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
+    check_gold_symbol(); reglyph_darkroom(); vision_reset();
+    // Polymorphed hero after human-form self-genocide has uhp == -1; let docrt paint live status.
+    const polyDead = (game.u.uhp | 0) === -1 && (game.u.umonnum | 0) !== (game.u.umonster | 0);
+    if (polyDead) game.u.uhp = 0;
+    await docrt();
+    if (polyDead) { await bot(); game.u.uhp = -1; }
+    for (const [o, dknown] of savedObjectDiscovery) o.dknown = dknown;
+    for (const [e, wasRevealed] of savedEngravingKnowledge) e.erevealed = wasRevealed;
+    importKnowledge(global, ctx);
+    for (const [m, wasSpotted, everSeen] of savedMonsterSpotting) Object.assign(m, { mspotted: wasSpotted, meverseen: everSeen });
+    game.u.bc_felt = savedPunishmentFeeling;
+}
+
+/** Make newgame() build the record's character without asking anything. */
+export function prepareSavedCharacterWithoutPrompts(record) {
+    const { player } = record.game.parts.global;
+    decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
+    game.flags.initalign = registry.enums.alignment.findIndex(e => e.key === player.alignment);
+    game.tutorial_set_in_config = true;
+    game.ext.enabled = (record.config.jsModules ?? []).map(m => m.id);
+}
+
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
@@ -518,12 +581,7 @@ function globalDocument(ctx) {
     return {
         format: 'nethack-livesnap-global-1', schemaVersion: 1, ruleset: RULESET, partId: 'global',
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
-        rng: {
-            core: exportIsaac64Stream(game.coreCtx), display: exportIsaac64Stream(game.dispCtx),
-            // FIELDS.md 4.4: `lua` is a reserved stream that gameplay never draws from;
-            // emit a fresh ISAAC64 context seeded from the 8 little-endian bytes of seed.
-            lua: exportIsaac64Stream(isaac64_init(seedBytes(game.currentSeed))),
-        },
+        rng: exportPortablePrngStreams(),
         tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx.views, ctx), knowledge: knowledgeState(ctx),
         progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: exportMessageHistory(ctx),
         entities: {
@@ -675,10 +733,7 @@ export function exportPortableSave(config, topline) {
     // `record.config.jsModules` is emitted iff `ext_loaded().length > 0`, filtered to `game.ext.enabled` (omitted, never `[]`).
     const record = {
         format: 'mazes-phase2-session-3',
-        config: {
-            tzOffset: 0, ...mapEntries(CONFIG_KEYS.filter(k => config[k] !== undefined), k => [k, config[k]]),
-            ...ext_loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
-        },
+        config: portableLaunchConfigWithoutHistoryLimitOrDisabledModules(config),
         settings: { historyEnabled: game.iflags.undo !== false },
         game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
     };
@@ -741,15 +796,6 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
         const m = /\/light:(\d+)$/.exec($ref);
         if (m && Number(m[1]) >= nextLight) refuse('nextLightSource not above live light');
     }
-}
-
-/** Make newgame() build the record's character without asking anything. */
-export function prepareSavedCharacterWithoutPrompts(record) {
-    const { player } = record.game.parts.global;
-    decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
-    game.flags.initalign = registry.enums.alignment.findIndex(e => e.key === player.alignment);
-    game.tutorial_set_in_config = true;
-    game.ext.enabled = (record.config.jsModules ?? []).map(m => m.id);
 }
 
 // Shared lazy shell cache: `OBJECT_SHELL` below, and `F.MONSTER_SHELL` in js/livesnap_fields.js
@@ -870,15 +916,6 @@ function restoreLevelOrderingAndOccupancy(part, base) {
         dndest: F.arrivalDestination.dec(part.arrival.downDestination, ctx, {}),
         track: decode(F.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
-}
-
-function importWorms(part) {
-    const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
-    for (const w of Object.values(part.entities.worms)) {
-        const n = Number(w.id.slice(5)), tail = F.wormSegments.dec(w.segments);
-        worms.wtails[n] = tail; worms.wheads[n] = members(tail, 'nseg').at(-1) ?? null; worms.wgrowtime[n] = Number(w.nextGrowthMove);
-    }
-    return worms;
 }
 
 /**
@@ -1031,27 +1068,7 @@ export async function importPortableSave(record) {
     game.iflags.terrain_typ = MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
-    // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
-    const savedMonsterSpotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
-    const savedObjectDiscovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
-    const savedEngravingKnowledge = [..._engr_map.values()].map(e => [e, e.erevealed]);
-    const savedPunishmentFeeling = game.u.bc_felt;
-    // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
-    assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
-    // Reapplying an unchanged set would erase its installed branch wall colors.
-    if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
-    if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
-    check_gold_symbol(); reglyph_darkroom(); vision_reset();
-    // Polymorphed hero after human-form self-genocide has uhp == -1; let docrt paint live status.
-    const polyDead = (game.u.uhp | 0) === -1 && (game.u.umonnum | 0) !== (game.u.umonster | 0);
-    if (polyDead) game.u.uhp = 0;
-    await docrt();
-    if (polyDead) { await bot(); game.u.uhp = -1; }
-    for (const [o, dknown] of savedObjectDiscovery) o.dknown = dknown;
-    for (const [e, wasRevealed] of savedEngravingKnowledge) e.erevealed = wasRevealed;
-    importKnowledge(global, ctx);
-    for (const [m, wasSpotted, everSeen] of savedMonsterSpotting) Object.assign(m, { mspotted: wasSpotted, meverseen: everSeen });
-    game.u.bc_felt = savedPunishmentFeeling;
+    await redrawImportedMapPreservingDiscoverySpottingAndEngravingKnowledge(global, ctx, activeMons, colors, symbols);
     // Applying saved glyphs is part of the redraw, not newly discovered terrain to announce.
     game.program_state.in_docrt = true;
     try { restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }); }
@@ -1072,8 +1089,7 @@ export async function importPortableSave(record) {
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
         if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text).replace(/\n/g, ' ')) game._msg_moves[len - 1] = Number(pending.move);
-        game.coreCtx = restoreIsaac64Stream(global.rng.core);
-        game.dispCtx = restoreIsaac64Stream(global.rng.display);
+        restorePortablePrngStreamsAfterImportDraws(global.rng);
         // Re-entry can paint bot() once more, including over map row 20. Restore the
         // delivered fields and physical frame after that paint; do not evaluate bot() again.
         const tty = structuredClone(presentation?.extensions?.[TTY_EXTENSION]);

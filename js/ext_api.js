@@ -53,8 +53,8 @@ import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import { obj_extract_self, place_object, mksobj, weight, bless, curse, unbless, uncurse, add_to_migration, add_to_container } from './mkobj.js';
 import { hold_another_object, useup, useupf, update_inventory, freeinv } from './invent.js';
-import { oname, christen_monst } from './do_name.js';
-import { discover_artifact, exist_artifact } from './artifact.js';
+import { christen_monst } from './do_name.js';
+import { nameAndDiscoverCreatedModuleArtifact, exist_artifact } from './artifact.js';
 import { _artiexist, The, aobjnam } from './objnam.js';
 import { obfree } from './shk.js';
 import { schedule_goto } from './do.js';
@@ -78,7 +78,7 @@ import { levltyp } from './wizcmds.js';
 import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
     STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, POOL, MOAT, IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER,
     FOUNTAIN, THRONE, SINK, ALTAR, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED,
-    ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER, ONAME_LEVEL_DEF, ONAME_KNOW_ARTI,
+    ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER,
     MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY, GP_AVOID_MONPOS,
     ACH_SOKO_PRIZE, SYM_PCHAR } from './const.js';
 import * as SPLEV from './sp_lev.js';
@@ -246,17 +246,18 @@ function levelDesignLuaValue(value) {
 // load_special() made is active and coordinates are relative to the map's
 // origin.  At any other time the call gets a coder of its own with origin
 // (0, 0), which must leave the live level's flags as they were.
+const RUNTIME_COORDINATE_ORIGIN = 0;
 async function levelDesignWithCoordinateOrigin(name, ...args) {
-    const building = !!game.gc.coder, flags = { ...game.level.flags }, map = game.splev_map;
-    if (!building) {
+    const constructionOriginIsActive = !!game.gc.coder, flags = { ...game.level.flags }, map = game.splev_map;
+    if (!constructionOriginIsActive) {
         SPLEV.create_des_coder();
-        Object.assign(game.gx, { xstart: 0, xsize: COLNO });
-        Object.assign(game.gy, { ystart: 0, ysize: ROWNO });
+        Object.assign(game.gx, { xstart: RUNTIME_COORDINATE_ORIGIN, xsize: COLNO });
+        Object.assign(game.gy, { ystart: RUNTIME_COORDINATE_ORIGIN, ysize: ROWNO });
     }
     try {
         return await SPLEV[`lspo_${name}`](...args.map(levelDesignLuaValue));
     } finally {
-        if (!building) {
+        if (!constructionOriginIsActive) {
             Object.assign(game.level.flags, flags);
             game.splev_map = map;
             game.gc.coder = null;
@@ -421,9 +422,7 @@ const OPERATIONS = {
             }
             // Clear a kept-artifact entry so oname() accepts and stamps ONAME_LEVEL_DEF.
             delete existence[artifact.index];
-            await oname(obj, artifact.name, ONAME_LEVEL_DEF | ONAME_KNOW_ARTI);
-            obj.dknown = obj.known = obj.rknown = 1;
-            discover_artifact(artifact.index);
+            await nameAndDiscoverCreatedModuleArtifact(obj, artifact);
         }
         if (x !== undefined) {
             place_object(obj, x, y);

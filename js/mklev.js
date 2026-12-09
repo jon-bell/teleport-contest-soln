@@ -209,7 +209,7 @@ import { t_at, fill_pit, deltrap, maketrap } from './trap.js';
 import { goodpos } from './teleport.js';
 import { mon_knows_traps, mon_learns_traps } from './mondata.js';
 import { m_carrying, linedup } from './mthrowu.js';
-import { mon_adjust_speed, m_dowear, extract_from_minvent, update_mon_extrinsics as update_mon_extrinsics_md } from './worn.js';
+import { mon_adjust_speed, m_dowear, extract_from_minvent, update_mon_extrinsics as updateMonsterExtrinsicsAfterLavaArmorDrop } from './worn.js';
 /* prop.h-adjacent: trap.c's ALL_TRAPS sentinel for mon_learns_traps (const.js:2270). */
 import { ALL_TRAPS } from './const.js';
 import { thiefdead } from './steal.js';
@@ -6209,7 +6209,7 @@ export async function mdrop_obj_md(mon, obj, verbosely) {
         await stackobj(obj);
     }
     if ((mon.mhp | 0) >= 1 && removedWornEquipmentMask)
-        await update_mon_extrinsics_md(mon, obj, false, true);
+        await updateMonsterExtrinsicsAfterLavaArmorDrop(mon, obj, false, true);
 }
 
 /* C steal.c:874-899 relobj(mtmp, show, is_pet) — "release the objects the

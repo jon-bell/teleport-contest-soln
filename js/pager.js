@@ -1,4 +1,12 @@
-import { message_started, msgtype_is_stop } from './display.js';
+const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered'.split(' ');
+export function applyModuleMapDescriptionToFarlookTarget(target, x, y) {
+    const text = game.level.mapdesc?.[`${x},${y}`]?.text, loc = game.level.at(x, y);
+    const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
+    return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
+        : { ...target, glyphDec: map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+}
+
+import { message_started, msgtype_is_stop, map_landmark } from './display.js';
 // pager.js — C ref: pager.c.
 // Phase II extension UI hooks (API.md Section 2):
 //   - License `notices`: '?' help menu inserts `ext_notices()` (js/ext_host.js) right after

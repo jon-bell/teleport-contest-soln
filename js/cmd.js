@@ -115,7 +115,7 @@ import { routeTag } from './route_telemetry.js';
 import { noattacks_mndx, magic_negation, mhis_mon, expels_gu, hits_bars_mu } from './mhitu.js';
 import { unconstrain_map, map_redisplay } from './detect.js';
 import { cmap_glyph, show_detected_monster_glyph } from './display.js';
-import { map_landmark } from './display.js';
+import './display.js';
 import { do_death_sequence, done2, done, deadhero, nh_terminate } from './end.js';
 import { wall_angle_is_stone, msgtype_suppressed, msgtype_is_stop } from './display.js';
 import { _pline_flush_frame_record, force_more_pages, force_more_lone_frame, flush_pending_messages, time_botl_moves_incremented } from './display.js';
@@ -184,7 +184,7 @@ import { exit_nhwindows } from './rawterm.js';
 import { ROLE_RANKS, rank_of_roleidx, role_index_by_name } from './rank_data.js';
 import { qt_pager, com_pager, find_quest_artifact, ldrname, bind_cmdmod } from './questpgr.js';
 import { checkfile_lookup, dbase_entry_lines, checkfile_entries } from './data_base.js';
-import { ia_checkfile } from './pager.js';
+import { ia_checkfile, applyModuleMapDescriptionToFarlookTarget } from './pager.js';
 import { howmonseen } from './vision.js';
 import { collectScreenDescriptionClasses } from './display.js';
 import { pager_warning_classes } from './display.js';
@@ -15372,13 +15372,9 @@ function _tree_class_description(tg, dglyph) {
  * text stands in place of the symbol's own explanation, and of lookat()'s
  * where pager.c:1595 calls it (found > 1 || need_to_look).  The symbol prefix
  * is the own symbol's character, drawn in the landmark symbol's character set. */
-const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interior unexplored unreconnoitered'.split(' ');
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
-    const text = game.level.mapdesc?.[`${x},${y}`]?.text, loc = game.level.at(x, y);
-    const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
-    return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, glyphDec: map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+    return applyModuleMapDescriptionToFarlookTarget(target, x, y);
 }
 
 async function native_lookat(x, y) {

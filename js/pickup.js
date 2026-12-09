@@ -2475,13 +2475,13 @@ export async function mbag_item_gone(held, item, silent) {
 }
 
 /* C pickup.c:2515-2533 do_boh_explosion() */
-export async function do_boh_explosion(boh, onFloor) {
-    boh.in_use = 1;
-    for (let it = boh.cobj; it;) {
+export async function do_boh_explosion(bagOfHolding, bagStartedOnFloorBeforeExplosion) {
+    bagOfHolding.in_use = BAG_IN_USE_DURING_EXPLOSION;
+    for (let it = bagOfHolding.cobj; it;) {
         const next = it.nobj;
         if (is_boh_item_gone()) {
             obj_extract_self(it);
-            await mbag_item_gone(!onFloor, it, true);
+            await mbag_item_gone(!bagStartedOnFloorBeforeExplosion, it, true);
         } else {
             it.ox = game.u.ux | 0;
             it.oy = game.u.uy | 0;

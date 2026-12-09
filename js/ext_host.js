@@ -554,9 +554,9 @@ export const ext_own_object_hook = (event, obj, extra) => (ext_obj(obj) ? ext_ob
 
 // Whether an attack of `kind` on `mon` is refused: by a module monster's own
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
-export async function ext_attack_refused(mon, kind, hero = true) {
+export async function ext_attack_refused(mon, kind, heroAttack = true) {
     return await ext_own_monster_hook('attack_monster', mon, { kind }) === false
-        || (hero && await ext_monster_hook('hero_attack_monster', mon, { kind }) === false);
+        || (heroAttack && await ext_monster_hook('hero_attack_monster', mon, { kind }) === false);
 }
 
 // pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
