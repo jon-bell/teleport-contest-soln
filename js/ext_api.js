@@ -334,7 +334,7 @@ const OPERATIONS = {
     // in exact row-major order (dy outer, dx inner), breaking ties in favor of
     // the earlier neighbor (`< bestDist`), forbidding diagonal doorway moves,
     // and leaving `mtrack` / traps / liquids untouched.
-    step: (_, mid, x, y) => {
+    step: async (_, mid, x, y) => {
         const mon = liveMonsterBySemanticId(mid);
         if (!can_move_mon(mon)) return false;
         let best = null, bestDist = dist2(mon.mx, mon.my, x, y);
@@ -360,7 +360,7 @@ const OPERATIONS = {
         await rloc_to(mon, x, y);
         return true;
     },
-    moveObject: (_, oid, x, y) => {
+    moveObject: async (_, oid, x, y) => {
         const obj = obj_chain(game.fobj).find((o) => o.o_id === oid);
         if (!obj || obj.where !== OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
             || !isok(x, y) || !ACCESSIBLE(game.level.at(x, y).typ)) return false;
@@ -394,7 +394,7 @@ const OPERATIONS = {
     },
     // The hero goes to another level at the end of the command, as a level
     // teleport takes him; deferred_goto() (do.js) lands him on `at`.
-    transfer: (mod, levelId, message, at) => {
+    transfer: async (mod, levelId, message, at) => {
         const level = level_named(mod, levelId);
         require_ok(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || map_pair(at)), 'bad transfer');
         if (game.ext.transfer) return false;
@@ -451,7 +451,7 @@ const OPERATIONS = {
         if (artifact) Object.assign(_artiexist()[artifact.index], CONSUMED_ARTIFACT_ORIGIN_BITS);
         return true;
     },
-    setLock: (mod, oid, lock, known) => {
+    setLock: async (mod, oid, lock, known) => {
         require_ok(Object.hasOwn(LOCKS, lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
         const obj = locateObjectAcrossCurrentLevel(oid)?.obj, type = ext_obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
@@ -470,7 +470,7 @@ const OPERATIONS = {
     },
     // Send a floor object, loose or in a container, to another level of the
     // branch, as a trap door sends what falls through it.
-    sendObject: (mod, oid, levelId) => {
+    sendObject: async (mod, oid, levelId) => {
         const level = level_named(mod, levelId, true), found = locateObjectBySemanticId(game.fobj, oid);
         if (!found || on_level(level, game.u.uz)) return false;
         const { ox, oy } = found.within[0] ?? found.obj;
@@ -536,13 +536,13 @@ const OPERATIONS = {
         return true;
     },
     'monster.inventory': (mod, mid) => obj_chain(ownedModuleMonsterBySemanticId(mod, mid)?.minvent).map(semanticObjectView),
-    'monster.name': withOwnedModuleMonster((mon, text) => {
+    'monster.name': withOwnedModuleMonsterAsync((mon, text) => {
         if (!text) return false;
         christen_monst(mon, text);
         newsym(mon.mx, mon.my);
         return true;
     }),
-    'monster.anger': withOwnedModuleMonster((mon) => {
+    'monster.anger': withOwnedModuleMonsterAsync((mon) => {
         if (!mon.mpeaceful || mon.mtame) return false;
         mon.mpeaceful = 0;
         set_malign(mon);
@@ -576,7 +576,7 @@ const OPERATIONS = {
     // js/cmd.js _do_look_lookat() (farlook `;` reads level.mapdesc["x,y"]?.text unless
     // target.kind is in NOT_MAP_SYMBOLS), and js/ext_permute.js (hides mapdesc during
     // slide animation, shifts keys on commit).
-    'map.setDescription': (_, x, y, text, color, glyph) => {
+    'map.setDescription': async (_, x, y, text, color, glyph) => {
         on_map(x, y);
         require_ok(text !== null || (color == null && glyph == null), 'bad clear');
         const all = (game.level.mapdesc ??= {}), key = `${x},${y}`;
@@ -607,7 +607,7 @@ const OPERATIONS = {
         return true;
     },
     // Map a rectangle into the hero's memory, as premap_detect() maps a level.
-    'map.reveal': (_, x1, y1, x2, y2) => {
+    'map.reveal': async (_, x1, y1, x2, y2) => {
         on_map(x1, y1);
         on_map(x2, y2);
         require_ok(x1 <= x2 && y1 <= y2, 'bad rect');
@@ -630,7 +630,7 @@ const OPERATIONS = {
         newsym(x, y);
         return true;
     },
-    'map.canSee': (_, x, y) => {
+    'map.canSee': async (_, x, y) => {
         on_map(x, y);
         if (game.vision_full_recalc) vision_recalc(0);
         return !!cansee(x, y);
@@ -639,7 +639,7 @@ const OPERATIONS = {
     // the source square (display only; display.js show_reflection/newsym/_flush_screen_repaint).
     // Cleared on level leave in js/do.js goto_level() right after `level_leave` hooks,
     // and rebuilt from `level.reflectionState` on Livesnap import by ext_host.js ext_restore().
-    'map.reflect': (_, sx, sy, tx, ty) => {
+    'map.reflect': async (_, sx, sy, tx, ty) => {
         on_map(sx, sy);
         on_map(tx, ty);
         game.ext.reflect[`${tx},${ty}`] = [sx, sy];
@@ -649,7 +649,7 @@ const OPERATIONS = {
         return occupied;
     },
     'map.permuteRectangles': (_, ...args) => permute_rectangles(...args),
-    'map.unreflect': (_, tx, ty) => {
+    'map.unreflect': async (_, tx, ty) => {
         on_map(tx, ty);
         delete game.ext.reflect[`${tx},${ty}`];
         native_newsym(tx, ty);
