@@ -169,6 +169,7 @@ import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from '.
 import * as F from './livesnap_fields.js';
 import { learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
+import { regcomp } from './posixregex.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
 const SUBROOM_BASE = MAXNROFROOMS + 1, RULESET = registry.ruleset;
@@ -774,6 +775,11 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const global = record.game?.parts?.global;
     if (!global || !/^5\.0\./.test(record.game?.manifest?.ruleset?.version ?? '')) refuse('unsupported ruleset');
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
+    // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
+    const presentation = record.game.parts.presentation;
+    for (const rules of [global.gameplayFlags?.autopickupExceptions, global.gameplayFlags?.messageRules,
+        presentation?.displayOptions?.menuColorRules])
+        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION]);
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
     for (const k of CONFIG_KEYS) if (saved[k] !== launch[k]) refuse(`launch setting ${k} differs from the record`);
     if (Array.isArray(record.config?.jsModules) && !record.config.jsModules.length) refuse('empty jsModules must be omitted');
