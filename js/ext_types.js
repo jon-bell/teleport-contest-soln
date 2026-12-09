@@ -53,7 +53,6 @@ import { ext_types, isString, intRange } from './ext_host.js';
 import { find_objtype } from './sp_lev.js';
 import { ARTILIST, ARTI_NOGEN } from './objnam.js';
 import { appendModuleArtifactExcludedFromRandomGeneration } from './artifact.js';
-import { OC_COST } from './oc_cost_data.js';
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 
 const NROFARTIFACTS = ARTILIST.length;

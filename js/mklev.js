@@ -209,7 +209,7 @@ import { t_at, fill_pit, deltrap, maketrap } from './trap.js';
 import { goodpos } from './teleport.js';
 import { mon_knows_traps, mon_learns_traps } from './mondata.js';
 import { m_carrying, linedup } from './mthrowu.js';
-import { mon_adjust_speed, m_dowear, extract_from_minvent, update_mon_extrinsics as updateMonsterExtrinsicsAfterLavaArmorDrop } from './worn.js';
+import { extract_from_minvent, update_mon_extrinsics as updateMonsterExtrinsicsAfterLavaArmorDrop } from './worn.js';
 /* prop.h-adjacent: trap.c's ALL_TRAPS sentinel for mon_learns_traps (const.js:2270). */
 import { ALL_TRAPS } from './const.js';
 import { thiefdead } from './steal.js';
