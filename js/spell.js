@@ -1208,11 +1208,12 @@ export async function study_book_learn(spellbook) {
                  * (the y_n default is 'n': ESC/space/return decline). */
                 if (g.urole?.mnum === PM_WIZARD && read_ability < 20 && !confused) {
                     const qbuf = `This spellbook is ${read_ability < 12 ? 'very ' : ''}difficult to comprehend.  Continue?`;
-                    const ans = await yn_function(qbuf, 'yn', 'n');
+                    const queued = g.gc?.command_queue?.[g.gi?.in_doagain ? CQ_REPEAT : CQ_CANNED];
+                    const ans = await yn_function(qbuf, 'yn', 'n', true);
                     if (ans !== 'y') {
                         /* tty_yn_function leaves the prompt painted; the menu
                          * path clears WIN_MESSAGE (C cmd.c:5458-5459). */
-                        if (!g.iflags?.query_menu)
+                        if (!g.iflags?.query_menu && (!queued || queued.typ === CMDQ_USER_INPUT))
                             g._topl_sticky = `${qbuf} [yn] (n)`;
                         spellbook.in_use = false;
                         return true;   /* C spell.c:594-595 return 1 */

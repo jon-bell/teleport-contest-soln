@@ -575,7 +575,9 @@ function normalizeMessageHistoryText(text, semantic = text) {
 function historyState(ctx) {
     topline_started();
     const filed = (game._msg_history ?? []).map((t, i) => ({ text: normalizeMessageHistoryText(t, game._msg_semantics?.[i] ?? t), move: nullableInt64.enc(game._msg_moves[i]) }));
-    const standing = game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
+    const hidden = game._topl_unfiled;
+    if (hidden) filed.push({ text: normalizeMessageHistoryText(hidden), move: nullableInt64.enc(game._messageStarts?.find(s => hidden === s.text || hidden.startsWith(s.text + '  '))?.move) });
+    const standing = !hidden && game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const cap = game.iflags.msg_history | 0, messages = cap ? filed.slice(-cap) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (_ckptToplSlot): until the next ring write, that copy is the oldest
@@ -583,7 +585,7 @@ function historyState(ctx) {
     if (copied) messages.splice(0, messages.length === cap ? 1 : 0, { text: normalizeMessageHistoryText(game._ckptToplSlot), move: nullableInt64.enc(game._ckptToplMove) });
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0 : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
-        : game._msg_history.length - Number(!!standing) - game._prevmsg_next;
+        : filed.length - game._prevmsg_next;
     return {
         messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),
         messages, pendingMessage: standing, oldestAtNextWrite: copied || messages.length === cap,
