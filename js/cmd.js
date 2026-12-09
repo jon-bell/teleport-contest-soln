@@ -1,5 +1,5 @@
 import { ansiColor } from './display.js';
-import { checkpoint_topline, pline_more, message_started } from './display.js';
+import { checkpoint_topline, pline_more, message_started, file_unfiled_toplines } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -4386,6 +4386,7 @@ export async function doprev_message(liveTopline) {
      * Leaving the flag set from call 1 skipped the caller's park and parked
      * the cursor on the hero instead (df-xa214c7db92 step 33: C [37,0,1]). */
     g._prevmsg_window_shown = false;
+    file_unfiled_toplines(); // The port's live history view must include retained gt.toplines.
     const stored = Array.isArray(g._msg_history) ? g._msg_history : [];
     // getline.c:82 rebuilds gt.toplines with the query before each read.
     const history = liveTopline === undefined ? stored : [...stored, liveTopline];
