@@ -133,7 +133,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, CMD_PARAM, INTERNALCMD, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
@@ -170,6 +170,7 @@ import * as F from './livesnap_fields.js';
 import { learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
+import { spkeys_binds } from './cmd.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
 const SUBROOM_BASE = MAXNROFROOMS + 1, RULESET = registry.ruleset;
@@ -780,6 +781,19 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     for (const rules of [global.gameplayFlags?.autopickupExceptions, global.gameplayFlags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
         for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION]);
+    // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
+    for (const { command } of global.gameplayFlags?.commandBindings ?? []) {
+        if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
+        const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
+        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & INTERNALCMD));
+        if (!entry || !!(entry.flags & CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
+            refuse(`invalid command binding ${command}`);
+    }
+    const commands = new Set();
+    for (const { command } of global.gameplayFlags?.commandAutocompletions ?? []) {
+        if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
+        commands.add(command);
+    }
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
     for (const k of CONFIG_KEYS) if (saved[k] !== launch[k]) refuse(`launch setting ${k} differs from the record`);
     if (Array.isArray(record.config?.jsModules) && !record.config.jsModules.length) refuse('empty jsModules must be omitted');
