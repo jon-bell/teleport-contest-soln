@@ -1,8 +1,8 @@
 // Interrupted actions, repeat commands and gameplay command context.
 import { align_shift_cache, permonstTemplate } from './makemon.js';
 import {
-    orNull, objectKey, moduleObjectTypeByKey as extObjectByKey, objectRef, point, schema, mapped, 
-    historic, withDefault, int64, dualSync, bool, constant, flag, levelId, nativeText, monsterKey, 
+    orNull, objectKey, moduleObjectTypeByKey as extObjectByKey, objectRef, point, schema, mapped,
+    historic, withDefault, int64, dualSync, bool, constant, flag, levelId, nativeText, monsterKey,
     species, countedList, same, linked,
 } from './livesnap_codecs.js';
 import { migrationTraits } from './livesnap_objects.js';
@@ -148,6 +148,3 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     rememberedTravelTarget: ['.iflags.travelcc', { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: w => w ? point.dec(w) : { x: 0, y: 0 } }],
     unsafeWaitWarningCount: '.gd.did_nothing_flag', unsafeSearchWarningCount: '.ga.already_found_flag',
 }, { prefix: 'context.', auto: 'snake' });
-
-// ── 12.2 HistoryState ──────────────────────────────────────────────────────
-// ── 9 Remaining level entities ─────────────────────────────────────────────

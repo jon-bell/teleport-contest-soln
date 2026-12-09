@@ -1,6 +1,6 @@
 // Display options, symbol sets, menu colors, status and map windows.
 import {
-    load_symset, clear_symsetentry, init_rogue_symbols, init_primary_symbols, SYM_OFFSETS, LOADSYMS, 
+    load_symset, clear_symsetentry, init_rogue_symbols, init_primary_symbols, SYM_OFFSETS, LOADSYMS,
     init_ov_primary_symbols, init_ov_rogue_symbols,
 } from './symbols.js';
 import { SYM_BOULDER } from './const.js';
@@ -107,5 +107,3 @@ export const MAP_WINDOW = mapped('mapWindowPresentation', {
     highlightPets: option('hilite_pet'), highlightObjectPiles: option('hilite_pile'),
     useLocationMenus: option('whatis_menu'), skipSimilarTerrain: option('whatis_moveskip'),
 });
-
-/** 3.5 ExclusionZone: lregion types LR_DOWNSTAIR.. in C's order. */

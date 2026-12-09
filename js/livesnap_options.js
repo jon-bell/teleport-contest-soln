@@ -1,6 +1,6 @@
 // Player identity, time, counters, gameplay options and command bindings.
 import {
-    mapped, withDefault, int64, constant, choice, nativeText, snakeCase, mapEntries, enumOf, 
+    mapped, withDefault, int64, constant, choice, nativeText, snakeCase, mapEntries, enumOf,
     schemaChoice, schema, members, int, listOf, record, bool,
 } from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
@@ -187,8 +187,5 @@ export const GAMEPLAY_FLAGS = mapped('gameplayFlags', {
     autopickupExceptions: ['.apelist', emptyAsNull(listOf(record(AUTOPICKUP_EXCEPTION, Object)))],
     messageRules: ['.msgtypes', listOf(messageRule)], commandBindings, commandAutocompletions,
 }, { booleans: bool, prefix: 'flags.', auto: autoOption });
-
-// ── 3.1 LevelAddress ───────────────────────────────────────────────────────
-/** A d_level as {levelId, dungeon, depth, ledger}; null when it was never set. */
 
 export { compilePortableGnuErePattern, option, autoOption };

@@ -1,7 +1,7 @@
 // Object placement, type-conditioned state, knowledge and equipment.
 import {
-    bitFlags, schema, bitNames, objectRef, monsterRef, choice, monsterKey, int, enumOf, species, 
-    historic, registry, moduleKey, objectKey, moduleObjectTypeByKey as extObjectByKey, encode, decode, 
+    bitFlags, schema, bitNames, objectRef, monsterRef, choice, monsterKey, int, enumOf, species,
+    historic, registry, moduleKey, objectKey, moduleObjectTypeByKey as extObjectByKey, encode, decode,
     mapped, bool, flag, orAbsent, nativeText, prefixed, charCode, int64, constant, record, objChain,
 } from './livesnap_codecs.js';
 import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
@@ -222,10 +222,5 @@ export const object = {
     enc: (obj, ctx) => ({ ...encode(OBJECT, obj, ctx), ...objectTypeConditionedFields.enc(obj, ctx) }),
     dec: (w, ctx, obj) => decode(OBJECT, obj, w, { ...ctx, wire: w }),
 };
-
-// ── 8.2 Map: terrain and its five flag bits ────────────────────────────────
-// C keeps every terrain-dependent fact in rm.flags; which bits mean what
-// depends on rm.typ.  Each row here is [wire field, mask, codec]; set bits
-// that the terrain's rows do not name are the transition residue.
 
 export { objectType, migrationTraits };

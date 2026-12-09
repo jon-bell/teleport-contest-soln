@@ -1,6 +1,6 @@
 // Hero attributes, properties, polymorph, equipment and conduct.
 import {
-    schema, mapEntries, mapped, registry, encode, decode, schemaChoice, enumOf, 
+    schema, mapEntries, mapped, registry, encode, decode, schemaChoice, enumOf,
     deferredFieldCodecs as lazy, coord, levelId, bool, objChain, countedList, bitNames,
 } from './livesnap_codecs.js';
 import { DEAF, TIMEOUT } from './const.js';
@@ -179,6 +179,5 @@ export const HERO = mapped('hero', {
     creamBlindnessTurns: 'ucreamed', canSenseUnsafeFood: 'uedibility', lastCleansedMove: 'ucleansed',
     handedness: ['uhandedness', [1, 0]],
 }, { prefix: 'u.', auto: wire => `u${wire.toLowerCase()}` });
-
 
 export { HUNGER };
