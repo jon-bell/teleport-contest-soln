@@ -40,7 +40,7 @@ import { object_material } from './mkobj_erosion_meta.js';
 import { game } from './gstate.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
-import { isString, cloneData, ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError } from './ext_host.js';
+import { isString, intRange, cloneData, ext_listen, ext_storable, ext_types, ext_obj, ext_mon, ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError } from './ext_host.js';
 import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
 import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';
@@ -549,7 +549,7 @@ const OPERATIONS = {
         return true;
     }),
     'monster.flee': withOwnedModuleMonsterAsync(async (mon, turns) => {
-        if (!Number.isInteger(turns) || turns < 1 || turns > 127) return false;
+        if (!intRange(turns, 1, 127)) return false;
         await monflee(mon, turns, true, false);
         return true;
     }),

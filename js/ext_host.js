@@ -339,7 +339,7 @@ export async function ext_load() {
             mod.install(mod.api);
             if (mod.notices !== undefined && !Array.isArray(mod.notices)) throw new Error('bad notices');
             for (const { title, text } of mod.notices ?? [])
-                if (!isString(/^[ -~]{1,60}$/)(title) || !isString(/^([ -~]{0,79}(\n|$))*$/)(text))
+                if (!MODULE_JSON.name(title) || !isString(/^([ -~]{0,79}(\n|$))*$/)(text))
                     throw new Error(`bad notice "${title}"`);
         } catch (error) {
             throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);
@@ -379,7 +379,7 @@ function check_definition(mod) {
         && Array.isArray(levels) && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
         && ['completionState', 'floatState', 'stashState', 'reflectionState'].every(keyed)
         && Array.isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
-        && conducts.every(({ state, text }) => isString(STATE_KEY)(state) && isString(/^[ -~]{1,60}$/)(text))
+        && conducts.every(({ state, text }) => isString(STATE_KEY)(state) && MODULE_JSON.name(text))
         && levels.every((level) => only(level, LEVEL_FIELDS) && isString(BRANCH_ID)(level.id) && !nativeLevel(level.id)
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
             && optional(level.waterNames, (names) => Array.isArray(names) && names.length > 0
