@@ -5898,6 +5898,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
              * so space / CR / LF answer "no selection" and the accelerator
              * answers with itself. */
             const letCode = otmp.invlet | 0;
+            message_started(mesg); // tty_message_menu calls tty_putstr, preserving gp.prevmsg.
             const morc = await force_more(mesg, letCode);
             g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 */
             if (morc === letCode && countRef)
@@ -5914,7 +5915,9 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
      * ("- - your bare hands (wielded).") and '-' is its PICK_ONE accelerator. */
     if (xtraChoice && allowedLets == null && !g.invent
         && !g.iflags?.force_invmenu && !g.iflags?.menu_requested) {
-        const morc = await force_more(`- - ${xtraChoice}.`, 45 /* HANDS_SYM */);
+        const mesg = `- - ${xtraChoice}.`;
+        message_started(mesg);
+        const morc = await force_more(mesg, 45 /* HANDS_SYM */);
         g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 */
         if (morc === 45 && countRef) countRef.count = -1;
         if (morc === 45 || morc === 27 /* ESC */) return morc;
