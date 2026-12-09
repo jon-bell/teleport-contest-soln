@@ -774,7 +774,9 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const refuse = why => { throw new Error(`livesnap: ${why}`); };
     if (record?.format !== 'mazes-phase2-session-3') refuse('not a mazes-phase2-session-3 record');
     const global = record.game?.parts?.global;
-    if (!global || !/^5\.0\./.test(record.game?.manifest?.ruleset?.version ?? '')) refuse('unsupported ruleset');
+    const ruleset = record.game?.manifest?.ruleset;
+    if (!global || ruleset?.name !== RULESET.name || ruleset.variant !== RULESET.variant
+        || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
     const presentation = record.game.parts.presentation;
