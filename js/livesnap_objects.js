@@ -140,7 +140,7 @@ const objectTypeConditionedFields = {
         const { stateKind } = objectType(obj);
         if (!(obj.where === OBJ_MIGRATING && (obj.owornmask & MIGR_TO_SPECIES)))
             obj.corpsenm = obj.globby ? monsterKey.dec(objectKey.enc(obj.otyp).slice(8))
-                : obj.otyp === objectKey.dec('boulder') ? 0 : -1;
+                : ['boulder', 'loadstone'].includes(objectKey.enc(obj.otyp)) ? 0 : -1;
         if (stateKind === 'tin') tin.dec(w, ctx, obj);
         else decode(STATE_KINDS[stateKind], obj, w, ctx);
     },

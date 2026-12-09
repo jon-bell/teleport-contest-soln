@@ -133,7 +133,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, CMD_PARAM, INTERNALCMD, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
@@ -169,6 +169,8 @@ import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from '.
 import * as F from './livesnap_fields.js';
 import { learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
+import { regcomp } from './posixregex.js';
+import { spkeys_binds } from './cmd.js';
 
 /** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
 const SUBROOM_BASE = MAXNROFROOMS + 1, RULESET = registry.ruleset;
@@ -760,6 +762,43 @@ export function exportPortableSave(config, topline) {
 // importPortableSave() after it; the adapter then enters the game loop, which stops
 // at the command prompt the record was taken at.
 
+/** FIELDS.md 1984-1997: equipment references and worn masks have one authority. */
+function validatePortableWornMasks(parts, refuse) {
+    const rules = registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));
+    const mask = object => BigInt(object?.wornMask ?? 0);
+    const objectAt = (ref, part) => {
+        const [owner, path] = ref?.$ref?.split('#') ?? [];
+        return parts[owner || part]?.entities?.objects?.[path?.split('/').at(-1)];
+    };
+    const checkSlots = (slots, definitions, inventory, part) => {
+        for (const [slot, names] of Object.entries(definitions)) {
+            const required = names.reduce((m, name) => m | flags.get(name), 0n), object = objectAt(slots?.[slot], part);
+            if (slots?.[slot] && (!object || (mask(object) & required) !== required)) refuse(`invalid worn slot ${slot}`);
+            for (const other of inventory) {
+                if (slot === 'armor' && (mask(other) & flags.get('embedded skin'))) continue;
+                if (other !== object && (mask(other) & flags.get(names.at(-1)))) refuse(`competing worn slot ${slot}`);
+            }
+        }
+    };
+    const globalObjects = parts.global.entities.objects;
+    for (const hero of [parts.global.hero, parts.global.tutorial?.suspension?.hero].filter(Boolean)) {
+        const inventory = (hero.inventory ?? []).map(id => globalObjects[id]);
+        checkSlots(hero.equipment, rules.heroEquipmentSlots, inventory, 'global');
+        checkSlots(hero.punishment, rules.punishmentSlots, inventory, 'global');
+    }
+    const aggregateMask = rules.monsterAggregateFlags.reduce((m, name) => m | flags.get(name), 0n);
+    for (const [part, body] of Object.entries(parts)) {
+        for (const object of Object.values(body.entities?.objects ?? {}))
+            if (mask(object) & ~BigInt(rules.objectWornMask.allowedMask)) refuse('unknown worn bit');
+        for (const monster of Object.values(body.entities?.monsters ?? {})) {
+            const inventory = (monster.inventory ?? []).map(id => body.entities.objects[id]);
+            checkSlots({ primaryWeapon: monster.wielded }, { primaryWeapon: ['primary weapon'] }, inventory, part);
+            if (mask(monster) !== inventory.reduce((m, object) => m | (mask(object) & aggregateMask), 0n))
+                refuse('monster worn aggregate differs');
+        }
+    }
+}
+
 /**
  * Refuse a record this engine cannot resume, before any game owns input (FIELDS.md 0, 4.1.1, 4.2).
  * Checks: format `mazes-phase2-session-3`, ruleset `5.0.*`, no `boundaryReseeding`, exact match on
@@ -772,8 +811,29 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const refuse = why => { throw new Error(`livesnap: ${why}`); };
     if (record?.format !== 'mazes-phase2-session-3') refuse('not a mazes-phase2-session-3 record');
     const global = record.game?.parts?.global;
-    if (!global || !/^5\.0\./.test(record.game?.manifest?.ruleset?.version ?? '')) refuse('unsupported ruleset');
+    const ruleset = record.game?.manifest?.ruleset;
+    if (!global || ruleset?.name !== RULESET.name || ruleset.variant !== RULESET.variant
+        || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
+    validatePortableWornMasks(record.game.parts, refuse);
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
+    // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
+    const presentation = record.game.parts.presentation;
+    for (const rules of [global.gameplayFlags?.autopickupExceptions, global.gameplayFlags?.messageRules,
+        presentation?.displayOptions?.menuColorRules])
+        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION]);
+    // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
+    for (const { command } of global.gameplayFlags?.commandBindings ?? []) {
+        if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
+        const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
+        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & INTERNALCMD));
+        if (!entry || !!(entry.flags & CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
+            refuse(`invalid command binding ${command}`);
+    }
+    const commands = new Set();
+    for (const { command } of global.gameplayFlags?.commandAutocompletions ?? []) {
+        if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
+        commands.add(command);
+    }
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
     for (const k of CONFIG_KEYS) if (saved[k] !== launch[k]) refuse(`launch setting ${k} differs from the record`);
     if (Array.isArray(record.config?.jsModules) && !record.config.jsModules.length) refuse('empty jsModules must be omitted');
