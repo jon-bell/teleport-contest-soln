@@ -1,5 +1,8 @@
 // Display options, symbol sets, menu colors, status and map windows.
-import { load_symset, clear_symsetentry, init_rogue_symbols, init_primary_symbols, SYM_OFFSETS, LOADSYMS, init_ov_primary_symbols, init_ov_rogue_symbols } from './symbols.js';
+import {
+    load_symset, clear_symsetentry, init_rogue_symbols, init_primary_symbols, SYM_OFFSETS, LOADSYMS, 
+    init_ov_primary_symbols, init_ov_rogue_symbols,
+} from './symbols.js';
 import { SYM_BOULDER } from './const.js';
 import { mapped, nativeText, schemaChoice } from './livesnap_codecs.js';
 import { attr2attrname, clr2colorname, color_attr_parse_str } from './coloratt.js';

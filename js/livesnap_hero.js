@@ -1,5 +1,8 @@
 // Hero attributes, properties, polymorph, equipment and conduct.
-import { schema, mapEntries, mapped, registry, encode, decode, schemaChoice, enumOf, deferredFieldCodecs as lazy, coord, levelId, bool, objChain, countedList, bitNames } from './livesnap_codecs.js';
+import {
+    schema, mapEntries, mapped, registry, encode, decode, schemaChoice, enumOf, 
+    deferredFieldCodecs as lazy, coord, levelId, bool, objChain, countedList, bitNames,
+} from './livesnap_codecs.js';
 import { DEAF, TIMEOUT } from './const.js';
 
 const defs = schema.$defs;

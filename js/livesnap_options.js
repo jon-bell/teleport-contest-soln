@@ -1,9 +1,14 @@
 // Player identity, time, counters, gameplay options and command bindings.
-import { mapped, withDefault, int64, constant, choice, nativeText, snakeCase, mapEntries, enumOf, schemaChoice, schema, members, int, listOf, record, bool } from './livesnap_codecs.js';
+import {
+    mapped, withDefault, int64, constant, choice, nativeText, snakeCase, mapEntries, enumOf, 
+    schemaChoice, schema, members, int, listOf, record, bool,
+} from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
 import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
-import { spkeys_binds, key2txt, reset_commands, bind_specialkey, bind_key, parseautocomplete } from './cmd.js';
+import {
+    spkeys_binds, key2txt, reset_commands, bind_specialkey, bind_key, parseautocomplete,
+} from './cmd.js';
 import { txt2key } from './options.js';
 import { def_oc_syms_chars } from './drawing.js';
 

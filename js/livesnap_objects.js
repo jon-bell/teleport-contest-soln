@@ -1,5 +1,9 @@
 // Object placement, type-conditioned state, knowledge and equipment.
-import { bitFlags, schema, bitNames, objectRef, monsterRef, choice, monsterKey, int, enumOf, species, historic, registry, moduleKey, objectKey, moduleObjectTypeByKey as extObjectByKey, encode, decode, mapped, bool, flag, orAbsent, nativeText, prefixed, charCode, int64, constant, record, objChain } from './livesnap_codecs.js';
+import {
+    bitFlags, schema, bitNames, objectRef, monsterRef, choice, monsterKey, int, enumOf, species, 
+    historic, registry, moduleKey, objectKey, moduleObjectTypeByKey as extObjectByKey, encode, decode, 
+    mapped, bool, flag, orAbsent, nativeText, prefixed, charCode, int64, constant, record, objChain,
+} from './livesnap_codecs.js';
 import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
 import { ext_obj } from './ext_host.js';
 import { permonstTemplate } from './makemon.js';
@@ -11,7 +15,7 @@ const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monste
 const MIGR_NOBREAK = 1024, MIGR_TO_SPECIES = 4096;
 const migrationFlags = bitFlags(Object.keys(defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, MIGR_NOBREAK << i]));
 const migrationTraits = bitNames('migrationTrait');
-/** Where an object is: pricedObject.where plus whichever owner pointer goes with it. */
+/** Where an object is: obj.where plus whichever owner pointer goes with it. */
 const placement = {
     enc: (obj, ctx) => {
         const kind = PLACEMENT_KINDS[obj.where], owner = {
@@ -19,8 +23,8 @@ const placement = {
             [OBJ_CONTAINED]: () => ({ container: objectRef.enc(obj.ocontainer, ctx) }),
             [OBJ_MINVENT]: () => ({ monster: monsterRef.enc(obj.ocarry, ctx) }),
             [OBJ_ONBILL]: () => ({ shopkeeper: monsterRef.enc(ctx.billOwner(obj), ctx) }),
-            // Migrating objects pack arrival + migrationFlags into `pricedObject.owornmask` (wire `wornMask` is '0'),
-            // so `OBJECT` decodes `placement` before `wornMask` (`pricedObject.owornmask ??= Number(w)`).
+            // Migrating objects pack arrival + migrationFlags into `obj.owornmask` (wire `wornMask` is '0'),
+            // so `OBJECT` decodes `placement` before `wornMask` (`obj.owornmask ??= Number(w)`).
             [OBJ_MIGRATING]: () => ({
                 destination: levelAddress.enc({ dnum: obj.ox, dlevel: obj.oy }, ctx),
                 migrationOrigin: levelAddress.enc({ dnum: obj.omigr_from_dnum, dlevel: obj.omigr_from_dlevel }, ctx),
@@ -139,8 +143,8 @@ const unmodeled = {
 /**
  * Erosion, proofing and the lock/trap bits, named as the type's registry entry reads them.
  * (Also in `OBJECT.extensions` below: non-migrating `SADDLE` objects with `corpsenm > 0`
- * emit `{ 'org.nethack.saddle-carrier-history': { formerCarrier: 'monster:' + pricedObject.corpsenm } }`
- * and restore `pricedObject.corpsenm = Number(carrier.slice(8))` on decode.)
+ * emit `{ 'org.nethack.saddle-carrier-history': { formerCarrier: 'monster:' + obj.corpsenm } }`
+ * and restore `obj.corpsenm = Number(carrier.slice(8))` on decode.)
  */
 const gatedCond = (pred, codec) => ({ enc: (v, ctx, obj) => !!v && pred(objectType(obj).conditionSemantics), dec: codec.dec });
 const OBJECT_CONDITION = mapped('objectCondition', {
@@ -176,16 +180,16 @@ const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
 
 /**
  * 7.1 Object — `export const object` below flattens `OBJECT` + `objectTypeConditionedFields` into one wire record:
- *   `enc`: `{ ...encode(OBJECT, pricedObject, ctx), ...objectTypeConditionedFields.enc(pricedObject, ctx) }`;
- *   `dec`: `decode(OBJECT, pricedObject, w, { ...ctx, wire: w })` (anonymous row calls `objectTypeConditionedFields.dec(ctx.wire, ctx, pricedObject)`).
+ *   `enc`: `{ ...encode(OBJECT, obj, ctx), ...objectTypeConditionedFields.enc(obj, ctx) }`;
+ *   `dec`: `decode(OBJECT, obj, w, { ...ctx, wire: w })` (anonymous row calls `objectTypeConditionedFields.dec(ctx.wire, ctx, obj)`).
  * Row order is significant on decode:
- *   - `type` (`nativeOrModuleObjectType`) sets `pricedObject.otyp` (`type.like` + `pricedObject.mod_id = type.id` for module objects)
- *     and `globby` decodes before `objectTypeConditionedFields` (`STATE_KINDS` / `tin`, which initializes `pricedObject.corpsenm` to glob
+ *   - `type` (`nativeOrModuleObjectType`) sets `obj.otyp` (`type.like` + `obj.mod_id = type.id` for module objects)
+ *     and `globby` decodes before `objectTypeConditionedFields` (`STATE_KINDS` / `tin`, which initializes `obj.corpsenm` to glob
  *     species via `slice(8)` if `globby`, `0` if boulder, else `-1` unless `OBJ_MIGRATING && MIGR_TO_SPECIES`)
  *     and `unmodeledState`.
- *   - `placement` sets `pricedObject.where` (and migration `owornmask`) before `wornMask` (`??=` preserves migration bits).
+ *   - `placement` sets `obj.where` (and migration `owornmask`) before `wornMask` (`??=` preserves migration bits).
  *   - `lossReason` maps `how_lost` via `enumOf('objectLossReason', [0, 5, 4, 3, 6, 2, 7, 1])`.
- *   - `unmodeledState` runs last (`Object.assign(pricedObject, w)`) to apply raw overrides on top of typed fields.
+ *   - `unmodeledState` runs last (`Object.assign(obj, w)`) to apply raw overrides on top of typed fields.
  */
 const OBJECT_LOSS_REASONS = { none: 0, used: 5, destroyed: 4, stolen: 3, sold: 6, dropped: 2, migrated: 7, other: 1 };
 const OBJECT = mapped('object', {

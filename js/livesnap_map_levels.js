@@ -1,5 +1,11 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
-import { bool, same, enumOf, choice, alignMask, registry, terrain, mapEntries, deferredFieldCodecs as lazy, schema, objectKey, monsterKey, objectSlot, mapSymbol, moduleObjectTypeByKey as extObjectByKey, mapped, record, int, listOf, coordId, coord, dungeonName, charCode, snakeCase, levelId, prefixed, constant, linked, orNull, orAbsent, historic, int64, nativeText, point, schemaChoice, objectRef, monsterRef, members, linkList, text, countedList, encode, decode } from './livesnap_codecs.js';
+import {
+    bool, same, enumOf, choice, alignMask, registry, terrain, mapEntries, deferredFieldCodecs as lazy, 
+    schema, objectKey, monsterKey, objectSlot, mapSymbol, moduleObjectTypeByKey as extObjectByKey, 
+    mapped, record, int, listOf, coordId, coord, dungeonName, charCode, snakeCase, levelId, prefixed, 
+    constant, linked, orNull, orAbsent, historic, int64, nativeText, point, schemaChoice, objectRef, 
+    monsterRef, members, linkList, text, countedList, encode, decode,
+} from './livesnap_codecs.js';
 import { objectType } from './livesnap_objects.js';
 import { remembered_glyph_cell, GLYPH_OBJ_OFF, displayed_glyph_descriptor } from './display.js';
 import { savedTerrain } from './livesnap_monsters.js';

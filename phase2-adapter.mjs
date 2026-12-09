@@ -17,7 +17,7 @@
 //   Clock: env { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 } ->
 //     js/calendar.js getnow() (+ js/display.js session_tz_seconds()) -> u.ubirthday.
 //   Isolation: openSession() (createSession/importLivesnap) closes `liveSession` via unwind();
-//     close() releases the game and module roots, then yields for pendingCrysknifeReversionOutsideLevelRestore garbage collection.
+//     close() releases the game and module roots, then yields for pending garbage collection.
 //     js/jsmain.js start() calls js/state.js resetState(); js/ext_host.js ext_load() calls
 //     ext_build_types() -> ext_forget_types() (js/ext_types.js) whenever loaded.length || typesBuilt.
 //
@@ -86,7 +86,7 @@
 //       saved id missing): check_api_uses() vs ext_provides() (+ guard_api Proxy), module_url() percent-encoded
 //       data: URLs (blocks escapes, cycles, import()), install(api), validate definition/levels/notices, ext_build_types().
 //   Custom types (js/ext_types.js):
-//     - Objects: reuse `like` otyp + `pricedObject.mod_id` (js/mkobj.js game.ext.making), read via ext_obj()/Is_box()/Is_container().
+//     - Objects: reuse `like` otyp + `obj.mod_id` (js/mkobj.js game.ext.making), read via ext_obj()/Is_box()/Is_container().
 //     - Monsters: appended >= NUMMONS (383) across MONSTER_COLUMNS (G_NOGEN, ~G_GENO, mstrength); drawn
 //       with `like` glyph + `mcolor` in js/display.js (_mon_mcolor/_render_monster_glyph/show_detected_monster_glyph).
 //     - Artifacts: appended to objnam.js ARTILIST (>NROFARTIFACTS) + ARTI_NOGEN. Bones blocked in js/bones.js can_make_bones().
@@ -580,7 +580,7 @@ class Session {
         takeHistoryRequest();
         resetState();
         this.nhGame = this.display = this.storage = this.awaitedKey = this.atPrompt = null;
-        // End the microtask chain so pendingCrysknifeReversionOutsideLevelRestore garbage collection can finish between games.
+        // End the microtask chain so pending garbage collection can finish between games.
         await new Promise(resolve => setTimeout(resolve, 0));
     }
 }

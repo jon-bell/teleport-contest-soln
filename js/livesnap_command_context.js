@@ -1,6 +1,10 @@
 // Interrupted actions, repeat commands and gameplay command context.
 import { align_shift_cache, permonstTemplate } from './makemon.js';
-import { orNull, objectKey, moduleObjectTypeByKey as extObjectByKey, objectRef, point, schema, mapped, historic, withDefault, int64, dualSync, bool, constant, flag, levelId, nativeText, monsterKey, species, countedList, same, linked } from './livesnap_codecs.js';
+import {
+    orNull, objectKey, moduleObjectTypeByKey as extObjectByKey, objectRef, point, schema, mapped, 
+    historic, withDefault, int64, dualSync, bool, constant, flag, levelId, nativeText, monsterKey, 
+    species, countedList, same, linked,
+} from './livesnap_codecs.js';
 import { migrationTraits } from './livesnap_objects.js';
 import { HUNGER } from './livesnap_hero.js';
 
@@ -66,7 +70,7 @@ const tipsShown = {
  *     and restores both `g._saved_hs = w !== null` and `g._save_hs = w === null ? 0 : HUNGER.dec(w)`;
  *     `resumeWish` also causes `importRecord()` to set `game.iflags.term_gone = 1`.
  */
-// A transfer scheduled by a free end_turn hook is still pendingCrysknifeReversionOutsideLevelRestore at the prompt.
+// A transfer scheduled by a free end_turn hook is still pending at the prompt.
 const TRANSFER_LANDING = 'ai.mazesofmenace.phase2.transfer-landing';
 export const COMMAND_CONTEXT = mapped('commandContextState', {
     extensions: {

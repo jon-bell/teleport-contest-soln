@@ -39,4 +39,3 @@ export function portableSaveDefaults(value, node, restoreOmittedDefaults) {
         if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restoreOmittedDefaults);
     return out;
 }
-

@@ -1,6 +1,8 @@
 // Portable message history, pending toplines and module-static notices.
 import { game } from './gstate.js';
-import { encode, decode, mapped, int64, nativeText, orNull, same, schemaChoice, bool, bitNames } from './livesnap_codecs.js';
+import {
+    encode, decode, mapped, int64, nativeText, orNull, same, schemaChoice, bool, bitNames,
+} from './livesnap_codecs.js';
 import { topline_started } from './display.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';

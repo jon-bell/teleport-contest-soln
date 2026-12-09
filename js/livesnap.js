@@ -919,7 +919,7 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
  *      `oclass === 2 || is_weptool(o)`), imports entities/knowledge/tutorial/levels (extracting active
  *      level from `levelStore`, subtracting `omoves` from stored `stasis_until`), rebuilds derived fields,
  *      runs `ext_restore(global.extensions[MODULES].moduleState)`, applies display options, snapshots
- *      `[mon, mspotted, meverseen]` (`fmon`), `[pricedObject, dknown]` (`ctx.made`), `[engr, erevealed]` (`_engr_map`),
+ *      `[mon, mspotted, meverseen]` (`fmon`), `[obj, dknown]` (`ctx.made`), `[engr, erevealed]` (`_engr_map`),
  *      and `u.bc_felt` before `await docrt()` (temporarily zeroing `u.uhp = 0` when `polyDead`: `(uhp|0) === -1 &&
  *      umonnum !== umonster`, then calling `await bot()` and restoring `u.uhp = -1`), restores `dknown`/`erevealed`,
  *      re-runs `importKnowledge(global, ctx)`, and restores `mspotted`/`meverseen`/`bc_felt` before `restoreMapMemoryAndDrawnGlyphs()`

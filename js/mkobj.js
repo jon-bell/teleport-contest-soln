@@ -21,7 +21,7 @@ import './mklev.js';
 import { attach_fig_transform_timeout } from './timeout.js';
 import { copy_mextra, dead_species } from './mon.js';
 import { impossible } from './pline.js';
-import { OBJ_CONTAINED, isok } from './const.js'; // C: pricedObject.h OBJ_CONTAINED
+import { OBJ_CONTAINED, isok } from './const.js'; // C: obj.h OBJ_CONTAINED
 import { permonstTemplate } from './makemon.js';
 import { forget_temple_entry } from './priest.js';
 import { _cwt } from './weight.js';
@@ -49,7 +49,7 @@ function _ismnum_cwt(pmidx) {
 }
 import { COIN_CLASS } from "./const.js"; // objclass.h COIN_CLASS
 
-/* C mkobj.c:1889 weight(pricedObject) — full weight of one object incl. container
+/* C mkobj.c:1889 weight(obj) — full weight of one object incl. container
  * contents.
  *
  * Unlike C's inv_weight(), which reads the cached otmp->owt, we recompute
@@ -476,7 +476,7 @@ const _BC_SPBOOK_CLASS = 10;    /* objclass.h SPBOOK_CLASS (js/mklev.js:269) */
 const _BC_BAG_OF_HOLDING = 219; /* objects.h  (js/mklev.js:319) */
 const _BC_FIGURINE = 241;       /* objects.h  (js/mklev.js:182) */
 
-/* C pricedObject.h:332: ownership is determined by where, not chain membership. */
+/* C obj.h:332: ownership is determined by where, not chain membership. */
 function _bc_carried(obj) {
     return obj.where === OBJ_INVENT;
 }
@@ -497,7 +497,7 @@ export async function bless(otmp) {
         await maybe_adjust_light(otmp, old_light);
 }
 
-/* C mkobj.c:1766-1780 unbless(struct pricedObject *otmp). */
+/* C mkobj.c:1766-1780 unbless(struct obj *otmp). */
 export async function unbless(otmp) {
     if (!otmp)
         return;
@@ -511,10 +511,10 @@ export async function unbless(otmp) {
         await maybe_adjust_light(otmp, old_light);
 }
 
-/* C mkobj.c:1818-1839 uncurse(struct pricedObject *otmp) — the third member of the same
+/* C mkobj.c:1818-1839 uncurse(struct obj *otmp) — the third member of the same
  * family, added here (rather than as a seventh hand-written copy) for the same
  * reason the two above live here: zap.c's cancel_item() ends in
- * `unbless(pricedObject); uncurse(pricedObject);` and had no shared body to call.
+ * `unbless(obj); uncurse(obj);` and had no shared body to call.
  *
  *     otmp->cursed = 0;
  *     if (carried(otmp) && confers_luck(otmp))  set_moreluck();
@@ -539,7 +539,7 @@ export async function uncurse(otmp) {
         await maybe_adjust_light(otmp, old_light);
 }
 
-/* C mkobj.c:1781-1817 curse(struct pricedObject *otmp). */
+/* C mkobj.c:1781-1817 curse(struct obj *otmp). */
 export async function curse(otmp) {
     if (!otmp)
         return;
@@ -688,8 +688,8 @@ export function nextoid(oldobj, newobj) {
     return oid;
 }
 
-// C ref: mkobj.c:458-503 splitobj(pricedObject, num) — split `num` off pricedObject into a
-// fresh object inserted just after it in whatever chain pricedObject is on.
+// C ref: mkobj.c:458-503 splitobj(obj, num) — split `num` off obj into a
+// fresh object inserted just after it in whatever chain obj is on.
 export async function splitobj(obj, num) {
     if (obj.cobj || num <= 0 || obj.quan <= num)
         _splitobj_panic(`splitobj [cobj=${obj.cobj ? 'non-empty container' : '(null)'} num=${num} quan=${obj.quan}]`);
@@ -1171,7 +1171,7 @@ export async function hornoplenty(horn, tipping, targetbox) {
             do {
                 obj.otyp = rnd_class(_HOP_POT_BOOZE, _HOP_POT_WATER);
             } while ((obj.otyp | 0) === _HOP_POT_SICKNESS);
-            /* oil uses pricedObject->age field differently from other potions */
+            /* oil uses obj->age field differently from other potions */
             if ((obj.otyp | 0) === _HOP_POT_OIL)
                 fixup_oil(obj, null); /* C mkobj.c:2874-2875 */
         }
@@ -1226,8 +1226,8 @@ export async function hornoplenty(horn, tipping, targetbox) {
           ? 'Oops!  %s away from you!'
           : 'Oops!  %s to the floor!';
     const dropArg = The(aobjnam(obj, 'slip'));
-    /* nhUse(pricedObject) is C's unused-variable no-op after hold_another_object may
-     * have freed pricedObject on the drop path; nothing to mirror in JS. */
+    /* nhUse(obj) is C's unused-variable no-op after hold_another_object may
+     * have freed obj on the drop path; nothing to mirror in JS. */
     await hold_another_object(obj, dropFmt, dropArg, null);
     g.iflags.suppress_price = (g.iflags.suppress_price | 0) - 1;
     if (horn.dknown)
@@ -1298,9 +1298,9 @@ export async function unsplitobj(obj) {
         return null;
     }
 
-    /* C mkobj.c:589-602 — first try the expected case (pricedObject split from
+    /* C mkobj.c:589-602 — first try the expected case (obj split from
      * another stack, parent probably precedes child), else the alternate
-     * (another stack split from pricedObject); either way check pricedObject->nobj first. */
+     * (another stack split from obj); either way check obj->nobj first. */
     let parent = null, child = null, target_oid = 0;
     if ((obj.o_id | 0) === (split.child_oid | 0)) {
         child = obj;
@@ -1313,7 +1313,7 @@ export async function unsplitobj(obj) {
         if (obj.nobj && (obj.nobj.o_id | 0) === target_oid)
             child = obj.nobj;
     }
-    /* C mkobj.c:603-616 — scan pricedObject's list for the missing half */
+    /* C mkobj.c:603-616 — scan obj's list for the missing half */
     if (child && !parent) {
         for (let it = list; it; it = it.nobj)
             if ((it.o_id | 0) === target_oid) {
@@ -1335,7 +1335,7 @@ export async function unsplitobj(obj) {
 
 const VENOM_CLASS = 17;
 
-/** C skills.h — ammo/missile skill range for is_multigen / is_poisonable (pricedObject.h) */
+/** C skills.h — ammo/missile skill range for is_multigen / is_poisonable (obj.h) */
 const P_BOW = 20;
 
 const P_SHURIKEN = 24;
@@ -1385,7 +1385,7 @@ const MEAT_RING = 270;
 
 const CANDY_BAR = 288;
 
-/** C pricedObject.h Is_pudding — pudding globs in objects.h order after MEAT_RING */
+/** C obj.h Is_pudding — pudding globs in objects.h order after MEAT_RING */
 const GLOB_OF_GRAY_OOZE = 271;
 
 const GLOB_OF_BROWN_PUDDING = 272;
@@ -1643,7 +1643,7 @@ function obj_oc_oprop(otyp) {
     return MKOBJ_OC_OPROP[otyp | 0] | 0;
 }
 
-/* C pricedObject.h:382-383 — #define Is_candle(otmp) (otmp->otyp == TALLOW_CANDLE || otmp->otyp == WAX_CANDLE) */
+/* C obj.h:382-383 — #define Is_candle(otmp) (otmp->otyp == TALLOW_CANDLE || otmp->otyp == WAX_CANDLE) */
 function Is_candle(otmp) {
     const otyp = otmp.otyp | 0;
     return otyp === TALLOW_CANDLE || otyp === WAX_CANDLE;
@@ -1884,7 +1884,7 @@ export function set_corpsenm(obj, id) {
 
     if (obj.timed) {
         if ((obj.otyp | 0) === EGG) {
-            /* C mkobj.c:1302 stop_timer(HATCH_EGG, obj_to_any(pricedObject)) — the
+            /* C mkobj.c:1302 stop_timer(HATCH_EGG, obj_to_any(obj)) — the
              * func_index was `null`, which matched no timer, so this always
              * returned 0 and the re-attach below always redrew the rnd() loop. */
             when = stop_timer(HATCH_EGG, obj_to_any(obj));
@@ -1935,7 +1935,7 @@ export async function mksobj(otyp, init, artif) {
                 + ` moves=${game.moves | 0}]`);
     }
     const mv = Math.max(game.moves, 1);
-    /* `let`, not `const`: C's `struct pricedObject *otmp` is REASSIGNED twice in this
+    /* `let`, not `const`: C's `struct obj *otmp` is REASSIGNED twice in this
        function's tail — mkobj.c:1248 `otmp = oname(otmp, noveltitle(...), ...)`
        and mkobj.c:1255 `otmp = mk_artifact(...)`.  The mk_artifact line below
        was already written against a `const` and would have thrown
@@ -1950,8 +1950,8 @@ export async function mksobj(otyp, init, artif) {
         /* C mkobj.c:1150 `*otmp = cg.zeroobj;` — owt starts at ZERO, not 1.
          * mksobj overwrites it at :1258 with weight(otmp), so the initial value
          * is invisible for every otyp EXCEPT the one whose weight() reads it
-         * back first: mkobj.c:2101 `if (pricedObject->otyp == HEAVY_IRON_BALL &&
-         * pricedObject->owt != 0) return (int) pricedObject->owt;`.  With 1 here that test was
+         * back first: mkobj.c:2101 `if (obj->otyp == HEAVY_IRON_BALL &&
+         * obj->owt != 0) return (int) obj->owt;`.  With 1 here that test was
          * true on a brand-new ball, so it weighed 1 instead of oc_weight 480 and
          * never reached "very heavy iron ball" (objnam.c:829) even after
          * punish()'s +160 bumps.  Inert until js/read.js punish() became the
@@ -1972,7 +1972,7 @@ export async function mksobj(otyp, init, artif) {
         oeaten: 0, greased: 0, in_use: 0, globby: 0, oeroded: 0, oeroded2: 0,
         no_charge: 0, nomerge: 0, oerodeproof: 0, invlet: 0, otrapped: 0,
         obroken: 0,
-        /* C pricedObject.h:102 Bitfield(recharged, 3) — zero-initialized by
+        /* C obj.h:102 Bitfield(recharged, 3) — zero-initialized by
            *otmp = cg.zeroobj (mkobj.c:1188-1189); mksobj never assigns it
            * afterward, so every object starts with recharged=0. */
         recharged: 0,
@@ -2029,7 +2029,7 @@ export async function mksobj(otyp, init, artif) {
         set_corpsenm(otmp, otmp.corpsenm);
     }
     /* C mkobj.c:1231–1250 — the remaining switch arms. corpsenm is a union
-       (pricedObject.h:160–165: leashmon/fromsink/next_boulder/novelidx all #define to
+       (obj.h:160–165: leashmon/fromsink/next_boulder/novelidx all #define to
        corpsenm), so these field=0 assignments overwrite the NON_PM (-1) that
        mksobj set at creation, leaving corpsenm == 0. */
     else if (sw === BOULDER) {
@@ -2100,7 +2100,7 @@ async function mksobj_init(otmp, otyp, artif) {
     if (oc === WEAPON_CLASS) {
         /* C mkobj.c mksobj_init WEAPON_CLASS (mkobj.c:877-895)
          * 878: quan = is_multigen(otmp) ? rn1(6, 6) : 1 — hack.h rn1(x,y)=rn2(x)+y so leaf is rn2(6).
-         * 887: is_poisonable(otmp) && !rn2(100) — pricedObject.h: missile range or permapoisoned(Grimtooth);
+         * 887: is_poisonable(otmp) && !rn2(100) — obj.h: missile range or permapoisoned(Grimtooth);
          *    Grimtooth is assigned later via mk_artifact, so only missile-range matters here. */
         const sk = MKOBJ_OC_SKILL[otyp] | 0;
         const is_mgen = sk >= -P_SHURIKEN && sk <= -P_BOW;
@@ -2435,7 +2435,7 @@ export function add_to_migration(obj) {
     const g = game;
     const gm = _gm_migrating();
 
-    /* C: if (pricedObject->where != OBJ_FREE) panic(...).  `where` is not written by
+    /* C: if (obj->where != OBJ_FREE) panic(...).  `where` is not written by
      * every js/ object producer, so an absent field is treated as OBJ_FREE
      * (what mksobj leaves behind) rather than as a violation. */
     const where = (obj.where === undefined || obj.where === null) ? OBJ_FREE : (obj.where | 0);
@@ -2444,10 +2444,10 @@ export function add_to_migration(obj) {
 
     if (obj.unpaid)
         impossible_sync("unpaid object migrating to another level? [%s]", simpleonames(obj));
-    /* C: pricedObject->no_charge = 0 — only relevant while inside a shop */
+    /* C: obj->no_charge = 0 — only relevant while inside a shop */
     obj.no_charge = 0;
 
-    /* C: if (Is_container(pricedObject)) maybe_reset_pick(pricedObject) — the lock-picking
+    /* C: if (Is_container(obj)) maybe_reset_pick(obj) — the lock-picking
      * context goes stale when the container leaves the level.  RNG-free.
      * Is_container(o) is objects[otyp].oc_class == TOOL_CLASS && otyp >=
      * LARGE_BOX && otyp <= BAG_OF_TRICKS; js/ spells the otyp range test three
@@ -2476,7 +2476,7 @@ export function add_to_migration(obj) {
  * module cycle mklev<->dokick that does not exist today).  Kept here with the
  * C reference stated rather than opening the cycle for one function.
  *
- * NOTE pricedObject.h:164 `#define migr_species corpsenm` — in C these are the SAME
+ * NOTE obj.h:164 `#define migr_species corpsenm` — in C these are the SAME
  * FIELD.  js/dokick.js's deliver_obj_to_mon reads both spellings (`migr_species`
  * for the species test, `corpsenm` for the "&M2_ORC -> steal the gang name"
  * test), so both must be written or the ORC arm silently reads mksobj's
@@ -3008,7 +3008,7 @@ export function dealloc_oextra(o) {
 }
 
 export function unknow_object(obj) {
-    clear_dknown(obj); /* pricedObject->dknown = 0; */
+    clear_dknown(obj); /* obj->dknown = 0; */
 
     obj.bknown = obj.rknown = 0;
     obj.cknown = obj.lknown = 0;
@@ -3351,8 +3351,8 @@ export async function mk_named_object(objtype, ptr, x, y, nm) {
     return obj;
 }
 
-/* C ref: mkobj.c:1865 set_bknown(struct pricedObject *pricedObject, unsigned int onoff) —
- * pricedObject->bknown is `Bitfield(bknown,1)` (pricedObject.h:113), a 1-bit field: the
+/* C ref: mkobj.c:1865 set_bknown(struct obj *obj, unsigned int onoff) —
+ * obj->bknown is `Bitfield(bknown,1)` (obj.h:113), a 1-bit field: the
  * inequality test uses the raw (unmasked) onoff, but the assignment itself
  * narrows to 1 bit. Comment/caller convention documents onoff as always
  * "1 or 0" so this is a no-op for every in-domain caller. */
@@ -3366,7 +3366,7 @@ export function set_bknown(obj, onoff) {
 
 /* C mkobj.c:129-141 — release the monster snapshot stored in an object's
  * oextra.  JavaScript has no free(), so clearing the nested record and its
- * mextra is the observable equivalent of freeing it and nulling OMONST(pricedObject). */
+ * mextra is the observable equivalent of freeing it and nulling OMONST(obj). */
 export function free_omonst(otmp) {
     const x = otmp?.oextra;
     const mon = x?.omonst;

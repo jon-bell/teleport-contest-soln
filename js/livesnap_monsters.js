@@ -1,5 +1,10 @@
 // Monster identity, placement, migration, disguise and extra records.
-import { levelId, dungeonName, bitFlags, schema, enumOf, listOf, point, mapEntries, constant, mapSymbol, objectKey, monsterKey, alignMask, species, deferredFieldCodecs as lazy, mapped, historic, countedList, record, flag, bool, terrain, coord, roomId, encode, decode, orAbsent, nativeText, prefixed, objChain, int64 } from './livesnap_codecs.js';
+import {
+    levelId, dungeonName, bitFlags, schema, enumOf, listOf, point, mapEntries, constant, mapSymbol, 
+    objectKey, monsterKey, alignMask, species, deferredFieldCodecs as lazy, mapped, historic, 
+    countedList, record, flag, bool, terrain, coord, roomId, encode, decode, orAbsent, nativeText, 
+    prefixed, objChain, int64,
+} from './livesnap_codecs.js';
 import { depth, ledger_no } from './dungeon.js';
 
 const defs = schema.$defs;
