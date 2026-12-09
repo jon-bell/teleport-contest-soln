@@ -153,8 +153,9 @@ function check_arguments(rectangles, order, options) {
         && Array.isArray(order) && order.slice().sort((a, b) => a - b).every((slot, at) => slot === at + 1)
         && order.length === rectangles.length
         && (exact(options, 'animationStep') ? intRange(options.animationStep, 1, 79)
-            : exact(options, 'animationWeights') && intRange(options.animationWeights.length, 1, 80)
-                && options.animationWeights.every((weight) => intRange(weight, 1, 79)));
+            : exact(options, 'animationWeights') && Array.isArray(options.animationWeights)
+                && intRange(options.animationWeights.length, 1, 80)
+                && Array.from(options.animationWeights).every((weight) => intRange(weight, 1, 79)));
     if (!valid) throw new TypeError('api.map.permuteRectangles: bad rectangles, order or options');
 }
 
