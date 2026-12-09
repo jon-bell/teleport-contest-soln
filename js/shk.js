@@ -173,7 +173,7 @@ const COIN_CLASS = 12;
 const FOOD_CLASS = 7;
 const BALL_CLASS = 15;
 const CHAIN_CLASS = 16;
-// objects.h otyp constants for the Is_candle(obj) check (shk.c:4039-4040).
+// objects.h otyp constants for the Is_candle(pricedObject) check (shk.c:4039-4040).
 const TALLOW_CANDLE = 224;
 const WAX_CANDLE = 225;
 // C shk.c:62 static const char and_its_contents[] = " and its contents";
@@ -187,8 +187,8 @@ function haseyes(data) { return (((data?.mflags1) | 0) & M1_NOEYES) === 0; }
 function nolimbs(ptr) { return (((ptr?.mflags1) | 0) & M1_NOLIMBS) === M1_NOLIMBS; }
 function sleep(seconds) { /* C shk.c:5286 sleep(1) — pacing delay, no-op in headless JS port */ }
 
-/* C ref: shk.c:215 next_shkp(shkp, withbill) — scan fmon for the next
- * shopkeeper.  withbill=FALSE returns any shkp; withbill=TRUE only
+/* C ref: shk.c:215 next_shkp(billingShopkeeper, withbill) — scan fmon for the next
+ * shopkeeper.  withbill=FALSE returns any billingShopkeeper; withbill=TRUE only
  * those with outstanding bill.  Also calls rile_shk on ANGRY ones.
  */
 export function next_shkp(shkp, withbill) {
@@ -247,7 +247,7 @@ function find_oid(id) {
     return null;
 }
 
-/* C shk.c:1121 bp_to_obj(bp) — the object a bill entry refers to. */
+/* C shk.c:1121 bp_to_obj(billEntry) — the object a bill entry refers to. */
 function bp_to_obj(bp) {
     const id = bp.bo_id >>> 0;
     return bp.useup ? o_on(id, game.billobjs) : find_oid(id);
@@ -285,7 +285,7 @@ export async function doinvbill(mode) {
             await lifecycle_impossible("Bad shopkeeper administration.");
             return 0;
         }
-        /* C ref: shk.c:4241-4253: if (bp->useup || bp->bquan > obj->quan) */
+        /* C ref: shk.c:4241-4253: if (billEntry->useup || billEntry->bquan > pricedObject->quan) */
         if (bp.useup || bp.bquan > obj.quan) {
             const uquan = bp.useup ? bp.bquan : bp.bquan - obj.quan;
             const thisused = bp.price * uquan;
@@ -337,7 +337,7 @@ export async function money2mon(mon, amount) {
     return amount;
 }
 
-/* C shk.c:1279 check_credit(tmp, shkp) — spend the hero's credit first and
+/* C shk.c:1279 check_credit(tmp, billingShopkeeper) — spend the hero's credit first and
  * return what is still owed (negative when the shk owes change back).  The
  * body this replaces was `return _cost`, which silently ignored credit. */
 async function check_credit(tmp, shkp) {
@@ -358,7 +358,7 @@ async function check_credit(tmp, shkp) {
     return tmp;
 }
 
-/* C shk.c:1296 pay(tmp, shkp) — hand over `tmp` gold (or take change back). */
+/* C shk.c:1296 pay(tmp, billingShopkeeper) — hand over `tmp` gold (or take change back). */
 async function pay(tmp, shkp) {
     const eshkp = ESHK(shkp);
     let robbed = eshkp ? (eshkp.robbed | 0) : 0;
@@ -404,8 +404,8 @@ async function money2u(mon, amount) {
 
 
 
-/* C shk.c:3420 shk_names_obj(shkp, obj, fmt, amt, arg) — the "You bought <obj>
- * for <amt> gold pieces." line, with the shopkeeper identifying ordinary
+/* C shk.c:3420 shk_names_obj(billingShopkeeper, pricedObject, fmt, requestedPrice, arg) — the "You bought <pricedObject>
+ * for <requestedPrice> gold pieces." line, with the shopkeeper identifying ordinary
  * non-magic merchandise as a side effect. */
 async function shk_names_obj(shkp, obj, fmt, amt, arg) {
     let was_unknown = !obj.dknown;
@@ -439,7 +439,7 @@ const SCROLL_CLASS_SHK = 9, SPBOOK_CLASS_SHK = 10;
 /* objects.h MIRROR — TOOL_CLASS, "looking glass". */
 const MIRROR_OTYP = 230;
 
-/* C shk.c:1461 insufficient_funds(shkp, item, cost) — the no-gold (cost==0)
+/* C shk.c:1461 insufficient_funds(billingShopkeeper, item, cost) — the no-gold (cost==0)
  * and not-enough-gold (cost>0) refusals, each with its own message. */
 async function insufficient_funds(shkp, item, cost) {
     const eshkp = ESHK(shkp);
@@ -484,7 +484,7 @@ function cheapest_item(ibillct, ibill) {
     return gmin;
 }
 
-/* C shk.c:1542 make_itemized_bill(shkp, &ibill) — build the augmented bill that
+/* C shk.c:1542 make_itemized_bill(billingShopkeeper, &ibill) — build the augmented bill that
  * hides container contents and splits a partly-used stack into its used-up and
  * intact halves.  Returns the entry count; the array is the return value here
  * rather than an out-param. */
@@ -682,7 +682,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
         return { rows, footer, footerRow };
     };
     /* C wintty.c:1553-1612: invalid xwaitforspace keys preserve the count;
-     * ESC cancels a pending count before it can cancel the menu.
+     * ESC cancels a pendingCrysknifeReversionOutsideLevelRestore count before it can cancel the menu.
      * C shk.c:1727-1736 deliberately ignores subset quantities when buying;
      * only the selection and its indicator need to retain that distinction. */
     let count = 0n;
@@ -779,7 +779,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
         try {
             await dismiss_docrt();
             /* wintty.c:978-979 flushes the map before bot processing is
-             * restored; consume docrt's pending glyphs now so the next bot()
+             * restored; consume docrt's pendingCrysknifeReversionOutsideLevelRestore glyphs now so the next bot()
              * paints over the already printed map. */
             await flush_screen(1);
         } finally {
@@ -816,7 +816,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
         /* wintty.c:3715-3719 docorner(): a window tall enough to reach the
          * status rows "wrecked the bottom line" and sets disp.botlx; bot()
          * is a no-op because select_menu still holds gb.bot_disabled, so
-         * botlx stays pending for the next flush_screen. */
+         * botlx stays pendingCrysknifeReversionOutsideLevelRestore for the next flush_screen. */
         const statusOffy = SCREEN_ROWS - (_threeStatusLines() ? 3 : 2);
         if (maxrow + 1 >= statusOffy) {
             if (g.disp) g.disp.botlx = 1;
@@ -840,7 +840,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
     return n;
 }
 
-/* C shk.c:2163 update_bill(indx, ibillct, ibill, eshkp, bp, paiditem) — take a
+/* C shk.c:2163 update_bill(indx, ibillct, ibill, eshkp, billEntry, paiditem) — take a
  * just-bought item off the shopkeeper's bill. */
 async function update_bill(indx, ibillct, ibill, eshkp, bp, paiditem) {
     if (indx >= 0 && ibill[indx].usedup === PartlyUsedUp) {
@@ -858,9 +858,9 @@ async function update_bill(indx, ibillct, ibill, eshkp, bp, paiditem) {
         }
         const bill = eshkp.bill_p || eshkp.bill;
         const newebillct = (eshkp.billct | 0) - 1;
-        /* C copies the LAST bill_p[] entry into the vacated slot (`*bp = eshkp->bill_p[newebillct]`);
-         * overwrite `bp` in place, and clone the vacated tail slot so a later
-         * add_one_tobill into bill[newebillct] does not alias `bp`. */
+        /* C copies the LAST bill_p[] entry into the vacated slot (`*billEntry = eshkp->bill_p[newebillct]`);
+         * overwrite `billEntry` in place, and clone the vacated tail slot so a later
+         * add_one_tobill into bill[newebillct] does not alias `billEntry`. */
         const bpIdx = bill.indexOf(bp);
         if (bpIdx >= 0 && bpIdx !== newebillct && bill[newebillct]) {
             Object.assign(bp, bill[newebillct]);
@@ -873,7 +873,7 @@ async function update_bill(indx, ibillct, ibill, eshkp, bp, paiditem) {
     }
 }
 
-/* C shk.c:2217 dopayobj(shkp, bp, obj, which, itemize, unseen) — pay for one
+/* C shk.c:2217 dopayobj(billingShopkeeper, billEntry, pricedObject, which, itemize, unseen) — pay for one
  * entry.  Returns PAY_BUY / PAY_SKIP / PAY_CANT / PAY_BROKE. */
 async function dopayobj(shkp, bp, obj, which, itemize, unseen) {
     const consumed = (which === 0);
@@ -909,8 +909,8 @@ async function dopayobj(shkp, bp, obj, which, itemize, unseen) {
         let buy = PAY_BUY;
 
         if (itemize) {
-            /* C:2251-2270 — the per-item "<obj> for N zorkmids.  Pay?" y_n
-             * prompt.  `obj.quan` is temporarily the billed quantity above,
+            /* C:2251-2270 — the per-item "<pricedObject> for N zorkmids.  Pay?" y_n
+             * prompt.  `pricedObject.quan` is temporarily the billed quantity above,
              * so safe_qbuf selects C's singular Doname2 wording when
              * appropriate. */
             const qsfx = Sprintf(" for %ld %s.  Pay?", ltmp, currency(ltmp));
@@ -983,7 +983,7 @@ async function reject_purchase(shkp, obj, billedQuan) {
     obj.quan = intact;
 }
 
-/* C shk.c:2044 pay_billed_items(shkp, ibillct, ibill, stashed_gold, &paid) —
+/* C shk.c:2044 pay_billed_items(billingShopkeeper, ibillct, ibill, stashed_gold, &paid) —
  * choose the paying method (menu, or the traditional itemize prompt) and then
  * pay for the chosen entries.  Returns FALSE when the thank-you should be
  * skipped; `paidBox.value` is C's *paid_p out-param. */
@@ -1269,7 +1269,7 @@ export async function dopay() {
             shkp = chosen;
         }
         if (!shkp)
-            return ECMD_OK; /* C shk.c:1855 debugpline0("dopay: null shkp.") */
+            return ECMD_OK; /* C shk.c:1855 debugpline0("dopay: null billingShopkeeper.") */
     }
 
     /* proceed: */
@@ -1441,7 +1441,7 @@ function set_cursor_shk(col, row) {
     }
 }
 
-/* C shk.c:1330 rouse_shk(shkp, verbosely) — greed-induced recovery: a
+/* C shk.c:1330 rouse_shk(billingShopkeeper, verbosely) — greed-induced recovery: a
  * shopkeeper who is owed money wakes up when payment is offered. */
 export async function rouse_shk(shkp, verbosely) {
     if (helpless(shkp)) {
@@ -1462,11 +1462,11 @@ function NOTANGRY(shkp) { return !!shkp.mpeaceful; }
 function makeknown(otyp) { discover_object(otyp | 0, true, true, true); }
 function oc_name_known(otyp) { return !!(game._oc_name_known || {})[otyp | 0]; }
 
-/* C obj.h:75-83 obj->where values, for the two make_itemized_bill /
+/* C pricedObject.h:75-83 pricedObject->where values, for the two make_itemized_bill /
  * update_bill tests. */
 const OBJ_CONTAINED_SHK = 2, OBJ_ONBILL_SHK = 7;
 const OBJ_BURIED_SHK = 6;
-/* C obj.h:75-76 — the two contained_cost() also tests. */
+/* C pricedObject.h:75-76 — the two contained_cost() also tests. */
 const OBJ_FLOOR_SHK = 1;
 
 /**
@@ -1525,7 +1525,7 @@ async function deserted_shop(enterstring) {
 }
 
 /**
- * sellobj - hero drops obj at (x,y); if it lands on a costly (shop) spot,
+ * sellobj - hero drops pricedObject at (x,y); if it lands on a costly (shop) spot,
  * negotiate/settle the sale with the resident shopkeeper.
  * C ref: shk.c:3927-4196
  */
@@ -1542,7 +1542,7 @@ export async function sellobj(obj, x, y) {
     if (g.gs.sell_response === undefined) g.gs.sell_response = 'a';
     if (g.ga.auto_credit === undefined) g.ga.auto_credit = false;
 
-    // C: boolean isgold = (obj->oclass == COIN_CLASS); — cheap scalar read,
+    // C: boolean isgold = (pricedObject->oclass == COIN_CLASS); — cheap scalar read,
     // safe to evaluate up front like C does.
     const isgold = (obj.oclass | 0) === COIN_CLASS;
 
@@ -1557,7 +1557,7 @@ export async function sellobj(obj, x, y) {
     if (!costly_spot(x, y))
         return;
 
-    // C declares `container = Has_contents(obj)` at function entry, but the
+    // C declares `container = Has_contents(pricedObject)` at function entry, but the
     // value is unread on the two guard-clause returns above; evaluated here,
     // immediately before its first real use, with no observable difference
     // (Has_contents is a pure struct-field read).
@@ -2053,12 +2053,12 @@ export function dropped_container(obj, shkp, sale) {
 }
 /* C ref: nethack-c/src/shk.c:1166-1171
  *   boolean
- *   is_unpaid(struct obj *obj)
+ *   is_unpaid(struct pricedObject *pricedObject)
  *   {
- *       return (boolean) (obj->unpaid
- *                         || (Has_contents(obj) && count_unpaid(obj->cobj)));
+ *       return (boolean) (pricedObject->unpaid
+ *                         || (Has_contents(pricedObject) && count_unpaid(pricedObject->cobj)));
  *   }
- * NOTE on which Has_contents: C's macro (obj.h:334) is just `(o)->cobj != 0` —
+ * NOTE on which Has_contents: C's macro (pricedObject.h:334) is just `(o)->cobj != 0` —
  * the `Is_container(o) || (o)->otyp == STATUE` guard is COMMENTED OUT in 3.7.
  * So the faithful helper is the const.js `Has_contents` already imported at the
  * top of this file, NOT this file's stricter local `Has_contents_local` (which
@@ -2242,8 +2242,8 @@ export function oid_price_adjustment(obj, oid) {
     }
     return res;
 }
-/* C objnam.c:1751 doname(obj) — the real general port lives in js/objnam.js
- * (doname_base(obj, 0)) and is already imported into this file as doname
+/* C objnam.c:1751 doname(pricedObject) — the real general port lives in js/objnam.js
+ * (doname_base(pricedObject, 0)) and is already imported into this file as doname
  * for the itemized-buying path (see the header note, C shk.c:2311
  * paydoname()). doname IS doname (that import applies no flags), so
  * re-point rather than re-derive. js/eat.js's `doname` is a `return "thing"`
@@ -2270,15 +2270,15 @@ function shk_owns_shk(obj) {
     }
     return null;
 }
-/* C ref: shk.c:5914-5918 staticfn mon_owns(buf, obj) — a monster's carried
- * item's possessive name, or null when obj is not in a monster's inventory.
+/* C ref: shk.c:5914-5918 staticfn mon_owns(buf, pricedObject) — a monster's carried
+ * item's possessive name, or null when pricedObject is not in a monster's inventory.
  * RNG-free. */
 function mon_owns_shk(obj) {
     if ((obj.where | 0) === OBJ_MINVENT)
         return s_suffix_shk(y_monnam_shk(obj.ocarry));
     return null;
 }
-/* C ref: shk.c:5863-5875 shk_your(buf, obj) — "your "/"the "/"Foobar's "
+/* C ref: shk.c:5863-5875 shk_your(buf, pricedObject) — "your "/"the "/"Foobar's "
  * ownership-prefix helper for an object description, trailing space
  * included. C's `buf` output parameter always starts by being cleared
  * (`buf[0] = '\0'`), so its incoming content is never read by any caller;
@@ -2313,7 +2313,7 @@ export function shk_your(buf, obj) {
     return prefix + ' ';
 }
 
-/* C ref: shk.c:5877-5882 Shk_Your(buf, obj) — prepend ownership to object
+/* C ref: shk.c:5877-5882 Shk_Your(buf, pricedObject) — prepend ownership to object
  * description and capitalize first letter. */
 export function Shk_Your(buf, obj) {
     if (obj === undefined) {
@@ -2363,7 +2363,7 @@ export function shop_object(x, y) {
                : null;
 }
 
-/* C ref: shk.c:4540 find_damage — any damage shopkeeper shkp could repair. */
+/* C ref: shk.c:4540 find_damage — any damage shopkeeper billingShopkeeper could repair. */
 function find_damage(shkp) {
     let dam = game.level?.damagelist || null;
     if (shk_impaired(shkp)) return null;
@@ -2411,7 +2411,7 @@ export async function shk_move(shkp) {
     const shk_mndx = shkp.mnum ?? shkp.mndx ?? shkp.data?.pmidx;
     if (udist < 3 && ((shk_mndx | 0) !== PM_GRID_BUG
                       || omx === (u.ux | 0) || omy === (u.uy | 0))) {
-        /* C shk.c:4898: ANGRY(shkp) = !mpeaceful; Conflict handling. */
+        /* C shk.c:4898: ANGRY(billingShopkeeper) = !mpeaceful; Conflict handling. */
         const angry = !(shkp.mpeaceful | 0);
         const cp = u.uprops?.[CONFLICT];
         const Conflict = !!((cp?.intrinsic | 0) || (cp?.extrinsic | 0));
@@ -2475,7 +2475,7 @@ export async function shk_move(shkp) {
             return -1; /* leave it to m_move */
         gtx = u.ux | 0;
         gty = u.uy | 0;
-    } else if (!(shkp.mpeaceful | 0)) { /* C shk.c:4952 ANGRY(shkp) */
+    } else if (!(shkp.mpeaceful | 0)) { /* C shk.c:4952 ANGRY(billingShopkeeper) */
         /* C shk.c:4953-4958: move toward hero if shk can see him. */
         if ((shkp.mcansee | 0) && m_canseeu(shkp)) {
             gtx = u.ux | 0;
@@ -2612,7 +2612,7 @@ export async function make_happy_shk(shkp, silentkops) { // C shk.c:1395-1436
     await make_happy_shoppers(silentkops);
 }
 function pacify_shk(shkp, clear_surcharge) {
-    shkp.mpeaceful = 1; /* NOTANGRY(shkp) = TRUE */
+    shkp.mpeaceful = 1; /* NOTANGRY(billingShopkeeper) = TRUE */
     const eshkp = ESHK(shkp);
     if (clear_surcharge && eshkp && eshkp.surcharge) {
         const bill = eshkp.bill_p || eshkp.bill || [];
@@ -3260,7 +3260,7 @@ export async function pay_for_damage(dmgstr, cant_mollify) {
     }
 
     if (uinshp) {
-        /* C shk.c:5259: um_dist(shkp->mx, shkp->my, 1) && !um_dist(..., 3) —
+        /* C shk.c:5259: um_dist(billingShopkeeper->mx, billingShopkeeper->my, 1) && !um_dist(..., 3) —
          * "further than 1 away but not further than 3".  The previous
          * `dist2(...) <= 1 && !(dist2(...) <= 3)` was both the wrong metric and
          * the wrong SENSE (um_dist is a greater-than test), and was therefore
@@ -3621,7 +3621,7 @@ export async function inherits(shkp, numsk, croaked, silently) {
         if (cansee(shkp.mx, shkp.my) && croaked && !silently) {
             takes = '';
             if (has_head_shk(shkp.data || permonstTemplate(_mnum_of_shk(shkp))) && !rn2_shk(2))
-                /* C shk.c:2601-2602 mbodypart(shkp, HEAD) — this call site
+                /* C shk.c:2601-2602 mbodypart(billingShopkeeper, HEAD) — this call site
                  * previously passed the string literal 'head' rather than the
                  * numeric HEAD=8 bodypart_types enum value, which the throw-
                  * away stub masked (it ignored its part argument entirely). */
@@ -3785,7 +3785,7 @@ export async function shk_chat(shkp) {
         await pline(`${Shknam(shkp)} talks about the problem of shoplifters.`);
     }
 }
-/* C shk.c:1129-1140 addupbill(shkp) — total price of everything on the bill. */
+/* C shk.c:1129-1140 addupbill(billingShopkeeper) — total price of everything on the bill. */
 function addupbill(shkp) {
     const eshkp = ESHK(shkp);
     let ct = eshkp.billct | 0;
@@ -3879,7 +3879,7 @@ async function clear_unpaid_floor(shkp) {
                 await clear_unpaid_obj(shkp, o);
     }
 }
-/* C shk.c:2679-2718 set_repo_loc(shkp) — where finish_paybill() will deposit
+/* C shk.c:2679-2718 set_repo_loc(billingShopkeeper) — where finish_paybill() will deposit
  * the hero's pack. */
 function set_repo_loc(shkp) {
     const g = game;
@@ -3906,7 +3906,7 @@ function set_repo_loc(shkp) {
     g.repo.location.y = oy;
     g.repo.shopkeeper = shkp;
 }
-/* C shk.c:5368-5381 costly_adjacent(shkp, x, y). */
+/* C shk.c:5368-5381 costly_adjacent(billingShopkeeper, x, y). */
 export function costly_adjacent(shkp, x, y) {
     if (!shkp || !inhishop(shkp) || !isok(x, y))
         return false;
@@ -4035,10 +4035,10 @@ export async function remote_burglary(x, y) {
  * C's vpline is reached through verbalize's own '"%s"' wrapper, so the
  * rendered text is the message in double quotes. */
 import { SetVoice } from './cmd.js';
-/* C ref: shk.c:1361-1377 rile_shk(shkp) — make the shopkeeper angry and add
+/* C ref: shk.c:1361-1377 rile_shk(billingShopkeeper) — make the shopkeeper angry and add
  * the one-time aggravation surcharge to every billed item. */
 function rile_shk(shkp) {
-    shkp.mpeaceful = 0; /* C: NOTANGRY(shkp) = FALSE */
+    shkp.mpeaceful = 0; /* C: NOTANGRY(billingShopkeeper) = FALSE */
     const eshkp = ESHK(shkp);
     if (!eshkp) return;
     if (!eshkp.surcharge) {
@@ -4055,7 +4055,7 @@ function rile_shk(shkp) {
     }
 }
 
-/* C ref: shk.c:1448-1463 hot_pursuit(shkp) — the shopkeeper goes on the war
+/* C ref: shk.c:1448-1463 hot_pursuit(billingShopkeeper) — the shopkeeper goes on the war
  * path: angry, remembers you as its customer, and follows you. */
 export function hot_pursuit(shkp) {
     if (!shkp.isshk)
@@ -4104,7 +4104,7 @@ function clear_no_charge_obj(shkp, obj) {
         || rm_shkp === shkp)
         obj.no_charge = 0;
 }
-/* C src/shk.c:377 clear_no_charge(shkp, list) walks the list it is given;
+/* C src/shk.c:377 clear_no_charge(billingShopkeeper, list) walks the list it is given;
  * the level-wide objects walk below is a port addition when list is null. */
 function clear_no_charge(shkp, chain) {
     for (let otmp = chain; otmp; otmp = otmp.nobj) {
@@ -4130,7 +4130,7 @@ function clear_no_charge_pets(shkp) {
     }
 }
 
-/* C ref: shk.c:5138-5172 getcad(shkp, dmgstr, x, y, uinshp, animal, pursue) —
+/* C ref: shk.c:5138-5172 getcad(billingShopkeeper, dmgstr, x, y, uinshp, animal, pursue) —
  * the shopkeeper's "How dare you..." reaction to damage, then hot_pursuit. */
 async function getcad(shkp, dmgstr, x, y, uinshp, animal, pursue) {
     /* C: dugwall — "dig into" (wand) or "damage" (pick-axe) means the SHOP was
@@ -4166,7 +4166,7 @@ async function getcad(shkp, dmgstr, x, y, uinshp, animal, pursue) {
     hot_pursuit(shkp);
 }
 /* C sounds.c growl(mtmp) and yelp(mtmp) — canonical ports in js/sounds.js;
- * re-exported here so callers importing from './shk.js' resolve directly. */
+ * re-exported here so callers importing from './shk.js' resolveSchemaReference directly. */
 export { growl, yelp };
 
 /* C ref: you.h:551 um_dist(x,y,n) — TRUE when the hero is MORE than n squares
@@ -4317,13 +4317,13 @@ export async function pick_pick(obj) {
     game._pickmovetime = move;
 }
 function ANGRY(shkp) { return !shkp.mpeaceful; }
-/* C shk.c:58 muteshk(shkp) = (helpless(shkp) || shkp->data->msound <= MS_ANIMAL).
+/* C shk.c:58 muteshk(billingShopkeeper) = (helpless(billingShopkeeper) || billingShopkeeper->data->msound <= MS_ANIMAL).
  * MS_ANIMAL is 17 (nethack-c-v5/upstream/include/monflag.h:29, "up to here are
  * animal noises"); this read 13, which called four msound classes speakable
  * that C calls mute.  The nested copy inside paybill() (shk.js:~1210) always
  * had the 17 and disagreed with this one. */
-/* C shk.c:58 #define muteshk(shkp) (helpless(shkp) || (shkp)->data->msound <= MS_ANIMAL)
- * `shkp.data` is not populated for every monster in this port, and `(undefined
+/* C shk.c:58 #define muteshk(billingShopkeeper) (helpless(billingShopkeeper) || (billingShopkeeper)->data->msound <= MS_ANIMAL)
+ * `billingShopkeeper.data` is not populated for every monster in this port, and `(undefined
  * | 0) <= 17` is TRUE — which silenced every shopkeeper line in the file,
  * including addtobill's price quote.  _msound_of_shk() resolves mons[].msound
  * by index when the row pointer is absent. */
@@ -4451,7 +4451,7 @@ const GLASS_SHK = 19;      /* objclass.h:32 material GLASS */
 const MAXULEV_SHK = 30;    /* you.h MAXULEV */
 const A_CHA_SHK = 5;       /* attrib.h A_CHA */
 const HUNGRY_SHK = 1;      /* hunger.h HUNGRY */
-/* owornmask bits (obj.h) for get_cost's uarmh/uarmu/uarm/uarmc reads. */
+/* owornmask bits (pricedObject.h) for get_cost's uarmh/uarmu/uarm/uarmc reads. */
 const W_ARM_SHK = 0x00000001, W_ARMC_SHK = 0x00000002,
       W_ARMH_SHK = 0x00000004, W_ARMU_SHK = 0x00000040;
 /* objects.h otyps resolved by NAME off the generated OC_NAME table, so a row
@@ -4465,7 +4465,7 @@ const DUNCE_CAP_SHK = _otyp_named_shk('dunce cap');
 const POT_WATER_SHK = _otyp_named_shk('water');
 /* C shk.c:2900-2937 — the unidentified-glass-gem price table.  Each worthless
  * piece of coloured glass is priced as one of two real gems, chosen by
- * `((int) ubirthday % obj->otyp) >= obj->otyp / 2`.  Keyed by
+ * `((int) ubirthday % pricedObject->otyp) >= pricedObject->otyp / 2`.  Keyed by
  * (otyp - FIRST_GLASS_GEM), i.e. objects.h's white/blue/red/yellowish
  * brown/orange/yellow/black/green/violet order. */
 const FIRST_GLASS_GEM_SHK = _otyp_named_shk('worthless piece of white glass');
@@ -4475,7 +4475,7 @@ const GLASS_GEM_UPGRADE = [
     ['black opal', 'jet'], ['emerald', 'jade'], ['amethyst', 'fluorite'],
 ].map((pair) => pair.map(_otyp_named_shk));
 
-/* C objnam.c xname(obj) = xname_flags(obj, CXN_NORMAL) — the real body. */
+/* C objnam.c xname(pricedObject) = xname_flags(pricedObject, CXN_NORMAL) — the real body. */
 function xname_shk(obj) { return xname(obj); }
 /* C shk.c:63 static const char the_contents_of[] = "the contents of ". */
 const the_contents_of_shk = 'the contents of ';
@@ -4488,8 +4488,8 @@ const S_VAMPIRE_SHK = 48;   /* defsym.h:350 MONSYM(48, 'V', VAMPIRE, S_VAMPIRE) 
 const MS_ANIMAL_SHK = 17;   /* monflag.h:29 "up to here are animal noises" */
 const MONS_MSOUND_SHK = monMsoundPack.msound;
 /* C: mtmp->data is &mons[mtmp->mnum].  Monsters in this port do not all carry
- * a live `data` pointer, so resolve the mons[] row by index when they do not:
- * without this, muteshk()'s `(shkp)->data->msound <= MS_ANIMAL` reads
+ * a live `data` pointer, so resolveSchemaReference the mons[] row by index when they do not:
+ * without this, muteshk()'s `(billingShopkeeper)->data->msound <= MS_ANIMAL` reads
  * `0 <= 17` for every shopkeeper and silences the whole price-quote surface. */
 function _mnum_of_shk(mon) {
     return (mon?.mnum ?? mon?.mndx ?? mon?.data?.pmidx ?? -1) | 0;
@@ -4527,7 +4527,7 @@ function _oc_name_known_shk(otyp) {
     return !!(game._oc_name_known && game._oc_name_known[otyp]);
 }
 /* C you.h uarm/uarmc/uarmh/uarmu — the worn item in a slot.  This port keeps
- * the mask on the object (obj->owornmask), so the slot is a scan of gi.invent. */
+ * the mask on the object (pricedObject->owornmask), so the slot is a scan of gi.invent. */
 function _worn_slot_shk(mask) {
     for (let o = game.invent; o; o = o.nobj)
         if (((o.owornmask | 0) & mask) !== 0)
@@ -4535,7 +4535,7 @@ function _worn_slot_shk(mask) {
     return null;
 }
 
-/* C zap.c:654-688 get_obj_location(obj, &x, &y, locflags) — every case ported.
+/* C zap.c:654-688 get_obj_location(pricedObject, &x, &y, locflags) — every case ported.
  * js/cmd.js:28814 exports a throwing stub of this name whose other callers are
  * out of this change's scope, so the body lives here under a local name. */
 const CONTAINED_TOO_SHK = 0x01;
@@ -4599,7 +4599,7 @@ function corpsenm_price_adj(obj) {
     return val;
 }
 
-/* C shk.c:4319 getprice(obj, shk_buying) — the base price, before the shk's
+/* C shk.c:4319 getprice(pricedObject, shk_buying) — the base price, before the shk's
  * multipliers.  oc_cost is js/oc_cost_data.js, generated from objects.h. */
 export function getprice(obj, shk_buying) {
     const otyp = obj.otyp | 0;
@@ -4641,7 +4641,7 @@ export function getprice(obj, shk_buying) {
     return tmp;
 }
 
-/* C shk.c:2846 get_pricing_units(obj) — quan, except globs sell by weight. */
+/* C shk.c:2846 get_pricing_units(pricedObject) — quan, except globs sell by weight. */
 export function get_pricing_units(obj) {
     let units = obj.quan | 0;
     if (obj.globby) {
@@ -4686,7 +4686,7 @@ export async function globby_bill_fixup(absorber, absorbed) {
         await verbalize('You owe me %ld %s for my %s that you %s with your%s', amount, currency(amount), obj_typename(absorbed.otyp), ANGRY(shkp) ? 'had the audacity to mix' : 'just mixed', ANGRY(shkp) ? ' stinking batch!' : 's.');
     }
 }
-/* C shk.c:2878 get_cost(obj, shkp) — "calculate the value that the shk will
+/* C shk.c:2878 get_cost(pricedObject, billingShopkeeper) — "calculate the value that the shk will
  * charge for [one of] an object".  Every multiplier is a rational folded into
  * C's single `(tmp * multiplier * 10 / divisor + 5) / 10` rounding, so the
  * arithmetic order is preserved exactly.  RNG-free throughout. */
@@ -4766,7 +4766,7 @@ export function get_cost(obj, shkp) {
     return tmp;
 }
 
-/* C shk.c:2809 get_cost_of_shop_item(obj, &nochrg) — the price doname()'s
+/* C shk.c:2809 get_cost_of_shop_item(pricedObject, &nochrg) — the price doname()'s
  * with_price tail prints, or 0.  `nochrg` is C's alternate return value and is
  * passed as this tree's {value} out-param box:
  *   1: no charge, 0: shop owned, -1: not in a shop (don't say "no charge") */
@@ -4808,7 +4808,7 @@ export function get_cost_of_shop_item(obj, nochrg) {
     return cost;
 }
 
-/* C shk.c:1136 onbill(obj, shkp, silent) — the bill entry for obj, or null.
+/* C shk.c:1136 onbill(pricedObject, billingShopkeeper, silent) — the bill entry for pricedObject, or null.
  * C's two impossible() reports are no-ops in this port (see :709). */
 export async function onbill(obj, shkp, silent) {
     if (shkp) {
@@ -4834,17 +4834,17 @@ export async function onbill(obj, shkp, silent) {
  * old and newly computed prices.  A nonzero positive amount is another
  * increase-only quote; a negative amount is the special exact-price form
  * used by bill_dummy_object() to preserve the pre-alteration cost. */
-export async function alter_cost(obj, amt) {
-    for (let shkp = next_shkp(game.fmon, true); shkp;
-         shkp = next_shkp(shkp.nmon, true)) {
-        const bp = await onbill(obj, shkp, true);
-        if (!bp)
+export async function alter_cost(pricedObject, requestedPrice) {
+    for (let billingShopkeeper = next_shkp(game.fmon, true); billingShopkeeper;
+         billingShopkeeper = next_shkp(billingShopkeeper.nmon, true)) {
+        const billEntry = await onbill(pricedObject, billingShopkeeper, true);
+        if (!billEntry)
             continue;
-        const amount = Number(amt) || 0;
-        const newPrice = amount === 0 ? get_cost(obj, shkp)
+        const amount = Number(requestedPrice) || 0;
+        const newPrice = amount === 0 ? get_cost(pricedObject, billingShopkeeper)
             : amount < 0 ? -amount : amount;
-        if (newPrice > bp.price || amount < 0) {
-            bp.price = newPrice;
+        if (newPrice > billEntry.price || amount < 0) {
+            billEntry.price = newPrice;
             update_inventory();
         }
         break;
@@ -4875,7 +4875,7 @@ export function repriceIdentifiedGemBillEntries(identifiedGemTypeIndex) {
     }
 }
 
-/* C shk.c:3452 billable(&shkp, obj, roomno, reset_nocharge) — "decide whether a
+/* C shk.c:3452 billable(&billingShopkeeper, pricedObject, roomno, reset_nocharge) — "decide whether a
  * shopkeeper thinks an item belongs to her".  C's first argument is in/out; JS
  * passes the {value} box this tree uses for pointer out-params. */
 export async function billable(shkpBox, obj, roomno, reset_nocharge) {
@@ -4925,7 +4925,7 @@ export function record_price_quote(otyp, price, buyprice) {
     }
 }
 
-/* C shk.c:3365 add_to_billobjs(obj) — move a used-up shop object onto the
+/* C shk.c:3365 add_to_billobjs(pricedObject) — move a used-up shop object onto the
  * gb.billobjs chain.  Only add_one_tobill's `dummy` arm reaches it. */
 export function add_to_billobjs(obj) {
     const g = game;
@@ -4940,14 +4940,14 @@ export function add_to_billobjs(obj) {
     obj.bypass = 0;
 }
 
-/* C shk.c:3309 add_one_tobill(obj, dummy, shkp) — put obj on shkp's bill.
+/* C shk.c:3309 add_one_tobill(pricedObject, dummy, billingShopkeeper) — put pricedObject on billingShopkeeper's bill.
  * `struct bill_x bill[BILLSZ]` is part of C's eshk, so the array is created
  * here when neweshk()'s memset-equivalent (js/mklev.js:2273) left it absent. */
 async function add_one_tobill(obj, dummy, shkp) {
     const eshkp = ESHK(shkp);
     if (!eshkp) return;
     if (!eshkp.bill) eshkp.bill = [];
-    /* normally bill_p gets set up whenever you enter the shop, but obj
+    /* normally bill_p gets set up whenever you enter the shop, but pricedObject
        might be going onto the bill because hero just snagged it with
        a grappling hook from outside without ever having been inside */
     if (!eshkp.bill_p)
@@ -5016,10 +5016,10 @@ function append_honorific(buf) {
     return out;
 }
 
-/* C obj.h:340 SchroedingersBox(o) = ((o)->otyp == LARGE_BOX && (o)->spe == 1) */
+/* C pricedObject.h:340 SchroedingersBox(o) = ((o)->otyp == LARGE_BOX && (o)->spe == 1) */
 function SchroedingersBox_shk(o) { return !o.mod_id && (o.otyp | 0) === 214 && (o.spe | 0) === 1; }
 
-/* C shk.c:3389 bill_box_content(obj, ininv, dummy, shkp) — recursive billing of
+/* C shk.c:3389 bill_box_content(pricedObject, ininv, dummy, billingShopkeeper) — recursive billing of
  * a container's contents, reached when a container is lifted inside a shop.
  * `ininv` is unused by the C body too (kept only for call-signature symmetry
  * with its caller). RNG-free: add_one_tobill()/get_cost() are pure table
@@ -5038,7 +5038,7 @@ async function bill_box_content(obj, ininv, dummy, shkp) {
             await bill_box_content(otmp, ininv, dummy, shkp);
     }
 }
-/* C shk.c:3085 picked_container(obj) — clear no_charge on a lifted
+/* C shk.c:3085 picked_container(pricedObject) — clear no_charge on a lifted
  * container's contents, recursively. */
 export function picked_container(obj) {
     for (let otmp = obj?.cobj; otmp; otmp = otmp.nobj) {
@@ -5077,7 +5077,7 @@ export async function costly_gold(x, y, amount, silent) {
     }
 }
 
-/* C shk.c:3490 addtobill(obj, ininv, dummy, silent) — bill the hero for obj and
+/* C shk.c:3490 addtobill(pricedObject, ininv, dummy, silent) — bill the hero for pricedObject and
  * say the price out loud.  This is the body js/cmd.js:4199 declared unportable.
  * async because pline() is: C's price quote is a real topline message and pages
  * against whatever the same turn already printed. */
@@ -5119,7 +5119,7 @@ export async function addtobill(obj, ininv, dummy, silent) {
             await add_one_tobill(obj, dummy, shkp);
         if (cltmp)
             await bill_box_content(obj, ininv, dummy, shkp);
-        picked_container(obj); /* reset contained obj->no_charge */
+        picked_container(obj); /* reset contained pricedObject->no_charge */
 
         ltmp += cltmp;
 
@@ -5201,7 +5201,7 @@ export async function unpaid_cost(unp_obj, cost_type) {
                 amt = bp.price;
                 if (cost_type !== COST_SINGLEOBJ) {
                     /* use quan rather than get_pricing_units -- glob weight
-                       should already be factored into bp->price */
+                       should already be factored into billEntry->price */
                     amt *= unp_obj.quan;
                 }
             }
@@ -5292,7 +5292,7 @@ export function noisy_shop(sroom) {
         wake_nearto(mtmp.mx | 0, mtmp.my | 0, 11 * 11);
 }
 
-/* C shk.c:3623-3659 splitbill(obj, otmp) — move the split-off quantity to a
+/* C shk.c:3623-3659 splitbill(pricedObject, otmp) — move the split-off quantity to a
  * second bill entry while retaining the original entry for the remainder.
  * This path is synchronous and RNG-free; it is reached by splitobj() whenever
  * an unpaid stack is divided. */
@@ -5436,7 +5436,7 @@ export function check_unpaid(obj) { return check_unpaid_usage(obj, false); }
 /* C shk.c:5407 price_quote() and :5469 shk_embellish(). */
 export async function price_quote(first) {
     const g = game;
-    /* C shk.c:5416 shkp = shop_keeper(inside_shop(u.ux, u.uy)). */
+    /* C shk.c:5416 billingShopkeeper = shop_keeper(inside_shop(u.ux, u.uy)). */
     const shkp = shop_keeper(inside_shop(g.u.ux | 0, g.u.uy | 0));
     if (!shkp || !inhishop(shkp)) return;
     const rows = [];
@@ -5463,7 +5463,7 @@ export async function price_quote(first) {
     if (rows.length === 1) {
         const o = first;
         if (!lastCost) {
-            /* C shk.c:5449-5453: "<doname(obj)>, no charge" */
+            /* C shk.c:5449-5453: "<doname(pricedObject)>, no charge" */
             SetVoice(shkp, 0, 80, 0);
             await verbalize('%s!', upstart(rows[0]));
         } else {
@@ -5472,7 +5472,7 @@ export async function price_quote(first) {
             /* C arg order (observed): currency(cost) is drawn before shk_embellish */
             const cur = currency(lastCost);
             const embellish = lastContents ? '.' : shk_embellish(o, lastCost);
-            /* C shk.c:5458 SetVoice(shkp, 0, 80, 0) */
+            /* C shk.c:5458 SetVoice(billingShopkeeper, 0, 80, 0) */
             SetVoice(shkp, 0, 80, 0);
             await verbalize('%s, price %ld %s%s%s', upstart(base), lastCost, cur,
                 (o.quan | 0) > 1 ? ' each' : '', embellish);

@@ -17,7 +17,7 @@
 //   Clock: env { NETHACK_FIXED_DATETIME: config.datetime, tzOffset: config.tzOffset ?? 0 } ->
 //     js/calendar.js getnow() (+ js/display.js session_tz_seconds()) -> u.ubirthday.
 //   Isolation: openSession() (createSession/importLivesnap) closes `liveSession` via unwind();
-//     close() releases the game and module roots, then yields for pending garbage collection.
+//     close() releases the game and module roots, then yields for pendingCrysknifeReversionOutsideLevelRestore garbage collection.
 //     js/jsmain.js start() calls js/state.js resetState(); js/ext_host.js ext_load() calls
 //     ext_build_types() -> ext_forget_types() (js/ext_types.js) whenever loaded.length || typesBuilt.
 //
@@ -31,7 +31,7 @@
 //     - Validation (importLivesnap()): validatePortableSaveBeforeSessionClose(record, config) BEFORE openSession() closes
 //       liveSession (format, 5.0.*, !boundaryReseeding, CONFIG_KEYS w/ tzOffset??0, ignores
 //       historyLimit, !jsModules:[], ordered byte-identical modules, modules.v1, nextLightSource).
-//     - Bootstrap (Session/begin()): playChargen: !record, beforeChargen: prepareImport() (role/race/
+//     - Bootstrap (Session/begin()): playChargen: !record, beforeChargen: prepareSavedCharacterWithoutPrompts() (role/race/
 //       initialGender/name/alignment, tutorial_set_in_config, game.ext.enabled; rc-only legacy/pettype
 //       from nethackrc); `building=true` auto-Enter (10). After importPortableSave(), clears _prevLevelFlushFrame,
 //       stale _lastFlushFrame, _screens/_cursors/_blankFrames/_animByStep/_rngSlices, storing `installRng`
@@ -40,8 +40,8 @@
 //     - Loop guards: importPortableSave() sets context.move=0, resumed_at_prompt=true, _ff_sanity_done=true;
 //       js/allmain.js faithful_input_redraw() skips redraw & moveloop_core_impl() skips resume_wish.
 //   Key paired export <-> import paths in js/livesnap.js:
-//     - Defaults: portableSaveDefaults(value, node, expand) + resolve()/inArm()/learnModuleDefaultTypes()/moduleLikeTypes.
-//     - Ownership/order: levelViews() (LEVEL_PIECES + levelStore) <-> importPortableSave() levelStore swap;
+//     - Defaults: portableSaveDefaults(value, node, restoreOmittedDefaults) + resolveSchemaReference()/matchesSchemaUnionArm()/learnModuleDefaultTypes()/moduleLikeTypes.
+//     - Ownership/order: collectActiveAndStoredLevels() (LEVEL_PIECES + levelStore) <-> importPortableSave() levelStore swap;
 //       assignObjectSavePart()/assignMonsterSavePart() -> ctx.partOf (global: invent, gmst_invent, migrating_objs/mons,
 //       mydogs, billobjs; level: fmon, fobj, buriedobjlist); `batches` (current first, numeric ledger)
 //       for billObjects/timers/lights vs `manifest.levels` (lexicographic levelId sort).
@@ -57,17 +57,17 @@
 //       statusTimeShown via js/botl.js _botlPaintedMoves); importPortableSave() preserves mspotted/meverseen/
 //       dknown/erevealed/bc_felt across docrt() (temp zeroing polyDead uhp === -1), skips unchanged
 //       reset_customsymbols()/reset_customcolors(), re-runs importKnowledge(), runs restoreMapMemoryAndDrawnGlyphs()
-//       (shared with importLevel(x0=0); drawGlyph() -> showGlyph() under in_docrt, skipping ext_mon)
+//       (shared with restoreLevelOrderingAndOccupancy(x0=0); drawGlyph() -> showGlyph() under in_docrt, skipping ext_mon)
 //       and showStatusTime() (swaps moves around timebot()).
 //     - Subsystems: generatedDungeonState()/restoreDungeonMetadata() (themedRoomsAlignmentOrder, branchOrder, generatedLevels,
 //       _level_custom, _mapseen_entries); knowledgeState()/importKnowledge()/eggKnowledge()/vitalityState()/
-//       restoreVitality(); staticOverlays()/importObjectTable() (+ js/o_init.js); tutorialSuspensionState()/
+//       restoreVitality(); staticOverlays()/restoreObjectDefinitionsAndAppearances() (+ js/o_init.js); tutorialSuspensionState()/
 //       suspendedRealGame()/restoreTutorialSuspension() (+ js/worn.js, js/nhlua.js); scriptState() (CALLBACKS/
-//       TUTORIAL_FUNCTIONS + js/nhlua.js nhl_callback + js/nhlib.js quest_text_loaded); historyState()/
-//       normalizeMessageHistoryText()/importHistory() (_ckptToplSlot, _getlin_hist, js/display.js topline_started);
-//       levelDocument()/importLevel() (SUBROOM_BASE=41, piles vs floorObjects, stasis_until +/- omoves,
+//       TUTORIAL_FUNCTIONS + js/nhlua.js nhl_callback + js/nhlib.js quest_text_loaded); exportMessageHistory()/
+//       normalizeMessageHistoryText()/restoreMessageHistory() (_ckptToplSlot, _getlin_hist, js/display.js topline_started);
+//       exportLevelEntitiesAndOrdering()/restoreLevelOrderingAndOccupancy() (SUBROOM_BASE=41, piles vs floorObjects, stasis_until +/- omoves,
 //       reversed engravings & traps, mapDescriptions(), waterLevel + js/mkmaze.js |0 velocities);
-//       importWorms() (+ js/worm.js); regions (+ js/region.js); importSchedules() (+ js/light.js).
+//       importWorms() (+ js/worm.js); regions (+ js/region.js); restoreTimerQueueAndLightSourceOrder() (+ js/light.js).
 //     - Derivations: role_init()+pl_character, game.uball/uchain, u.uprops[0].extrinsic, resume_wish->term_gone,
 //       tux_penalty, prize nomerge, _mapRemoved (MON_LIMBO|MON_DETACH & usteed), purge_monsters,
 //       pending_terrain_effects, youmonst, adj_erinys (js/mon.js), align_shift_cache (js/makemon.js),
@@ -86,7 +86,7 @@
 //       saved id missing): check_api_uses() vs ext_provides() (+ guard_api Proxy), module_url() percent-encoded
 //       data: URLs (blocks escapes, cycles, import()), install(api), validate definition/levels/notices, ext_build_types().
 //   Custom types (js/ext_types.js):
-//     - Objects: reuse `like` otyp + `obj.mod_id` (js/mkobj.js game.ext.making), read via ext_obj()/Is_box()/Is_container().
+//     - Objects: reuse `like` otyp + `pricedObject.mod_id` (js/mkobj.js game.ext.making), read via ext_obj()/Is_box()/Is_container().
 //     - Monsters: appended >= NUMMONS (383) across MONSTER_COLUMNS (G_NOGEN, ~G_GENO, mstrength); drawn
 //       with `like` glyph + `mcolor` in js/display.js (_mon_mcolor/_render_monster_glyph/show_detected_monster_glyph).
 //     - Artifacts: appended to objnam.js ARTILIST (>NROFARTIFACTS) + ARTI_NOGEN. Bones blocked in js/bones.js can_make_bones().
@@ -317,7 +317,7 @@ class Session {
             configfile: config.configfile_path ?? '/home/rodney/.nethackrc',
             storage: this.storage,
             playChargen: !record,
-            beforeChargen: record && (() => livesnap.prepareImport(record)),
+            beforeChargen: record && (() => livesnap.prepareSavedCharacterWithoutPrompts(record)),
         });
         // observe() consumes the canonical log directly, without per-input log copies.
         this.nhGame._captureRngSlices = false;
@@ -580,7 +580,7 @@ class Session {
         takeHistoryRequest();
         resetState();
         this.nhGame = this.display = this.storage = this.awaitedKey = this.atPrompt = null;
-        // End the microtask chain so pending garbage collection can finish between games.
+        // End the microtask chain so pendingCrysknifeReversionOutsideLevelRestore garbage collection can finish between games.
         await new Promise(resolve => setTimeout(resolve, 0));
     }
 }
