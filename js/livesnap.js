@@ -646,6 +646,7 @@ const r1WipeWire = (w, dec) => w && {
 };
 function presentationDocument(level, topline, ctx) {
     const vision = vision_debug_snapshot();
+    const [alignmentMove, alignmentLevel] = align_shift_cache();
     const visionClear = [];
     for (const [y, row] of vision.clear.entries())
         for (let x = 0; x < COLNO; x++)
@@ -672,6 +673,8 @@ function presentationDocument(level, topline, ctx) {
         // A glyph can still occupy nul_gbuf's literal blank, or have paint from an earlier
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
+            // Tutorial exit rewinds moves, making an older alignment cache live again.
+            ...game.gg.gmst_stored && { tutorialAlignment: [alignmentMove, alignmentLevel && `level:${ledger_no(alignmentLevel.dlevel)}`] },
             ...visionClear.length && { visionClear },
             // Air's incremental boundary pointers need not equal a fresh rebuild.
             ...Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
@@ -1067,7 +1070,8 @@ export async function importPortableSave(record) {
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) game.iflags.term_gone = 1;
     adj_erinys(game.u.ualign.abuse);
-    const { monsterAlignmentCacheMove: cachedOn, monsterAlignmentCacheSpecialLevel: special } = global.commandContext;
+    const [cachedOn, special] = presentation?.extensions?.[TTY_EXTENSION]?.tutorialAlignment
+        ?? [global.commandContext.monsterAlignmentCacheMove, global.commandContext.monsterAlignmentCacheSpecialLevel];
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) restoreEntityRecords(part, ctx);
     game.migrating_mons = monChain.dec(global.ordering.migratingMonsters, ctx);
