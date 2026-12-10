@@ -1104,7 +1104,7 @@ export async function importPortableSave(record) {
     }
     importKnowledge(global, ctx);
     restoreTutorialSuspension(global.tutorial, ctx);
-    game.levelStore = new Map(manifest.levels.map(({ levelId: id }) => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
+    game.levelStore = new Map(Object.keys(parts).filter(id => manifest.levels.some(l => l.levelId === id)).map(id => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
     game.levelStore.delete(current);
