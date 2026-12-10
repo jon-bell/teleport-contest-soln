@@ -255,7 +255,17 @@ async function levelDesignWithCoordinateOrigin(name, ...args) {
         Object.assign(game.gy, { ystart: RUNTIME_COORDINATE_ORIGIN, ysize: ROWNO });
     }
     try {
-        return await SPLEV[`lspo_${name}`](...args.map(levelDesignLuaValue));
+        const result = await SPLEV[`lspo_${name}`](...args.map(levelDesignLuaValue));
+        if (name === 'region' && result?.needsContentsCall) {
+            const r = result.troom;
+            try {
+                await args[0].contents({ width: r.hx - r.lx + 1, height: r.hy - r.ly + 1,
+                    region: { x1: r.lx, y1: r.ly, x2: r.hx, y2: r.hy }, lit: !!r.rlit,
+                    irregular: !!r.irregular, needjoining: !!r.needjoining, type: SPLEV.get_mkroom_name(r.rtype) });
+            } finally { SPLEV.spo_finish_room(); }
+            return 0;
+        }
+        return result;
     } finally {
         if (!constructionOriginIsActive) {
             Object.assign(game.level.flags, flags);
