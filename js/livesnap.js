@@ -408,6 +408,9 @@ const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' }
 //     `LFILE_EXISTS` on current level), and populates `game._level_custom` from non-null annotations.
 function generatedDungeonState(views, ctx) {
     const branches = game._dungeon_branches.map(b => encode(F.BRANCH, b, ctx));
+    // The dictionary's insertion order can differ from the traversal order (floating branches).
+    const branchRecords = game._livesnapBranchTraversal === ids(branches).join()
+        ? game._livesnapBranchKeys.map(id => branches.find(b => b.id === id)) : branches;
     const specials = game._sp_levchn.map((s, i) => [`special:${i + 1}`, encode(F.SPECIAL_LEVEL, s, ctx)]);
     const generated = new Set([...views.keys(),
         ...Object.keys(game.level_info ?? {}).filter(l => game.level_info[l].flags & VISITED).map(Number),
@@ -419,7 +422,7 @@ function generatedDungeonState(views, ctx) {
             themedRoomsAlignmentOrder: game._luathemes_loaded?.[dnum] ? game._themedAlign.map(n => THEME_ALIGNMENTS[n]) : null,
         }]),
         // C sorts a branch whose near end is not placed yet after all the others
-        branches: keyed(branches), branchOrder: ids([...branches].sort((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
+        branches: keyed(branchRecords), branchOrder: ids([...branches].sort((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
         specialLevels: Object.fromEntries(specials), specialLevelOrder: specials.map(([id]) => id),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
@@ -896,6 +899,8 @@ function restoreDungeonMetadata(dungeon, knowledge, ctx) {
     game._luathemes_loaded = Object.fromEntries(records.flatMap((r, dnum) => r.themedRoomsAlignmentOrder ? [[dnum, true]] : []));
     if (themed) game._themedAlign = themed.map(n => Object.keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === n));
     game._dungeon_branches = dungeon.branchOrder.map(id => decode(F.BRANCH, {}, dungeon.branches[id], ctx));
+    game._livesnapBranchKeys = Object.keys(dungeon.branches);
+    game._livesnapBranchTraversal = dungeon.branchOrder.join();
     game._sp_levchn = dungeon.specialLevelOrder.map(id => decode(F.SPECIAL_LEVEL, { flags: {} }, dungeon.specialLevels[id], ctx));
     decode(F.LEVEL_ANCHORS, game, dungeon.levelAnchors, ctx);
     decode(F.DUNGEON_NUMBERS, game, dungeon, ctx);
