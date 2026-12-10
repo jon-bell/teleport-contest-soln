@@ -1159,6 +1159,9 @@ export async function importPortableSave(record) {
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
     await redrawImportedMapPreservingDiscoverySpottingAndEngravingKnowledge(global, ctx, activeMons, colors, symbols, presentation?.extensions?.[TTY_EXTENSION]?.visionClear, presentation?.extensions?.[TTY_EXTENSION]?.visionPointers);
+    // Portable drawn glyphs already resolve reflections, including hallucinations.
+    const reflections = !presentation?.extensions?.[TTY_EXTENSION] && presentation?.drawnGlyphs && game.ext.reflect;
+    if (reflections) game.ext.reflect = {};
     // Applying saved glyphs is part of the redraw, not newly discovered terrain to announce.
     game.program_state.in_docrt = true;
     try { restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }); }
@@ -1173,6 +1176,7 @@ export async function importPortableSave(record) {
     // restores `_getlin_hist`, `TTY_FIELDS` (rebased `+length` via `ttyField`), `TTY_OPTIONS`, `tty.buffer`
     // via `drawGlyph()`, physical `tty.paint` (`invalidate_map_row`), and returns `game._screen_output = tty.screen`.
     return function installSavedRngAndPresentationAtCommandBoundary() {
+        if (reflections) game.ext.reflect = reflections;
         const { history } = global, pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) Object.assign(game, {
             _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
