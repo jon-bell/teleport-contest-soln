@@ -77,8 +77,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     menuColorRules: {
         enc: g => (g.menu_colorings ?? []).toReversed().map(r => ({
             pattern: nativeText.enc(r.origstr ?? r.match.source),
-            colorSpec: r.color === 8 && r.attr ? attr2attrname(r.attr)
-                : clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
+            colorSpec: clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
         })),
         dec: (w, ctx, g) => {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
