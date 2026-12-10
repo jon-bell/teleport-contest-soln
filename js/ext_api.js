@@ -8,7 +8,7 @@ import { object_material } from './mkobj_erosion_meta.js';
 //     `ext_views` so ext_host.js hook dispatchers never leak engine structs).
 //   - Section 4 ("Level Construction"): api.des.* (19 operations) and
 //     api.selection.area, bridged to sp_lev.js via `levelDesignLuaValue()` and `levelDesignWithCoordinateOrigin()`.
-//     Coordinates are origin-relative inside build(api) (`game.gc.coder` active)
+//     Coordinates are origin-relative inside build(api) (a construction coder active)
 //     and absolute (0, 0) at runtime (temporary coder with saved level.flags).
 //   - Section 5 ("Runtime Queries and Effects"):
 //       Core & Inventory: hero, moves, monsters, monsterAt, objects_at, rn2,
@@ -246,13 +246,23 @@ function levelDesignLuaValue(value) {
 // load_special() made is active and coordinates are relative to the map's
 // origin.  At any other time the call gets a coder of its own with origin
 // (0, 0), which must leave the live level's flags as they were.
-const RUNTIME_COORDINATE_ORIGIN = 0;
+// Temporary runtime coders do not turn nested callbacks into build(api).
+let runtimeCoder = null;
+const inBuilder = () => !!game.gc.coder && game.gc.coder !== runtimeCoder;
+const designOrigin = () => [game.gx.xstart, game.gx.xsize, game.gy.ystart, game.gy.ysize];
+function setDesignOrigin([xstart, xsize, ystart, ysize]) {
+    Object.assign(game.gx, { xstart, xsize });
+    Object.assign(game.gy, { ystart, ysize });
+}
 async function levelDesignWithCoordinateOrigin(name, ...args) {
-    const constructionOriginIsActive = !!game.gc.coder, flags = { ...game.level.flags }, map = game.splev_map;
+    const constructionOriginIsActive = inBuilder(), coder = game.gc.coder;
+    const flags = { ...game.level.flags }, map = game.splev_map, origin = coder && designOrigin();
     if (!constructionOriginIsActive) {
+        // A runtime region callback may already have a temporary coder/croom.
+        game.gc.coder = null;
         SPLEV.create_des_coder();
-        Object.assign(game.gx, { xstart: RUNTIME_COORDINATE_ORIGIN, xsize: COLNO });
-        Object.assign(game.gy, { ystart: RUNTIME_COORDINATE_ORIGIN, ysize: ROWNO });
+        runtimeCoder = game.gc.coder;
+        setDesignOrigin([0, COLNO, 0, ROWNO]);
     }
     try {
         const result = await SPLEV[`lspo_${name}`](...args.map(levelDesignLuaValue));
@@ -270,7 +280,8 @@ async function levelDesignWithCoordinateOrigin(name, ...args) {
         if (!constructionOriginIsActive) {
             Object.assign(game.level.flags, flags);
             game.splev_map = map;
-            game.gc.coder = null;
+            game.gc.coder = runtimeCoder = coder;
+            if (origin) setDesignOrigin(origin);
         }
     }
 }
@@ -669,12 +680,11 @@ const OPERATIONS = {
 
     ...Object.fromEntries(DES_PLAIN.map((name) => [`des.${name}`, (_, ...args) => levelDesignWithCoordinateOrigin(name, ...args)])),
     'selection.area': (_, ...corners) => {
-        const runtime = !game.gc.coder;
-        const { xstart, xsize } = game.gx, { ystart, ysize } = game.gy;
+        const runtime = !inBuilder(), coder = game.gc.coder, origin = designOrigin();
         // Selection arguments are evaluated before the runtime des scope begins.
         if (runtime) {
-            Object.assign(game.gx, { xstart: 0, xsize: COLNO });
-            Object.assign(game.gy, { ystart: 0, ysize: ROWNO });
+            game.gc.coder = null;
+            setDesignOrigin([0, COLNO, 0, ROWNO]);
         }
         try {
             const selection = l_selection_fillrect(...corners);
@@ -682,8 +692,8 @@ const OPERATIONS = {
             return selection;
         } finally {
             if (runtime) {
-                Object.assign(game.gx, { xstart, xsize });
-                Object.assign(game.gy, { ystart, ysize });
+                game.gc.coder = coder;
+                setDesignOrigin(origin);
             }
         }
     },
@@ -710,7 +720,7 @@ const OPERATIONS = {
         return view;
     },
     'des.trap': async (_, spec) => {
-        const building = !!game.gc.coder, at = spec?.coord ?? [spec?.x, spec?.y];
+        const building = inBuilder(), at = spec?.coord ?? [spec?.x, spec?.y];
         // maketrap replaces vl even when recreating an identical existing trap.
         const before = !building && !map_pair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, t.vl]));
         await levelDesignWithCoordinateOrigin('trap', spec);
@@ -721,7 +731,7 @@ const OPERATIONS = {
         }
     },
     'des.map_description': (_, { x, y, text, glyph, color }) => {
-        const ax = x + (game.gc.coder ? game.gx.xstart : 0), ay = y + (game.gc.coder ? game.gy.ystart : 0);
+        const ax = x + (inBuilder() ? game.gx.xstart : 0), ay = y + (inBuilder() ? game.gy.ystart : 0);
         on_map(ax, ay);
         const key = `${ax},${ay}`;
         if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
