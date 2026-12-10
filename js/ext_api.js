@@ -582,7 +582,7 @@ const OPERATIONS = {
         require_ok(text !== null || (color == null && glyph == null), 'bad clear');
         const all = (game.level.mapdesc ??= {}), key = `${x},${y}`;
         const next = text === null ? undefined : ext_description(text, color, glyph);
-        if (JSON.stringify(all[key]) === JSON.stringify(next)) return false;
+        if (['text', 'glyph', 'color'].every((field) => all[key]?.[field] === next?.[field])) return false;
         if (next) all[key] = next; else delete all[key];
         newsym(x, y);
         return true;
