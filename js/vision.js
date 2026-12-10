@@ -132,6 +132,7 @@ export function restoreVisionPointerState({ left, right }) {
         left_ptrs[y].set(left[y]); right_ptrs[y].set(right[y]);
     }
 }
+// Runtime lighting can leave the current sight grid out of step with the map.
 // The unused work buffer is cleared on the next recalc and has no authority here.
 export function captureStaleVisionState() {
     const u = game.u, range = Math.max(u.nv_range ?? 1, u.xray_range ?? -1);
