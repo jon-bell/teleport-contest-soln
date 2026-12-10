@@ -669,9 +669,23 @@ const OPERATIONS = {
 
     ...Object.fromEntries(DES_PLAIN.map((name) => [`des.${name}`, (_, ...args) => levelDesignWithCoordinateOrigin(name, ...args)])),
     'selection.area': (_, ...corners) => {
-        const selection = l_selection_fillrect(...corners);
-        selections.add(selection);
-        return selection;
+        const runtime = !game.gc.coder;
+        const { xstart, xsize } = game.gx, { ystart, ysize } = game.gy;
+        // Selection arguments are evaluated before the runtime des scope begins.
+        if (runtime) {
+            Object.assign(game.gx, { xstart: 0, xsize: COLNO });
+            Object.assign(game.gy, { ystart: 0, ysize: ROWNO });
+        }
+        try {
+            const selection = l_selection_fillrect(...corners);
+            selections.add(selection);
+            return selection;
+        } finally {
+            if (runtime) {
+                Object.assign(game.gx, { xstart, xsize });
+                Object.assign(game.gy, { ystart, ysize });
+            }
+        }
     },
     // An object of a module type is created through its `like` native name while
     // `game.ext.making` stamps `obj.mod_id`; `contents` runs while sp_lev's
