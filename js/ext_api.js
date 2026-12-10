@@ -696,9 +696,15 @@ const OPERATIONS = {
         return view;
     },
     'des.trap': async (_, spec) => {
-        const building = !!game.gc.coder;
+        const building = !!game.gc.coder, at = spec?.coord ?? [spec?.x, spec?.y];
+        // Native random placement resolves the square; never redraw its sentinel.
+        const before = !building && !map_pair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, [t.ttyp, t.tseen]]));
         await levelDesignWithCoordinateOrigin('trap', spec);
-        if (!building) newsym(...(spec.coord ?? [spec.x, spec.y]));
+        if (!building) {
+            if (!before) newsym(...at);
+            else for (const t of chain(game.ftrap, 'ntrap'))
+                if (before.get(t)?.[0] !== t.ttyp || before.get(t)?.[1] !== t.tseen) newsym(t.tx, t.ty);
+        }
     },
     'des.map_description': (_, { x, y, text, glyph, color }) => {
         const ax = x + (game.gc.coder ? game.gx.xstart : 0), ay = y + (game.gc.coder ? game.gy.ystart : 0);
