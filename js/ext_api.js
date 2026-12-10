@@ -680,8 +680,8 @@ const OPERATIONS = {
         const type = ext_types.objects[spec?.id];
         const made = await with_making(type, () => levelDesignWithCoordinateOrigin('object', native_spec(spec, type && OC_NAME[type.like])));
         const view = made.obj && semanticObjectView(made.obj);
-        if (typeof spec?.contents === 'function') await spec.contents(view);
-        if (made.isContainer) SPLEV.spo_pop_container();
+        try { if (typeof spec?.contents === 'function') await spec.contents(view); }
+        finally { if (made.isContainer) SPLEV.spo_pop_container(); }
         return view;
     },
     // A module monster resolves by its registered pmnames name; `inventory` runs
