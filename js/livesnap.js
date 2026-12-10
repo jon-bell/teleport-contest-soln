@@ -1070,6 +1070,9 @@ export async function importPortableSave(record) {
     game.iflags.undo = record.settings?.historyEnabled !== false;
     restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
     for (const [k, tbl] of GLOBAL_TABLES) decode(tbl, game, global[k], ctx);
+    // Portable retravel memory supplies the executor target when travel is inactive.
+    if (!presentation?.extensions?.[TTY_EXTENSION] && !global.hero.travelTarget && global.commandContext.rememberedTravelTarget)
+        [game.u.tx, game.u.ty] = global.commandContext.rememberedTravelTarget;
     // restore.c: role_init() also sets Priest clerical light spell and resets `pl_character`
     // to the default masculine role name, so restore `global.player.characterCode` afterward
     // to preserve any post-polymorph sex-change name.
