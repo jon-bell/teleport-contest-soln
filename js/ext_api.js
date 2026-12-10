@@ -487,7 +487,8 @@ const OPERATIONS = {
         const mndx = monster_named(id)?.mndx;
         require_ok(ext_mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
         on_map(x, y);
-        inventory.forEach(object_otyp);
+        require_ok(Array.isArray(inventory), 'bad monster inventory');
+        for (const spec of inventory) object_otyp(spec);
         if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             GP_AVOID_MONPOS)) return null;
         const mon = await makemon(mndx, x, y, NO_MINVENT | MM_NOMSG | (peaceful === false ? MM_ANGRY : 0));
