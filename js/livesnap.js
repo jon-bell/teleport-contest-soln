@@ -430,7 +430,7 @@ function generatedDungeonState(views, ctx) {
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
             visited: !!(game.level_info?.[ledger]?.flags & VISITED), partExists: views.has(ledger),
-            annotation: game._level_custom?.[annotationKey(ledger)] ? nativeText.enc(game._level_custom[annotationKey(ledger)]) : null,
+            annotation: game._level_custom?.[annotationKey(ledger)] != null ? nativeText.enc(game._level_custom[annotationKey(ledger)]) : null,
         }]),
         ...encode(F.DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(F.LEVEL_ANCHORS, game, ctx),
         planeBubbleTraversal: bubbles_up() ? 'forward' : 'reverse',
@@ -927,7 +927,7 @@ function restoreDungeonMetadata(dungeon, knowledge, ctx) {
         for (const [fl, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`][key] = seen.flags[fl];
         return Object.assign(seen, seen.lev);
     });
-    game._level_custom = mapEntries(genLevels.filter(l => l.annotation), l => [annotationKey(l.address.ledger), nativeText.dec(l.annotation)]);
+    game._level_custom = mapEntries(genLevels.filter(l => l.annotation != null), l => [annotationKey(l.address.ledger), nativeText.dec(l.annotation)]);
 }
 
 function restoreEntityRecords(part, ctx) {
