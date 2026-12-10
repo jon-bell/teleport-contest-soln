@@ -262,7 +262,7 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
                         ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
                         : value.slice();
                     if (sharing) capturedViews.set(value, copy);
-                    else capturedViews.set(copy, value);
+                    else if (copies._live) capturedViews.set(copy, value);
                 }
             }
             else if (value instanceof RegExp) {
