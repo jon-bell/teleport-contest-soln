@@ -697,13 +697,13 @@ const OPERATIONS = {
     },
     'des.trap': async (_, spec) => {
         const building = !!game.gc.coder, at = spec?.coord ?? [spec?.x, spec?.y];
-        // Native random placement resolves the square; never redraw its sentinel.
-        const before = !building && !map_pair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, [t.ttyp, t.tseen]]));
+        // maketrap replaces vl even when recreating an identical existing trap.
+        const before = !building && !map_pair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, t.vl]));
         await levelDesignWithCoordinateOrigin('trap', spec);
         if (!building) {
             if (!before) newsym(...at);
             else for (const t of chain(game.ftrap, 'ntrap'))
-                if (before.get(t)?.[0] !== t.ttyp || before.get(t)?.[1] !== t.tseen) newsym(t.tx, t.ty);
+                if (!before.has(t) || before.get(t) !== t.vl) newsym(t.tx, t.ty);
         }
     },
     'des.map_description': (_, { x, y, text, glyph, color }) => {
