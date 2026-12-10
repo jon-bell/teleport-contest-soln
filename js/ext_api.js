@@ -384,7 +384,7 @@ const OPERATIONS = {
     moveObject: async (_, oid, x, y) => {
         const obj = obj_chain(game.fobj).find((o) => o.o_id === oid);
         if (!obj || obj.where !== OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
-            || !isok(x, y) || !ACCESSIBLE(game.level.at(x, y).typ)) return false;
+            || !map_pair([x, y]) || !ACCESSIBLE(game.level.at(x, y).typ)) return false;
         const old = [obj.ox, obj.oy];
         obj_extract_self(obj);
         place_object(obj, x, y);
