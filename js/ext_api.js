@@ -377,7 +377,7 @@ const OPERATIONS = {
     shove: async (_, mid, x, y) => {
         const mon = liveMonsterBySemanticId(mid), { u } = game;
         if (!can_move_mon(mon) || (x === u.ux && y === u.uy) || (x === mon.mx && y === mon.my)
-            || !isok(x, y) || !goodpos(x, y, mon, 0)) return false;
+            || !map_pair([x, y]) || !goodpos(x, y, mon, 0)) return false;
         await rloc_to(mon, x, y);
         return true;
     },
