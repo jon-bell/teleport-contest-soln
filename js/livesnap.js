@@ -222,11 +222,14 @@ const seedBytes = seed => Array.from({ length: 8 }, (_, i) => Number((BigInt(see
 const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dndest', 'exclusion_zones', 'billobjs'];
 function collectActiveAndStoredLevels() {
     const views = new Map([...game.levelStore ?? []].map(([ledger, view]) => [ledger, { ...view, stored: true }]));
-    return views.set(ledger_no(game.u.uz), {
+    views.set(ledger_no(game.u.uz), {
         ...mapEntries(LEVEL_PIECES, p => [p, game[p]]), omoves: game.moves, track: game._track, engravings: _engr_map,
         worms: worms_save_snapshot(), regions: { ...regions_save_snapshot(), current: true },
         timers: members(game.gt?.timer_base), light_sources: members(light_chain()),
     });
+    if (!game._livesnapLevelOrder) return views;
+    game._livesnapLevelOrder = [...new Set([...game._livesnapLevelOrder, ...views.keys()])].filter(l => views.has(l));
+    return new Map(game._livesnapLevelOrder.map(l => [l, views.get(l)]));
 }
 
 /** Every object of a chain with everything inside it, each mapped to its owning part. */
@@ -1105,6 +1108,7 @@ export async function importPortableSave(record) {
     importKnowledge(global, ctx);
     restoreTutorialSuspension(global.tutorial, ctx);
     game.levelStore = new Map(Object.keys(parts).filter(id => manifest.levels.some(l => l.levelId === id)).map(id => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
+    game._livesnapLevelOrder = [...game.levelStore.keys()];
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
     game.levelStore.delete(current);
