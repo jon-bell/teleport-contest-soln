@@ -691,7 +691,7 @@ const OPERATIONS = {
         if (!building) newsym(...(spec.coord ?? [spec.x, spec.y]));
     },
     'des.map_description': (_, { x, y, text, glyph, color }) => {
-        const ax = x + game.gx.xstart, ay = y + game.gy.ystart;
+        const ax = x + (game.gc.coder ? game.gx.xstart : 0), ay = y + (game.gc.coder ? game.gy.ystart : 0);
         on_map(ax, ay);
         const key = `${ax},${ay}`;
         if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
