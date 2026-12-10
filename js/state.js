@@ -49,8 +49,7 @@ const shared = new Set();
 const leaves = new WeakMap();
 // Restoring an image seeds the live copy's next capture with this same metadata.
 const leafImages = new WeakMap();
-// Reuse scalar records from the last restore; retain only one set of live copies.
-let liveLeaves = new Map();
+const capturedViews = new WeakMap();
 let pristine = null;
 
 /** Declare module-level state.  A container that is never reassigned needs no
@@ -188,14 +187,9 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         const cloneFn = value[CLONE];
         if (cloneFn) return cloneFn(value, copies, copyOf, detached);
         const leaf = !sharing && !detached && leafImages.get(value);
+        // Fresh scalar copies avoid enumerating and refilling the previous live records.
         if (leaf) {
-            copy = copies._leaves?.get(value);
-            if (copy && twin.has(copy)) copy = undefined;
-            const keys = copy && Reflect.ownKeys(copy);
-            if (copy && (keys.length !== leaf.keys.length || keys.some((k, i) => k !== leaf.keys[i]))) copy = undefined;
-            if (copy) Object.assign(copy, value);
-            else copy = Array.isArray(value) ? value.slice() : { ...value };
-            if (copies._leaves && !Array.isArray(value)) liveLeaves.set(value, copy);
+            copy = Array.isArray(value) ? value.slice() : { ...value };
             leaves.set(copy, leaf);
             copies.set(value, copy);
             return copy;
@@ -251,13 +245,26 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
-            else if (ArrayBuffer.isView(value))
-                copy = detached
-                    ? new value.constructor(copyOf(value.buffer), value.byteOffset,
-                        value instanceof DataView ? value.byteLength : value.length)
-                    : value instanceof DataView
-                    ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
-                    : value.slice();
+            else if (ArrayBuffer.isView(value)) {
+                if (detached) copy = new value.constructor(copyOf(value.buffer), value.byteOffset,
+                    value instanceof DataView ? value.byteLength : value.length);
+                else {
+                    // Compare bytes, retaining signed zero and NaN payloads exactly.
+                    // Restore always allocates a private mutable view.
+                    const previous = sharing && capturedViews.get(value);
+                    let same = previous && previous.byteLength === value.byteLength;
+                    if (same) {
+                        const a = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+                        const b = new Uint8Array(previous.buffer, previous.byteOffset, previous.byteLength);
+                        for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
+                    }
+                    copy = same ? previous : value instanceof DataView
+                        ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
+                        : value.slice();
+                    if (sharing) capturedViews.set(value, copy);
+                    else capturedViews.set(copy, value);
+                }
+            }
             else if (value instanceof RegExp) {
                 copy = new RegExp(value.source, value.flags);
                 copy.lastIndex = value.lastIndex;
@@ -320,8 +327,6 @@ export function captureState() {
 
 export function applyState(snapshot) {
     const copies = startPass(true);
-    copies._leaves = liveLeaves;
-    liveLeaves = new Map();
     const stored = snapshot.game.levelStore, levels = stored && new StoredLevels();
     if (stored) copies.set(stored, levels);
     // Reuse the dying live level's Location grid in place (new GameMap identity
