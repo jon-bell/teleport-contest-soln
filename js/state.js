@@ -220,10 +220,10 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         else {
             const proto = Object.getPrototypeOf(value);
             if (proto === Object.prototype) {
-                // Large scalar tables usually stay unchanged across moves. Compare
-                // before spreading them; changed records take the ordinary copy path.
+                // Scalar records usually stay unchanged across moves. Compare before
+                // spreading them; changed records take the ordinary copy path.
                 const previous = sharing && leaves.get(value);
-                if (previous && previous.keys.length >= 32) {
+                if (previous) {
                     const keys = Object.keys(value);
                     if (keys.length === previous.keys.length && !Object.getOwnPropertySymbols(value).length
                         && keys.every((k, i) => k === previous.keys[i] && Object.is(value[k], previous.copy[k]))) {
