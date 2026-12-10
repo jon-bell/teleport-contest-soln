@@ -338,7 +338,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         identity: F.levelAddress.enc(uz, ctx), lastActiveMove: int64.enc(view.omoves),
         regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
         // save.c:570: a stored level keeps stasis_until relative to the move it was left on
-        flags: encode(F.LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until | 0) + (view.stored ? view.omoves : 0) }, ctx),
+        flags: encode(F.LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0) }, ctx),
         arrival: { upDestination: F.arrivalDestination.enc(view.updest, ctx), downDestination: F.arrivalDestination.enc(view.dndest, ctx) },
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, doorindex).map(point.enc),
         rooms: keyed(roomRecords), roomOrder: ids(roomRecords),
