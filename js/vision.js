@@ -152,6 +152,23 @@ export function restoreBlindVisionState(saved) {
     game._viz_rmax = saved.active ? cs_rmax1 : cs_rmax0;
     game.vision_full_recalc = saved.dirty;
 }
+// Runtime darkening can leave the current sight grid ahead of the lighting.
+// The unused work buffer is cleared on the next recalc and has no authority here.
+export function captureStaleVisionState() {
+    const u = game.u, range = Math.max(u.nv_range ?? 1, u.xray_range ?? -1);
+    if (Blind() || !game.level.locations.some((column, x) => column.some((loc, y) =>
+        !loc.lit && !IS_WALL(loc.typ) && loc.typ !== DOOR && loc.typ !== SDOOR
+        && Math.max(Math.abs(x - u.ux), Math.abs(y - u.uy)) > range
+        && (game.viz_array[y][x] & IN_SIGHT) && !(game.viz_array[y][x] & TEMP_LIT)))) return undefined;
+    return { rows: game.viz_array.map(row => Array.from(row)), min: Array.from(game._viz_rmin),
+        max: Array.from(game._viz_rmax), dirty: game.vision_full_recalc };
+}
+export function restoreStaleVisionState(saved) {
+    if (!saved) return;
+    game.viz_array.forEach((row, y) => row.set(saved.rows[y]));
+    game._viz_rmin.set(saved.min); game._viz_rmax.set(saved.max);
+    game.vision_full_recalc = saved.dirty;
+}
 function mark_visible_range(row, left, right, markMin = true, markMax = true) {
     if (left > right)
         return;
