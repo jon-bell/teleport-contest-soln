@@ -690,8 +690,8 @@ const OPERATIONS = {
         const made = await levelDesignWithCoordinateOrigin('monster', native_spec(spec, monster_named(spec?.id)?.name));
         const view = made.mtmp && semanticMonsterView(made.mtmp);
         if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
-            await spec.inventory(view);
-            await SPLEV.spo_end_moninvent();
+            try { await spec.inventory(view); }
+            finally { await SPLEV.spo_end_moninvent(); }
         }
         return view;
     },
