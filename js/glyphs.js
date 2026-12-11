@@ -7,7 +7,7 @@ import { config_error_add } from './cfgfiles.js';
 import { gs, H_UTF8, SYM_PCHAR, SYM_OC, SYM_MON } from './const.js';
 import { glyphid_table, glyph_is_monster, glyph_to_mon, glyph_is_object, glyph_to_obj, glyph_to_explosion, NUM_OBJECTS, MON_MLET, GLYPH_OBJ_OFF, GLYPH_OBJ_PILETOP_OFF } from './display.js';
 import { LOADSYMS, customize_s_glyph_utf8, apply_pending_s_utf8 } from './symbols.js';
-import { rgbstr_to_int32, check_enhanced_colors } from './coloratt.js';
+import { rgbstr_to_int32 } from './coloratt.js';
 import { set_map_u, unicode_val, add_custom_urep_entry } from './utf8map.js'; // relocate-fns
 import { PRIMARYSET } from './const.js'; // relocate-fns
 import { primary_showsym } from './symbols.js'; // relocate-fns
@@ -447,16 +447,6 @@ function zero_symset_customization() {
 
 
 export function apply_customizations(which_set, docustomize) {
-    // Imported deviations belong to the selected named set, in either slot.
-    const rows = game[which_set ? '_rogueCustomGlyphOverrides' : '_primaryCustomGlyphOverrides'];
-    if (rows?.length) {
-        const ids = new Map(glyphid_table().map((g, i) => [g.id?.toLowerCase(), i]));
-        for (const r of rows) if (r.symbolSet === gs.symset[which_set].name) {
-            const i = ids.get(r.glyph);
-            if (r.color) add_custom_nhcolor_entry(r.symbolSet, i, check_enhanced_colors(r.color), which_set);
-            if (r.codePoint) add_custom_urep_entry(r.symbolSet, i, r.codePoint, String.fromCodePoint(r.codePoint), which_set);
-        }
-    }
     if (!Array.isArray(gs.sym_customizations)) {
         gs.sym_customizations = Array.from({ length: NUM_GRAPHICS + 1 }, () =>
             Array.from({ length: custom_count }, () => zero_symset_customization()));
