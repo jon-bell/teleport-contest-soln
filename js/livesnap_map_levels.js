@@ -174,8 +174,14 @@ export const glyph = {
 const WALL_NAMES = [, ...'vwall hwall tlcorn trcorn blcorn brcorn crwall tuwall tdwall tlwall trwall'.split(' ')];
 lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
-export const drawnDescriptor = (desc, ctx) => desc?.cls === 'swallow'
-    ? { kind: 'swallow', species: monsterKey.enc(desc.pm), symbol: mapSymbol.enc(desc.swallowSymbol) } : glyph.enc(desc, ctx);
+export const drawnDescriptor = (desc, ctx) => {
+    // Remembered monsters/warnings can reach the tty without their identity fields.
+    // Recover the whole descriptor, including monster gender and presentation.
+    if ((desc?.cls === 'mon' && desc.pm == null || desc?.cls === 'warning' && desc.level == null)
+        && ctx.loc?.remembered_glyph?.cls === desc.cls) desc = ctx.loc.remembered_glyph;
+    return desc?.cls === 'swallow'
+        ? { kind: 'swallow', species: monsterKey.enc(desc.pm), symbol: mapSymbol.enc(desc.swallowSymbol) } : glyph.enc(desc, ctx);
+};
 export const drawnGlyph = (loc, ctx) => drawnDescriptor(displayed_glyph_descriptor(loc), ctx);
 
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
