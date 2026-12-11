@@ -5627,7 +5627,7 @@ export async function _flushTrailingWorldBlock() {
 // callers observe the game-over they are testing for.  A caller that ignores the
 // flag and loops again re-enters with program_state.exiting still set and gets
 // the throw, so runSegment still terminates and no loop spins.
-export async function moveloop_core(resuming = false) {
+export async function moveloop_core(resuming = false, cancelledExtcmd = false) {
     if (game?.program_state?.exiting) {
         const over = new Error('nh_terminate: game over');
         over.status = 0;
@@ -5639,7 +5639,7 @@ export async function moveloop_core(resuming = false) {
             return faithful ? await moveloop_command_faithful(level, message, { _learnBegunEarlier: studying, resuming: true })
                 : await moveloop_command(level, message, true);
         }
-        if (await moveloop_core_impl()) return await moveloop_core_faithful();
+        if (await moveloop_core_impl(cancelledExtcmd)) return await moveloop_core_faithful();
         return;
     } catch (e) {
         if (e?.nhPanic) return await panic(e.message);
@@ -5690,7 +5690,7 @@ async function moveloop_sanity_check() {
 }
 
 // C ref: allmain.c moveloop_core()
-async function moveloop_core_impl() {
+async function moveloop_core_impl(cancelledExtcmd = false) {
     /* C allmain.c:106 `program_state.in_moveloop = 1;` — set once by moveloop()
      * before its first moveloop_core().  The SCORED entry point
      * (js/jsmain.js:626/747) drives moveloop_core() directly and never calls
@@ -5734,7 +5734,7 @@ async function moveloop_core_impl() {
     if (g._resumeWishChecked) g._resumeWishChecked = false;
     /* A Livesnap resumed at a command boundary already completed its pre-prompt
      * phase (js/livesnap.js importRecord sets resumed_at_prompt). */
-    else if (g.context?.resume_wish && !g.program_state.resumed_at_prompt) {
+    else if (g.context?.resume_wish && !g.program_state.resumed_at_prompt && !cancelledExtcmd) {
         /* The meal's last line ("You're finally finished.") is still the
          * painted, unacknowledged topline (eat_occupation_turn keeps it in
          * _occ_committed_topl for the next turn's first pline): the wish's
