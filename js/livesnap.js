@@ -672,7 +672,9 @@ function presentationDocument(level, topline, ctx) {
             const drawn = held ? F.drawnDescriptor(held.glyph, cell)
                 : (!painted || loc.disp_ch === ' ') ? F.drawnGlyph(loc, cell) : { kind: 'unexplored' };
             const buffered = F.drawnGlyph(loc, cell);
-            if (JSON.stringify(buffered) !== JSON.stringify(drawn)) buffer.push({ x, y, glyph: buffered });
+            // A cached redraw retains the buffer's raw paint too (a remembered ghost need not use its usual blank).
+            if (JSON.stringify(buffered) !== JSON.stringify(drawn)) buffer.push({ x, y, glyph: buffered,
+                ...game._redrawClean && { paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] } });
             if (JSON.stringify(drawn) !== JSON.stringify(F.glyph.enc(loc.remembered_glyph, cell))) drawnGlyphs.push({ x, y, glyph: drawn });
         }
     }
@@ -1213,10 +1215,10 @@ export async function importPortableSave(record) {
         const painted = tty.fields._redrawClean && capture_painted_frame()?.cells;
         const bufferedPaint = new Map();
         game.program_state.in_docrt = true;
-        try { for (const { x, y, glyph: wire } of tty.buffer) {
+        try { for (const { x, y, glyph: wire, paint } of tty.buffer) {
             const loc = game.level.locations[x][y];
-            drawGlyph(x, y, loc, wire, ctx);
-            if (painted) bufferedPaint.set(y * COLNO + x, [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
+            drawGlyph(x, y, loc, wire, ctx, !!painted);
+            if (painted) bufferedPaint.set(y * COLNO + x, paint ?? [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
         } }
         finally { game.program_state.in_docrt = false; }
         game._epyxPhys = tty.epyx && new Map(tty.epyx);
@@ -1273,15 +1275,18 @@ function showGlyph(x, y, desc) {
     else show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
 }
 /** Draw one drawnGlyphs entry, unless the redraw has drawn just that already. */
-function drawGlyph(x, y, loc, wire, ctx) {
+function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
     if (JSON.stringify(wire) === JSON.stringify(F.drawnGlyph(loc, { ...ctx, loc }))) return;
     const mndx = wire.species && monsterKey.dec(wire.species);
     if (wire.kind === 'swallow') _show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
     // a module species has no glyph of its own: the redraw drew it as its module declares
-    else if (wire.kind === 'monster' && ext_mon(mndx)) return;
+    else if (wire.kind === 'monster' && ext_mon(mndx) && !buffered) return;
     else {
         showGlyph(x, y, F.glyph.dec(wire, ctx));
-        if (wire.kind === 'monster') loc.disp_mon_kind = wire.presentation;
+        if (wire.kind === 'monster') {
+            loc.disp_mon_kind = wire.presentation;
+            if (buffered) loc.disp_mon_pm = mndx;
+        }
     }
 }
 
