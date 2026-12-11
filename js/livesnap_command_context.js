@@ -72,10 +72,20 @@ const tipsShown = {
  */
 // A transfer scheduled by a free end_turn hook is still pending at the prompt.
 const TRANSFER_LANDING = 'ai.mazesofmenace.phase2.transfer-landing';
+const GOTO_MESSAGES = 'org.mazesofmenace.deferred-goto-messages.v1';
 export const COMMAND_CONTEXT = mapped('commandContextState', {
     extensions: {
-        enc: g => g.ext?.transfer ? { [TRANSFER_LANDING]: structuredClone(g.ext.transfer) } : {},
-        dec: (w, ctx, g) => { if (w?.[TRANSFER_LANDING]) g.ext.transfer = structuredClone(w[TRANSFER_LANDING]); },
+        enc: g => ({
+            ...g.ext?.transfer && { [TRANSFER_LANDING]: structuredClone(g.ext.transfer) },
+            ...g.u.utotype && (g._dfr_pre_msg || g._dfr_post_msg) && {
+                [GOTO_MESSAGES]: { before: nativeText.enc(g._dfr_pre_msg), after: nativeText.enc(g._dfr_post_msg) },
+            },
+        }),
+        dec: (w, ctx, g) => {
+            if (w?.[TRANSFER_LANDING]) g.ext.transfer = structuredClone(w[TRANSFER_LANDING]);
+            g._dfr_pre_msg = nativeText.dec(w?.[GOTO_MESSAGES]?.before);
+            g._dfr_post_msg = nativeText.dec(w?.[GOTO_MESSAGES]?.after);
+        },
     },
     wizardCount: 'no_of_wizards', runMode: 'run', startingPet: 'startingpet_mid', startingPetSpecies: 'startingpet_typ',
     currentFruit: ['.svc.context.current_fruit', historic('fruit')],
