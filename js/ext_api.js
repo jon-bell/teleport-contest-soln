@@ -78,7 +78,7 @@ import { levltyp } from './wizcmds.js';
 import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
     STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, POOL, MOAT, IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER,
     FOUNTAIN, THRONE, SINK, ALTAR, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED,
-    ONAME, MGIVENNAME, COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER,
+    COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER,
     MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY, GP_AVOID_MONPOS,
     ACH_SOKO_PRIZE, SYM_PCHAR } from './const.js';
 import * as SPLEV from './sp_lev.js';
@@ -97,7 +97,7 @@ function semanticObjectView(obj) {
         oid: obj.o_id, id: type?.name ?? OC_NAME[obj.otyp], type: type?.id ?? OC_NAME[obj.otyp],
         quantity: obj.quan, class: def_oc_syms_chars[obj.oclass],
         material: MATERIAL_NAMES[object_material(obj)],
-        called: ONAME(obj) || null, eroded: obj.oeroded | 0,
+        called: obj.oextra?.oname ?? null, eroded: obj.oeroded | 0,
         artifact: ext_artifact(obj)?.id ?? null,
         locked: !!obj.olocked, broken: !!obj.obroken,
     };
@@ -105,7 +105,7 @@ function semanticObjectView(obj) {
 
 function semanticMonsterView(mon) {
     const mndx = mon.mnum ?? mon.mndx, name = monPmname(mndx, 0);
-    return { mid: mon.m_id, name, type: ext_mon(mndx)?.id ?? name, called: MGIVENNAME(mon) || null,
+    return { mid: mon.m_id, name, type: ext_mon(mndx)?.id ?? name, called: mon.mextra?.mgivenname ?? null,
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
 
