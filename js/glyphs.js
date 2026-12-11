@@ -680,7 +680,7 @@ function to_custom_symset_entry_callback(glyph, findwhat) {
         const name = gs.symset?.[idx]?.name;
         if (name) {
             add_custom_urep_entry(name, glyph, uval, String.fromCodePoint(uval), idx);
-            // The m renderer also keeps a symbol-indexed Unicode view.
+            // The map renderer also keeps a symbol-indexed Unicode view.
             // Update it only after C's match, UTF-8 and symset checks succeed.
             if (idx === 0 && findwhat.findtype !== find_glyph)
                 customize_s_glyph_utf8(LOADSYMS[findwhat.loadsyms_offset].name, uval);

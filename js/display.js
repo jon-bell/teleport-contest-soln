@@ -2675,6 +2675,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         color = landmark.color ?? color;
         loc.disp_glyph_color = color;
     }
+    // Resolve portable UTF8 paint before comparing buffered glyphs.
     const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
@@ -2803,7 +2804,6 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
-    // C tty_print_glyph emits this glyph's replacement, including ASCII.
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
     /* display.c:2011-2027 mention_map: a newly shown non-wall/non-room glyph on an
