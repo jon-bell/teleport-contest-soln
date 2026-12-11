@@ -1,0 +1,213 @@
+{
+  "fixture": {
+    "destination": "level:71",
+    "transition": {
+      "mechanism": "ordinary",
+      "deferred": true
+    }
+  },
+  "rows": [
+    {
+      "mode": "raw",
+      "tail": false,
+      "command": "#undo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": false,
+      "command": "#redo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": false,
+      "command": "#\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": false,
+      "command": "#\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": false,
+      "command": "#abc\u001b\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": true,
+      "command": "#undo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": true,
+      "command": "#redo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": true,
+      "command": "#\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": true,
+      "command": "#\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "raw",
+      "tail": true,
+      "command": "#abc\u001b\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": false,
+      "command": "#undo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": false,
+      "command": "#redo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": false,
+      "command": "#\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": false,
+      "command": "#\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": false,
+      "command": "#abc\u001b\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": true,
+      "command": "#undo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": true,
+      "command": "#redo\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": true,
+      "command": "#\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": true,
+      "command": "#\n",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    },
+    {
+      "mode": "stripped",
+      "tail": true,
+      "command": "#abc\u001b\u001b",
+      "phase": "prompt",
+      "top": "Arrival question? [yn] (n)",
+      "rng": 874,
+      "frames": 0,
+      "pass": false
+    }
+  ],
+  "passed": 0,
+  "total": 20
+}

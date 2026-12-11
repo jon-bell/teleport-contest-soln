@@ -3435,7 +3435,9 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, {
     }
     // C ref: allmain.c:608-609 — if (u.utotype) deferred_goto(); /* after rhack() */
     // Executes any level change scheduled by schedule_goto() (e.g. wiz_level_tele /
-    if (g.u?.utotype) {
+    // A free end_turn callback can leave travel pending at this boundary.
+    // Seeks and an abandoned '#' must leave it for the next actual command.
+    if (g.u?.utotype && !hasHistorySeek(true)) {
         await deferred_goto();
     }
     if (g.context?.move && !_occInsteadOfRhack) {
