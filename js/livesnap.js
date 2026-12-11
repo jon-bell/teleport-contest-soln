@@ -1212,7 +1212,8 @@ export async function importPortableSave(record) {
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
         game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
-        const painted = tty.fields._redrawClean && capture_painted_frame()?.cells;
+        // Painted glyphs can differ from the buffer after a menu as well as a cached redraw.
+        const painted = capture_painted_frame()?.cells;
         const bufferedPaint = new Map();
         game.program_state.in_docrt = true;
         try { for (const { x, y, glyph: wire, paint } of tty.buffer) {
