@@ -30,6 +30,7 @@ function matchesSchemaUnionArm(value, node) {
             || jsonValueType(value[k]) === 'object' || matchesSchemaUnionArm(value[k], { ...resolveSchemaReference(prop), oneOf: undefined, anyOf: undefined }));
 }
 export function portableSaveDefaults(value, node, restoreOmittedDefaults) {
+    if (value === null || typeof value !== 'object') return value;
     let at = resolveSchemaReference(node);
     for (let arms; (arms = at?.oneOf ?? at?.anyOf);) at = resolveSchemaReference(arms.find(arm => matchesSchemaUnionArm(value, arm)) ?? arms[0]);
     if (Array.isArray(value)) return at?.items ? value.map(item => portableSaveDefaults(item, at.items, restoreOmittedDefaults)) : value;
