@@ -77,7 +77,7 @@ stateRoot(() => {
     const entries = moduleAppearances();
     entries.forEach(bindModuleAppearance);
     return entries;
-}, entries => entries.forEach(bindModuleAppearance));
+}, (entries = []) => entries.forEach(bindModuleAppearance));
 /** m_ap_type, mappearance and the mextra.mcorpsenm detail that goes with them. */
 const appearance = {
     enc: mon => {
