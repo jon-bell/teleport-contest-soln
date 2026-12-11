@@ -1,0 +1,9 @@
+{
+  "main": "4bc26b34f03668e24aa7ab20716f64c1d35f0175",
+  "sourceSha256": "b2ea9e3d84ceac33861ca70cf35749d8422a9abb0c8274d8cee6af015dadabc2",
+  "regressionCycles": 9,
+  "parityObservations": 92,
+  "parityExports": 32,
+  "snapeqExports": 346,
+  "snapeqDifferences": 0
+}

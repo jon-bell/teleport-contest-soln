@@ -1,0 +1,176 @@
+{
+  "main": "4bc26b34f03668e24aa7ab20716f64c1d35f0175",
+  "repo": "/home/researcher/p2wt/cx-reflfix",
+  "results": [
+    {
+      "name": "example",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "phase2/run-example.mjs"
+      ],
+      "cwd": "/home/researcher/p2wt/cx-reflfix",
+      "status": 0,
+      "seconds": 4.16
+    },
+    {
+      "name": "game2",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "/home/researcher/mine/p2/ext/game2.mjs"
+      ],
+      "cwd": "/home/researcher/p2wt/cx-reflfix",
+      "status": 0,
+      "seconds": 1.99
+    },
+    {
+      "name": "base",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "score-base.mjs",
+        "/home/researcher/p2wt/cx-reflfix",
+        "@/home/researcher/mine/p2/r2/lossy/lists/fast.rec",
+        "--jobs",
+        "10",
+        "--show",
+        "0"
+      ],
+      "cwd": "/home/researcher/mine/p2/rec",
+      "status": 1,
+      "seconds": 96.88
+    },
+    {
+      "name": "ops",
+      "argv": [
+        "./run.sh",
+        "t-ops.mjs"
+      ],
+      "cwd": "/home/researcher/mine/p2/ext2",
+      "status": 0,
+      "seconds": 2.32
+    },
+    {
+      "name": "walk",
+      "argv": [
+        "./run.sh",
+        "t-walk.mjs"
+      ],
+      "cwd": "/home/researcher/mine/p2/ext2",
+      "status": 0,
+      "seconds": 7.41
+    },
+    {
+      "name": "undo",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "conformance.mjs"
+      ],
+      "cwd": "/home/researcher/mine/p2/gm-undo",
+      "status": 0,
+      "seconds": 4.79
+    },
+    {
+      "name": "snapeq-main",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "/home/researcher/mine/p2/snapeq/snapeq.mjs",
+        "/home/researcher/p2wt/cx-reflfix/tools/cx-reflfix/.scratch/main/phase2-adapter.mjs",
+        "4",
+        "/home/researcher/mine/p2/rec/corpus/fast/05749e2558.107856ff.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/082aea0b3b.b66528df.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/32066286bc.53e5fe20.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/356a740c33.8ea174e4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/44cb11482a.a4f5ff04.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/44cc2a96d8.15231777.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/5962cbca25.429d11c4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/87524223d2.07b32f1e.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/DK1__seed530002-wizard-trapped-chests-shocks.596f7191.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX53__ro53-seed530062-rogue-shop-container-gold-sal-00537.6b2d319f.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX565__ro565-seed540060-monk-shop-stock-credit-refusa-00703.d470156d.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX85__ro85-seed512321-tourist-magical-traps-monster-00015.a04ab163.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RRECIPE__rr-scen-options-Priest-50355014.recipe.d70038bd.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RRECIPE__rr-scen-symset-Valkyrie-50455013.recipe.eb7dd2ad.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV2__seed7304-Priest-drop-types-buc.0ac3a0ae.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV4__seed9030-rogue-squeaky-board-untrap.f62236a5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV4__seed9170-valkyrie-artifact-web.d2b54258.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV5__seed10032-rogue-menustyle-combination.6215c271.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV6__seed11241-wizard-discoveries-every-class.705c84e5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV7__seed20101-knight-polearm-obstacles.a7230b9f.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV7__seed20220-knight-sunsword-ray.1e8f56c0.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/a5b54ebb2e.1bd5a215.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-ro145-seed545329-healer-acid-bars-egg-tinned-a-01402.f81bc24e.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-rr-scen-trap-Rogue-51051021.recipe.ebcd9f0d.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-seed533220-tourist-castle-drawbridge-excavation.c3ab1815.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/bf6d4a4494.6bd230bd.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c26.76793721.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c6.bb5cee71.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c96ac7b6e4.22ac31d7.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed960040-fresh-bs-cr-sp-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed960160-fresh-bs-a-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed962100-fresh-long-cr-bady-f3.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed962160-fresh-bs-star-f9.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed964040-restore-new-plain-bady-y-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed964100-restore-new-esc-a-f10.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed966100-restore-new-suffix-y-y-f1.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed968030-after-quit-suffix-badn-n-f3.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed968090-after-quit-suffix-at-f9.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed970150-after-quit-plain-star-f5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed972030-manual-long-esc-f9-menustylepartial.p2rec.json.gz"
+      ],
+      "cwd": "/home/researcher/p2wt/cx-reflfix/tools/cx-reflfix/.scratch/main",
+      "status": 0,
+      "seconds": 97.35
+    },
+    {
+      "name": "snapeq-branch",
+      "argv": [
+        "/home/researcher/node25/bin/node",
+        "/home/researcher/mine/p2/snapeq/snapeq.mjs",
+        "/home/researcher/p2wt/cx-reflfix/phase2-adapter.mjs",
+        "4",
+        "/home/researcher/mine/p2/rec/corpus/fast/05749e2558.107856ff.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/082aea0b3b.b66528df.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/32066286bc.53e5fe20.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/356a740c33.8ea174e4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/44cb11482a.a4f5ff04.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/44cc2a96d8.15231777.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/5962cbca25.429d11c4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/87524223d2.07b32f1e.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/DK1__seed530002-wizard-trapped-chests-shocks.596f7191.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX53__ro53-seed530062-rogue-shop-container-gold-sal-00537.6b2d319f.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX565__ro565-seed540060-monk-shop-stock-credit-refusa-00703.d470156d.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RKGX85__ro85-seed512321-tourist-magical-traps-monster-00015.a04ab163.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RRECIPE__rr-scen-options-Priest-50355014.recipe.d70038bd.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/RRECIPE__rr-scen-symset-Valkyrie-50455013.recipe.eb7dd2ad.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV2__seed7304-Priest-drop-types-buc.0ac3a0ae.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV4__seed9030-rogue-squeaky-board-untrap.f62236a5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV4__seed9170-valkyrie-artifact-web.d2b54258.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV5__seed10032-rogue-menustyle-combination.6215c271.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV6__seed11241-wizard-discoveries-every-class.705c84e5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV7__seed20101-knight-polearm-obstacles.a7230b9f.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/SV7__seed20220-knight-sunsword-ray.1e8f56c0.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/a5b54ebb2e.1bd5a215.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-ro145-seed545329-healer-acid-bars-egg-tinned-a-01402.f81bc24e.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-rr-scen-trap-Rogue-51051021.recipe.ebcd9f0d.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/baseline-seed533220-tourist-castle-drawbridge-excavation.c3ab1815.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/bf6d4a4494.6bd230bd.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c26.76793721.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c6.bb5cee71.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/c96ac7b6e4.22ac31d7.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed960040-fresh-bs-cr-sp-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed960160-fresh-bs-a-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed962100-fresh-long-cr-bady-f3.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed962160-fresh-bs-star-f9.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed964040-restore-new-plain-bady-y-f4.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed964100-restore-new-esc-a-f10.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed966100-restore-new-suffix-y-y-f1.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed968030-after-quit-suffix-badn-n-f3.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed968090-after-quit-suffix-at-f9.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed970150-after-quit-plain-star-f5.p2rec.json.gz",
+        "/home/researcher/mine/p2/rec/corpus/fast/chargen-seed972030-manual-long-esc-f9-menustylepartial.p2rec.json.gz"
+      ],
+      "cwd": "/home/researcher/p2wt/cx-reflfix",
+      "status": 0,
+      "seconds": 97.13
+    }
+  ]
+}
