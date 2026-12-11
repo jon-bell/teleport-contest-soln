@@ -3885,7 +3885,7 @@ export async function doset_simple() {
                     if (!(g.flags?.invlet_constant ?? true)) reassign();
                     update_inventory();
                 }
-                /* C options.c:5414-5416,8727: apply the pending Unicode reset
+                /* C options.c:5414-5416,8727: apply pending color/Unicode resets
                  * before doset_simple offers the menu again. */
                 if (/^custom(colors|symbols)$/.test(entry.name)) {
                     g.go['opt_reset_' + entry.name] = true;

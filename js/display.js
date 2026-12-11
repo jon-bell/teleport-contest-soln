@@ -1087,8 +1087,6 @@ function _default_cmap_at(loc, ch, color) {
                        || (!symCell.ctl && symCell.ch === ch))) ? idx : -1;
     /* A control-byte symbol's blank placeholder is not a match for a blank
      * S_stone cell: an unseen doorway painted from stone paints a real ' '. */
-    /* A control-byte symbol's blank placeholder is not a match for a blank
-     * S_stone cell: an unseen doorway painted from stone paints a real ' '. */
     const sc = idx > 0 ? symset_cell(primary_showsym(idx)) : null;
     return (idx > 0 && (defsym_char(idx) === ch
                        || (sc.ch === ch && !sc.ctl))) ? idx : -1;
@@ -2800,6 +2798,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
+    // C tty_print_glyph emits this glyph's replacement, including ASCII.
     const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[display_glyph_number(null, loc)]?.u;
     if (!landmark && u?.imported) {
         loc.disp_ch = u.utf8str;
