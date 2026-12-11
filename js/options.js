@@ -3887,7 +3887,7 @@ export async function doset_simple() {
                 }
                 /* C options.c:5414-5416,8727: apply the pending Unicode reset
                  * before doset_simple offers the menu again. */
-                if (['customsymbols', 'customcolors'].includes(entry.name)) {
+                if (/^custom(colors|symbols)$/.test(entry.name)) {
                     g.go['opt_reset_' + entry.name] = true;
                     await reset_needed_visuals();
                 }
