@@ -2471,7 +2471,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null, resolved = false, glyphNumber = null) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false, glyphId = null) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
     const objModId = _pendingObjModId;
@@ -2678,7 +2678,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // Imported colours use tty's class-independent customcolor path, after
     // normal/Rogue colours and before comparing buffered paint (wintty.c:3899).
     const imported = game._primaryCustomGlyphOverrides?.length || game._rogueCustomGlyphOverrides?.length;
-    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[glyphNumber ?? (cls === GLYPHCLS_SWALLOW
+    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[glyphId ?? (cls === GLYPHCLS_SWALLOW
         ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - 88
         : monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
@@ -3428,7 +3428,8 @@ export const shield_symbols = Object.freeze(Array.from({ length: 3 },
 
 export function show_shield_frame(x, y, frame) {
     show_glyph_cell(x, y, shield_symbols[frame], CLR_BRIGHT_BLUE,
-                    false, 0, GLYPHCLS_CMAP);
+                    false, 0, GLYPHCLS_CMAP, false, null, null, null, null,
+                    false, null, false, GLYPH_CMAP_C_OFF + [4, 5, 6, 5, 4, 5, 7][frame % 7]);
 }
 
 function _sparkle_on() {
@@ -3449,7 +3450,7 @@ export function explode_shield_effect(cells) {
         const zc = _expl_glyph_cell(c.glyph);
         if (zc)
             show_glyph_cell(c.x, c.y, zc.ch, zc.color, zc.dec, 0, GLYPHCLS_CMAP,
-                            false, null, null, null, zc.cmap ?? null);
+                            false, null, null, null, zc.cmap ?? null, false, null, false, c.glyph);
         else
             show_glyph(c.x, c.y, c.glyph);
     }
