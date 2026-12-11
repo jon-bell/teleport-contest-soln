@@ -238,6 +238,7 @@ Object.assign(ext_views, { monster: semanticMonsterView, object: semanticObjectV
 // api.selection.area is the engine's own and passes as it is.
 const selections = new WeakSet();
 function levelDesignLuaValue(value) {
+    if (typeof value === 'string') return native_text(value);
     if (value === null || typeof value !== 'object' || selections.has(value)) return value;
     const table = new LuaTable();
     for (const [key, member] of Object.entries(value))
