@@ -1271,7 +1271,7 @@ function importKnowledge(global, ctx) {
     for (const { key, cIndex } of registry.enums.object) {
         if (!knowledge.objectTypeKnowledge[key]) continue;
         const row = decode(F.OBJECT_KNOWLEDGE, {}, knowledge.objectTypeKnowledge[key], ctx);
-        for (const [col, val] of Object.entries(row)) if (val) game[col][cIndex] = val;
+        for (const [col, val] of Object.entries(row)) if (val != null) game[col][cIndex] = val;
     }
     restoreObjectDefinitionsAndAppearances(staticOverlays);
     game._disco = discoveries(knowledge.objectDiscoveries);
