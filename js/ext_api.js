@@ -111,6 +111,8 @@ function semanticMonsterView(mon) {
 }
 
 const require_ok = (ok, msg) => { if (!ok) throw new TypeError(msg); };
+// Native text buffers hold one UTF-8 byte per JS character.
+const native_text = (text) => Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('');
 const obj_chain = (first) => chain(first, 'nobj');
 const mon_chain = (first) => chain(first, 'nmon');
 const live_monsters = () => mon_chain(game.fmon).filter((m) => m.mhp > 0);
@@ -326,8 +328,8 @@ const OPERATIONS = {
     moves: () => game.moves,
     rn2: (_, n) => rn2(n),
     displayRn2: (_, n) => rn2_on_display_rng(n),
-    pline: (_, text) => pline('%s', text),
-    yn: (_, q) => yn_function(q, 'yn', 'n', false),
+    pline: (_, text) => pline('%s', native_text(text)),
+    yn: (_, q) => yn_function(native_text(q), 'yn', 'n', false),
     hero: (_, oid) => {
         const { u } = game;
         const view = {
@@ -421,7 +423,7 @@ const OPERATIONS = {
         require_ok(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || map_pair(at)), 'bad transfer');
         if (game.ext.transfer) return false;
         game.ext.transfer = { at: at ?? null };
-        schedule_goto(level, 0, null, message || null);
+        schedule_goto(level, 0, null, message ? native_text(message) : null);
         return true;
     },
     passage: (_, text) => {
