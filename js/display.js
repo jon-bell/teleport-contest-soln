@@ -2800,9 +2800,9 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
-    const urep = glyphmap[display_glyph_number(null, loc)]?.u;
-    if (!landmark && urep?.imported) {
-        loc.disp_ch = urep.utf8str;
+    const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[display_glyph_number(null, loc)]?.u;
+    if (!landmark && u?.imported) {
+        loc.disp_ch = u.utf8str;
         loc.disp_decgfx = false;
         loc.disp_capture_cell = null;
     }

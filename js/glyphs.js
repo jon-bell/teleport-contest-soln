@@ -40,7 +40,7 @@ export const glyphmap = Array.from({ length: MAX_GLYPH }, () => ({
 // WIRE_PENDING: port-gen-clear_all_glyphmap_colors-001
 // Share settled maps; packed colors avoid retaining thousands of row objects
 // when C's deferred object-description shuffle changes a subset of glyphs.
-let mapCache = null, dirty = true;
+let map = null, dirty = true;
 export function dirty_glyphmap() { dirty = true; }
 export function clear_all_glyphmap_colors() {
     dirty_glyphmap();
@@ -658,22 +658,22 @@ stateRoot(() => {
             c[2*i+1] = g.color256idx;
             if (g.u) u.push([i, { ...g.u }]);
         });
-        if (!c.every((c, i) => c === mapCache?.c[i])
-            || JSON.stringify(u) !== JSON.stringify(mapCache?.u))
-            mapCache = { [IMMUTABLE]: true, c, u };
+        if (!c.every((c, i) => c === map?.c[i])
+            || JSON.stringify(u) !== JSON.stringify(map?.u))
+            map = { [IMMUTABLE]: true, c, u };
         dirty = false;
     }
-    return [mapCache, colornag, glyphnag];
+    return [map, colornag, glyphnag];
 }, ([s, cn, gn]) => {
     colornag = cn; glyphnag = gn; dirty = false;
-    if (s === mapCache) return;
+    if (s === map) return;
     glyphmap.forEach((g, i) => {
         g.customcolor = s.c[2*i];
         g.color256idx = s.c[2*i+1];
         g.u = null;
     });
     for (const [i, u] of s.u) glyphmap[i].u = { ...u };
-    mapCache = s;
+    map = s;
 });
 function to_custom_symset_entry_callback(glyph, findwhat) {
     const idx = gs.symset_which_set | 0;
