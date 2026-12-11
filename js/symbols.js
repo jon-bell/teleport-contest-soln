@@ -95,6 +95,11 @@ export function assign_graphics(whichset) {
         gs.showsyms[i] = overrides[i] || symbols[i];
     (game.gc ||= {}).currentgraphics = rogue ? 1 : 0;
     reset_glyphmap(gm_symchange);
+    if (game._primaryCustomGlyphOverrides || game._rogueCustomGlyphOverrides) {
+        clear_all_glyphmap_colors();
+        free_all_glyphmap_u();
+        apply_customizations(whichset, 3);
+    }
 }
 
 const gm_symchange = 4; // C display.h: glyphmap_change_triggers
