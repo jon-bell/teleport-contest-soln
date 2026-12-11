@@ -2471,7 +2471,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null, resolved = false, glyphId = null) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
     const objModId = _pendingObjModId;
@@ -2675,15 +2675,17 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         color = landmark.color ?? color;
         loc.disp_glyph_color = color;
     }
+    // The one-shot pending identity also carries numeric animation glyphs;
+    // swallowing retains its existing species-only convention.
     // Imported colours use tty's class-independent customcolor path, after
     // normal/Rogue colours and before comparing buffered paint (wintty.c:3899).
     const imported = game._primaryCustomGlyphOverrides?.length || game._rogueCustomGlyphOverrides?.length;
-    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[glyphId ?? (cls === GLYPHCLS_SWALLOW
+    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[cls === GLYPHCLS_SWALLOW
         ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - 88
-        : monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
+        : monGlyph >= 0 ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
-    }, loc))];
+    }, loc)];
     const cc = gm?.customcolor;
     if (imported && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
         && (game.iflags?.colorcount ?? 256) >= 256 && cc)
@@ -3427,9 +3429,9 @@ export const shield_symbols = Object.freeze(Array.from({ length: 3 },
     () => ['0', '#', '@', '#', '0', '#', '*']).flat());
 
 export function show_shield_frame(x, y, frame) {
+    _pendingMonGlyph = GLYPH_CMAP_C_OFF + [4, 5, 6, 5, 4, 5, 7][frame % 7];
     show_glyph_cell(x, y, shield_symbols[frame], CLR_BRIGHT_BLUE,
-                    false, 0, GLYPHCLS_CMAP, false, null, null, null, null,
-                    false, null, false, GLYPH_CMAP_C_OFF + [4, 5, 6, 5, 4, 5, 7][frame % 7]);
+                    false, 0, GLYPHCLS_CMAP);
 }
 
 function _sparkle_on() {
@@ -3448,10 +3450,11 @@ export function explode_shield_effect(cells) {
     /* Cover last shield glyph with blast symbol. */
     for (const c of cells) {
         const zc = _expl_glyph_cell(c.glyph);
-        if (zc)
+        if (zc) {
+            _pendingMonGlyph = c.glyph;
             show_glyph_cell(c.x, c.y, zc.ch, zc.color, zc.dec, 0, GLYPHCLS_CMAP,
-                            false, null, null, null, zc.cmap ?? null, false, null, false, c.glyph);
-        else
+                            false, null, null, null, zc.cmap ?? null);
+        } else
             show_glyph(c.x, c.y, c.glyph);
     }
     return true;
@@ -17679,10 +17682,11 @@ function _tmp_show(x, y, glyph) {
         return;
     }
     const zc = _zap_glyph_cell(glyph) || _boom_glyph_cell(glyph) || _expl_glyph_cell(glyph);
-    if (zc)
+    if (zc) {
+        _pendingMonGlyph = glyph;
         show_glyph_cell(x, y, zc.ch, zc.color, zc.dec, 0, GLYPHCLS_CMAP,
-                        false, null, null, null, zc.cmap ?? null, false, null, false, glyph);
-    else
+                        false, null, null, null, zc.cmap ?? null);
+    } else
         show_glyph(x, y, glyph);
 }
 
