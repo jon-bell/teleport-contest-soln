@@ -1210,8 +1210,14 @@ export async function importPortableSave(record) {
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
         game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
+        const painted = tty.fields._redrawClean && capture_painted_frame()?.cells;
+        const bufferedPaint = new Map();
         game.program_state.in_docrt = true;
-        try { for (const { x, y, glyph: wire } of tty.buffer) drawGlyph(x, y, game.level.locations[x][y], wire, ctx); }
+        try { for (const { x, y, glyph: wire } of tty.buffer) {
+            const loc = game.level.locations[x][y];
+            drawGlyph(x, y, loc, wire, ctx);
+            if (painted) bufferedPaint.set(y * COLNO + x, [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
+        } }
         finally { game.program_state.in_docrt = false; }
         game._epyxPhys = tty.epyx && new Map(tty.epyx);
         const paint = new Map(tty.paint.map(([at, ...cell]) => [at, cell]));
@@ -1222,6 +1228,12 @@ export async function importPortableSave(record) {
                 if (loc.disp_ch !== '\x01')
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
                 loc.disp_capture_cell = loc.disp_capture_cache = null;
+                const buffered = bufferedPaint.get(y * COLNO + x);
+                if (buffered) {
+                    loc.disp_capture_cell = { glyph: { cls: 'unexplored' }, ...painted.get(y * COLNO + x),
+                        ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
+                    [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
+                }
             }
             invalidate_map_row(y);
         }
