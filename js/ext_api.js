@@ -307,11 +307,10 @@ function ext_description(text, color, glyph) {
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
 }
 
-const withOwnedModuleMonster = (fn) => (mod, mid, ...args) => { const mon = ownedModuleMonsterBySemanticId(mod, mid); return mon ? fn(mon, ...args) : false; };
 // Async operations must also return a Promise when the monster is absent.
-const withOwnedModuleMonsterAsync = (fn) => {
-    const scoped = withOwnedModuleMonster(fn);
-    return async (...args) => scoped(...args);
+const withOwnedModuleMonsterAsync = (fn) => async (mod, mid, ...args) => {
+    const mon = ownedModuleMonsterBySemanticId(mod, mid);
+    return mon ? fn(mon, ...args) : false;
 };
 const set_square = (x, y, typ, flags, horizontal) => {
     set_levltyp(x, y, typ);
