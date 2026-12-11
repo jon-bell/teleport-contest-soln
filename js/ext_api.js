@@ -563,7 +563,7 @@ const OPERATIONS = {
     'monster.inventory': (mod, mid) => obj_chain(ownedModuleMonsterBySemanticId(mod, mid)?.minvent).map(semanticObjectView),
     'monster.name': withOwnedModuleMonsterAsync((mon, text) => {
         if (!text) return false;
-        christen_monst(mon, String.fromCharCode(...new TextEncoder().encode(text).slice(0, 63)));
+        christen_monst(mon, native_text(text).slice(0, 63));
         newsym(mon.mx, mon.my);
         return true;
     }),
