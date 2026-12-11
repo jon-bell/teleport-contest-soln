@@ -672,9 +672,10 @@ function presentationDocument(level, topline, ctx) {
             const drawn = held ? F.drawnDescriptor(held.glyph, cell)
                 : (!painted || loc.disp_ch === ' ') ? F.drawnGlyph(loc, cell) : { kind: 'unexplored' };
             const buffered = F.drawnGlyph(loc, cell);
-            // A cached redraw retains the buffer's raw paint too (a remembered ghost need not use its usual blank).
+            // Retain raw buffer paint even without a redraw cache; a remembered ghost can have no character.
             if (JSON.stringify(buffered) !== JSON.stringify(drawn)) buffer.push({ x, y, glyph: buffered,
-                ...game._redrawClean && { paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] } });
+                paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr],
+                ...loc.disp_cls === 'mon' && loc.disp_mon_pm == null && { monster: [loc.disp_mon_kind, loc.disp_mon_female] } });
             if (JSON.stringify(drawn) !== JSON.stringify(F.glyph.enc(loc.remembered_glyph, cell))) drawnGlyphs.push({ x, y, glyph: drawn });
         }
     }
@@ -1216,9 +1217,13 @@ export async function importPortableSave(record) {
         const painted = capture_painted_frame()?.cells;
         const bufferedPaint = new Map();
         game.program_state.in_docrt = true;
-        try { for (const { x, y, glyph: wire, paint } of tty.buffer) {
+        try { for (const { x, y, glyph: wire, paint, monster } of tty.buffer) {
             const loc = game.level.locations[x][y];
             drawGlyph(x, y, loc, wire, ctx, !!painted);
+            if (monster) {
+                loc.disp_mon_pm = null; [loc.disp_mon_kind, loc.disp_mon_female] = monster;
+                if (paint) loc.disp_glyphmap_color = paint[1];
+            }
             if (painted) bufferedPaint.set(y * COLNO + x, paint ?? [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
         } }
         finally { game.program_state.in_docrt = false; }
@@ -1233,7 +1238,9 @@ export async function importPortableSave(record) {
                 loc.disp_capture_cell = loc.disp_capture_cache = null;
                 const buffered = bufferedPaint.get(y * COLNO + x);
                 if (buffered) {
-                    loc.disp_capture_cell = { glyph: { cls: 'unexplored' }, ...painted.get(y * COLNO + x),
+                    // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
+                    loc.disp_capture_cell = buffered[0] == null && !painted.has(y * COLNO + x) ? null : {
+                        ...(painted.get(y * COLNO + x) ?? game._epyxPhys?.get(y * COLNO + x) ?? { glyph: { cls: 'unexplored' } }),
                         ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
                 }
