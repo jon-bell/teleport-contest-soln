@@ -1236,6 +1236,9 @@ export async function importPortableSave(record) {
                 if (loc.disp_ch !== '\x01')
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
                 loc.disp_capture_cell = loc.disp_capture_cache = null;
+                // Menu erasure can leave a literal blank without a glyph descriptor.
+                const physical = game._epyxPhys?.get(y * COLNO + x);
+                if (physical && !physical.glyph) loc.disp_capture_cell = physical;
                 const buffered = bufferedPaint.get(y * COLNO + x);
                 if (buffered) {
                     // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
