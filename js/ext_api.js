@@ -1,4 +1,5 @@
 import { object_material } from './mkobj_erosion_meta.js';
+import { frameTextUtf8 } from './frame_utf8.js';
 // ext_api.js — the bound `api` surface that extension modules call during
 // install(api), build(api), and gameplay hooks (phase2/extensions/API.md).
 //
@@ -97,7 +98,7 @@ function semanticObjectView(obj) {
         oid: obj.o_id, id: type?.name ?? OC_NAME[obj.otyp], type: type?.id ?? OC_NAME[obj.otyp],
         quantity: obj.quan, class: def_oc_syms_chars[obj.oclass],
         material: MATERIAL_NAMES[object_material(obj)],
-        called: obj.oextra?.oname ?? null, eroded: obj.oeroded | 0,
+        called: frameTextUtf8(obj.oextra?.oname) ?? null, eroded: obj.oeroded | 0,
         artifact: ext_artifact(obj)?.id ?? null,
         locked: !!obj.olocked, broken: !!obj.obroken,
     };
@@ -105,7 +106,7 @@ function semanticObjectView(obj) {
 
 function semanticMonsterView(mon) {
     const mndx = mon.mnum ?? mon.mndx, name = monPmname(mndx, 0);
-    return { mid: mon.m_id, name, type: ext_mon(mndx)?.id ?? name, called: mon.mextra?.mgivenname ?? null,
+    return { mid: mon.m_id, name, type: ext_mon(mndx)?.id ?? name, called: frameTextUtf8(mon.mextra?.mgivenname) ?? null,
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
 
@@ -560,7 +561,7 @@ const OPERATIONS = {
     'monster.inventory': (mod, mid) => obj_chain(ownedModuleMonsterBySemanticId(mod, mid)?.minvent).map(semanticObjectView),
     'monster.name': withOwnedModuleMonsterAsync((mon, text) => {
         if (!text) return false;
-        christen_monst(mon, text);
+        christen_monst(mon, String.fromCharCode(...new TextEncoder().encode(text).slice(0, 63)));
         newsym(mon.mx, mon.my);
         return true;
     }),
