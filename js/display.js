@@ -2471,7 +2471,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null, resolved = false) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false, glyphNumber = null) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
     const objModId = _pendingObjModId;
@@ -2675,11 +2675,20 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         color = landmark.color ?? color;
         loc.disp_glyph_color = color;
     }
-    // Resolve portable UTF8 paint before comparing buffered glyphs.
-    const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
+    // Imported colours use tty's class-independent customcolor path, after
+    // normal/Rogue colours and before comparing buffered paint (wintty.c:3899).
+    const imported = game._primaryCustomGlyphOverrides?.length || game._rogueCustomGlyphOverrides?.length;
+    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[glyphNumber ?? (cls === GLYPHCLS_SWALLOW
+        ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - 88
+        : monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
-    }, loc)]?.u;
+    }, loc))];
+    const cc = gm?.customcolor;
+    if (imported && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
+        && (game.iflags?.colorcount ?? 256) >= 256 && cc)
+        color = cc & NH_BASIC_COLOR ? cc & 0xff : NO_COLOR;
+    const u = gm?.u;
     if (!landmark && u?.p) { ch = u.utf8str; decgfx = utf8 = false; }
     /* C display.c:2033-2052 compares glyphinfo before tty_print_glyph applies
      * the live color option. Until reset_glyphmap, an unchanged glyph retains
@@ -17671,7 +17680,7 @@ function _tmp_show(x, y, glyph) {
     const zc = _zap_glyph_cell(glyph) || _boom_glyph_cell(glyph) || _expl_glyph_cell(glyph);
     if (zc)
         show_glyph_cell(x, y, zc.ch, zc.color, zc.dec, 0, GLYPHCLS_CMAP,
-                        false, null, null, null, zc.cmap ?? null);
+                        false, null, null, null, zc.cmap ?? null, false, null, false, glyph);
     else
         show_glyph(x, y, glyph);
 }
