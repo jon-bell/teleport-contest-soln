@@ -40,7 +40,7 @@ export const glyphmap = Array.from({ length: MAX_GLYPH }, () => ({
 // WIRE_PENDING: port-gen-clear_all_glyphmap_colors-001
 // Share settled maps; packed colors avoid retaining thousands of row objects
 // when C's deferred object-description shuffle changes a subset of glyphs.
-let map = null, dirty = true;
+let m = null, dirty = true;
 export function dirty_glyphmap() { dirty = true; }
 export function clear_all_glyphmap_colors() {
     dirty_glyphmap();
@@ -489,18 +489,18 @@ export function apply_customizations(which_set, docustomize) {
             }
         }
     }
-    // These are named-set deviations, applied after its native definitions.
+    // Named-set deviations apply after native definitions; p tags portable UTF8.
     const f = game.iflags, s = gs.symset[which_set];
     for (const r of game[which_set ? '_rogueCustomGlyphOverrides' : '_primaryCustomGlyphOverrides'] || []) {
         if (r.symbolSet !== s.name) continue;
-        ids ||= new Map(glyphid_table().map((g, i) => [g.id?.toLowerCase(), i]));
+        ids ||= new Map(glyphid_table().m((g, i) => [g.id?.toLowerCase(), i]));
         const gm = glyphmap[ids.get(r.glyph)];
         at_least_one = true;
-        if (do_colors && f.customcolors !== false && r.color)
+        if (do_colors && f.customcolors && r.color)
             set_map_customcolor(gm, rgbstr_to_int32(r.color));
-        if (do_symbols && f.customsymbols !== false && s.handling === H_UTF8 && r.codePoint) {
+        if (do_symbols && f.customsymbols && s.handling === H_UTF8 && r.codePoint) {
             set_map_u(gm, r.codePoint, String.fromCodePoint(r.codePoint));
-            gm.u.imported = true;
+            gm.u.p = 1;
         }
     }
     dirty_glyphmap();
@@ -652,21 +652,17 @@ export function mutable_customizations() {
 stateRoot(() => {
     stateShared(gs.sym_customizations);
     if (dirty) {
-        const c = new Int32Array(MAX_GLYPH * 2), u = [];
-        glyphmap.forEach((g, i) => {
-            c[2*i] = g.customcolor;
-            c[2*i+1] = g.color256idx;
-            if (g.u) u.push([i, { ...g.u }]);
-        });
-        if (!c.every((c, i) => c === map?.c[i])
-            || JSON.stringify(u) !== JSON.stringify(map?.u))
-            map = { [IMMUTABLE]: true, c, u };
+        const c = Int32Array.from(glyphmap.flatMap(g => [g.customcolor, g.color256idx]));
+        const u = glyphmap.flatMap((g, i) => g.u ? [[i, { ...g.u }]] : []);
+        if (!c.every((c, i) => c === m?.c[i])
+            || JSON.stringify(u) !== JSON.stringify(m?.u))
+            m = { [IMMUTABLE]: true, c, u };
         dirty = false;
     }
-    return [map, colornag, glyphnag];
+    return [m, colornag, glyphnag];
 }, ([s, cn, gn]) => {
     colornag = cn; glyphnag = gn;
-    if (s === map && !dirty) return;
+    if (s === m && !dirty) return;
     dirty = false;
     glyphmap.forEach((g, i) => {
         g.customcolor = s.c[2*i];
@@ -674,7 +670,7 @@ stateRoot(() => {
         g.u = null;
     });
     for (const [i, u] of s.u) glyphmap[i].u = { ...u };
-    map = s;
+    m = s;
 });
 function to_custom_symset_entry_callback(glyph, findwhat) {
     const idx = gs.symset_which_set | 0;
@@ -684,7 +680,7 @@ function to_custom_symset_entry_callback(glyph, findwhat) {
         const name = gs.symset?.[idx]?.name;
         if (name) {
             add_custom_urep_entry(name, glyph, uval, String.fromCodePoint(uval), idx);
-            // The map renderer also keeps a symbol-indexed Unicode view.
+            // The m renderer also keeps a symbol-indexed Unicode view.
             // Update it only after C's match, UTF-8 and symset checks succeed.
             if (idx === 0 && findwhat.findtype !== find_glyph)
                 customize_s_glyph_utf8(LOADSYMS[findwhat.loadsyms_offset].name, uval);
@@ -777,17 +773,17 @@ function wizcustom_callback(menu, glyphnum, id) {
     if (!menu || !id) return;
     const gm = glyphmap[glyphnum];
     if (!gm.u && !gm.customcolor) return;
-    const tabbed = game.iflags.menu_tab_sep, sep = tabbed ? '\t' : ' ';
-    const bufa = `[${String(glyphnum).padStart(4, '0')}]${sep}${tabbed ? id + sep : id.padEnd(45)}`;
+    const t = game.iflags.menu_tab_sep, s = t ? '\t' : ' ';
+    const a = `[${String(glyphnum).padStart(4, '0')}]${s}${t ? id + s : id.padEnd(45)}`;
     const symidx = gm.sym?.symidx ?? 0;
     const sym = (game.gs?.showsyms ?? gs.showsyms)?.[symidx] ?? primary_showsym(symidx);
-    const bufb = `'\\${String(sym).padStart(3, '0')}'${sep}${String(gm.sym?.color ?? NO_COLOR).padStart(2, '0')}`;
+    const bufb = `'\\${String(sym).padStart(3, '0')}'${s}${String(gm.sym?.color ?? NO_COLOR).padStart(2, '0')}`;
     const bufc = (gm.customcolor >>> 0).toString(16).padStart(11, '0');
     let bufu = '';
     if (gm.u?.utf8str) {
         const bytes = new TextEncoder().encode(gm.u.utf8str);
         bufu = 'U+' + gm.u.utf32ch.toString(16).padStart(4, '0')
-            + [...bytes].map((b, i) => `${i ? ' ' : sep}<${b}>`).join('');
+            + [...bytes].m((b, i) => `${i ? ' ' : s}<${b}>`).join('');
     }
-    menu.add_menu(glyphnum + 1, 0, 0, `${bufa}${bufb}${sep}${bufc}${sep}${bufu}`.slice(0, 255));
+    menu.add_menu(glyphnum + 1, 0, 0, `${a}${bufb}${s}${bufc}${s}${bufu}`.slice(0, 255));
 }

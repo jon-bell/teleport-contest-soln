@@ -2675,6 +2675,11 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         color = landmark.color ?? color;
         loc.disp_glyph_color = color;
     }
+    const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[monGlyph >= 0 && cls === 'mon' ? monGlyph : display_glyph_number({
+        cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
+        cmap, ttyp: trapType, isWarning, warningLevel, ch,
+    }, loc)]?.u;
+    if (!landmark && u?.p) { ch = u.utf8str; decgfx = utf8 = false; }
     /* C display.c:2033-2052 compares glyphinfo before tty_print_glyph applies
      * the live color option. Until reset_glyphmap, an unchanged glyph retains
      * its buffered color and does not repaint just because color was toggled. */
@@ -2799,12 +2804,6 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
     // C tty_print_glyph emits this glyph's replacement, including ASCII.
-    const u = (utf8 || objectType === BOULDER_OTYP) && glyphmap[display_glyph_number(null, loc)]?.u;
-    if (!landmark && u?.imported) {
-        loc.disp_ch = u.utf8str;
-        loc.disp_decgfx = false;
-        loc.disp_capture_cell = null;
-    }
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
     /* display.c:2011-2027 mention_map: a newly shown non-wall/non-room glyph on an

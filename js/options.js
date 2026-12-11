@@ -3887,8 +3887,8 @@ export async function doset_simple() {
                 }
                 /* C options.c:5414-5416,8727: apply pending color/Unicode resets
                  * before doset_simple offers the menu again. */
-                if (/^custom(colors|symbols)$/.test(entry.name)) {
-                    g.go['opt_reset_' + entry.name] = true;
+                if (/^custom(colors|symbols)$/.test(fld)) {
+                    g.go['opt_reset_' + fld] = true;
                     await reset_needed_visuals();
                 }
                 /* C options.c:5344-5349,5386-5390 optfn_boolean: showscore/showvers/showexp/time/hitpointbar call
