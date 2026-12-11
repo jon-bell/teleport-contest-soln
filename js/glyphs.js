@@ -493,14 +493,14 @@ export function apply_customizations(which_set, docustomize) {
     const f = game.iflags, s = gs.symset[which_set];
     for (const r of game[which_set ? '_rogueCustomGlyphOverrides' : '_primaryCustomGlyphOverrides'] || []) {
         if (r.symbolSet !== s.name) continue;
-        ids ||= new Map(glyphid_table().m((g, i) => [g.id?.toLowerCase(), i]));
-        const gm = glyphmap[ids.get(r.glyph)];
+        ids ||= new Map(glyphid_table().map((g, i) => [g.id?.toLowerCase(), i]));
+        const g = glyphmap[ids.get(r.glyph)];
         at_least_one = true;
         if (do_colors && f.customcolors && r.color)
-            set_map_customcolor(gm, rgbstr_to_int32(r.color));
+            set_map_customcolor(g, rgbstr_to_int32(r.color));
         if (do_symbols && f.customsymbols && s.handling === H_UTF8 && r.codePoint) {
-            set_map_u(gm, r.codePoint, String.fromCodePoint(r.codePoint));
-            gm.u.p = 1;
+            set_map_u(g, r.codePoint, String.fromCodePoint(r.codePoint));
+            g.u.p = 1;
         }
     }
     dirty_glyphmap();
@@ -783,7 +783,7 @@ function wizcustom_callback(menu, glyphnum, id) {
     if (gm.u?.utf8str) {
         const bytes = new TextEncoder().encode(gm.u.utf8str);
         bufu = 'U+' + gm.u.utf32ch.toString(16).padStart(4, '0')
-            + [...bytes].m((b, i) => `${i ? ' ' : s}<${b}>`).join('');
+            + [...bytes].map((b, i) => `${i ? ' ' : s}<${b}>`).join('');
     }
     menu.add_menu(glyphnum + 1, 0, 0, `${a}${bufb}${s}${bufc}${s}${bufu}`.slice(0, 255));
 }
