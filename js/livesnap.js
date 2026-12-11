@@ -171,7 +171,7 @@ import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
 import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import * as F from './livesnap_fields.js';
-import { PENDING_TOPLINE_MOVE } from './livesnap_command_context.js';
+import { PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
 import { learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
@@ -1170,7 +1170,9 @@ export async function importPortableSave(record) {
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     restoreMessageHistory(global.history, presentation?.messageWindow);
     const pendingToplineMove = global.commandContext.extensions?.[PENDING_TOPLINE_MOVE];
-    if (pendingToplineMove !== undefined) game._topl_move = pendingToplineMove === null ? null : Number(pendingToplineMove);
+    // A standing message's move is not the resumable action's fallback clock.
+    if (pendingToplineMove !== undefined || resumableCommandWork(game))
+        game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
     // `installRng` callback: runs in phase2-adapter.mjs `atPrompt` once moveloop_core() parks at
     // the command boundary.  Restores ^P recall offsets (`_prevmsg_next`, `_prevmsg_history_length`,
     // `_prevmsg_combo`, `_prevmsg_emptyTopl`, `_prevmsg_cycleEmpty`, `_prevmsg_emptyLen`, `_msg_moves[last]`),

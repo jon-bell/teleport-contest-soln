@@ -74,11 +74,16 @@ const tipsShown = {
 const TRANSFER_LANDING = 'ai.mazesofmenace.phase2.transfer-landing';
 const GOTO_MESSAGES = 'org.mazesofmenace.deferred-goto-messages.v1';
 export const PENDING_TOPLINE_MOVE = 'org.mazesofmenace.pending-topline-move.v1';
+// Resumable work uses a null default for its independent fallback message clock.
+export const resumableCommandWork = g => g.context.victual?.piece || g.context.tin?.tin || g.context.spbook?.book
+    || g.xlock?.usedtime || g.context.takeoff?.mask
+    || (g.context.digging?.effort && g.context.digging.level?.dlevel > 0);
 export const COMMAND_CONTEXT = mapped('commandContextState', {
     extensions: {
         enc: g => ({
             // Paging the next command can still file a line using this fallback clock.
-            ...(g.u.utotype || g.context.resume_wish) && { [PENDING_TOPLINE_MOVE]: orNull(int64, null).enc(g._topl_move) },
+            ...(g.u.utotype || g.context.resume_wish || (resumableCommandWork(g) && g._topl_move != null))
+                && { [PENDING_TOPLINE_MOVE]: orNull(int64, null).enc(g._topl_move) },
             ...g.ext?.transfer && { [TRANSFER_LANDING]: structuredClone(g.ext.transfer) },
             ...g.u.utotype && (g._dfr_pre_msg || g._dfr_post_msg) && {
                 [GOTO_MESSAGES]: { before: nativeText.enc(g._dfr_pre_msg), after: nativeText.enc(g._dfr_post_msg) },
