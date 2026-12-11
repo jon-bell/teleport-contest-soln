@@ -1179,7 +1179,7 @@ export function display_glyph_number(glyph, loc = null) {
 function _obj_glyph_has_utf8(otyp, objpile = false) {
     if (!Number.isInteger(otyp) || gs.symset?.[PRIMARYSET]?.handling !== 5) return false;
     const gDirect = (objpile ? GLYPH_OBJ_PILETOP_OFF : GLYPH_OBJ_OFF) + otyp;
-    if (glyphmap[gDirect]?.u?.utf8str) return true;
+    if (glyphmap[gDirect]?.u?.utf8str) return glyphmap[gDirect].u;
     const di = Number.isInteger(game._objDescrIdx?.[otyp]) ? game._objDescrIdx[otyp] : otyp;
     const target = (objpile ? GLYPH_OBJ_PILETOP_OFF : GLYPH_OBJ_OFF) + di;
     for (let d = gs.sym_customizations?.[PRIMARYSET]?.[2]?.details; d; d = d.next) {
@@ -1262,16 +1262,16 @@ function symset_remap_cell(loc, ch, color, cls, objectType, trapType, cmap = nul
     let customGlyphUtf8 = false;
     if (customsymbols && activeHandling === 5) {
         if (cls === GLYPHCLS_MON && monGlyph >= 0) {
-            customGlyphUtf8 = !!glyphmap[monGlyph]?.u?.utf8str;
+            customGlyphUtf8 = glyphmap[monGlyph]?.u;
         } else if (cls === GLYPHCLS_OBJ) {
             if (objectType === STATUE && objectCorpsenm != null) {
                 const sg = (objpile
                     ? (objFemale ? GLYPH_STATUE_FEM_PILETOP_OFF : GLYPH_STATUE_MALE_PILETOP_OFF)
                     : (objFemale ? GLYPH_STATUE_FEM_OFF : GLYPH_STATUE_MALE_OFF)) + objectCorpsenm;
-                customGlyphUtf8 = !!glyphmap[sg]?.u?.utf8str;
+                customGlyphUtf8 = glyphmap[sg]?.u;
             } else if (objectType === CORPSE && objectCorpsenm != null) {
                 const bg = (objpile ? GLYPH_BODY_PILETOP_OFF : GLYPH_BODY_OFF) + objectCorpsenm;
-                customGlyphUtf8 = !!glyphmap[bg]?.u?.utf8str;
+                customGlyphUtf8 = glyphmap[bg]?.u;
             } else {
                 customGlyphUtf8 = _obj_glyph_has_utf8(objectType, objpile);
             }
@@ -1280,12 +1280,15 @@ function symset_remap_cell(loc, ch, color, cls, objectType, trapType, cmap = nul
                 cls, isWarning: warningLevel !== null, warningLevel,
                 ttyp: trapType, cmap: idx, ch,
             }, loc);
-            if (gn >= 0) customGlyphUtf8 = !!glyphmap[gn]?.u?.utf8str;
+            if (gn >= 0) customGlyphUtf8 = glyphmap[gn]?.u;
         }
     }
     const out = { ...symset_cell(sym, rogue_graphics() ? 1 : 0), ttychar: sym,
                   utf8: customsymbols && activeHandling === H_UTF8 && ((ocUtf8 && !!primary_unicode_symbol(idx))
                       || customGlyphUtf8) };
+    // Imported replacements paint the actual glyph, including ASCII scalars.
+    if (customGlyphUtf8?.imported)
+        Object.assign(out, { ch: customGlyphUtf8.utf8str, dec: false, utf8: false, ctl: false });
     /* display.c:2938-2941: S_litcorr is CLR_WHITE only when it shares the dark
      * corridor's symbol; a symset giving it its own symbol keeps defsym gray. */
     if (cls === GLYPHCLS_CMAP && idx === 23 && sym !== primary_showsym(22))

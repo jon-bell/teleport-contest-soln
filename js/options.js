@@ -3887,8 +3887,8 @@ export async function doset_simple() {
                 }
                 /* C options.c:5414-5416,8727: apply the pending Unicode reset
                  * before doset_simple offers the menu again. */
-                if (entry.name === 'customsymbols') {
-                    g.go.opt_reset_customsymbols = true;
+                if (['customsymbols', 'customcolors'].includes(entry.name)) {
+                    g.go['opt_reset_' + entry.name] = true;
                     await reset_needed_visuals();
                 }
                 /* C options.c:5344-5349,5386-5390 optfn_boolean: showscore/showvers/showexp/time/hitpointbar call

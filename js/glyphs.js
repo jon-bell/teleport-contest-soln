@@ -38,8 +38,8 @@ export const glyphmap = Array.from({ length: MAX_GLYPH }, () => ({
  * }
  */
 // WIRE_PENDING: port-gen-clear_all_glyphmap_colors-001
-let _glyphCustomCache = null;
-export function dirty_glyphmap() { _glyphCustomCache = null; }
+let _glyphCustomCache = null, gmDirty = true;
+export function dirty_glyphmap() { gmDirty = true; }
 export function clear_all_glyphmap_colors() {
     dirty_glyphmap();
     for (let glyph = 0; glyph < MAX_GLYPH; ++glyph) {
@@ -446,48 +446,60 @@ function zero_symset_customization() {
 }
 
 
-export function apply_customizations(which_set, docustomize) {
-    if (!Array.isArray(gs.sym_customizations)) {
-        gs.sym_customizations = Array.from({ length: NUM_GRAPHICS + 1 }, () =>
-            Array.from({ length: custom_count }, () => zero_symset_customization()));
-    }
+let glyphIds;
+export function apply_customizations(slot, mask) {
+    gs.sym_customizations ||= Array.from({ length: NUM_GRAPHICS + 1 }, () =>
+        Array.from({ length: custom_count }, zero_symset_customization));
 
     game.iflags = game.iflags || {};
 
-    let at_least_one = false;
-    const do_colors = ((docustomize & do_custom_colors) !== 0);
-    const do_symbols = ((docustomize & do_custom_symbols) !== 0);
-    if (do_symbols && game.iflags.customsymbols !== false) apply_pending_s_utf8();
+    let pending = false;
+    const colors = (mask & do_custom_colors) && game.iflags.customcolors !== false;
+    const symbols = (mask & do_custom_symbols) && game.iflags.customsymbols !== false;
+    if (symbols) apply_pending_s_utf8();
 
     for (let custs = 0; custs < custom_count; ++custs) {
-        const sc = gs.sym_customizations[which_set | 0][custs];
+        const sc = gs.sym_customizations[slot | 0][custs];
         if (sc.count && sc.details) {
-            at_least_one = true;
+            pending = true;
             /* These glyph customizations get applied to the glyphmap array,
                not to symset entries */
             let details = sc.details;
             while (details) {
-                if (game.iflags.customsymbols !== false && do_symbols) {
-                    if (sc.custtype === custom_ureps) {
+                if (symbols && sc.custtype === custom_ureps) {
                         const gmap = glyphmap[details.content.urep.glyphidx];
-                        if (gs.symset[which_set | 0].handling === H_UTF8)
+                        if (gs.symset[slot | 0].handling === H_UTF8)
                             set_map_u(gmap, details.content.urep.u.utf32ch,
                                       details.content.urep.u.utf8str);
-                    }
                 }
-                if (game.iflags.customcolors !== false && do_colors) {
-                    if (sc.custtype === custom_nhcolor) {
+                if (colors && sc.custtype === custom_nhcolor) {
                         const gmap = glyphmap[details.content.ccolor.glyphidx];
                         set_map_customcolor(gmap, details.content.ccolor.nhcolor);
 
-                    }
                 }
                 details = details.next;
             }
         }
     }
+    const set = gs.symset[slot];
+    const rows = game[slot ? '_rogueCustomGlyphOverrides' : '_primaryCustomGlyphOverrides'];
+    if (rows?.length) {
+        glyphIds ||= new Map(glyphid_table().map((g, i) => [g.id?.toLowerCase(), i]));
+        for (const row of rows) {
+            if (row.symbolSet !== set.name) continue;
+            const gm = glyphmap[glyphIds.get(row.glyph)];
+            if (!gm) continue;
+            pending = true;
+            if (colors && row.color != null)
+                set_map_customcolor(gm, rgbstr_to_int32(row.color));
+            if (symbols && set.handling === H_UTF8 && row.codePoint != null) {
+                set_map_u(gm, row.codePoint, String.fromCodePoint(row.codePoint));
+                gm.u.imported = true;
+            }
+        }
+    }
     dirty_glyphmap();
-    game.iflags.pending_customizations = at_least_one;
+    game.iflags.pending_customizations = pending;
 }
 
 /* ── reset_customcolors ───────────────────────────────────────── */
@@ -634,18 +646,23 @@ export function mutable_customizations() {
 }
 stateRoot(() => {
     if (gs.sym_customizations) stateShared(gs.sym_customizations);
-    if (!_glyphCustomCache) {
+    if (gmDirty || !_glyphCustomCache) {
         const rows = [];
         for (let i = 0; i < MAX_GLYPH; i++) {
             const g = glyphmap[i];
-            if (g.customcolor || g.color256idx || g.u)
-                rows.push([i, g.customcolor, g.color256idx, g.u ? { ...g.u } : null]);
+            if (g.customcolor || g.color256idx || g.u) {
+                const row = [i, g.customcolor, g.color256idx, g.u ? { ...g.u } : null];
+                const old = _glyphCustomCache?.rows[rows.length];
+                rows.push(JSON.stringify(row) === JSON.stringify(old) ? old : row);
+            }
         }
-        _glyphCustomCache = { [IMMUTABLE]: true, rows };
+        if (JSON.stringify(rows) !== JSON.stringify(_glyphCustomCache?.rows))
+            _glyphCustomCache = { [IMMUTABLE]: true, rows };
+        gmDirty = false;
     }
     return [_glyphCustomCache, colornag, glyphnag];
 }, ([saved, cn, gn]) => {
-    colornag = cn; glyphnag = gn;
+    colornag = cn; glyphnag = gn; gmDirty = false;
     if (saved === _glyphCustomCache) return;
     for (const g of glyphmap) { g.customcolor = g.color256idx = 0; g.u = null; }
     for (const [i, customcolor, color256idx, u] of saved.rows)
