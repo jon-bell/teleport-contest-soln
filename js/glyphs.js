@@ -665,8 +665,9 @@ stateRoot(() => {
     }
     return [map, colornag, glyphnag];
 }, ([s, cn, gn]) => {
-    colornag = cn; glyphnag = gn; dirty = false;
-    if (s === map) return;
+    colornag = cn; glyphnag = gn;
+    if (s === map && !dirty) return;
+    dirty = false;
     glyphmap.forEach((g, i) => {
         g.customcolor = s.c[2*i];
         g.color256idx = s.c[2*i+1];
