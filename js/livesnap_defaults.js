@@ -41,14 +41,16 @@ export function portableSaveDefaults(value, node, restoreOmittedDefaults) {
     if (value === null || typeof value !== 'object') return value;
     let at = resolveSchemaReference(node);
     for (let arms; (arms = at?.oneOf ?? at?.anyOf);) at = resolveSchemaReference(arms.find(arm => matchesSchemaUnionArm(value, arm)) ?? arms[0]);
-    if (Array.isArray(value)) return at?.items ? value.map(item => portableSaveDefaults(item, at.items, restoreOmittedDefaults)) : value;
+    if (Array.isArray(value)) return at?.items ? value.map(item => item === null || typeof item !== 'object'
+        ? item : portableSaveDefaults(item, at.items, restoreOmittedDefaults)) : value;
     if (jsonValueType(value) !== 'object') return value;
     const out = {}, props = at?.properties ?? emptyProperties;
     for (const [k, prop, isDef, defaultJSON] of schemaPropertyRows(props)) {
         if (k in value) {
             const member = portableSaveDefaults(value[k], prop, restoreOmittedDefaults);
             if (restoreOmittedDefaults || !isDef || JSON.stringify(member) !== defaultJSON) out[k] = member;
-        } else if (restoreOmittedDefaults && isDef) out[k] = structuredClone(prop.default);
+        } else if (restoreOmittedDefaults && isDef) out[k] = prop.default === null || typeof prop.default !== 'object'
+            ? prop.default : structuredClone(prop.default);
     }
     for (const k of Object.keys(value))
         if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restoreOmittedDefaults);
