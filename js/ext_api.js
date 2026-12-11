@@ -112,7 +112,8 @@ function semanticMonsterView(mon) {
 
 const require_ok = (ok, msg) => { if (!ok) throw new TypeError(msg); };
 // Native text buffers hold one UTF-8 byte per JS character.
-const native_text = (text) => Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('');
+// One extra UTF-16 unit keeps a surrogate pair at the byte limit intact.
+const native_text = (text, limit = Infinity) => Array.from(new TextEncoder().encode(typeof text === 'string' ? text.slice(0, limit + 1) : text).subarray(0, limit), (b) => String.fromCharCode(b)).join('');
 const obj_chain = (first) => chain(first, 'nobj');
 const mon_chain = (first) => chain(first, 'nmon');
 const live_monsters = () => mon_chain(game.fmon).filter((m) => m.mhp > 0);
@@ -563,7 +564,7 @@ const OPERATIONS = {
     'monster.inventory': (mod, mid) => obj_chain(ownedModuleMonsterBySemanticId(mod, mid)?.minvent).map(semanticObjectView),
     'monster.name': withOwnedModuleMonsterAsync((mon, text) => {
         if (!text) return false;
-        christen_monst(mon, native_text(text).slice(0, 63));
+        christen_monst(mon, native_text(text, 63));
         newsym(mon.mx, mon.my);
         return true;
     }),
