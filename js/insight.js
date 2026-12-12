@@ -1328,7 +1328,7 @@ export async function show_conduct(final) {
         let presentverb = "have violated", pastverb = "violated";
         const rules = ext_rules_name();
         let buf = rules ? ` the ${rules} rules ` : " the special Sokoban rules ";
-        const sokocheat = uconduct.sokocheat | 0;
+        const sokocheat = uconduct.sokocheat;
         switch (sokocheat) {
         case 0:
             presentverb = "have not violated";
