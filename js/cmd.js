@@ -2278,6 +2278,8 @@ function inventory_special_choice(lets, want_reply) {
 export async function inventory_menu_legacy(opts) {
     const g = game;
     const u = g.u || {};
+    // Derive symbol flags from the saved mode; a restored game can retain
+    // parser-era menu_head_objsym/use_menu_glyphs caches from another mode.
     const useInvlet = opts?.useInvlet !== false;
     const initrole = (g.flags?.initrole ?? -1) | 0;
     /* C invent.c:3130-3132 display_pickinv builds its item count from gi.invent
@@ -2379,7 +2381,7 @@ export async function inventory_menu_legacy(opts) {
             const symTxt = gc === 7 || gc === 8 ? sym
                 : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // C wintty.c:1383-1390: conditional glyphs require no headers.
-            const showGlyph = (g.iflags?.use_menu_glyphs ?? true)
+            const showGlyph = ((g.iflags?.menuobjsyms ?? 4) & 6)
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (opts?.title || special));
             // C invent.c:3320-3330: format and release the same obuf even
             // without class headings; later names can read its retained bytes.
@@ -2421,7 +2423,7 @@ export async function inventory_menu_legacy(opts) {
         // opts.headShowsym===false forces that form for this caller.
         if (opts?.headShowsym === false
             ? false
-            : (!opts?.queryObjlist || !opts?.pickNone) && g.iflags?.menu_head_objsym) {
+            : (!opts?.queryObjlist || !opts?.pickNone) && ((g.iflags?.menuobjsyms ?? 4) & 1)) {
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         }
@@ -2436,8 +2438,8 @@ export async function inventory_menu_legacy(opts) {
             /* C wintty.c:1383-1390,1475-1483 show_obj_syms: iflags.use_menu_glyphs,
              * and with menu_objsyms bit 4 (conditional) only when the menu has
              * no headers; the entry's class glyph replaces the "-" separator. */
-            if (g.iflags?.use_menu_glyphs
-                && !((g.iflags.menuobjsyms | 0) & 4)) {
+            if (((g.iflags?.menuobjsyms ?? 4) & 6)
+                && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4)) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                 const symTxt = gc === 7 || gc === 8 ? sym
@@ -6012,7 +6014,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
             const symTxt = gc === 7 || gc === 8 ? sym
                 : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // bit 4 suppresses them when any identifier-zero header exists.
-            const showGlyph = (g.iflags?.use_menu_glyphs ?? true)
+            const showGlyph = ((g.iflags?.menuobjsyms ?? 4) & 6)
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (_specialHdr || _queryHdr));
             windowLines.push(!showGlyph
                 ? `${String.fromCharCode(obj.invlet | 0)} - ${menucolor_text((await doname_body(obj, hand)).slice(0, 74))}`
@@ -6034,7 +6036,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
         /* C invent.c:3291-3294 let_to_name(let, FALSE, withsym), withsym = want_reply
          * && menu_head_objsym; invbuf_sympadding 8 (invent.c:4800,4825-4833). */
         let hdr = PICKINV_CLASS_HEADER[oclass];
-        if (g.iflags?.menu_head_objsym)
+        if (((g.iflags?.menuobjsyms ?? 4) & 1))
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         windowLines.push(menu_heading_text(hdr));
@@ -6046,7 +6048,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
              * iflags.use_menu_glyphs (menu_objsyms entries/both) the entry's
              * class glyph replaces the "-" separator.  Class headings are
              * identifier-0 rows, so conditional (bit 4) draws none here. */
-            if ((g.iflags?.use_menu_glyphs ?? true)
+            if (((g.iflags?.menuobjsyms ?? 4) & 6)
                 && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4)) {
                 const sym = og.ch ?? def_oc_syms_chars[obj.oclass | 0];
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
