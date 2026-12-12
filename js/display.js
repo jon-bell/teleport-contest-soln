@@ -6001,6 +6001,15 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
             /* row_refresh really reprints this part of gbuf (display.c:2182),
              * replacing any wrapped message text which covered it. */
             if (loc?.disp_capture_cell?.toplSpill) loc.disp_capture_cell = null;
+            // Imported physical paint matching gbuf is reprinted by row_refresh,
+            // rather than erased like UTF8 held paint. Retain its descriptor too.
+            const captured = loc?.disp_capture_cell;
+            if (captured && captured.ch === loc.disp_ch && captured.color === loc.disp_color
+                && !!captured.dec === !!loc.disp_decgfx && (captured.attr | 0) === (loc.disp_attr | 0)) {
+                loc.disp_capture_cache = loc.disp_capture_cache?.backdrop
+                    ? { cell: captured, backdrop: loc.disp_capture_cache.backdrop } : captured;
+                loc.disp_capture_cell = null;
+            }
             if (loc?.disp_capture_cell || loc?.disp_cls === GLYPHCLS_UNEXPLORED)
                 loc.disp_capture_cell = _EMPTY_CAPTURE_CELL;
             game._epyxPhys?.delete(y * COLNO + x);
