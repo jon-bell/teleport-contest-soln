@@ -25,7 +25,7 @@ let livesnap;
 const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
 import { ext_configure, ExtensionError } from './js/ext_host.js';
 import { applyState, captureState, resetState, stateRoot } from './js/state.js';
-import { History, hasHistorySeek, takeHistoryRequest } from './js/undo.js';
+import { History, historyRequested, clearHistoryRequest } from './js/undo.js';
 
 const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
 const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
@@ -258,14 +258,14 @@ class Session {
                 // #undo, #redo, and a cancelled '#' with a redo tail seek immediately
                 // without entering the next moveloop_core() (which could fire deferred
                 // prompts like resume_wish before returning to parse()).
-                if (history.live && hasHistorySeek(history.hasTail)) {
+                if (history.live && history.requestedSeek !== null) {
                     game.program_state.command_boundary = true;
                     await this.display.readKey();
                 }
                 // A cancelled '#' without a redo tail joins the previous move.
                 // Keep its post-cancel screen, but leave any deferred wish for
                 // the next actual move, just as at an imported command boundary.
-                await moveloop_core(false, history.live && hasHistorySeek(true));
+                await moveloop_core(false, history.live && historyRequested());
             }
         } catch (error) {
             // NetHack leaves through nh_terminate(); anything else is a defect in the
@@ -339,7 +339,7 @@ class Session {
         applyState(state);
         this.atPrompt = atPrompt;
         await this.advance(() => this.launch(() => moveloop_core(true)));
-        takeHistoryRequest();
+        clearHistoryRequest();
         this.rngSeen = getRngLog().length;
         this.trimCapture();
         this.history.live = true;
@@ -391,9 +391,10 @@ class Session {
         const observation = this.observe();
         if (observation.phase !== 'command') return observation;
         const { history } = this;
-        const seek = hasHistorySeek(history.hasTail);
-        const request = takeHistoryRequest();
-        if (seek) return this.showHistoryPoint(history.seek(request.moves ?? 0));
+        const moves = history.requestedSeek;
+        const cancelled = historyRequested();
+        clearHistoryRequest();
+        if (moves !== null) return this.showHistoryPoint(history.seek(moves));
         // Bind raw keys to the reached point. Undoing an options command
         // also restores its old preference, even when that disables undo.
         const { screen, turn } = observation;
@@ -402,7 +403,7 @@ class Session {
             undoKey: game.iflags.undo === false ? null : game.Cmd.swap_yz ? CTRL_Y : CTRL_Z,
             numberPad: game.Cmd.num_pad,
         };
-        if (request) history.join(point);
+        if (cancelled) history.join(point);
         else {
             history.commit(point);
             this.journal.length = this.storage?.position ?? 0;
@@ -452,7 +453,7 @@ class Session {
         // UNDO.md "Undo conduct": bump reserved1 before the first key of a branching
         // move.  If that move turns out to be #undo/#redo or a cancelled '#' prompt,
         // seek discards this tentative change along with the prompt state.
-        if (!history.pending && history.hasTail) game.u.uconduct.reserved1++;
+        if (!history.pending && history.hasRedo) game.u.uconduct.reserved1++;
         history.pending = true;
         // Normalize CR to LF so replays match NetHack's tty Enter handling.
         await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
@@ -484,7 +485,7 @@ class Session {
         this.history.frame = null;
         this.journal.length = 0;
         this.config = this.record = null;
-        takeHistoryRequest();
+        clearHistoryRequest();
         resetState();
         this.nhGame = this.display = this.storage = this.awaitedKey = this.atPrompt = null;
         // End the microtask chain so pending garbage collection can finish between games.

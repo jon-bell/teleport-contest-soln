@@ -3,21 +3,15 @@
 // turn and key settings. Only commit advances history and drops redo points.
 // The limit counts moves, so we retain up to limit + 1 points.
 //
-// cmd.js leaves a request when # input finishes. The loop checks it
-// before deferred work. The adapter consumes it when input parks.
-// A signed move count seeks, including zero when undo is disabled.
-// An absent count means cancel. With redo available the adapter seeks
-// by zero to erase the prompt. Otherwise it joins the post-cancel
-// screen and frame to the current point, even at the starting position.
-
+// A signed seek (including zero) or a cancelled # prompt stops deferred
+// actions in allmain.js until the adapter can settle the command. An
+// unknown extended command leaves no request and commits like any move.
+const CANCEL = Symbol('cancel');
 let request = null;
-export const requestHistory = moves => { request = { moves }; };
-export const takeHistoryRequest = () => {
-    const pending = request;
-    request = null;
-    return pending;
-};
-export const hasHistorySeek = hasTail => request !== null && (request.moves !== undefined || hasTail);
+export const requestSeek = moves => { request = moves; };
+export const cancelExtcmd = () => { request = CANCEL; };
+export const historyRequested = () => request !== null;
+export const clearHistoryRequest = () => { request = null; };
 
 export class History {
     points = [];
@@ -31,7 +25,13 @@ export class History {
         this.limit = Math.max(1, Math.min(250, limit));
     }
     get point() { return this.points[this.cursor]; }
-    get hasTail() { return this.cursor < this.points.length - 1; }
+    get hasRedo() { return this.cursor < this.points.length - 1; }
+    get requestedSeek() {
+        // With redo waiting, undo the prompt itself. Otherwise cancellation
+        // replaces the current point, including a newly imported start.
+        if (request === CANCEL) return this.hasRedo ? 0 : null;
+        return request;
+    }
     commit(point) {
         // Branch here even if the command took no game time.
         this.cursor++;

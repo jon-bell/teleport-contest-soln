@@ -14,7 +14,7 @@ import { checkpoint_topline, pline_more, message_started, file_unfiled_toplines 
 import { object_material } from './mkobj_erosion_meta.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
-import { requestHistory } from './undo.js';
+import { cancelExtcmd, requestSeek } from './undo.js';
 import { ext_hook, ext_obj, ext_object_hook, Is_box, Is_container } from './ext_host.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
@@ -893,7 +893,7 @@ async function doextcmd() {
         if (idx < 0) {
             /* phase2/UNDO.md "Cancelling": an abandoned or empty prompt is
              * not a move; "#foo: unknown extended command." is one. */
-            if (idx !== EXT_CMD_UNKNOWN) requestHistory();
+            if (idx !== EXT_CMD_UNKNOWN) cancelExtcmd();
             return ECMD_OK;
         }
         command = EXTCMDLIST[idx];
@@ -13010,7 +13010,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
          * off not at all, which still restores the screen from before '#'. */
         const moves = g.iflags.undo === false ? 0 : extHistoryCount;
         extHistoryCount = 1;
-        requestHistory(command.func === 'doundo' ? -moves : moves);
+        requestSeek(command.func === 'doundo' ? -moves : moves);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
     }
