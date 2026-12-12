@@ -194,28 +194,25 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
     const pending = [];
     const copyOf = value => {
         if (typeof value !== 'object' || value === null) return value;
-        if (!detached && (value[IMMUTABLE] || (shared.size && shared.has(value)))) return value;
-        let copy = copies.get(value);
+        if (!detached && (value[IMMUTABLE] || shared.has(value))) return value;
+        let copy = copies.get(value) ?? elsewhere?.(value);
         if (copy !== undefined) return copy;
-        if (elsewhere && (copy = elsewhere(value)) !== undefined) return copy;
         if (!detached && frozen.size) {
             const pair = twin.get(value);
-            if (pair && useTwins) return pair.other;
-            if (pair) thaw(pair.entry);
+            if (pair) {
+                if (useTwins) return pair.other;
+                thaw(pair.entry);
+            }
         }
-        const cloneFn = value[CLONE];
-        if (cloneFn) return cloneFn(value, copies, copyOf, detached);
+        const clone = value[CLONE];
+        if (clone) return clone(value, copies, copyOf, detached);
+        // Only containers need a second pass to reconnect their children.
+        let src = false;
         const leaf = !sharing && !detached && leafImages.get(value);
-        // Fresh scalar copies avoid enumerating and refilling the previous live records.
         if (leaf) {
             copy = Array.isArray(value) ? value.slice() : { ...value };
             leaves.set(copy, leaf);
-            copies.set(value, copy);
-            return copy;
-        }
-        // Only containers need a second pass to reconnect their children.
-        let src = false;
-        if (sharing && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
+        } else if (sharing && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
             copy = captureRow(value);
         } else if (Array.isArray(value)) {
             copy = value.slice();
@@ -339,6 +336,6 @@ export function applyState(snapshot) {
 
 export function resetState() {
     pristine ??= captureState();
-    for (const entry of [...frozen.keys()]) thaw(entry);
+    for (const entry of frozen.keys()) thaw(entry);
     applyState(pristine);
 }
