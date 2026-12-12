@@ -35,7 +35,8 @@ function importWorms(part) {
     return worms;
 }
 
-function portableLaunchConfigWithoutHistoryLimitOrDisabledModules(config) {
+// Enabled modules travel in launch order. The receiving host sets historyLimit.
+function portableLaunchConfig(config) {
     return {
         tzOffset: 0, ...mapEntries(CONFIG_KEYS.filter(k => config[k] !== undefined), k => [k, config[k]]),
         ...ext_loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
@@ -196,10 +197,18 @@ function assignObjectSavePart(ctx, part, head) {
 function assignMonsterSavePart(ctx, part, head) {
     for (const mon of members(head, 'nmon')) { ctx.savePartOwner.set(mon, part); assignObjectSavePart(ctx, part, mon.minvent); }
 }
-/** The records of the entities `part` owns, keyed by id. */
-const entities = (ctx, part, kind, codec) => mapEntries(
-    [...ctx.savePartOwner].filter(([entity, owner]) => owner === part && kind in entity),
-    ([entity]) => [entityId(kind === 'o_id' ? 'object' : 'monster', entity), codec(entity, ctx)]);
+// Global and level registries partition one graph. Use the same owner
+// index here and when resolving relative and cross-part references.
+function ownedEntities(ctx) {
+    const rows = (field, kind, encodeRow) => mapEntries(
+        [...ctx.savePartOwner].filter(([entity, part]) => part === ctx.part && field in entity),
+        ([entity]) => [entityId(kind, entity), encodeRow(entity, ctx)]);
+    return {
+        monsters: rows('m_id', 'monster', m => encode(F.MONSTER, m, ctx)),
+        objects: rows('o_id', 'object', F.object.enc),
+    };
+}
+const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l.record);
 
 // A column covers the entire map (80 × 21 cells), one value per y * width + x.
 // Compress whole columns only. Default cells inside a present column stay.
@@ -264,7 +273,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         const [engr_x, engr_y] = at.split(',').map(Number);
         return encode(F.ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
-    const lights = ctx.lights.filter(l => l.part === part).map(l => l.record);
+    const lights = partLights(ctx);
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
         id: `worm:${n}`, monster: monsterRef.enc(members(view.fmon, 'nmon').find(m => m.wormno === n), ctx),
         segments: F.wormSegments.enc(tail), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
@@ -288,8 +297,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, doorindex).map(point.enc),
         rooms: keyed(roomRecords), roomOrder: ids(roomRecords),
         entities: {
-            monsters: entities(ctx, part, 'm_id', m => encode(F.MONSTER, m, ctx)),
-            objects: entities(ctx, part, 'o_id', o => F.object.enc(o, ctx)),
+            ...ownedEntities(ctx),
             traps: keyed(traps), engravings: keyed(engravings), stairs: keyed(stairs), regions: keyed(regions),
             lightSources: keyed(lights), worms: keyed(worms),
             cemetery: F.cemetery.enc(level.bonesinfo, ctx), shopDamage: F.shopDamage.enc(level.damagelist, ctx),
@@ -531,9 +539,8 @@ function globalDocument(ctx) {
         tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx.views, ctx), knowledge: knowledgeState(ctx),
         progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: exportMessageHistory(ctx),
         entities: {
-            monsters: entities(ctx, 'global', 'm_id', m => encode(F.MONSTER, m, ctx)),
-            objects: entities(ctx, 'global', 'o_id', o => F.object.enc(o, ctx)),
-            timers: keyed(ctx.timers), lightSources: keyed(ctx.lights.filter(l => l.part === 'global').map(l => l.record)),
+            ...ownedEntities(ctx),
+            timers: keyed(ctx.timers), lightSources: keyed(partLights(ctx)),
         },
         ordering: {
             migratingMonsters: monChain.enc(game.migrating_mons), migratingObjects: objChain.enc(game.migrating_objs),
@@ -647,8 +654,7 @@ function presentationDocument(level, topline, ctx) {
 // inventories. Inventory, tutorial and transit chains belong to global.
 // Used-up bill objects are also global, but their shopkeepers belong to
 // levels. Assign every owner before encoding any cross-part references.
-export function exportPortableSave(config, topline) {
-    const current = ledger_no(game.u.uz), currentLevel = `level:${current}`;
+function exportContext(config, current) {
     const ctx = {
         game, part: 'global', savePartOwner: new Map(), moduleMemory: [],
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
@@ -684,8 +690,16 @@ export function exportPortableSave(config, topline) {
         const part = ctx.savePartOwner.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
         return { part, record: F.lightSource.enc(light, { ...ctx, part }) };
     });
+    return ctx;
+}
+
+// Serialize in parts order, sort only the manifest directory, then
+// separate native bytes from portable strings before omitting defaults.
+export function exportPortableSave(config, topline) {
+    const current = ledger_no(game.u.uz), currentLevel = `level:${current}`;
+    const ctx = exportContext(config, current);
     const parts = { global: globalDocument(ctx) }, levels = [];
-    for (const [ledger, view] of views) {
+    for (const [ledger, view] of ctx.views) {
         const part = parts[`level:${ledger}`] = exportLevelEntitiesAndOrdering(ledger, view, ctx);
         levels.push({ levelId: part.partId, part: partRef(part), roomOrder: part.roomOrder });
     }
@@ -704,10 +718,9 @@ export function exportPortableSave(config, topline) {
             ...Object.keys(parts.global.extensions),
         ].sort(),
     };
-    // `record.config.jsModules` is emitted iff `ext_loaded().length > 0`, filtered to `game.ext.enabled` (omitted, never `[]`).
     const record = {
         format: 'mazes-phase2-session-3',
-        config: portableLaunchConfigWithoutHistoryLimitOrDisabledModules(config),
+        config: portableLaunchConfig(config),
         settings: { historyEnabled: game.iflags.undo !== false },
         game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
     };
