@@ -19,7 +19,8 @@ const defs = schema.$defs;
 export const IDENTITY = mapped('identityState', {
     nextEntity: 'context.ident', nextTimer: ['svt.timer_id', withDefault(int64, 1)],
     nextLightSource: 'context.ident',
-    // Allocated dungeon connections. The port can derive the initial
+    // Setup allocates seven dungeon connections in both ordinary play
+    // and Quendor. Undo branches leave this counter alone. Derive its
     // counter from the layout when setup did not store a separate value.
     nextDungeonBranch: ['context.branch_id', {
         enc: (allocated, ctx, g) => String(allocated ?? g._dungeon_branches.length),
