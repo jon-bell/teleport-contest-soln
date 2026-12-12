@@ -1,4 +1,7 @@
-// Schema-default omission and expansion, including module union types.
+// Both directions walk the same schema. Learn module types from this
+// bundle first so a module key selects its native template's union arm.
+// Only properties marked x-livesnap-default can disappear on export.
+// Import fills absent defaults before any field codec reads the record.
 import { schema } from './livesnap_codecs.js';
 const MODULES = 'ai.mazesofmenace.phase2.modules.v1';
 
@@ -14,8 +17,11 @@ const jsonValueType = v => v === null ? 'null' : Array.isArray(v) ? 'array' : ty
 const emptyProperties = {}, propertyRows = new WeakMap();
 function schemaPropertyRows(props) {
     let rows = propertyRows.get(props);
-    if (!rows) propertyRows.set(props, rows = Object.entries(props).map(([k, prop]) =>
-        [k, prop, prop['x-livesnap-default'] === true, JSON.stringify(prop.default)]));
+    if (!rows) {
+        rows = Object.entries(props).map(([k, prop]) =>
+            [k, prop, prop['x-livesnap-default'] === true, JSON.stringify(prop.default)]);
+        propertyRows.set(props, rows);
+    }
     return rows;
 }
 /** A module type has the record shape of the ruleset type it is `like` (4.1.1): its key -> that type's. */
@@ -37,22 +43,30 @@ function matchesSchemaUnionArm(value, node) {
         && schemaPropertyRows(arm.properties ?? emptyProperties).every(([k, prop]) => !(k in value)
             || jsonValueType(value[k]) === 'object' || matchesSchemaUnionArm(value[k], prop));
 }
-export function portableSaveDefaults(value, node, restoreOmittedDefaults) {
+export function portableSaveDefaults(value, node, restoreDefaults) {
     if (value === null || typeof value !== 'object') return value;
     let at = resolveSchemaReference(node);
-    for (let arms; (arms = at?.oneOf ?? at?.anyOf);) at = resolveSchemaReference(arms.find(arm => matchesSchemaUnionArm(value, arm)) ?? arms[0]);
-    if (Array.isArray(value)) return at?.items ? value.map(item => item === null || typeof item !== 'object'
-        ? item : portableSaveDefaults(item, at.items, restoreOmittedDefaults)) : value;
+    for (let arms; (arms = at?.oneOf ?? at?.anyOf);)
+        at = resolveSchemaReference(arms.find(arm => matchesSchemaUnionArm(value, arm)) ?? arms[0]);
+    if (Array.isArray(value)) {
+        if (!at?.items) return value;
+        return value.map(item => item === null || typeof item !== 'object'
+            ? item : portableSaveDefaults(item, at.items, restoreDefaults));
+    }
     if (jsonValueType(value) !== 'object') return value;
     const out = {}, props = at?.properties ?? emptyProperties;
-    for (const [k, prop, isDef, defaultJSON] of schemaPropertyRows(props)) {
+    for (const [k, prop, defaultable, defaultJSON] of schemaPropertyRows(props)) {
         if (k in value) {
-            const member = portableSaveDefaults(value[k], prop, restoreOmittedDefaults);
-            if (restoreOmittedDefaults || !isDef || JSON.stringify(member) !== defaultJSON) out[k] = member;
-        } else if (restoreOmittedDefaults && isDef) out[k] = prop.default === null || typeof prop.default !== 'object'
-            ? prop.default : structuredClone(prop.default);
+            const member = portableSaveDefaults(value[k], prop, restoreDefaults);
+            if (restoreDefaults || !defaultable || JSON.stringify(member) !== defaultJSON) out[k] = member;
+        } else if (restoreDefaults && defaultable) {
+            // Mutable defaults belong to this record. Never lend a shared
+            // schema array or object to the running game.
+            out[k] = prop.default === null || typeof prop.default !== 'object'
+                ? prop.default : structuredClone(prop.default);
+        }
     }
     for (const k of Object.keys(value))
-        if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restoreOmittedDefaults);
+        if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restoreDefaults);
     return out;
 }
