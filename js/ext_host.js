@@ -311,7 +311,9 @@ export async function ext_load() {
 // What a `definition` and each of its levels may hold.
 const DEFINITION_FIELDS = 'id nativeRole displayName rulesName conducts direction levels'.split(' ');
 const LEVEL_FIELDS = 'id displayName completionState waterNames stashState floatState reflectionState build'.split(' ');
-const BRANCH_ID = /^[a-z][a-z0-9-]{1,31}$/, STATE_KEY = /^[a-z][a-z0-9_]{1,31}$/, TITLE = /^[ -~]{1,40}$/;
+const branchId = isString(/^[a-z][a-z0-9-]{1,31}$/);
+const stateKey = isString(/^[a-z][a-z0-9_]{1,31}$/);
+const title = isString(/^[ -~]{1,40}$/);
 
 function check_definition(mod) {
     const { definition } = mod;
@@ -319,21 +321,23 @@ function check_definition(mod) {
     const levels = definition.levels ?? [];
     const distinct = (values) => new Set(values).size === values.length;
     const optional = (value, test) => value === undefined || test(value);
-    const title = isString(TITLE), conducts = definition.conducts ?? [];
+    const conducts = definition.conducts ?? [];
     // each state key a level may name: a key, and no two levels the same one
-    const keyed = (field) => { const keys = levels.map((level) => level[field]).filter((key) => key !== undefined);
-        return distinct(keys) && keys.every(isString(STATE_KEY)); };
+    const keyed = field => {
+        const keys = levels.map(level => level[field]).filter(key => key !== undefined);
+        return distinct(keys) && keys.every(stateKey);
+    };
     const waterArea = (a) => Array.isArray(a) && a.length === 4 && a.every(Number.isInteger)
         && a[0] >= 0 && a[2] <= 79 && a[0] <= a[2] && a[1] >= 0 && a[3] <= 20 && a[1] <= a[3];
     const nativeLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
         id === l.name || Array.from({ length: l.nlevels ?? 0 }, (_, i) => `${l.name}-${i + 1}`).includes(id)));
-    const valid = only(definition, DEFINITION_FIELDS) && isString(BRANCH_ID)(definition.id)
+    const valid = only(definition, DEFINITION_FIELDS) && branchId(definition.id)
         && title(definition.displayName) && optional(definition.rulesName, title) && definition.direction === 'up'
         && Array.isArray(levels) && levels.length >= 1 && levels.length <= 5 && distinct(levels.map((level) => level.id))
         && ['completionState', 'floatState', 'stashState', 'reflectionState'].every(keyed)
         && Array.isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
-        && conducts.every(({ state, text }) => isString(STATE_KEY)(state) && MODULE_JSON.name(text))
-        && levels.every((level) => only(level, LEVEL_FIELDS) && isString(BRANCH_ID)(level.id) && !nativeLevel(level.id)
+        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text))
+        && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id) && !nativeLevel(level.id)
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
             && optional(level.waterNames, (names) => Array.isArray(names) && names.length > 0
                 && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));

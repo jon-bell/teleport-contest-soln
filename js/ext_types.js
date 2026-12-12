@@ -174,7 +174,7 @@ function monster_type(spec) {
 // An artifact follows NetHack's own in artilist[]: never generated, never
 // made by naming (SPFX_NOGEN | SPFX_RESTR), with no powers.  `index` is the
 // 1-based oartifact slot (ARTILIST is 0-indexed, so length + 1 before push).
-function registerModuleArtifactWithoutRandomGeneration(mod, spec) {
+function registerArtifact(mod, spec) {
     const object = ext_types.objects[spec.object];
     if (!object?.mods.has(mod)) named({}, spec.object, 'object type of the module');
     const type = { ...spec, object, index: ARTILIST.length + 1 };
@@ -213,7 +213,7 @@ export function ext_build_types(loaded) {
             ext_types.monsters[mndx] = type;
         });
         addAll(artifacts, (id) => ext_types.artifacts[id], (s) => {
-            const art = registerModuleArtifactWithoutRandomGeneration(mod.id, s);
+            const art = registerArtifact(mod.id, s);
             ext_types.artifacts[s.id] = ext_types.artifactsByIndex[art.index] = art;
         });
     }
