@@ -400,7 +400,7 @@ import { Yobjnam2, objName as _objName_full, thesimpleoname } from './objnam.js'
 import { dec_mode, generic_symset, see_monsters, see_objects, see_traps } from './display.js';
 import { Norep as _Norep } from './pline.js';
 import { PICK_NONE, PICK_ONE, PICK_ANY } from './const.js';
-import { TtyMenu, tty_menu_text, menu_heading_text } from './tty_menu.js';
+import { TtyMenu, tty_menu_text, menu_heading_text, show_obj_syms } from './tty_menu.js';
 import { prepare_discoveries, get_sortdisco, discovery_line, disco_output_sorted, discovery_entries, discovery_special_rows, show_special_discoveries, discovery_class_title } from './o_init.js';
 import { def_oc_syms_chars, def_char_to_objclass, MAXOCLASSES } from './drawing.js';
 import { SYM_BOULDER } from './const.js';
@@ -2381,8 +2381,7 @@ export async function inventory_menu_legacy(opts) {
             const symTxt = gc === 7 || gc === 8 ? sym
                 : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // C wintty.c:1383-1390: conditional glyphs require no headers.
-            const showGlyph = ((g.iflags?.menuobjsyms ?? 4) & 6)
-                && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (opts?.title || special));
+            const showGlyph = show_obj_syms(!!(opts?.title || special));
             // C invent.c:3320-3330: format and release the same obuf even
             // without class headings; later names can read its retained bytes.
             const formatted = await doname(obj);
@@ -2438,8 +2437,7 @@ export async function inventory_menu_legacy(opts) {
             /* C wintty.c:1383-1390,1475-1483 show_obj_syms: iflags.use_menu_glyphs,
              * and with menu_objsyms bit 4 (conditional) only when the menu has
              * no headers; the entry's class glyph replaces the "-" separator. */
-            if (((g.iflags?.menuobjsyms ?? 4) & 6)
-                && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4)) {
+            if (show_obj_syms()) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                 const symTxt = gc === 7 || gc === 8 ? sym
@@ -6014,8 +6012,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
             const symTxt = gc === 7 || gc === 8 ? sym
                 : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
             // bit 4 suppresses them when any identifier-zero header exists.
-            const showGlyph = ((g.iflags?.menuobjsyms ?? 4) & 6)
-                && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4 && (_specialHdr || _queryHdr));
+            const showGlyph = show_obj_syms(_specialHdr || _queryHdr);
             windowLines.push(!showGlyph
                 ? `${String.fromCharCode(obj.invlet | 0)} - ${menucolor_text((await doname_body(obj, hand)).slice(0, 74))}`
                 : `${String.fromCharCode(obj.invlet | 0)} ${symTxt} `
@@ -6048,8 +6045,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
              * iflags.use_menu_glyphs (menu_objsyms entries/both) the entry's
              * class glyph replaces the "-" separator.  Class headings are
              * identifier-0 rows, so conditional (bit 4) draws none here. */
-            if (((g.iflags?.menuobjsyms ?? 4) & 6)
-                && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4)) {
+            if (show_obj_syms()) {
                 const sym = og.ch ?? def_oc_syms_chars[obj.oclass | 0];
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                 const symTxt = gc === 7 || gc === 8 ? sym

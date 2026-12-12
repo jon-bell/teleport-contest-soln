@@ -38,7 +38,7 @@ import { doname_with_cgender, doname_with_price_and_cgender, puzzling_index } fr
 import { CORPSTAT_MALE, CORPSTAT_FEMALE, ismnum } from './const.js';
 import { map_menu_cmd } from './options.js'; // relocate-fns
 import { set_cursor, topline_more_loop } from './read.js'; // relocate-fns
-import { menu_heading_text } from './tty_menu.js'; // relocate-fns
+import { menu_heading_text, show_obj_syms } from './tty_menu.js'; // relocate-fns
 import { getObjFromGetobj, instapetrify as instapetrify_eat } from './cmd.js'; // relocate-fns
 import { body_part } from './polyself.js';
 import { HAND } from './const.js'; // relocate-fns
@@ -1772,8 +1772,7 @@ async function dispinv_inuse_menu(lets, altLabel, want_reply = true) {
              * heading lines ("Inventory in use", inuse_headers[]), so the
              * conditional modes (bit 4) draw none; the fake bare-hands entry
              * passes nul_glyphinfo (invent.c:3312) and keeps its plain "-". */
-            if (((g.iflags?.menuobjsyms ?? 4) & 6)
-                && !((g.iflags?.menuobjsyms ?? 4) & 4)) {
+            if (show_obj_syms()) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                 const symTxt = gc === 7 || gc === 8 ? sym
