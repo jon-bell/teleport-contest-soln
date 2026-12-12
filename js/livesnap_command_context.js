@@ -132,8 +132,10 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
     engraving: ['engraving', {
         text: ['text', nativeText], nextCharacterIndex: ['nextc', { enc: v => typeof v === 'number' ? v : 0, dec: w => w }],
         stylus: ['stylus', {
-            enc: (v, ctx) => v?.hands ? { $ref: '#/entities/objects/object:0' } : objectRef.enc(v, ctx),
-            dec: (w, ctx) => w?.$ref === '#/entities/objects/object:0' ? { hands: true } : objectRef.dec(w, ctx),
+            // C's hands_obj has no entity ID. Keep reading the old object:0 sentinel.
+            enc: (v, ctx) => v?.hands ? null : objectRef.enc(v, ctx),
+            dec: (w, ctx, eng) => (!w && eng.text) || w?.$ref === '#/entities/objects/object:0'
+                ? { hands: true } : objectRef.dec(w, ctx),
         }],
         position: 'pos', actionCount: 'actionct',
     }, 'same'],
