@@ -2690,19 +2690,17 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // Imported colours use tty's class-independent customcolor path, after
     // normal/Rogue colours and before comparing buffered paint (wintty.c:3899).
     const imported = game._primaryCustomGlyphOverrides?.length || game._rogueCustomGlyphOverrides?.length;
-    const gm = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[cls === GLYPHCLS_SWALLOW
+    const { customcolor: cc, u } = ((imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[cls === GLYPHCLS_SWALLOW
         ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - 88
         : monGlyph >= 0 ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
-    }, loc)];
-    const cc = gm?.customcolor;
+    }, loc)]) || {};
     // An explicit Extension landmark colour takes precedence over glyph colours.
     if (imported && landmark?.color === undefined
         && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
         && (game.iflags?.colorcount ?? 256) >= 256 && cc)
         color = cc & NH_BASIC_COLOR ? cc & 0xff : NO_COLOR;
-    const u = gm?.u;
     // Colour-only landmarks retain the background's Unicode symbol.
     if (u?.p && landmark?.ch === undefined) {
         ch = u.utf8str; decgfx = utf8 = false;
@@ -2835,7 +2833,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
     if (backdrop && overlay)
-        _cache_capture_cell(loc, loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop);
+        _cache_paint(loc, loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop);
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
     /* display.c:2011-2027 mention_map: a newly shown non-wall/non-room glyph on an
@@ -5830,7 +5828,7 @@ export function displayed_glyph_descriptor(loc) {
     };
 }
 // Replace cached paint without losing its Undo-owned physical underlay.
-function _cache_capture_cell(loc, cell, backdrop = loc.disp_capture_cache?.backdrop) {
+function _cache_paint(loc, cell, backdrop = loc.disp_capture_cache?.backdrop) {
     loc.disp_capture_cache = backdrop ? { cell, backdrop } : cell;
     return cell;
 }
@@ -5862,7 +5860,7 @@ function _buffered_capture_cell(loc, x, y) {
     const cell = { [IMMUTABLE]: true, ch, color, dec, attr, glyphNumber,
         glyph: displayed_glyph_descriptor(loc),
         unexplored: loc.disp_cls === GLYPHCLS_UNEXPLORED ? (game._unexploredId = (game._unexploredId | 0) + 1) : 0 };
-    return _cache_capture_cell(loc, cell);
+    return _cache_paint(loc, cell);
 }
 /* C end.c:1128 really_done() reached inside goto_level's delay_flushing window
  * (do.c:1720-1841; done() never returns, so it never closes): every flush the
@@ -5898,10 +5896,9 @@ export function levelgen_frozen_cell(x, y) {
 export function unflushed_forced_cell(x, y) {
     const loc = game.level?.at(x, y);
     // A restored held control byte also refers to physical paint, never a glyph to print.
-    const cell = loc?.disp_capture_cell?.ch === ROGUE_HERO_CH ? loc.disp_capture_cell
-        : loc?.disp_flush_epoch === _flush_epoch ? loc.disp_flushed_cell : null;
+    const cell = loc?.disp_flush_epoch === _flush_epoch ? loc.disp_flushed_cell : null;
     /* g_putch's control-byte symbols leave the preceding paint in place. */
-    return cell?.ch === ROGUE_HERO_CH
+    return loc?.disp_capture_cell?.ch === ROGUE_HERO_CH || cell?.ch === ROGUE_HERO_CH
         ? (game._epyxPhys?.get(y * COLNO + x) ?? _EMPTY_CAPTURE_CELL) : cell;
 }
 /* wintty.c:3684-3687: docorner erases status rows too, including the row
@@ -6015,7 +6012,7 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
             const captured = loc?.disp_capture_cell;
             if (captured && captured.ch === loc.disp_ch && captured.color === loc.disp_color
                 && !!captured.dec === !!loc.disp_decgfx && (captured.attr | 0) === (loc.disp_attr | 0)) {
-                _cache_capture_cell(loc, captured);
+                _cache_paint(loc, captured);
                 loc.disp_capture_cell = null;
             }
             if (loc?.disp_capture_cell || loc?.disp_cls === GLYPHCLS_UNEXPLORED)
