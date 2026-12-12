@@ -79,7 +79,7 @@ const warningTraits = field => ({
  *   - `repeatCommand`: `.gc.command_queue.1` via `linked(repeatEntry)` (resolving commands through `ctx.command`).
  *   - `heroMovesThisCycle` is `constant(true)`; `savedMealHungerCategory` emits `g._saved_hs ? HUNGER.enc(g._save_hs | 0) : null`
  *     and restores both `g._saved_hs = w !== null` and `g._save_hs = w === null ? 0 : HUNGER.dec(w)`;
- *     `resumeWish` also causes `importRecord()` to set `game.iflags.term_gone = 1`.
+ *     `resumeWish` also causes `importPortableSave()` to set `game.iflags.term_gone = 1`.
  */
 // A transfer scheduled by a free end_turn hook is still pending at the prompt.
 const TRANSFER_LANDING = 'ai.mazesofmenace.phase2.transfer-landing';

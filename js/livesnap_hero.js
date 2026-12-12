@@ -110,7 +110,7 @@ const underGlyph = {
  *   - `achievements`: rank codes 23..30 encode `gender: 'female'` as negative; `polymorph` maps `umonster`/`umonnum`/
  *     `.youmonst.cham`/`mh`/`mhmax`/`mtimedone`/`macurr`+`mamax` (via `attributeSet`)/`mfemale` + `lazy.appearance`;
  *     `punishment` maps `uball`/`uchain`/`bc_felt`/`bc_order` (`BC_ORDERS`)/`bglyph`+`cglyph` (`underGlyph` -> `lazy.glyph`),
- *     and `importRecord()` mirrors `game.uball = u.uball`, `game.uchain = u.uchain`.
+ *     and `importPortableSave()` mirrors `game.uball = u.uball`, `game.uchain = u.uchain`.
  *   - `handedness`: `u.uhandedness` via `enumOf('handedness', [1, 0])`.
  */
 export const HERO = mapped('hero', {

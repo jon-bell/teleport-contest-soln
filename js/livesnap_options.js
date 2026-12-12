@@ -101,9 +101,8 @@ const AUTOPICKUP_EXCEPTION = mapped('autopickupException', {
 }, 'same');
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
-// Linux reference records (no `tty.v1` presentation extension: `ctx.referenceGnuErePatterns =
-// !presentation?.extensions?.[TTY_EXTENSION]` set in js/livesnap.js `importRecord()`) may contain
-// GNU ERE syntax absent from the ordinary BSD rc parser; `regcomp(p, ctx.referenceGnuErePatterns)` enables glibc mode.
+// Supplied Linux records can use GNU ERE syntax. importPortableSave
+// selects this mode when the private tty extension is absent.
 const compilePortableGnuErePattern = (p, ctx) => {
     try { return regcomp(p, ctx.referenceGnuErePatterns || p === ''); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }

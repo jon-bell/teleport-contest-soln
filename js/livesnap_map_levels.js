@@ -188,7 +188,7 @@ export const drawnGlyph = (loc, ctx) => drawnDescriptor(displayed_glyph_descript
 
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
 // Stored levels keep `stasis_until` relative to `omoves` (save.c:570): `exportLevelEntitiesAndOrdering()` adds `view.omoves`,
-// and `importRecord()` subtracts `stored.omoves` back on stored levels.
+// and `importPortableSave()` subtracts `stored.omoves` back on stored levels.
 export const LEVEL_FLAGS = mapped('levelFlags', {
     fountainCount: 'nfountains', sinkCount: 'nsinks', stasisUntilMove: 'stasis_until',
     noTeleport: 'noteleport', hardFloor: 'hardfloor', noMagicMapping: 'nommap', shortSightedMonsters: 'shortsighted',
