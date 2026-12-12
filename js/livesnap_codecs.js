@@ -7,6 +7,9 @@
 // to portable names, including module types. Live entity references need
 // the bundle context from livesnap.js to find owners on export and shared
 // shells on import. A historical id alone creates no live entity.
+// A codec can return undefined to omit an inapplicable field. For values
+// actually encoded, livesnap_defaults.js removes only declared defaults
+// after the bundle is assembled. It expands them before decode.
 
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
@@ -53,8 +56,6 @@ function schemaCodec(name, wire, node, booleans) {
         if (/(?:^l|L)evel$/.test(wire)) return levelId;
         if (/Room$/.test(wire)) return roomId();
     }
-    // Above: unwrap nullable `anyOf`/`oneOf` -> `inner` & `refId`: `int64`->int64, `coord`->point,
-    // `entityRef`->ref(targetKind), `id`->historic(historicalKind)/levelId(/Level$/)/roomId()(/Room$/).
     if (refId?.startsWith('#/$defs/enum_')) {
         const e = refId.slice(13);
         return e === 'monster' ? (nullable ? species : monsterKey)
@@ -128,7 +129,7 @@ export function encode(table, owner, ctx) {
 /**
  * Walk `table` in order, decoding `wire[name]` into `owner`.  Row order matters
  * when later rows inspect fields decoded by earlier rows (e.g., MONSTER.placement
- * before MIGRATION, OBJECT.type before typeState).  Passes the current value at
+ * before MIGRATION, OBJECT.type before its type-specific fields).  Passes the current value at
  * `path` as the 4th arg so nested `record()`/`coord()` codecs can populate in place.
  */
 export function decode(table, owner, wire, ctx) {
