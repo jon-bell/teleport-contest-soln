@@ -81,6 +81,17 @@ const achievements = {
 // Forward refs via `lazy`: `HERO.polymorph` -> `lazy.appearance`, `underGlyph` (`HERO.punishment`) -> `lazy.glyph`,
 // and `VAULT_GUARD` (`savedTerrain` for `fakeCorridor`) -> `lazy.terrainFlags`.
 const NO_GLYPH = -1, BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
+const sicknessMask = bitNames('sicknessKind');
+const sicknessKinds = {
+    enc: (mask, ctx, g) => {
+        const keys = sicknessMask.enc(mask), order = [...g._livesnapSicknessOrder ?? [], ...keys];
+        return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    },
+    dec: (keys, ctx, g) => {
+        g._livesnapSicknessOrder = keys.slice();
+        return sicknessMask.dec(keys);
+    },
+};
 /** u.bglyph and u.cglyph: what lay under the ball and the chain when last felt. */
 const underGlyph = {
     enc: (desc, ctx) => desc === undefined || desc === NO_GLYPH ? { kind: 'unexplored' } : lazy.glyph.enc(desc, ctx),
@@ -175,7 +186,7 @@ export const HERO = mapped('hero', {
     achievements: ['uachieved', achievements],
     graveAriseSpecies: 'ugrave_arise', moneyAtStart: 'umoney0', vaultTurns: 'uinvault',
     sleepStartMove: 'usleep', lycanthropeSpecies: 'ulycn',
-    sicknessKinds: ['usick_type', bitNames('sicknessKind')], confuseMonsterCharges: 'umconf',
+    sicknessKinds: ['usick_type', sicknessKinds], confuseMonsterCharges: 'umconf',
     creamBlindnessTurns: 'ucreamed', canSenseUnsafeFood: 'uedibility', lastCleansedMove: 'ucleansed',
     handedness: ['uhandedness', [1, 0]],
 }, { prefix: 'u.', auto: wire => `u${wire.toLowerCase()}` });
