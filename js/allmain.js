@@ -5636,6 +5636,9 @@ export async function moveloop_core(resuming = false, cancelledExtcmd = false) {
         throw over;
     }
     try {
+        // Both command paths save their locals in _undoCommand just
+        // before rhack. Resume at input, skipping the turn setup and
+        // deferred actions that already ran before the checkpoint.
         if (resuming) {
             const [faithful, level, message, studying] = game._undoCommand;
             return faithful ? await moveloop_command_faithful(level, message, { _learnBegunEarlier: studying, resuming: true })

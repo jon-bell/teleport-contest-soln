@@ -218,6 +218,8 @@ class Session {
         // C emits tty input boundaries even when the fuzzer supplies the answer.
         display.readFuzzerKey = display.readKey;
         this.display = this.nhGame._pendingDisplay = display;
+        // Even an imported session starts with zero moves. Its first
+        // command observation becomes point zero, with the saved options.
         this.history = new UndoHistory(config.historyLimit);
         this.rngSeen = 0;
         this.ended = false;
@@ -301,7 +303,7 @@ class Session {
     }
 
     // Abandon the game's call chain where it waits for a key.
-    async unwind() {
+    async unwindParser() {
         this.unwinding = true;
         this.awaitedKey?.reject(new Error(END_OF_INPUT));
         await this.running;
@@ -327,7 +329,7 @@ class Session {
     // checkpoint we just selected.
     async restoreCommandCheckpoint() {
         const { state, atPrompt } = this.history.point.frame;
-        await this.unwind();
+        await this.unwindParser();
         applyState(state);
         this.atPrompt = atPrompt;
         await this.advance(() => this.launch(() => moveloop_core(true)));
@@ -377,24 +379,22 @@ class Session {
             return history.live ? this.observe() : history.savedObservation();
         const code = String(key).charCodeAt(0) & 0xff;
         const undoMoves = history.rawUndoMoves(code);
-        // Restore on ^Z itself so the next move starts from the settled boundary.
+        let observation;
         if (undoMoves) {
-            const observation = history.seek(-undoMoves);
+            observation = history.seek(-undoMoves);
+        } else {
             if (!history.live) await this.restoreCommandCheckpoint();
-            return observation;
+            // The first key delivered to the game ends immediate re-export.
+            game._importedPresentation = null;
+            if (game._importedMessageWindow)
+                game._importedMessageWindow = game._topl_show_only = null;
+            history.beforeGameKey();
+            // NetHack's tty reads Enter as LF.
+            await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
+            observation = history.settle(this.observe(), this.storage);
         }
-        if (!history.live) await this.restoreCommandCheckpoint();
-        // The first actual input ends the immediate re-export window.
-        game._importedPresentation = null;
-        if (game._importedMessageWindow) {
-            game._importedMessageWindow = game._topl_show_only = null;
-        }
-        history.beforeGameKey();
-        // Normalize CR to LF so replays match NetHack's tty Enter handling.
-        await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
-        const observation = history.settle(this.observe(), this.storage);
-        // After #undo/#redo, catch up now rather than on the next key, which
-        // forward play would otherwise pay for.
+        // Both raw and extended seeks return the selected observation.
+        // Re-enter its parser now so the next key pays no restore cost.
         if (!history.live) await this.restoreCommandCheckpoint();
         return observation;
     }
@@ -415,7 +415,7 @@ class Session {
     async close() {
         if (liveSession !== this) return;
         liveSession = null;
-        await this.unwind();
+        await this.unwindParser();
         this.history.points.length = 0;
         this.history.frame = null;
         this.storage?.clearJournal();
