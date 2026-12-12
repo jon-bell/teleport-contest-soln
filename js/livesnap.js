@@ -15,9 +15,9 @@
 // relinks chains and rebuilds the active map. Its returned callback installs
 // the saved RNG and finishes presentation after the first input wait.
 //
-// The distinction on import is the presence of presentation.extensions
-// [TTY_EXTENSION], regardless of who supplied the record. With portable
-// fields alone, redraw from level memory, drawn glyphs and message state.
+// Import checks for presentation.extensions[TTY_EXTENSION] regardless
+// of who supplied the record. With portable fields alone, redraw from
+// level memory, drawn glyphs and message state.
 // Our own saves also retain paint, overlays, vision caches and native
 // bytes for continuation. Neither path recovers an Undo stack.
 //
@@ -190,13 +190,6 @@ function collectActiveAndStoredLevels() {
     return new Map(game._livesnapLevelOrder.map(l => [l, views.get(l)]));
 }
 
-/** Every object of a chain with everything inside it, each mapped to its owning part. */
-function assignObjectSavePart(ctx, part, head) {
-    for (const obj of members(head, 'nobj')) { ctx.savePartOwner.set(obj, part); assignObjectSavePart(ctx, part, obj.cobj); }
-}
-function assignMonsterSavePart(ctx, part, head) {
-    for (const mon of members(head, 'nmon')) { ctx.savePartOwner.set(mon, part); assignObjectSavePart(ctx, part, mon.minvent); }
-}
 // Global and level registries partition one graph. Use the same owner
 // index here and when resolving relative and cross-part references.
 function ownedEntities(ctx) {
@@ -660,20 +653,36 @@ function exportContext(config, current) {
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
     const views = ctx.views = collectActiveAndStoredLevels();
-    for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) assignObjectSavePart(ctx, 'global', head);
-    for (const head of [game.migrating_mons, game.mydogs]) assignMonsterSavePart(ctx, 'global', head);
+    function ownObjects(part, head) {
+        for (const obj of members(head, 'nobj')) {
+            ctx.savePartOwner.set(obj, part);
+            ownObjects(part, obj.cobj);
+        }
+    }
+    function ownMonsters(part, head) {
+        for (const mon of members(head, 'nmon')) {
+            ctx.savePartOwner.set(mon, part);
+            ownObjects(part, mon.minvent);
+        }
+    }
+
+    // gmst_invent orders the suspended tutorial hero's free objects.
+    for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) ownObjects('global', head);
+    for (const head of [game.migrating_mons, game.mydogs]) ownMonsters('global', head);
     ctx.following = new Set(members(game.mydogs, 'nmon'));
     for (const [ledger, view] of views) {
         const part = `level:${ledger}`;
-        assignMonsterSavePart(ctx, part, view.fmon);
-        assignObjectSavePart(ctx, part, view.fobj);
-        assignObjectSavePart(ctx, part, view.level.buriedobjlist);
-        assignObjectSavePart(ctx, 'global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
+        ownMonsters(part, view.fmon);
+        ownObjects(part, view.fobj);
+        ownObjects(part, view.level.buriedobjlist);
+        ownObjects('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !ctx.savePartOwner.has(obj)) ctx.savePartOwner.set(obj, 'global');
-    // 10.2, 10.3: the batch in play first, then each stored level's in ledger order
+
+    // Bill objects, timers and lights share a traversal order. The active
+    // batch comes first, then inactive levels by numeric ledger number.
     const batches = [
         [current, views.get(current)],
         ...[...views].filter(([ledger]) => ledger !== current).sort((a, b) => a[0] - b[0]),
@@ -910,7 +919,7 @@ function restoreEntityRecords(part, ctx) {
 // records a local square and a destination level. Its presence neither
 // supplies a remote coordinate nor repaints terrain changed by a wizard.
 // The active level leaves the store only after all views have been built.
-function restoreLevelOrderingAndOccupancy(part, base) {
+function restoreLevelView(part, base) {
     const { ordering, entities } = part;
     const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
@@ -1043,7 +1052,7 @@ export async function importPortableSave(record) {
     }
     // derivations.json rebuilds on import: `adj_erinys`, `align_shift_cache`, `tux_penalty` (Monk
     // body-armor penalty when wearing `u.uarm`), prize `nomerge = 1` (`mines_prize_oid`/`soko_prize_oid`),
-    // off-map `_mapRemoved` (`MON_LIMBO|MON_DETACH` in `restoreLevelOrderingAndOccupancy()` and `u.usteed` below),
+    // off-map `_mapRemoved` (`MON_LIMBO|MON_DETACH` in `restoreLevelView()` and `u.usteed` below),
     // `iflags.purge_monsters`, `pending_terrain_effects`, `youmonst` template, and `place_wsegs()`.
     game.iflags.tux_penalty = !!(game.u.uarm && game.urole?.mnum === PM_MONK && game.urole.spelarmr);
     for (const oid of [game.context.achieveo?.mines_prize_oid, game.context.achieveo?.soko_prize_oid]) {
@@ -1057,7 +1066,7 @@ export async function importPortableSave(record) {
     // does not silently reorder the next export.
     game.levelStore = new Map(Object.keys(parts)
         .filter(id => manifest.levels.some(level => level.levelId === id))
-        .map(id => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
+        .map(id => [Number(id.slice(6)), restoreLevelView(parts[id], ctx)]));
     game._livesnapLevelOrder = [...game.levelStore.keys()];
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
@@ -1237,7 +1246,7 @@ export async function importPortableSave(record) {
 // record's memory is the exporter's: put it back.  With the exporter's drawnGlyphs the map
 // window becomes the exporter's too: each square shows its entry, or else
 // its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
-// list keeps the redraw.  Also called by `restoreLevelOrderingAndOccupancy()` with `x0 = 0, drawnGlyphs = null`.
+// list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, x0 = 1) {
     if (x0 === 0) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
         ([group, values, def]) => [group, Object.keys(values).filter(f => f !== 'lastSeenTerrain'
