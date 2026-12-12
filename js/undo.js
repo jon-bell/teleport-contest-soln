@@ -8,6 +8,9 @@
 // undefined means cancel. A cancel preserves any redo tail by seeking zero.
 // With no tail it joins the new screen and frame to the current point.
 
+// The one live game may leave a request during command dispatch. The loop
+// checks it before deferred work. Only the adapter consumes it, after input
+// parks. A zero move request (including disabled #undo) still erases input.
 let request = null;
 export const requestHistory = moves => { request = { moves }; };
 export const takeHistoryRequest = () => {
@@ -23,7 +26,7 @@ export class History {
     pending = false; // whether the current command has received a key
     live = true; // false until the adapter reinstalls the selected frame
     frame = null;
-    constructor(limit = 100) {
+    constructor(limit) {
         limit ??= 100;
         if (!Number.isInteger(limit)) throw new RangeError('historyLimit must be an integer');
         this.limit = Math.max(1, Math.min(250, limit));
@@ -31,8 +34,9 @@ export class History {
     get point() { return this.points[this.cursor]; }
     get hasTail() { return this.cursor < this.points.length - 1; }
     commit(point) {
-        // Drop only the future. join fills the slot just past this prefix.
-        this.points.length = ++this.cursor;
+        // Branch here even if the command took no game time.
+        this.cursor++;
+        this.points.length = this.cursor;
         this.join(point);
         if (this.cursor > this.limit) {
             this.points.shift();
@@ -45,7 +49,8 @@ export class History {
         this.points[this.cursor] = point;
     }
     seek(moves) {
-        const next = Math.min(Math.max(this.cursor + moves, 0), this.points.length - 1);
+        const last = this.points.length - 1;
+        const next = Math.min(Math.max(this.cursor + moves, 0), last);
         // Even a clamped seek must discard count digits, the # prompt and
         // any tentative undo conduct already applied on the first key.
         if (this.pending || next !== this.cursor) this.live = false;
