@@ -1253,7 +1253,8 @@ export async function importPortableSave(record) {
                 if (buffered) {
                     if (physical) loc.disp_flushed_cell = physical;
                     // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
-                    loc.disp_capture_cell = buffered[0] == null && !painted.has(y * COLNO + x) ? null : physical ?? {
+                    loc.disp_capture_cell = buffered[0] == null && !painted.has(y * COLNO + x)
+                        && (!physical || (loc.disp_cls === 'mon' && physical.glyph?.cls === 'mon')) ? null : physical ?? {
                         ...(painted.get(y * COLNO + x) ?? { glyph: { cls: 'unexplored' } }),
                         ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
