@@ -701,6 +701,10 @@ function presentationDocument(level, topline, ctx) {
             // A consecutive redraw reuses its settled paint; losing this cache advances the status banks again.
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined && (k !== '_redrawClean' || game[k])), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
+            // Per-field changes already request the next paint. Retain a lone
+            // text/condition notification after unhilite has started running.
+            ...game._blChg && game.bl_hilite_moves != null
+                && !Object.values(game._blTemp ?? {}).some(h => h.chg) && { statusChanged: true },
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
             ...backdrops.length && { backdrops },
@@ -1223,6 +1227,9 @@ export async function importPortableSave(record) {
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
             for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
+        // Restored field changes request their own paint; docrt's initial
+        // notification belongs only to games before their first unhilite turn.
+        game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
         game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
         // Painted glyphs can differ from the buffer after a menu as well as a cached redraw.
         const painted = capture_painted_frame()?.cells;
