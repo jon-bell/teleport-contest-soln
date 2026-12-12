@@ -255,7 +255,6 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         const [engr_x, engr_y] = at.split(',').map(Number);
         return encode(F.ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
-    const lights = partLights(ctx);
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
         id: `worm:${n}`, monster: monsterRef.enc(members(view.fmon, 'nmon').find(m => m.wormno === n), ctx),
         segments: F.wormSegments.enc(tail), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
@@ -263,6 +262,9 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
     const regions = live.map((reg, i) => ({ id: `region:${i + 1}`,
         ...F.region.enc(reg, { ...ctx, lastActive: view.omoves, current: !!view.regions.current }) }));
+    // Each of these chains supplies both a dictionary and its ordered
+    // ids. Keep the same field order in both sections of the record.
+    const chains = Object.entries({ traps, engravings, stairs, regions, lightSources: partLights(ctx), worms });
     // `ordering.piles` walks `levelObjects[x][y]` in row-major order via `pileChain` (`nexthere`),
     // independent of `ordering.floorObjects` (`objChain.enc(view.fobj)` along `nobj`).
     const piles = [];
@@ -280,15 +282,13 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         rooms: keyed(roomRecords), roomOrder: ids(roomRecords),
         entities: {
             ...ownedEntities(ctx),
-            traps: keyed(traps), engravings: keyed(engravings), stairs: keyed(stairs), regions: keyed(regions),
-            lightSources: keyed(lights), worms: keyed(worms),
+            ...mapEntries(chains, ([name, rows]) => [name, keyed(rows)]),
             cemetery: F.cemetery.enc(level.bonesinfo, ctx), shopDamage: F.shopDamage.enc(level.damagelist, ctx),
         },
         ordering: {
             monsters: monChain.enc(view.fmon), floorObjects: objChain.enc(view.fobj),
             buriedObjects: objChain.enc(level.buriedobjlist), piles,
-            traps: ids(traps), engravings: ids(engravings), stairs: ids(stairs), regions: ids(regions),
-            lightSources: ids(lights), worms: ids(worms),
+            ...mapEntries(chains, ([name, rows]) => [name, ids(rows)]),
         },
         exclusions: (view.exclusion_zones ?? []).map(z => encode(F.EXCLUSION_ZONE, z, ctx)),
         heroTrack: encode(F.HERO_TRACK, view.track, ctx),
