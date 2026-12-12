@@ -14,7 +14,6 @@
 // actions in allmain.js until the adapter can settle the command. An
 // unknown extended command leaves no request and commits like any move.
 import { game } from './gstate.js';
-import { captureState } from './state.js';
 
 const CTRL_Y = 0x19, CTRL_Z = 0x1a;
 const CANCEL = Symbol('cancel'), GAME_PROMPT = null;
@@ -58,11 +57,6 @@ export class UndoHistory {
         // replaces the current point, including a newly imported start.
         if (request === CANCEL) return this.hasTail ? 0 : null;
         return request;
-    }
-    // parse_input calls this before tty housekeeping. The first imported
-    // checkpoint also owns the callback that installs saved RNG and paint.
-    captureCommand(atPrompt) {
-        if (this.live) this.frame = { state: captureState(), atPrompt };
     }
 
     // Match the raw prefix starting at the boundary. Once a non-count

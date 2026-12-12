@@ -24,7 +24,7 @@ import { DEC_TO_UNICODE } from './js/terminal.js';
 let livesnap;
 const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
 import { ext_configure, ExtensionError } from './js/ext_host.js';
-import { applyState, resetState, stateRoot } from './js/state.js';
+import { captureState, applyState, resetState, stateRoot } from './js/state.js';
 import { UndoHistory, historyRequested, clearHistoryRequest } from './js/undo.js';
 
 const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
@@ -231,8 +231,8 @@ class Session {
         const parked = new Promise(resolve => { this.parked = resolve; });
         go();
         await parked;
-        this.atPrompt?.();
-        this.atPrompt = null;
+        this.onFirstPrompt?.();
+        this.onFirstPrompt = null;
     }
 
     // begin either starts a game or resumes the command interrupted by a seek.
@@ -246,7 +246,11 @@ class Session {
         try {
             await begin();
             const { history } = this;
-            game._captureUndo = () => history.captureCommand(this.atPrompt);
+            // The parser also enters here during a seek. Preserve the chosen
+            // checkpoint until its first input wait has been restored.
+            game._captureUndo = () => {
+                if (history.live) history.frame = { state: captureState(), onFirstPrompt: this.onFirstPrompt };
+            };
             for (;;) {
                 // Also guard the command completed by begin() after a restore.
                 // #undo, #redo, and a cancelled '#' with a redo tail seek immediately
@@ -290,7 +294,7 @@ class Session {
             currentMessages: [game._pending_message.replace(/ +(?=\n|$)/g, '')] } : messageWindow;
         game._topl_show_only = game._pending_message;
         this.nhGame._beforeChargen = this.record = null;
-        this.atPrompt = () => {
+        this.onFirstPrompt = () => {
             game._prevLevelFlushFrame = null;
             const screen = finishImport();
             if (screen !== undefined) this.nhGame._screens[this.nhGame._screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
@@ -327,11 +331,11 @@ class Session {
     // finally blocks run before applyState refills the shared roots. Keep
     // history.live false through re-entry so parse_input cannot replace the
     // checkpoint we just selected.
-    async restoreCommandCheckpoint() {
-        const { state, atPrompt } = this.history.point.frame;
+    async restoreCheckpoint() {
+        const { state, onFirstPrompt } = this.history.point.frame;
         await this.unwindParser();
         applyState(state);
-        this.atPrompt = atPrompt;
+        this.onFirstPrompt = onFirstPrompt;
         await this.advance(() => this.launch(() => moveloop_core(true)));
         clearHistoryRequest();
         this.rngSeen = getRngLog().length;
@@ -383,7 +387,7 @@ class Session {
         if (undoMoves) {
             observation = history.seek(-undoMoves);
         } else {
-            if (!history.live) await this.restoreCommandCheckpoint();
+            if (!history.live) await this.restoreCheckpoint();
             // The first key delivered to the game ends immediate re-export.
             game._importedPresentation = null;
             if (game._importedMessageWindow)
@@ -395,14 +399,14 @@ class Session {
         }
         // Both raw and extended seeks return the selected observation.
         // Re-enter its parser now so the next key pays no restore cost.
-        if (!history.live) await this.restoreCommandCheckpoint();
+        if (!history.live) await this.restoreCheckpoint();
         return observation;
     }
 
     async exportLivesnap() {
         // Export reads the selected point without committing it or discarding redo.
         if (!this.history.atCommandBoundary) throw new Error('phase2-adapter: not at a command boundary');
-        if (!this.history.live) await this.restoreCommandCheckpoint();
+        if (!this.history.live) await this.restoreCheckpoint();
         const topLine = this.history.point.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
         const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
         if (game._importedPresentation)
@@ -422,7 +426,7 @@ class Session {
         this.config = this.record = null;
         clearHistoryRequest();
         resetState();
-        this.nhGame = this.display = this.storage = this.awaitedKey = this.atPrompt = null;
+        this.nhGame = this.display = this.storage = this.awaitedKey = this.onFirstPrompt = null;
         // End the microtask chain so pending garbage collection can finish between games.
         await new Promise(resolve => setTimeout(resolve, 0));
     }

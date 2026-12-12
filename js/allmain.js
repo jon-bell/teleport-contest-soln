@@ -5629,7 +5629,7 @@ export async function _flushTrailingWorldBlock() {
 // callers observe the game-over they are testing for.  A caller that ignores the
 // flag and loops again re-enters with program_state.exiting still set and gets
 // the throw, so runSegment still terminates and no loop spins.
-export async function moveloop_core(resuming = false, cancelledExtcmd = false) {
+export async function moveloop_core(resumeAfterRewind = false, cancelledExtcmd = false) {
     if (game?.program_state?.exiting) {
         const over = new Error('nh_terminate: game over');
         over.status = 0;
@@ -5639,10 +5639,11 @@ export async function moveloop_core(resuming = false, cancelledExtcmd = false) {
         // Both command paths save their locals in _undoCommand just
         // before rhack. Resume at input, skipping the turn setup and
         // deferred actions that already ran before the checkpoint.
-        if (resuming) {
-            const [faithful, level, message, studying] = game._undoCommand;
-            return faithful ? await moveloop_command_faithful(level, message, { _learnBegunEarlier: studying, resuming: true })
-                : await moveloop_command(level, message, true);
+        if (resumeAfterRewind) {
+            const [faithful, preMoveUz, message, _learnBegunEarlier] = game._undoCommand;
+            return faithful
+                ? await moveloop_command_faithful(preMoveUz, message, { _learnBegunEarlier, resuming: true })
+                : await moveloop_command(preMoveUz, message, true);
         }
         if (await moveloop_core_impl(cancelledExtcmd)) return await moveloop_core_faithful();
         return;
