@@ -381,7 +381,9 @@ export const ENGRAVING = mapped('engraving', {
     // recoverable value must survive even when it equals the visible text.
     recoverableText: recoverableText('text', 'off'), recoverableRememberedText: recoverableText('remembered', 'remembered_off'),
 });
-/** 9.10 WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
+// Water and Air store the inclusive bounce limits. The ordinary 80 x 21
+// map has outer x = 3..78, y = 1..20, so the wire uses x = 4..77, y = 2..19.
+// Expand by one when restoring the runtime rectangle, including stored levels.
 const decodeBubbles = ({ bounds, bubbles, order }) => ({
     bounds: [bounds.lowX - 1, bounds.lowY - 1, bounds.highX + 1, bounds.highY + 1],
     bubbles: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),

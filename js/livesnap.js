@@ -196,7 +196,8 @@ const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l
 // A column covers the entire map (80 × 21 cells), one value per y * width + x.
 // Compress whole columns only. Default cells inside a present column stay.
 // Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
-// decomposed object, objectColor, trap etc. have no independent source.
+// decomposed fields have no independent source. Empty object and
+// objectColor columns both use null, even for a colored remembered glyph.
 function compressMapColumns(level, ctx) {
     const mapCellCount = COLNO * ROWNO;
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
