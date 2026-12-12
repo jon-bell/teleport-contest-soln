@@ -9,7 +9,7 @@ import {
 import { objectType } from './livesnap_objects.js';
 import { remembered_glyph_cell, GLYPH_OBJ_OFF, displayed_glyph_descriptor } from './display.js';
 import { savedTerrain } from './livesnap_monsters.js';
-import { bubbles_state } from './mkmaze.js';
+import { bubbles_state, bubbleBounceBounds } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
 
@@ -388,12 +388,12 @@ const decodeBubbles = ({ bounds, bubbles, order }) => ({
 });
 export const waterLevel = {
     enc: (water, saved = null) => {
-        const { bounds: [xmin, ymin, xmax, ymax], bubbles, hero } = saved
+        const { bounds, bubbles, hero } = saved
             ? { bounds: [saved.xmin, saved.ymin, saved.xmax, saved.ymax], bubbles: saved.records, hero: -1 }
             : bubbles_state(), id = i => `bubble:${i + 1}`;
         return {
             kind: water ? 'water bubbles' : 'air clouds',
-            bounds: { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 },
+            bounds: bubbleBounceBounds(bounds),
             // bm is C's bitmap: width, height, then one row of bits per line
             bubbles: mapEntries(bubbles, (b, i) => [id(i), { id: id(i), origin: [b.x, b.y], velocity: { dx: b.dx | 0, dy: b.dy | 0 },
                 width: b.bm[0], height: b.bm[1], rows: b.bm.slice(2, 2 + b.bm[1]) }]),
