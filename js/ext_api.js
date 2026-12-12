@@ -137,16 +137,17 @@ function hero_zone() {
 
 // Object `oid` in the chain `first` or inside a container of it: { obj,
 // within }, `within` being the containers that hold it, outermost first.
-function locate_object(first, oid, within = []) {
+function find_nested(first, oid, within = []) {
     for (const obj of obj_chain(first)) {
-        const found = obj.o_id === oid ? { obj, within } : locate_object(obj.cobj, oid, [...within, obj]);
+        if (obj.o_id === oid) return { obj, within };
+        const found = find_nested(obj.cobj, oid, [...within, obj]);
         if (found) return found;
     }
 }
 // The same on the current level, wherever the object is: carried, on the
 // floor, buried, or with a monster.
 const level_object = (oid) => [game.invent, game.fobj, game.level.buriedobjlist,
-    ...live_monsters().map((m) => m.minvent)].reduce((hit, first) => hit ?? locate_object(first, oid), undefined);
+    ...live_monsters().map((m) => m.minvent)].reduce((hit, first) => hit ?? find_nested(first, oid), undefined);
 const reweigh_containers = (within) => { for (let i = within.length - 1; i >= 0; i--) within[i].owt = weight(within[i]); };
 // Take a located object out of whatever holds it; recompute enclosing
 // containers' weights innermost-first so outer containers see updated `owt`.
@@ -323,7 +324,7 @@ const OPERATIONS = {
             amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
             place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
         };
-        if (oid != null) view.carries = !!locate_object(game.invent, oid);
+        if (oid != null) view.carries = !!find_nested(game.invent, oid);
         return view;
     },
     monsters: () => live_monsters().filter(canspotmon).map(monster_view),
@@ -331,8 +332,10 @@ const OPERATIONS = {
         const mon = isok(x, y) && m_at(x, y);
         return mon ? monster_view(mon) : null;
     },
-    // Floor objects oldest-placed first (game.fobj is prepended newest-first).
-    objects_at: (_, x, y) => obj_chain(game.fobj).filter(obj => obj.ox === x && obj.oy === y).map(object_view).reverse(),
+    objects_at: (_, x, y) => {
+        const newestFirst = obj_chain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
+        return newestFirst.map(object_view).reverse();
+    },
     'monster.current': (mod, mid) => {
         const mon = owned_monster(mod, mid);
         return mon ? { ...monster_view(mon), hp: mon.mhp, max_hp: mon.mhpmax } : null;
@@ -443,7 +446,7 @@ const OPERATIONS = {
     // are unwielded by useup()), or on this level's floor, or inside a container
     // in either place.  A consumed module artifact becomes "kept" (CONSUMED_ARTIFACT_ORIGIN_BITS).
     consume: async (_, oid) => {
-        const held = locate_object(game.invent, oid), found = held ?? locate_object(game.fobj, oid);
+        const held = find_nested(game.invent, oid), found = held ?? find_nested(game.fobj, oid);
         if (!found) return false;
         const { obj, within } = found, artifact = ext_artifact(obj);
         if (within.length) {
@@ -478,7 +481,7 @@ const OPERATIONS = {
     // Send a floor object, loose or in a container, to another level of the
     // branch, as a trap door sends what falls through it.
     sendObject: async (mod, oid, levelId) => {
-        const level = level_named(mod, levelId, true), found = locate_object(game.fobj, oid);
+        const level = level_named(mod, levelId, true), found = find_nested(game.fobj, oid);
         if (!found || on_level(level, game.u.uz)) return false;
         const { ox, oy } = found.within[0] ?? found.obj;
         extract_object(found);
@@ -512,7 +515,7 @@ const OPERATIONS = {
     // The monster takes an object from the hero's pack or this level's floor,
     // or out of a container in either place.
     'monster.take': with_owned_monster(async (mon, oid) => {
-        const found = locate_object(game.invent, oid) ?? locate_object(game.fobj, oid);
+        const found = find_nested(game.invent, oid) ?? find_nested(game.fobj, oid);
         if (!found || found.obj.owornmask) return false;
         const { ox, oy, where } = found.obj;
         extract_object(found);
