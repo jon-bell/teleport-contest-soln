@@ -19,18 +19,22 @@ function propertyRowsFor(props) {
     let rows = propertyRows.get(props);
     if (!rows) {
         rows = Object.entries(props).map(([k, prop]) =>
-            [k, prop, prop['x-livesnap-default'] === true ? JSON.stringify(prop.default) : undefined]);
+            [k, prop, prop['x-livesnap-default'] === true ? JSON.stringify(prop.default) : null]);
         propertyRows.set(props, rows);
     }
     return rows;
 }
 /** A module type has the record shape of the ruleset type it is `like` (4.1.1): its key -> that type's. */
 const moduleTemplates = new Map();
-export function learnModuleDefaultTypes(bundle) {
+function bundleDefaults(bundle, restore) {
     const { objectTypes = [], monsterTypes = [] } = bundle.parts.global.extensions?.[MODULES] ?? {};
     moduleTemplates.clear();
     for (const { key, like } of [...objectTypes, ...monsterTypes]) moduleTemplates.set(key, like);
+    return portableSaveDefaults(bundle, schema.$defs.bundle, restore);
 }
+export const omitSchemaDefaults = bundle => bundleDefaults(bundle, false);
+export const restoreSchemaDefaults = bundle => bundleDefaults(bundle, true);
+
 /** Whether `value` is in the union arm `node`, judged by its type and tags. */
 function matchesArm(value, node) {
     const arm = resolveRef(node), tag = moduleTemplates.get(value) ?? value, vt = jsonValueType(value);
@@ -59,9 +63,9 @@ export function portableSaveDefaults(value, node, restoreDefaults) {
         // fixed arrays of zeros. An empty list can have a default of [].
         if (k in value) {
             const member = portableSaveDefaults(value[k], prop, restoreDefaults);
-            if (restoreDefaults || defaultJSON === undefined || JSON.stringify(member) !== defaultJSON)
+            if (restoreDefaults || defaultJSON === null || JSON.stringify(member) !== defaultJSON)
                 out[k] = member;
-        } else if (restoreDefaults && defaultJSON !== undefined) {
+        } else if (restoreDefaults && defaultJSON !== null) {
             const initial = prop.default;
             out[k] = initial && typeof initial === 'object' ? structuredClone(initial) : initial;
         }

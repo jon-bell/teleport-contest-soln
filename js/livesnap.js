@@ -127,13 +127,12 @@ import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
-import { MODULES, learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
+import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
 import { spkeys_binds } from './cmd.js';
 
 const RULESET = registry.ruleset;
-const OMIT_SCHEMA_DEFAULTS = false, RESTORE_SCHEMA_DEFAULTS = true;
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
 const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
@@ -738,8 +737,7 @@ export function exportPortableSave(config, topline) {
     };
     unbox(record.game);
     if (nativeBytes.length) parts.presentation.extensions[TTY_EXTENSION].nativeText = nativeBytes;
-    learnModuleDefaultTypes(record.game);
-    record.game = portableSaveDefaults(record.game, schema.$defs.bundle, OMIT_SCHEMA_DEFAULTS);
+    record.game = omitSchemaDefaults(record.game);
     return record;
 }
 
@@ -1002,8 +1000,7 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
 // redraw, and saved memory afterwards because redraw observes the world.
 // The adapter calls the returned function at the first command boundary.
 export async function importPortableSave(record) {
-    learnModuleDefaultTypes(record.game);
-    const { manifest, parts } = portableSaveDefaults(record.game, schema.$defs.bundle, RESTORE_SCHEMA_DEFAULTS);
+    const { manifest, parts } = restoreSchemaDefaults(record.game);
     const { global, presentation } = parts;
     const savedTty = presentation?.extensions?.[TTY_EXTENSION];
     // Restore byte strings before the field codecs see their Unicode values.
