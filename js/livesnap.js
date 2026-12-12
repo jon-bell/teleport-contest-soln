@@ -15,9 +15,16 @@
 // relinks chains and rebuilds the active map. Its returned callback installs
 // the saved RNG and finishes presentation after the first input wait.
 //
-// Supplied saves can omit our tty extension. Portable glyphs and message
-// state describe what to show. Our own saves also retain exact terminal
-// paint, hidden backdrops and native text bytes for the next redraw.
+// The distinction on import is the presence of presentation.extensions
+// [TTY_EXTENSION], regardless of who supplied the record. With portable
+// fields alone, redraw from level memory, drawn glyphs and message state.
+// Our own saves also retain paint, overlays, vision caches and native
+// bytes for continuation. Neither path recovers an Undo stack.
+//
+// The field tables in livesnap_fields.js describe individual records.
+// livesnap_command_context.js carries interrupted work across the prompt.
+// livesnap_history.js handles message recall. Both run before the adapter
+// commits the first point to the new session's command history.
 
 function importWorms(part) {
     const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
@@ -44,9 +51,9 @@ function exportPortablePrngStreams() {
     };
 }
 
-function restorePortablePrngStreamsAfterImportDraws(savedPrngStreams) {
-    game.coreCtx = restoreIsaac64Stream(savedPrngStreams.core);
-    game.dispCtx = restoreIsaac64Stream(savedPrngStreams.display);
+function restorePrngStreams(streams) {
+    game.coreCtx = restoreIsaac64Stream(streams.core);
+    game.dispCtx = restoreIsaac64Stream(streams.display);
 }
 
 async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers, colorSlot) {
@@ -971,17 +978,19 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
 export async function importPortableSave(record) {
     learnModuleDefaultTypes(record.game);
     const { manifest, parts } = portableSaveDefaults(record.game, schema.$defs.bundle, RESTORE_SCHEMA_DEFAULTS);
-    for (const [path, bytes] of parts.presentation?.extensions?.[TTY_EXTENSION]?.nativeText ?? []) {
+    const { global, presentation } = parts;
+    const savedTty = presentation?.extensions?.[TTY_EXTENSION];
+    // Restore byte strings before the field codecs see their Unicode values.
+    for (const [path, bytes] of savedTty?.nativeText ?? []) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
-    const { global, presentation } = parts;
-    const savedTty = presentation?.extensions?.[TTY_EXTENSION];
     const ctx = Object.assign(createEntityShellRegistry(), {
         global, billObjects: global.ordering.billObjects,
         referenceGnuErePatterns: !savedTty,
     });
-    const savedModules = global.extensions?.[MODULES]?.modules ?? [], loadedModules = ext_loaded();
+    const modules = global.extensions?.[MODULES];
+    const savedModules = modules?.modules ?? [], loadedModules = ext_loaded();
     if (savedModules.length !== loadedModules.length || savedModules.some(({ id, version, namespace }, i) => {
         const loaded = loadedModules[i];
         return id !== loaded.id || version !== loaded.version || namespace !== (loaded.content?.namespace ?? null);
@@ -1047,7 +1056,8 @@ export async function importPortableSave(record) {
     Object.assign(game._track, view.track);
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
-    if (parts[manifest.currentLevel].waterLevel) F.waterLevel.dec(parts[manifest.currentLevel].waterLevel);
+    const activePart = parts[manifest.currentLevel];
+    if (activePart.waterLevel) F.waterLevel.dec(activePart.waterLevel);
     worms_rest_snapshot(view.worms);
     regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
@@ -1063,7 +1073,7 @@ export async function importPortableSave(record) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
     }
-    if (global.extensions?.[MODULES]) ext_restore(global.extensions[MODULES].moduleState);
+    if (modules) ext_restore(modules.moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
@@ -1093,7 +1103,7 @@ export async function importPortableSave(record) {
     // Applying saved glyphs is part of the redraw, not newly discovered terrain to announce.
     game.program_state.in_docrt = true;
     try {
-        restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map,
+        restoreMapMemoryAndDrawnGlyphs(game.level, activePart.map,
             presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
     } finally {
         game.program_state.in_docrt = false;
@@ -1114,7 +1124,7 @@ export async function importPortableSave(record) {
     // Input housekeeping can file the standing message and draw again.
     // Wait for it before setting recall offsets, RNG streams and tty paint.
     // Undo can revisit this boundary, so each call needs fresh mutable data.
-    return function installSavedRngAndPresentationAtCommandBoundary() {
+    return function finishImportAtPrompt() {
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const { history } = global, pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) Object.assign(game, {
@@ -1122,15 +1132,17 @@ export async function importPortableSave(record) {
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
         if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text).replace(/\n/g, ' ')) game._msg_moves[len - 1] = Number(pending.move);
-        restorePortablePrngStreamsAfterImportDraws(global.rng);
-        // Re-entry can paint bot() once more, including over map row 20. Restore the
-        // delivered fields and physical frame after that paint; do not evaluate bot() again.
-        const tty = structuredClone(savedTty);
-        if (!tty) {
-            // Initial import bot() wrote only one _blPctSlots bank; mirror it so the first HP/Pw drop is not read as UP.
-            for (const s of Object.values(game._blPctSlots ?? {})) s.fill(s[0] || s[1]);
-            return;
-        }
+        restorePrngStreams(global.rng);
+        if (savedTty) return restorePrivateTty(structuredClone(savedTty), len);
+
+        // Portable-only import keeps the redraw. It populated just one
+        // status bank. Seed both so the next HP or Pw drop compares correctly.
+        for (const slots of Object.values(game._blPctSlots ?? {})) slots.fill(slots[0] || slots[1]);
+    };
+
+    // Re-entry can paint bot() once more, including over map row 20.
+    // Restore the physical frame after that paint without evaluating bot().
+    function restorePrivateTty(tty, historyLength) {
         restoreStaleVisionState(tty.staleVision);
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [
@@ -1138,7 +1150,7 @@ export async function importPortableSave(record) {
             [game.iflags, TTY_OPTIONS, tty.options, false],
         ]) {
             for (const k of keys) {
-                if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k];
+                if (k in src) target[k] = rebase ? ttyField(k, src[k], historyLength) : src[k];
                 else delete target[k];
             }
         }
@@ -1204,7 +1216,7 @@ export async function importPortableSave(record) {
         // Restoring map paint invalidates the redraw cache; reinstall its boundary value last.
         game._redrawClean = tty.fields._redrawClean ?? false;
         return (game._screen_output = tty.screen);
-    };
+    }
 }
 
 // docrt() looks again at every square in view, which rewrites what the hero
