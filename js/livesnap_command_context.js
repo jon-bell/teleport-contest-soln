@@ -53,6 +53,17 @@ const tipsShown = {
     enc: tips => String((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)),
     dec: w => Array.from({ length: 4 }, (_, tip) => !!(Number(w) & 1 << tip)),
 };
+// Warning masks are native bitsets, but their portable ordered sets retain supplied order.
+const warningTraits = field => ({
+    enc: (mask, ctx, warning) => {
+        const keys = migrationTraits.enc(mask), order = [...warning._livesnapTraitOrder?.[field] ?? [], ...keys];
+        return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    },
+    dec: (keys, ctx, warning) => {
+        (warning._livesnapTraitOrder ??= {})[field] = keys.slice();
+        return migrationTraits.dec(keys);
+    },
+});
 /**
  * 12.1 CommandContextState — `owner` is `game`; plain paths read `game.context.<path>`, leading '.' reads `game.<path>`;
  * unlisted keys (`travel`, `jingle`, `resumeWish`) map to `context.<snake_case>`.
@@ -127,7 +138,7 @@ export const COMMAND_CONTEXT = mapped('commandContextState', {
         position: 'pos', actionCount: 'actionct',
     }, 'same'],
     warningTarget: ['warntype', {
-        objectTraits: ['obj', migrationTraits], polymorphedTraits: ['polyd', migrationTraits],
+        objectTraits: ['obj', warningTraits('obj')], polymorphedTraits: ['polyd', warningTraits('polyd')],
         species: {
             enc: w => w.species ? monsterKey.enc(w.speciesidx) : null,
             dec: (w, ctx, warn) => { warn.speciesidx = species.dec(w); warn.species = w ? permonstTemplate(warn.speciesidx) : null; },
