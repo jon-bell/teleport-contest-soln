@@ -1423,7 +1423,7 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
             }
             if (!allow(obj)) continue;
             let heading = oclass !== null ? _QO_CLASS_NAME[oclass] : null;
-            if (heading && how !== PICK_NONE && game.iflags?.menu_head_objsym)
+            if (heading && how !== PICK_NONE && ((game.iflags?.menuobjsyms ?? 4) & 1))
                 heading += ' '.repeat(Math.max(0, 7 - heading.length))
                     + `  ('${def_oc_syms_chars[oclass]}')`;
             const glyph = obj_to_glyph(obj); // includes map_glyphinfo(0,0,...)
