@@ -194,7 +194,7 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
     const pending = [];
     const copyOf = value => {
         if (typeof value !== 'object' || value === null) return value;
-        if (!detached && (value[IMMUTABLE] || shared.has(value))) return value;
+        if (!detached && (value[IMMUTABLE] || (shared.size && shared.has(value)))) return value;
         let copy = copies.get(value) ?? elsewhere?.(value);
         if (copy !== undefined) return copy;
         if (!detached && frozen.size) {
@@ -316,9 +316,9 @@ export function applyState(snapshot) {
     // so every module holding a direct reference sees the restored contents.
     const inPlace = [snapshot.game];
     copies.set(snapshot.game, game);
-    snapshot.roots.forEach((image, i) => {
-        const root = roots[i];
+    roots.forEach((root, i) => {
         if (root.set) return;
+        const image = snapshot.roots[i];
         copies.set(image, root.get());
         inPlace.push(image);
     });
