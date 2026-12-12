@@ -668,13 +668,13 @@ function presentationDocument(level, topline, ctx) {
     const drawnGlyphs = [], buffer = [], backdrops = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
-            const loc = level.locations[x][y], cell = { ...ctx, loc }, held = painted?.get(y * COLNO + x);
+            const at = y * COLNO + x, loc = level.locations[x][y], cell = { ...ctx, loc }, held = painted?.get(at);
             // An overlay can hide historical paint which neither glyph nor visible tty paint records.
-            if (loc.disp_capture_cache?.backdrop) backdrops.push([y * COLNO + x, loc.disp_capture_cache.backdrop]);
+            if (loc.disp_capture_cache?.backdrop) backdrops.push([at, loc.disp_capture_cache.backdrop]);
             // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
-            const drawn = held ? F.drawnDescriptor(held.glyph, cell)
-                : (!painted || loc.disp_ch === ' ') ? F.drawnGlyph(loc, cell) : { kind: 'unexplored' };
             const buffered = F.drawnGlyph(loc, cell);
+            const drawn = held ? F.drawnDescriptor(held.glyph, cell)
+                : (!painted || loc.disp_ch === ' ') ? buffered : { kind: 'unexplored' };
             // Retain raw buffer paint even without a redraw cache; a remembered ghost can have no character.
             if (JSON.stringify(buffered) !== JSON.stringify(drawn)) buffer.push({ x, y, glyph: buffered,
                 paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr],
@@ -1245,31 +1245,30 @@ export async function importPortableSave(record) {
         const paint = new Map(tty.paint.map(([at, ...cell]) => [at, cell]));
         for (let y = 0; y < ROWNO; y++) {
             for (let x = 1; x < COLNO; x++) {
-                const loc = game.level.locations[x][y];
+                const at = y * COLNO + x, loc = game.level.locations[x][y];
                 // Control glyphs keep their buffer identity and the physical paint beneath it.
                 if (loc.disp_ch !== '\x01')
-                    [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
+                    [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(at) ?? [' ', 8 /* NO_COLOR */, false, 0];
                 loc.disp_capture_cell = null;
-                if (loc.disp_capture_cache?.backdrop)
-                    loc.disp_capture_cache = { cell: null, backdrop: loc.disp_capture_cache.backdrop };
-                else loc.disp_capture_cache = null;
-                const buffered = bufferedPaint.get(y * COLNO + x);
+                const backdrop = loc.disp_capture_cache?.backdrop;
+                loc.disp_capture_cache = backdrop ? { cell: null, backdrop } : null;
+                const buffered = bufferedPaint.get(at);
                 // Retain physical descriptors, including erased blanks and dormant Rogue colours.
-                const physical = game._epyxPhys?.get(y * COLNO + x);
+                const physical = game._epyxPhys?.get(at), glyph = physical?.glyph;
                 if (physical && loc.disp_ch !== '\x01') {
                     loc.disp_capture_cell = physical;
                     loc.disp_color = physical.color;
                     if (!buffered) {
-                        if (physical.glyph?.cls === 'obj') loc.disp_obj_mod_id = physical.glyph.mod_id;
-                        if (physical.glyph?.swallowSymbol !== undefined) loc.disp_swallow_sym = physical.glyph.swallowSymbol;
+                        if (glyph?.cls === 'obj') loc.disp_obj_mod_id = glyph.mod_id;
+                        if (glyph?.swallowSymbol !== undefined) loc.disp_swallow_sym = glyph.swallowSymbol;
                     }
                 }
                 if (buffered) {
                     if (physical) loc.disp_flushed_cell = physical;
                     // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
-                    loc.disp_capture_cell = buffered[0] == null && !painted.has(y * COLNO + x)
-                        && (!physical || (loc.disp_cls === 'mon' && physical.glyph?.cls === 'mon')) ? null : physical ?? {
-                        ...(painted.get(y * COLNO + x) ?? { glyph: { cls: 'unexplored' } }),
+                    loc.disp_capture_cell = buffered[0] == null && !painted.has(at)
+                        && (!physical || (loc.disp_cls === 'mon' && glyph?.cls === 'mon')) ? null : physical ?? {
+                        ...(painted.get(at) ?? { glyph: { cls: 'unexplored' } }),
                         ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
                 }
