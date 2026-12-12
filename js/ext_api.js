@@ -86,7 +86,7 @@ function monster_view(mon) {
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
 
-const require_ok = (ok, msg) => { if (!ok) throw new TypeError(msg); };
+const check = (ok, msg) => { if (!ok) throw new TypeError(msg); };
 // Native text buffers hold one UTF-8 byte per JS character.
 // One extra UTF-16 unit keeps a surrogate pair at the byte limit intact.
 const native_text = (text, limit = Infinity) => Array.from(
@@ -104,7 +104,7 @@ const owned_monster = (mod, mid) => {
 };
 const can_move_mon = (mon) => mon && !mon.wormno && !mon.mtrapped && mon !== game.u.usteed && mon !== game.u.ustuck;
 const on_map = (x, y) => {
-    require_ok(Number.isInteger(x) && Number.isInteger(y) && isok(x, y), `(${x}, ${y}) off map`);
+    check(Number.isInteger(x) && Number.isInteger(y) && isok(x, y), `(${x}, ${y}) off map`);
     return game.level.at(x, y);
 };
 
@@ -164,7 +164,7 @@ function level_named(mod, id, branchOnly) {
     const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
     const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: levels.length - at }
         : { dnum: Number(dnum), dlevel: Number(dlevel) };
-    require_ok(level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level), `no level "${id}"`);
+    check(level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level), `no level "${id}"`);
     return level;
 }
 const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && isok(...at);
@@ -180,7 +180,7 @@ const with_making = (type, fn) => {
 };
 function object_otyp({ id, buc }) {
     const type = ext_types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
-    require_ok(otyp && (buc === undefined || BUC[buc]), `bad object "${id}"`);
+    check(otyp && (buc === undefined || BUC[buc]), `bad object "${id}"`);
     return [otyp, type];
 }
 async function make_object(spec) {
@@ -280,10 +280,10 @@ const DES_PLAIN = 'door engraving exclusion feature ladder level_flags level_ini
 
 // A map description as a level keeps it: { text, glyph?, color? }, or a throw.
 function ext_description(text, color, glyph) {
-    require_ok(isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
-    require_ok(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph)
+    check(isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
+    check(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph)
         || LOADSYMS.some((s) => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
-    require_ok(color == null || (typeof color === 'string'
+    check(color == null || (typeof color === 'string'
         && colornames.some((c) => c.name === color)), 'bad color');
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
 }
@@ -398,21 +398,21 @@ const OPERATIONS = {
     // teleport takes him; deferred_goto() (do.js) lands him on `at`.
     transfer: async (mod, levelId, message, at) => {
         const level = level_named(mod, levelId);
-        require_ok(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || map_pair(at)), 'bad transfer');
+        check(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || map_pair(at)), 'bad transfer');
         if (game.ext.transfer) return false;
         game.ext.transfer = { at: at ?? null };
         schedule_goto(level, 0, null, message ? native_text(message) : null);
         return true;
     },
     passage: (_, text) => {
-        require_ok(isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
+        check(isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
         return dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
     },
 
     createObject: async (_, spec, x, y) => {
         if (x !== undefined) on_map(x, y);
         const artifact = ext_types.artifacts[spec.artifact];
-        require_ok(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
+        check(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
         // API.md Section 5: allocate via mksobj() BEFORE checking exist_artifact
         // so o_id still advances when an already-existing artifact returns null.
         let obj = await make_object(spec);
@@ -454,7 +454,7 @@ const OPERATIONS = {
         return true;
     },
     setLock: async (mod, oid, lock, known) => {
-        require_ok(typeof lock === 'string' && Object.hasOwn(LOCKS, lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
+        check(typeof lock === 'string' && Object.hasOwn(LOCKS, lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
         const obj = level_object(oid)?.obj, type = ext_obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
         Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
@@ -487,9 +487,9 @@ const OPERATIONS = {
     // so blocked squares return null with 0 RNG; tamedog() runs before inventory.
     'monster.create': async (mod, { id, peaceful, tame, inventory = [] }, x, y) => {
         const mndx = monster_named(id)?.mndx;
-        require_ok(ext_mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
+        check(ext_mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
         on_map(x, y);
-        require_ok(Array.isArray(inventory), 'bad monster inventory');
+        check(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) object_otyp(spec);
         if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             GP_AVOID_MONPOS)) return null;
@@ -584,7 +584,7 @@ const OPERATIONS = {
     // slide animation, shifts keys on commit).
     'map.setDescription': async (_, x, y, text, color, glyph) => {
         on_map(x, y);
-        require_ok(text !== null || (color == null && glyph == null), 'bad clear');
+        check(text !== null || (color == null && glyph == null), 'bad clear');
         const all = (game.level.mapdesc ??= {}), key = `${x},${y}`;
         const next = text === null ? undefined : ext_description(text, color, glyph);
         if (['text', 'glyph', 'color'].every((field) => all[key]?.[field] === next?.[field])) return false;
@@ -598,7 +598,7 @@ const OPERATIONS = {
     // with hero or obstructed(x, y, true).  0 RNG.
     'map.setStructure': async (_, x, y, kind) => {
         const loc = on_map(x, y), { u } = game;
-        require_ok(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
+        check(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
         const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
         const here = x === u.ux && y === u.uy, water = loc.typ === POOL || loc.typ === MOAT;
         if (![STONE, VWALL, HWALL, SDOOR, DOOR, IRONBARS, ROOM, CORR, POOL, MOAT].includes(loc.typ)
@@ -616,7 +616,7 @@ const OPERATIONS = {
     'map.reveal': async (_, x1, y1, x2, y2) => {
         on_map(x1, y1);
         on_map(x2, y2);
-        require_ok(x1 <= x2 && y1 <= y2, 'bad rect');
+        check(x1 <= x2 && y1 <= y2, 'bad rect');
         premap_detect([x1, y1, x2, y2]);
         for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
             if (cansee(x, y) || (x === game.u.ux && y === game.u.uy)) newsym(x, y);
@@ -625,7 +625,7 @@ const OPERATIONS = {
     // own consequences for whoever and whatever is there.
     'map.setTerrain': async (_, x, y, kind) => {
         const loc = on_map(x, y), typ = typeof kind === 'string' ? { floor: ROOM, pool: POOL, moat: MOAT }[kind] : undefined;
-        require_ok(Number.isInteger(typ), `bad kind "${kind}"`);
+        check(Number.isInteger(typ), `bad kind "${kind}"`);
         if (![STONE, ROOM, CORR, POOL, MOAT, VWALL, HWALL].includes(loc.typ) || loc.typ === typ) return false;
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
