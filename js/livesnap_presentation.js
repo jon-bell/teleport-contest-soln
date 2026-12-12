@@ -102,8 +102,15 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     },
     statusConditionSort: 'condmenu_sortorder',
     statusConditions: {
-        enc: () => CONDTESTS.filter((_, i) => cond_enabled_arr()[i]).map(row => row[0]),
-        dec: (keys, ctx, g) => { g._condEnabled = CONDTESTS.map(row => keys.includes(row[0])); },
+        enc: g => {
+            const keys = CONDTESTS.filter((_, i) => cond_enabled_arr()[i]).map(row => row[0]);
+            const order = [...g._livesnapStatusConditionOrder ?? [], ...keys];
+            return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        },
+        dec: (keys, ctx, g) => {
+            g._condEnabled = CONDTESTS.map(row => keys.includes(row[0]));
+            g._livesnapStatusConditionOrder = keys.slice();
+        },
     },
     statusLines: ['iflags.wc2_statuslines', [2, 3]],
     statusHighlightTurns: 'iflags.hilite_delta',
