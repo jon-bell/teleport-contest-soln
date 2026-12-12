@@ -4,7 +4,7 @@ import {
     init_ov_primary_symbols, init_ov_rogue_symbols,
 } from './symbols.js';
 import { SYM_BOULDER } from './const.js';
-import { mapped, nativeText, schemaChoice } from './livesnap_codecs.js';
+import { mapped, nativeText, schemaChoice, inSavedOrder } from './livesnap_codecs.js';
 import { attr2attrname, clr2colorname, color_attr_parse_str } from './coloratt.js';
 import { compilePortableGnuErePattern, option, autoOption } from './livesnap_options.js';
 import { CONDTESTS, cond_enabled_arr, store_status_hilite } from './options.js';
@@ -49,8 +49,7 @@ const symbolOverrides = (fieldName, init) => ({
             } else if (ov[idx]) out.push({ symbol, codePoint: ov[idx] });
         }
         // The wire arrays retain their order even though the native tables are indexed.
-        const order = [...supplied, ...out.map(r => r.symbol)];
-        return out.sort((a, b) => order.indexOf(a.symbol) - order.indexOf(b.symbol));
+        return inSavedOrder(out, supplied, r => r.symbol);
     },
     dec: (w, ctx, g) => {
         const b = g.go?.[fieldName]?.[BOULDER_IDX] || 0;
@@ -108,8 +107,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     statusConditions: {
         enc: g => {
             const keys = CONDTESTS.filter((_, i) => cond_enabled_arr()[i]).map(row => row[0]);
-            const order = [...g._livesnapStatusConditionOrder ?? [], ...keys];
-            return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+            return inSavedOrder(keys, g._livesnapStatusConditionOrder);
         },
         dec: (keys, ctx, g) => {
             g._condEnabled = CONDTESTS.map(row => keys.includes(row[0]));

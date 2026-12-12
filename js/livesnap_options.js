@@ -2,6 +2,7 @@
 import {
     mapped, withDefault, int64, constant, choice, nativeText, snakeCase, mapEntries, enumOf,
     schemaChoice, schema, members, int, listOf, record, bool,
+    inSavedOrder,
 } from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
 import { regcomp } from './posixregex.js';
@@ -151,8 +152,7 @@ const commandAutocompletions = {
     enc: g => {
         const rows = EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
             .map(command => ({ command: command.name, enabled: !!(command.flags & AUTOCOMPLETE) }));
-        const order = [...g._livesnapAutocompleteOrder ?? [], ...rows.map(r => r.command)];
-        return rows.sort((a, b) => order.indexOf(a.command) - order.indexOf(b.command));
+        return inSavedOrder(rows, g._livesnapAutocompleteOrder, r => r.command);
     },
     dec: (w, ctx, g) => {
         for (const { command, enabled } of w) parseautocomplete(command, enabled);
