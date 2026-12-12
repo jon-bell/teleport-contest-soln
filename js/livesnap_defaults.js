@@ -63,8 +63,8 @@ export function portableSaveDefaults(value, node, restore) {
         // fixed arrays of zeros. An empty list can have a default of [].
         if (k in value) {
             const member = portableSaveDefaults(value[k], prop, restore);
-            if (restore || defaultJSON === null || JSON.stringify(member) !== defaultJSON)
-                out[k] = member;
+            if (!restore && defaultJSON !== null && JSON.stringify(member) === defaultJSON) continue;
+            out[k] = member;
         } else if (restore && defaultJSON !== null) {
             const initial = prop.default;
             out[k] = initial && typeof initial === 'object' ? structuredClone(initial) : initial;
