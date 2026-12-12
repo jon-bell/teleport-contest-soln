@@ -26,15 +26,6 @@
 // livesnap_history.js handles message recall. Both run before the adapter
 // commits the first point to the new session's command history.
 
-function importWorms(part) {
-    const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
-    for (const w of Object.values(part.entities.worms)) {
-        const n = Number(w.id.slice(5)), tail = F.wormSegments.dec(w.segments);
-        worms.wtails[n] = tail; worms.wheads[n] = members(tail, 'nseg').at(-1) ?? null; worms.wgrowtime[n] = Number(w.nextGrowthMove);
-    }
-    return worms;
-}
-
 // Enabled modules travel in launch order. The receiving host sets historyLimit.
 function portableLaunchConfig(config) {
     return {
@@ -913,6 +904,20 @@ function restoreEntityRecords(part, ctx) {
         const mon = decode(F.MONSTER, ctx.resolveEntity('monster', id), rec, ctx);
         mon.data = permonstTemplate(mon.mnum);
     }
+}
+
+// The invisible head helper is the last serialized segment. Reuse the
+// node in the tail chain so movement can extend it through either pointer.
+function importWorms(part) {
+    const slots = value => Array(MAX_NUM_WORMS).fill(value);
+    const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
+    for (const { id, segments, nextGrowthMove } of Object.values(part.entities.worms)) {
+        const n = Number(id.slice(5));
+        wtails[n] = F.wormSegments.dec(segments);
+        wheads[n] = members(wtails[n], 'nseg').at(-1) ?? null;
+        wgrowtime[n] = Number(nextGrowthMove);
+    }
+    return { wheads, wtails, wgrowtime };
 }
 
 // Decode positions and map bits before connecting the chains. A stair
