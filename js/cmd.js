@@ -5,7 +5,7 @@ import { checkpoint_topline, pline_more, message_started, file_unfiled_toplines 
 //     readchar_core() clears `command_boundary = false` on the first key read.
 //   - tty_get_ext_cmd_inner passes the normalized # line to js/undo.js.
 //     Only a dispatched undo or redo requests a seek.
-//     doextcmd sends an empty request for cancellation and none for an
+//     doextcmd signals cancellation explicitly and sends no request for an
 //     unknown command, which counts as a move.
 //   - Extension hooks: can_do_extcmd() dispatches `cmd_before` ('handled' = 1 turn, false = veto);
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text

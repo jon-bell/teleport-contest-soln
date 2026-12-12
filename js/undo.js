@@ -3,6 +3,13 @@
 // turn and key settings. Only a new move advances history and drops redo points.
 // The limit counts moves, so we retain up to limit + 1 points.
 //
+// For A -> B -> C, undo from C leaves the cursor at B with C waiting.
+//   #redo selects C, including its saved conduct, without playing it again.
+//   Cancelling # at B selects B again, erasing the prompt and keeping C.
+//   A redraw or an unknown command such as #redo 0 commits a replacement
+//   for C, even if the turn stays the same. Its first key marked the branch.
+// Cancelling at the tip instead updates that point's frame and screen.
+//
 // A signed seek (including zero) or a cancelled # prompt stops deferred
 // actions in allmain.js until the adapter can settle the command. An
 // unknown extended command leaves no request and commits like any move.
@@ -57,8 +64,8 @@ export class UndoHistory {
         if (this.live) this.frame = { state: captureState(), atPrompt };
     }
 
-    // Match the raw boundary prefix, not the game's edited count. Once a
-    // non-count key (including Backspace) reaches the game, later keys
+    // Match the raw prefix starting at the boundary. Once a non-count
+    // key (including Backspace) reaches the game, later keys
     // belong to that reader until it returns to a command boundary.
     rawUndoMoves(code) {
         const count = this.rawCount;
@@ -103,6 +110,9 @@ export class UndoHistory {
                 this.cursor--;
             }
         }
+        // The reached point owns its bindings. Undoing an options change
+        // can disable seeking again. With number_pad -1, ^Y undoes and
+        // ^Z passes to the game. Menus always read their own keys.
         const { screen, turn } = observation;
         this.points[this.cursor] = {
             screen, turn, frame: this.frame,
