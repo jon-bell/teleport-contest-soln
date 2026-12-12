@@ -404,10 +404,12 @@ const objectRow = otyp => new Proxy(game, { get: (g, col) => g[col]?.[otyp] });
 // The port keeps mapseen's flags (all LEVEL_MEMORY_FLAGS except `oracle`) in `_level_<table>` maps.
 const OVERVIEW_FLAGS = F.LEVEL_MEMORY_FLAGS.map(([, f]) => f).filter(f => f !== 'oracle')
     .map(f => [f, f === 'unreachable' ? 'notreachable' : f === 'sokosolved' ? 'soko_solved' : f]);
-function overviewMemory(seen) {
+function overviewMemory(seen, level) {
     const key = `${seen.dnum}:${seen.dlevel}`, feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
     return {
         ...seen, feat, custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
+        // FIELDS 11.2: recalc_mapseen has not necessarily cloned this cemetery yet.
+        final_resting_place: seen.final_resting_place ?? level?.bonesinfo,
         flags: { ...seen.flags, oracle: feat.oracle, ...mapEntries(OVERVIEW_FLAGS, ([fl, tbl]) => [fl, game[`_level_${tbl}`]?.[key] ?? seen.flags?.[fl]]) },
     };
 }
@@ -425,8 +427,8 @@ function knowledgeState(ctx) {
             ...Object.values(ext_types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
         ]),
         levelOverview: mapEntries(game._mapseen_entries ?? [], seen => {
-            const lev = { dnum: seen.dnum, dlevel: seen.dlevel };
-            return [`level:${ledger_no(lev)}`, encode(F.LEVEL_MEMORY, { ...overviewMemory(seen), lev }, ctx)];
+            const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, ledger = ledger_no(lev);
+            return [`level:${ledger}`, encode(F.LEVEL_MEMORY, { ...overviewMemory(seen, ctx.views.get(ledger)?.level), lev }, ctx)];
         }),
         eggKnowledge: eggKnowledge(game.mvitals),
     };
