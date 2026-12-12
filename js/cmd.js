@@ -3,10 +3,10 @@ import { checkpoint_topline, pline_more, message_started, file_unfiled_toplines 
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
-//   - Undo/Redo extended commands (#undo [N], #redo [N], cancelled '#'):
-//     un-autocompleted in EXTCMDLIST; tty_get_ext_cmd_inner() parses counted forms when
-//     `iflags.undo !== false` and queues via requestHistory() (js/undo.js); doextcmd()
-//     signals cancelled '#' via requestHistory(); dispatch_command() handles doundo/doredo.
+//   - tty_get_ext_cmd_inner parses positive #undo and #redo counts when
+//     enabled. The command handler sends a signed move count to js/undo.js.
+//     doextcmd sends an empty request for cancellation and none for an
+//     unknown command, which counts as a move.
 //   - Extension hooks: can_do_extcmd() dispatches `cmd_before` ('handled' = 1 turn, false = veto);
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
 //     for farlook, including unambiguous symbols, traps and engravings; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
