@@ -17,7 +17,7 @@ import { game } from './gstate.js';
 import { captureState } from './state.js';
 
 const CTRL_Y = 0x19, CTRL_Z = 0x1a;
-const CANCEL = Symbol('cancel');
+const CANCEL = Symbol('cancel'), GAME_PROMPT = null;
 let request = null;
 // Only the argument after the verb counts. Leave an invalid or disabled
 // counted form intact for cmd.js to report as an unknown command.
@@ -41,15 +41,16 @@ export const clearHistoryRequest = () => { request = null; };
 export class UndoHistory {
     points = [];
     cursor = -1;
-    rawCount = null; // '' at a fresh boundary, null inside a prompt
-    pending = false; // whether the current command has received a key
+    prefix = GAME_PROMPT; // '' at a fresh boundary, digits or keypad n while counting
+    keySent = false; // whether the current command has received a key
     live = true; // false until the adapter reinstalls the selected frame
     frame = null;
     constructor(limit) {
         limit ??= 100;
         if (!Number.isInteger(limit)) throw new RangeError('historyLimit must be an integer');
-        this.limit = Math.max(1, Math.min(250, limit));
+        this.maxPoints = 1 + Math.max(1, Math.min(250, limit));
     }
+    get atCommandBoundary() { return this.prefix === ''; }
     get point() { return this.points[this.cursor]; }
     get hasTail() { return this.cursor < this.points.length - 1; }
     get requestedSeek() {
@@ -68,27 +69,26 @@ export class UndoHistory {
     // key (including Backspace) reaches the game, later keys
     // belong to that reader until it returns to a command boundary.
     rawUndoMoves(code) {
-        const count = this.rawCount;
-        this.rawCount = null;
-        if (count === null) return;
+        const count = this.prefix;
+        this.prefix = GAME_PROMPT;
+        if (count === GAME_PROMPT) return;
         const { undoKey, numberPad } = this.point;
         if (code === undoKey) {
             const digits = numberPad ? count.slice(1) : count;
-            if (!digits) return 1; // bare undo or keypad n with no digits
-            if (Number(digits) > 0) return Number(digits);
-            return; // all zeros pass the key through
+            if (!digits) return 1; // bare undo or keypad n
+            return Number(digits) || undefined; // zeros pass the key through
         }
         const key = String.fromCharCode(code);
         if (numberPad && !count) {
-            if (key === 'n') this.rawCount = key;
-        } else if (/\d/.test(key)) this.rawCount = count + key;
+            if (key === 'n') this.prefix = key;
+        } else if (/\d/.test(key)) this.prefix = count + key;
     }
 
     // Tentative until the next boundary. A seek restores the saved
     // conduct along with the rest of the hero, even on a zero seek.
     beforeGameKey() {
-        if (!this.pending && this.hasTail) game.u.uconduct.reserved1++;
-        this.pending = true;
+        if (!this.keySent && this.hasTail) game.u.uconduct.reserved1++;
+        this.keySent = true;
     }
 
     // Once readKey parks, pair that checkpoint with the visible screen.
@@ -99,17 +99,21 @@ export class UndoHistory {
         clearHistoryRequest();
         if (moves !== null) return this.seek(moves);
 
-        // Record even free and unknown commands and moves with Undo off.
-        // Only a cancelled # without redo replaces the current point.
-        if (!cancelled) {
-            this.cursor++;
-            this.points.length = this.cursor; // discard redo
-            storage?.discardRedo();
-            if (this.cursor === this.limit + 1) {
-                this.points.shift();
-                this.cursor--;
-            }
+        if (cancelled) return this.replacePoint(observation);
+
+        // Every other command commits a move, even a free redraw or an
+        // unknown command. Disabled Undo still records moves.
+        this.cursor++;
+        this.points.length = this.cursor;
+        storage?.discardRedo();
+        if (this.cursor === this.maxPoints) {
+            this.points.shift();
+            this.cursor--;
         }
+        return this.replacePoint(observation);
+    }
+
+    replacePoint(observation) {
         // The reached point owns its bindings. Undoing an options change
         // can disable seeking again. With number_pad -1, ^Y undoes and
         // ^Z passes to the game. Menus always read their own keys.
@@ -119,8 +123,8 @@ export class UndoHistory {
             undoKey: game.iflags.undo === false ? null : game.Cmd.swap_yz ? CTRL_Y : CTRL_Z,
             numberPad: game.Cmd.num_pad,
         };
-        this.rawCount = '';
-        this.pending = false;
+        this.prefix = '';
+        this.keySent = false;
         return observation;
     }
 
@@ -129,9 +133,9 @@ export class UndoHistory {
         const next = Math.min(Math.max(this.cursor + moves, 0), last);
         // Even a clamped seek must discard count digits, the # prompt and
         // any tentative undo conduct already applied on the first key.
-        if (this.pending || next !== this.cursor) this.live = false;
-        this.rawCount = '';
-        this.pending = false;
+        if (this.keySent || next !== this.cursor) this.live = false;
+        this.prefix = '';
+        this.keySent = false;
         this.cursor = next;
         return this.savedObservation();
     }

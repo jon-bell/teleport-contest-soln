@@ -401,7 +401,7 @@ class Session {
 
     async exportLivesnap() {
         // Export reads the selected point without committing it or discarding redo.
-        if (this.history.rawCount !== '') throw new Error('phase2-adapter: not at a command boundary');
+        if (!this.history.atCommandBoundary) throw new Error('phase2-adapter: not at a command boundary');
         if (!this.history.live) await this.restoreCommandCheckpoint();
         const topLine = this.history.point.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
         const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
