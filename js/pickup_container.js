@@ -1031,7 +1031,7 @@ async function _menu_loot_items(chainHead, contents, action, useInvlet) {
                  * before tty_add_menu prefixes "%c - " (wintty.c:2604-2611),
                  * so the funnel matches the pre-clip text — same as the
                  * query_category twin above. */
-                const showGlyph = game.iflags?.use_menu_glyphs && !((game.iflags.menuobjsyms | 0) & 4);
+                const showGlyph = ((game.iflags?.menuobjsyms ?? 4) & 6) && !((game.iflags?.menuobjsyms ?? 4) & 4);
                 out.push(`${e.item.sel} ${menu_item_marker(e.item, page, showGlyph, menucolor_text(e.text))} ${menucolor_text(e.text)}`);
                 itemByLine.push(e.item);
             }

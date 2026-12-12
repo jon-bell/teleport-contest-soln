@@ -615,7 +615,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
     }
 
     /* C wintty.c:1386-1393 show_obj_syms; the title is a header row */
-    const showGlyph = g.iflags?.use_menu_glyphs && !((g.iflags.menuobjsyms | 0) & 4);
+    const showGlyph = ((g.iflags?.menuobjsyms ?? 4) & 6) && !((g.iflags?.menuobjsyms ?? 4) & 4);
     const renderLines = () => {
         const out = [menu_heading_text('Pay for which items?'), ''];
         for (let i = 0; i < entries.length; i++) {

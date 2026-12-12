@@ -1765,15 +1765,15 @@ async function dispinv_inuse_menu(lets, altLabel, want_reply = true) {
             const og = {};
             let txt = await _pickinv_item_text(obj, hand, false, og);
             /* C wintty.c:1383-1390,1475-1483 show_obj_syms: with
-             * iflags.use_menu_glyphs (menu_objsyms 2 'entries' / 3 'both')
+             * saved menuobjsyms (menu_objsyms 2 'entries' / 3 'both')
              * the entry's object glyph (invent.c:3316 obj_to_glyph ->
              * map_glyphinfo) replaces the "-" separator at str[2], drawn in
              * glyphinfo.gm.sym.color.  This menu always carries identifier-0
              * heading lines ("Inventory in use", inuse_headers[]), so the
              * conditional modes (bit 4) draw none; the fake bare-hands entry
              * passes nul_glyphinfo (invent.c:3312) and keeps its plain "-". */
-            if (g.iflags?.use_menu_glyphs
-                && !((g.iflags.menuobjsyms | 0) & 4)) {
+            if (((g.iflags?.menuobjsyms ?? 4) & 6)
+                && !((g.iflags?.menuobjsyms ?? 4) & 4)) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                 const symTxt = gc === 7 || gc === 8 ? sym

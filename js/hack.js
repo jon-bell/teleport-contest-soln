@@ -2046,7 +2046,7 @@ async function _pickup_menu(atTile, count = 0) {
      * symbols in conditional mode, headings or not.  An unselected entry's
      * freshly painted marker is the object's class symbol instead of '-'; an
      * in-place set_item_state rewrite stays '-'. */
-    const _showObjSyms = (g.iflags?.use_menu_glyphs ?? true)
+    const _showObjSyms = ((g.iflags?.menuobjsyms ?? 4) & 6)
         && !(((g.iflags?.menuobjsyms ?? 4) | 0) & 4);
     const _indFresh = (e) => (e.indStyled = false, e.selected ? ((e.count | 0) > 0 ? '#' : '*')
         : (_showObjSyms && e.glyph) ? _menu_item_marker({ selected: false, count: -1, glyph: e.glyph }, 0, true) : '-');

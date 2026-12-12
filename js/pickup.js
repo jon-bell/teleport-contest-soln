@@ -1113,8 +1113,8 @@ async function _select_menu_run(items, how, paint = null) {
                     rowItems.push(null);
                 }
                 lastHeading = it.heading;
-                const showGlyph = it.glyph && game.iflags?.use_menu_glyphs
-                    && !((game.iflags.menuobjsyms | 0) & 4);
+                const showGlyph = it.glyph && ((game.iflags?.menuobjsyms ?? 4) & 6)
+                    && !((game.iflags?.menuobjsyms ?? 4) & 4);
                 const styled = menucolor_text(it.text);
                 all.push(`${it.sel} ${menu_item_marker(it, page, showGlyph, styled)} ${styled}`); /* windows.c:1803 add_menu() */
                 rowItems.push(it);
@@ -3082,7 +3082,7 @@ async function _tip_target_destination(box) {
     let floorSelected = true;
     const on_the_surface = `on the ${surface(game.u.ux, game.u.uy)}`;
     const floorRow = () => `- ${floorSelected ? '*' : '-'} ${menucolor_text(on_the_surface)}`;
-    const showGlyph = game.iflags?.use_menu_glyphs && !((game.iflags.menuobjsyms | 0) & 4);
+    const showGlyph = ((game.iflags?.menuobjsyms ?? 4) & 6) && !((game.iflags?.menuobjsyms ?? 4) & 4);
     const lines = [title, '', floorRow(), ''];
     let handsAvailable = null;
     for (let obj = game.invent; obj; obj = obj.nobj) {

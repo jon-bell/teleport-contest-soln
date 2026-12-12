@@ -1613,8 +1613,8 @@ export async function wiz_identify() {
                  * (bit 4) suppresses it when any nonselectable entry is present.
                  * This menu always has its Debug Identify title, even !sortpack
                  * (wintty.c:1383-1390; invent.c:3221-3241). */
-                if (g.iflags?.use_menu_glyphs
-                    && !((g.iflags.menuobjsyms | 0) & 4)) {
+                if (((g.iflags?.menuobjsyms ?? 4) & 6)
+                    && !((g.iflags?.menuobjsyms ?? 4) & 4)) {
                     const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
                     const sym = og.ch;
                     // NOMUX term_start_color preserves foreground zero when darkgray
