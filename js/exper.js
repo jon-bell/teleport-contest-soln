@@ -10,7 +10,7 @@ import './exper_pure.js';
 import { PM_WIZARD } from './pm.generated.js';
 import { flush_screen } from './display.js';
 import { pline, livelog_printf } from './pline.js';
-import { adjabil, minuhpmax, setuhpmax, acurr, newhp, newLevelGains } from './attrib.js';
+import { adjabil, minuhpmax, setuhpmax, acurr, newhp } from './attrib.js';
 import { Goodbye } from './role.js';
 import { monhp_per_lvl } from './makemon.js';
 import { KILLED_BY, DIED, LL_MINORAC, Upolyd, DRAIN_RES, A_WIS } from './const.js';
@@ -437,7 +437,7 @@ export async function losexp(drainer) {
     if (g.disp) g.disp.botl = 1; /* SET_BOTL */
 }
 
-import { MAXULEV } from './const.js'; // C: include/global.h
+import { MAXULEV, newLevelGains } from './const.js'; // C: include/global.h
 import { PM_MAIL_DAEMON } from './pm.generated.js'; // relocate-fns
 import { AD_BLND_UH, AD_DRLI_UH, AD_PHYS_UH, AD_SLIM_UH, AD_STON_UH, AD_WRAP_UH, AT_BUTT_UH, AT_MAGC_UH, AT_WEAP_UH, MONS_MATTK, NATTK_UH, NORMAL_SPEED_UH, S_EEL_UH, _MONS } from './uhitm.js'; // relocate-fns
 import { find_mac } from './worn.js'; // relocate-fns

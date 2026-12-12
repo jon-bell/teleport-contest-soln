@@ -44,7 +44,8 @@ const A_WIS = 2;
 const A_DEX = 3;
 const A_CON = 4;
 const A_CHA = 5;
-import { A_MAX, MAXULEV } from './const.js';
+import { A_MAX, MAXULEV, newLevelGains } from './const.js';
+export { newLevelGains };
 /* u.acurr.a[] and u.amax.a[] are stored in DISPLAY order by init_attr()
  * in u_init.js: [St=0, Dx=1, Co=2, In=3, Wi=4, Ch=5].  Every function
  * that accesses those arrays via a C constant (A_STR=0 … A_CHA=5) must
@@ -233,9 +234,6 @@ const ROLE_INITRECORD = [
     0, // 11 Val
     0, // 12 Wiz
 ];
-// Level drain needs the increments at their original indices. Livesnap
-// carries both full arrays, including unused zero slots, at every level.
-export const newLevelGains = () => Array(MAXULEV).fill(0);
 
 /* C attrib.c:1080 newhp(void) — role/race hit-point advancement, called at
  * hero init (u.ulevel==0) and on every level gain (u.ulevel>0). Role/race
