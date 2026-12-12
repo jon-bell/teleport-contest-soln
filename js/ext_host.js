@@ -15,6 +15,8 @@
 // Keys absent from the save stay absent even if install created them.
 
 import { game } from './gstate.js';
+import { cloneData, replaceInstalledState } from './ext_state.js';
+export { cloneData, ext_storable } from './ext_state.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
 
 const MODULE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+\.mjs$/;
@@ -54,15 +56,6 @@ const HOOK_STOP_RULES = {
     // 4. Observation-only (every listener runs)
     ...hookGroup('hero_bump pickup monster_killed level_leave level_travel end_turn', observeAllListeners),
 };
-
-export function cloneData(v) {
-    if (v == null || typeof v !== 'object') return v;
-    if (Array.isArray(v)) return v.length ? v.map(cloneData) : [];
-    const copy = { ...v };
-    for (const k in copy)
-        if (copy[k] != null && typeof copy[k] === 'object') copy[k] = cloneData(copy[k]);
-    return copy;
-}
 
 export function ext_listen(mod, event, listener) {
     if (!HOOK_STOP_RULES[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
@@ -442,36 +435,6 @@ export function ext_dungeon_table(table) {
 export const ext_notices = () => loaded.flatMap((mod) => mod.notices ?? [])
     .map(({ title, text }) => ({ text: title, lines: text.replace(/\n$/, '').split('\n') }));
 
-// ── Module state (API.md Section 1, "Persistent State") ───────────────────
-// In a Livesnap global part, a stored value lives at depth 5:
-// global -> extensions -> modules.v1 -> moduleState -> <modId> -> <key>.
-// Limits: <= 256 total nesting levels, <= 1,048,576 Unicode code points/string.
-const STATE_DEPTH = 256, VALUE_DEPTH = 5, STRING_LIMIT = 1048576;
-
-// Match a JSON round trip even on the scalar fast paths. In particular,
-// writing undefined leaves a present null, distinguishable from a missing key.
-export function ext_storable(key, value) {
-    if (key === '__proto__' || typeof value === 'string') {
-        check(key, value, VALUE_DEPTH);
-        return value;
-    }
-    if (value === undefined || value === null || typeof value === 'boolean') return value ?? null;
-    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (Array.isArray(value) && !value.length) return [];
-    const clone = JSON.parse(JSON.stringify(value));
-    function check(name, member, depth) {
-        // Fast-path UTF-16 length <= STRING_LIMIT before counting code points.
-        if (name === '__proto__' || depth > STATE_DEPTH
-            || (typeof member === 'string' && member.length > STRING_LIMIT && [...member].length > STRING_LIMIT)
-            || (name === 'constructor' && member && Object.hasOwn(member, 'prototype')))
-            throw new TypeError(`api.state.set: a save cannot hold ${name}`);
-        if (member && typeof member === 'object')
-            for (const [inner, value] of Object.entries(member)) check(inner, value, depth + 1);
-    }
-    check(key, clone, VALUE_DEPTH);
-    return clone;
-}
-
 // ── Hooks (API.md Section 3, "Event Hooks") ───────────────────────────────
 // Engine call sites by event:
 //   - cmd_before:          js/cmd.js can_do_extcmd()
@@ -535,12 +498,7 @@ export const ext_reflections = () => (!loaded.length ? []
 // merging), and the active level's transient reflection overlays are rebuilt
 // directly from its `reflectionState` ([sx, sy, tx, ty] -> "tx,ty": [sx, sy]).
 export function ext_restore(moduleState) {
-    for (const mod of loaded) {
-        const saved = moduleState[mod.id];
-        if ('schema_version' in saved && saved.schema_version !== mod.version)
-            throw new TypeError(`extension ${mod.id}: version ${saved.schema_version} != ${mod.version}`);
-        game.ext.state[mod.id] = cloneData(saved);
-    }
+    replaceInstalledState(loaded, moduleState);
     const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));

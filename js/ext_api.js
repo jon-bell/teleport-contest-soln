@@ -12,10 +12,11 @@
 import { object_material } from './mkobj_erosion_meta.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
+import { stateOperations } from './ext_state.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import {
-    isString, intRange, cloneData, ext_listen, ext_storable, ext_types, ext_obj, ext_mon,
+    isString, intRange, ext_listen, ext_types, ext_obj, ext_mon,
     ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError,
 } from './ext_host.js';
 import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
@@ -300,16 +301,7 @@ const set_square = (x, y, typ, flags, horizontal) => {
 
 const OPERATIONS = {
     on: ext_listen,
-    // Look up the map on every call. Undo and import can both replace it
-    // while the bound method survives. Neither reads nor writes lend out
-    // mutable references to the game's copy.
-    'state.get': (mod, key) => {
-        const state = game.ext.state[mod.id];
-        return Object.hasOwn(state, key) ? cloneData(state[key]) : undefined;
-    },
-    'state.set': (mod, key, value) => {
-        game.ext.state[mod.id][key] = ext_storable(key, value);
-    },
+    ...stateOperations,
     moves: () => game.moves,
     rn2: (_, n) => rn2(n),
     displayRn2: (_, n) => rn2_on_display_rng(n),
