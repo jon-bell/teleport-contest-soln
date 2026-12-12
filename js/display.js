@@ -2667,10 +2667,11 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // Keep the native physical backdrop beneath Extension landmarks, reflections and slide
     // images; UTF8's held-paint path must restore it when the overlay leaves.
     // Keep the backdrop in the captured cache, whose lifetime follows Undo.
-    const reflected = gs.symset?.[PRIMARYSET]?.handling === H_UTF8 && ext_reflection(x, y);
+    const enhanced = gs.symset?.[PRIMARYSET]?.handling === H_UTF8;
+    const reflected = enhanced && ext_reflection(x, y);
     const overlay = landmark || resolved || reflected;
     const backdrop = loc.disp_capture_cache?.backdrop
-        ?? ((landmark && utf8 || resolved && gs.symset?.[PRIMARYSET]?.handling === H_UTF8 || reflected)
+        ?? ((landmark && utf8 || resolved && enhanced || reflected)
             ? loc.disp_flushed_cell : null);
     // A landmark replaces the resolved background, including generic symsets
     // and SYMBOLS overrides; neither may remap its literal glyph back to floor.
@@ -2747,8 +2748,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         || loc.disp_cls === GLYPHCLS_UNEXPLORED))
         loc.disp_capture_cache = null;
     if (utf8) {
-        loc.disp_capture_cell = landmark
-            ? { ...(backdrop ?? loc.disp_flushed_cell), color } : backdrop ?? loc.disp_flushed_cell;
+        const held = backdrop ?? loc.disp_flushed_cell;
+        loc.disp_capture_cell = landmark ? { ...held, color } : held;
     }
     /* C display.c:2031-2052: an unchanged gbuf entry is not printed.
      * A fuzzer more() returns before docorner (topl.c:209-210), so
@@ -2834,7 +2835,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
     if (backdrop && overlay)
-        loc.disp_capture_cache = { cell: loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop };
+        _cache_capture_cell(loc, loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop);
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
     /* display.c:2011-2027 mention_map: a newly shown non-wall/non-room glyph on an
@@ -5828,6 +5829,11 @@ export function displayed_glyph_descriptor(loc) {
         level: loc.disp_warning_level ?? null, swallowSymbol: loc.disp_swallow_sym,
     };
 }
+// Replace cached paint without losing its Undo-owned physical underlay.
+function _cache_capture_cell(loc, cell, backdrop = loc.disp_capture_cache?.backdrop) {
+    loc.disp_capture_cache = backdrop ? { cell, backdrop } : cell;
+    return cell;
+}
 function _buffered_capture_cell(loc, x, y) {
     if (!loc) return _EMPTY_CAPTURE_CELL;
     if (loc.disp_capture_cell != null) return loc.disp_capture_cell;
@@ -5856,8 +5862,7 @@ function _buffered_capture_cell(loc, x, y) {
     const cell = { [IMMUTABLE]: true, ch, color, dec, attr, glyphNumber,
         glyph: displayed_glyph_descriptor(loc),
         unexplored: loc.disp_cls === GLYPHCLS_UNEXPLORED ? (game._unexploredId = (game._unexploredId | 0) + 1) : 0 };
-    loc.disp_capture_cache = cache?.backdrop ? { cell, backdrop: cache.backdrop } : cell;
-    return cell;
+    return _cache_capture_cell(loc, cell);
 }
 /* C end.c:1128 really_done() reached inside goto_level's delay_flushing window
  * (do.c:1720-1841; done() never returns, so it never closes): every flush the
@@ -6010,8 +6015,7 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
             const captured = loc?.disp_capture_cell;
             if (captured && captured.ch === loc.disp_ch && captured.color === loc.disp_color
                 && !!captured.dec === !!loc.disp_decgfx && (captured.attr | 0) === (loc.disp_attr | 0)) {
-                loc.disp_capture_cache = loc.disp_capture_cache?.backdrop
-                    ? { cell: captured, backdrop: loc.disp_capture_cache.backdrop } : captured;
+                _cache_capture_cell(loc, captured);
                 loc.disp_capture_cell = null;
             }
             if (loc?.disp_capture_cell || loc?.disp_cls === GLYPHCLS_UNEXPLORED)
