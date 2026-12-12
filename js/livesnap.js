@@ -1,72 +1,24 @@
-// livesnap.js — portable JSON save export, validation and import (phase2/state/FIELDS.md).
+// Livesnap translates one settled command boundary between a live object
+// graph and a portable JSON bundle (phase2/state/FIELDS.md). The adapter
+// owns the session and Undo timeline. The history in this bundle is the
+// game's message history, log and related state.
 //
-// Responsibilities (paired with livesnap_fields.js tables and livesnap_codecs.js):
-//   - Envelope & manifest (FIELDS.md 0, 2.1-2.6): `mazes-phase2-session-3` wrapper,
-//     `nethack-livesnap-bundle-1`, ruleset metadata, sorted level directory, and
-//     `manifest.requirements` for active Phase II extensions.
-//   - Parts & ownership (FIELDS.md 4, 8-12, 14):
-//       * `parts.global`       — identity, time, RNG streams (core, display, unused lua),
-//                                player, tutorial, flags, hero, dungeon, knowledge, progress,
-//                                overlays, Lua scriptState, commandContext, history, global
-//                                entity/transit chains, timers, light ordering, `modules.v1`,
-//                                and enabled wizard switches absent from the core schema.
-//       * `parts['level:<N>']` — one per retained level (active level via collectActiveAndStoredLevels()
-//                                plus inactive levels in game.levelStore), with MapColumns,
-//                                rooms, entities, chains, waterLevel, and `map-descriptions.v1`.
-//       * `parts.presentation` — messageWindow, mapWindow, displayOptions, sparse drawnGlyphs
-//                                diff against remembered glyphs, statusTimeShown, and
-//                                a port tty extension for transient status, the physical frame,
-//                                buffered glyphs, and window controls.
-//   - Text (FIELDS.md 3.2, 12.2): native UTF-8 byte buffers become Unicode without
-//     normalization; update_topl wrapping/cursor skips become semantic history text.
-//     The private tty sidecar retains changed strings' bytes and unwrapped-line
-//     provenance so our own saves resume the original tty representation exactly.
-//     Message moves come from each logical pline's start, including deferred result
-//     producers; a joined line keeps the first message's move. UTF-8 glyph
-//     descriptions preserve semantic bytes independently of the physical paint.
-//     Joining an Escape-suppressed pline to an early-filed history entry retires
-//     that pline's queued start too, so a later repeat gets its own move.
-//     Insurance checkpoint copies retain their own text and move until the
-//     next ring write, even when another pline joins the live buffer.
-//   - Schema defaults (FIELDS.md 1): `portableSaveDefaults()` walks livesnap.schema.json to elide
-//     defaults on export (canonical JSON) and restoreOmittedDefaults them on import before decoding.
-//     Water/air bubble velocities are integer-normalized so reflection's -0 is the wire enum's 0.
+// Export first assigns each entity an owning part so a reference can cross
+// parts without duplicating an object. exportPortableSave writes the global,
+// per-level and presentation parts, then omits schema defaults. The order
+// of a chain, the order of level batches and the manifest directory each
+// have their own rules. Equivalent sets of records can resume differently.
 //
-// Export flow (`exportPortableSave(config, topline)`):
-//   1. Unify active level + game.levelStore via collectActiveAndStoredLevels().
-//   2. Walk every entity chain (assignObjectSavePart / assignMonsterSavePart) to map each entity to its single
-//      owning part (`ctx.savePartOwner`), and gather billObjects, timers, and lightSources in batch
-//      order (current level first, then stored levels by ascending numeric ledger, 10.2-10.3).
-//   3. Encode global, each level part (manifest.levels sorted lexicographically by levelId,
-//      2.1), presentation, and manifest; then strip schema defaults.
+// The adapter checks launch compatibility before closing the current session.
+// It starts a game with the saved character and modules to build runtime
+// tables. importPortableSave expands defaults, fills shared entity shells,
+// relinks chains and rebuilds the active map. Its returned callback installs
+// the saved RNG and finishes presentation after the first input wait.
 //
-// Import & game re-entry flow (`validatePortableSaveBeforeSessionClose` -> `prepareSavedCharacterWithoutPrompts` -> `importPortableSave`):
-//   1. `validatePortableSaveBeforeSessionClose()` validates format, ruleset 5.0.x, no boundaryReseeding, exact launch
-//      config (ignoring historyLimit, normalizing tzOffset), byte-identical ordered modules,
-//      non-empty `modules.v1` / `moduleState` membership, and `nextLightSource` bounds
-//      BEFORE touching game state (FIELDS.md 0, 4.1.1, 4.2).
-//   2. phase2-adapter.mjs starts a bootstrap NethackGame with `beforeChargen: () => prepareSavedCharacterWithoutPrompts()`
-//      so newgame() builds all port tables/caches and loads enabled modules without prompts.
-//   3. `importPortableSave()` expands schema defaults, preserves `manifest.gameId`, overwrites
-//      global/dungeon/hero/entities/levels (rebuilding command bindings/autocompletions from
-//      ruleset defaults + direction layout + restOnSpace), switches the active level out of
-//      levelStore, applies derivations.json rebuilds (Monk `tux_penalty`, prize `nomerge`,
-//      off-map monster `_mapRemoved`, `purge_monsters`, `pending_terrain_effects`, worms,
-//      regions, schedules, Lua callbacks, module state), sets `context.move = 0` and
-//      `resumed_at_prompt = true`, applies display options (symsets, boulder/symbol/warning
-//      overrides, menuColorRules, status highlights), runs `docrt()` without learning new
-//      objects, spotting monsters or revealing engravings, and restores map columns/memory,
-//      drawnGlyphs, statusTimeShown, and history.
-//   4. `importPortableSave()` returns an `installRng` callback that phase2-adapter.mjs runs once
-//      moveloop_core() parks at the command boundary — installing the saved ISAAC64 contexts
-//      and ^P recall cursor LAST so import reports `rng: []` regardless of bootstrap draws.
-//      For our own saves it also restores the tty extension after the re-entry paint;
-//      the adapter replaces that initial captured screen with the restored physical paint.
-//   Core presentation has no live status-highlight timers, the tty viewport, or
-//   unpainted control-glyph residue. The tty sidecar retains these physical details;
-//   records without it resume from docrt() and their semantic drawn glyphs.
-//   Continuation paints share the inventory ANSI color mapper. Animation cursors follow
-//   direct status writes and Escape-suppressed pline flushes, including deferred pages.
+// Supplied saves can omit our tty extension. Portable glyphs and message
+// state describe what to show. Our own saves also retain exact terminal
+// paint, hidden backdrops and native text bytes for the next redraw.
+
 function importWorms(part) {
     const worms = { wheads: Array(MAX_NUM_WORMS).fill(null), wtails: Array(MAX_NUM_WORMS).fill(null), wgrowtime: Array(MAX_NUM_WORMS).fill(0) };
     for (const w of Object.values(part.entities.worms)) {
@@ -193,13 +145,6 @@ const GLOBAL_TABLES = [
     ['gameplayFlags', F.GAMEPLAY_FLAGS], ['hero', F.HERO], ['commandContext', F.COMMAND_CONTEXT],
 ];
 
-// ── schema defaults ────────────────────────────────────────────────────────
-// The schema marks every defaultable property (`x-livesnap-default: true`).
-// `portableSaveDefaults(value, node, restoreOmittedDefaults)` resolves `$ref` and `oneOf`/`anyOf` unions via `matchesSchemaUnionArm()`
-// (which maps module object/monster keys through `moduleLikeTypes` filled by `learnModuleDefaultTypes()`),
-// then for each object property with `x-livesnap-default: true`, omits keys whose serialized
-// value equals `property.default` when `restoreOmittedDefaults=false` (export) and inserts
-// `structuredClone(property.default)` for absent keys when `restoreOmittedDefaults=true` (import).
 // ── export ─────────────────────────────────────────────────────────────────
 const hex64 = w => w.toString(16).padStart(16, '0'), u64 = h => BigInt(`0x${h}`);
 const exportIsaac64Stream = c => ({
@@ -848,14 +793,9 @@ function validatePortableWornMasks(parts, refuse) {
     }
 }
 
-/**
- * Refuse a record this engine cannot resume, before any game owns input (FIELDS.md 0, 4.1.1, 4.2).
- * Checks: format `mazes-phase2-session-3`, ruleset `5.0.*`, no `boundaryReseeding`, exact match on
- * `CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path']`
- * (normalizing `tzOffset ?? 0` and ignoring `historyLimit`), no empty `jsModules: []`, byte-identical
- * ordered modules in `config.jsModules`, non-empty `MODULES` (`ai.mazesofmenace.phase2.modules.v1`)
- * and `moduleState` membership, and `identity.nextLightSource` > every anonymous `/light:<n>`.
- */
+// Preflight runs while the previous session is still live. Compare only
+// portable launch settings. The host chooses historyLimit for this session.
+// The loaded modules' versions and namespaces are checked after bootstrap.
 export function validatePortableSaveBeforeSessionClose(record, config) {
     const refuse = why => { throw new Error(`livesnap: ${why}`); };
     if (record?.format !== 'mazes-phase2-session-3') refuse('not a mazes-phase2-session-3 record');
@@ -886,13 +826,15 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
     for (const k of CONFIG_KEYS) if (saved[k] !== launch[k]) refuse(`launch setting ${k} differs from the record`);
     if (Array.isArray(record.config?.jsModules) && !record.config.jsModules.length) refuse('empty jsModules must be omitted');
-    // the record's modules must be configured, in the same order, with the same bytes
+    // Export includes only enabled modules. Match them as an ordered
+    // subsequence of the launch listing, allowing extra disabled modules.
+    // Sort file entries within a module, preserving the source text exactly.
     const bytes = ({ id, entry, files }) => JSON.stringify([id, entry, Object.entries(files ?? {}).sort()]);
     const configured = (config?.jsModules ?? []).map(bytes);
-    let after = 0;
+    let searchFrom = 0;
     for (const mod of record.config?.jsModules ?? []) {
-        after = configured.indexOf(bytes(mod), after) + 1;
-        if (!after) refuse(`module ${mod.id} is not configured as the record has it`);
+        searchFrom = configured.indexOf(bytes(mod), searchFrom) + 1;
+        if (!searchFrom) refuse(`module ${mod.id} is not configured as the record has it`);
     }
     const modExt = global.extensions?.[MODULES];
     if (modExt) {
@@ -907,8 +849,9 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     }
 }
 
-// Shared lazy shell cache: `OBJECT_SHELL` below, and `F.MONSTER_SHELL` in js/livesnap_fields.js
-// (`{ nmon: null, minvent: null, mw: null, mextra: null, mtrack: null }`).
+// A worn slot or linked list can reference a record we have yet to decode.
+// Allocate once on first mention, then fill that same object when its part
+// arrives. All paths to a given id must still alias after import.
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
 const MON_DETACH = 0x02, MON_LIMBO = 0x08;
 function createEntityShellRegistry() {
@@ -1405,11 +1348,3 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
         probabilities: MKOBJ_OC_PROB, classTotals: MKOBJ_OCLASS_PROB_TOTALS,
     });
 }
-
-// The port files the line standing on row 0 (gt.toplines) into its ^P history at the next key read, as it
-// did for the exporter, so that line is put back as shown-but-unfiled: a message as itself, an answered
-// prompt as the prompt with its answer to come.  Any other standing line is filed already, and what the
-// screen shows instead (a recalled line, or a prompt that was never gt.toplines) is not to be filed.
-// Note: `messageRecallOffset` (`_prevmsg_next`, `_prevmsg_history_length`, `_prevmsg_combo`,
-// `_prevmsg_emptyTopl`, `_prevmsg_cycleEmpty`, `_prevmsg_emptyLen`) is restored in the deferred
-// `installRng` callback returned by `importPortableSave()` after nhgetch files the standing line.
