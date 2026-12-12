@@ -127,7 +127,7 @@ import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
-import { learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
+import { MODULES, learnModuleDefaultTypes, portableSaveDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
 import { spkeys_binds } from './cmd.js';
@@ -137,7 +137,7 @@ const SUBROOM_BASE = MAXNROFROOMS + 1, RULESET = registry.ruleset;
 const OMIT_SCHEMA_DEFAULTS = false, RESTORE_SCHEMA_DEFAULTS = true;
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
-const MODULES = 'ai.mazesofmenace.phase2.modules.v1', MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 // Wizard switches have no core schema fields; preserve enabled switches for our own saves.
 const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');

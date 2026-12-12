@@ -3,7 +3,7 @@
 // Only properties marked x-livesnap-default can disappear on export.
 // Import fills absent defaults before any field codec reads the record.
 import { schema } from './livesnap_codecs.js';
-const MODULES = 'ai.mazesofmenace.phase2.modules.v1';
+export const MODULES = 'ai.mazesofmenace.phase2.modules.v1';
 
 // Schema nodes are immutable; reuse their resolved shape across cells and saves.
 const resolved = new WeakMap();
@@ -19,7 +19,7 @@ function propertyRowsFor(props) {
     let rows = propertyRows.get(props);
     if (!rows) {
         rows = Object.entries(props).map(([k, prop]) =>
-            [k, prop, prop['x-livesnap-default'] === true, JSON.stringify(prop.default)]);
+            [k, prop, prop['x-livesnap-default'] === true ? JSON.stringify(prop.default) : undefined]);
         propertyRows.set(props, rows);
     }
     return rows;
@@ -50,22 +50,20 @@ export function portableSaveDefaults(value, node, restoreDefaults) {
         at = resolveRef(arms.find(arm => matchesArm(value, arm)) ?? arms[0]);
     if (Array.isArray(value)) {
         if (!at?.items) return value;
-        return value.map(item => item === null || typeof item !== 'object'
-            ? item : portableSaveDefaults(item, at.items, restoreDefaults));
+        // Both fixed arrays and variable lists retain every position.
+        return value.map(item => portableSaveDefaults(item, at.items, restoreDefaults));
     }
     const out = {}, props = at?.properties ?? emptyProperties;
-    for (const [k, prop, hasWireDefault, defaultJSON] of propertyRowsFor(props)) {
+    for (const [k, prop, defaultJSON] of propertyRowsFor(props)) {
+        // No explicit default means keep the value, including zero and
+        // fixed arrays of zeros. An empty list can have a default of [].
         if (k in value) {
             const member = portableSaveDefaults(value[k], prop, restoreDefaults);
-            // Required values, even zero and fixed arrays of zeros, survive
-            // unless this property explicitly allows omission of that value.
-            if (!restoreDefaults && hasWireDefault && JSON.stringify(member) === defaultJSON) continue;
-            out[k] = member;
-        } else if (restoreDefaults && hasWireDefault) {
-            // Mutable defaults belong to this record. Never lend a shared
-            // schema array or object to the running game.
-            out[k] = prop.default === null || typeof prop.default !== 'object'
-                ? prop.default : structuredClone(prop.default);
+            if (restoreDefaults || defaultJSON === undefined || JSON.stringify(member) !== defaultJSON)
+                out[k] = member;
+        } else if (restoreDefaults && defaultJSON !== undefined) {
+            const initial = prop.default;
+            out[k] = initial && typeof initial === 'object' ? structuredClone(initial) : initial;
         }
     }
     // Preserve dictionary entries and extension payloads. This walk
