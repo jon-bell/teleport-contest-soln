@@ -2422,7 +2422,7 @@ export async function inventory_menu_legacy(opts) {
         // opts.headShowsym===false forces that form for this caller.
         if (opts?.headShowsym === false
             ? false
-            : (!opts?.queryObjlist || !opts?.pickNone) && ((g.iflags?.menuobjsyms ?? 4) & 1)) {
+            : (!opts?.queryObjlist || !opts?.pickNone) && (g.iflags?.menuobjsyms & 1)) {
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         }
@@ -6033,7 +6033,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
         /* C invent.c:3291-3294 let_to_name(let, FALSE, withsym), withsym = want_reply
          * && menu_head_objsym; invbuf_sympadding 8 (invent.c:4800,4825-4833). */
         let hdr = PICKINV_CLASS_HEADER[oclass];
-        if (((g.iflags?.menuobjsyms ?? 4) & 1))
+        if (g.iflags?.menuobjsyms & 1)
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         windowLines.push(menu_heading_text(hdr));

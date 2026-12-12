@@ -133,9 +133,11 @@ const commandBindings = {
         delete g._command_binding_statics;
         reset_commands(true);
         reset_commands(false);
-        for (const { key, command } of w)
-            if (!bind_specialkey(txt2key(key), command)) bind_key(txt2key(key), command, true);
-        g._livesnapCommandBindingOrder = w.map(({ key }) => txt2key(key));
+        g._livesnapCommandBindingOrder = w.map(({ key, command }) => {
+            const byte = txt2key(key);
+            if (!bind_specialkey(byte, command)) bind_key(byte, command, true);
+            return byte;
+        });
     },
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */

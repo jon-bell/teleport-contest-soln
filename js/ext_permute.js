@@ -104,9 +104,9 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     }
     // Re-key the whole engraving chain in its original order, without random relocation
     // or overwriting another engraving while swapping its square.
-    const engravings = [..._engr_map].map(([at, e]) => [e, shift(at.split(',').map(Number))]);
+    const engravings = [..._engr_map];
     _engr_map.clear();
-    engravings.forEach(([e, at]) => refile_engr_at(e, ...at));
+    for (const [at, e] of engravings) refile_engr_at(e, ...shift(at.split(',').map(Number)));
     if (level.mapdesc)
         level.mapdesc = Object.fromEntries(Object.entries(level.mapdesc)
             .map(([k, d]) => [String(shift(k.split(',').map(Number))), d]));

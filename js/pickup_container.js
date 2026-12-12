@@ -195,7 +195,7 @@ const _QC_CLASS_NAME = {
  * iflags.menu_head_objsym the class symbol follows the padded name. */
 function _qc_heading(oc) {
     let hdr = _QC_CLASS_NAME[oc] ?? 'Items';
-    if (((game.iflags?.menuobjsyms ?? 4) & 1))
+    if (game.iflags?.menuobjsyms & 1)
         hdr += ' '.repeat(Math.max(0, 7 - hdr.length)) + `  ('${_QC_CLASS_SYM[oc]}')`;
     return hdr;
 }

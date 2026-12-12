@@ -2422,7 +2422,7 @@ export async function dotypeinv() {
     for (const oc of carried) {
         /* C pickup.c:1362-1364: let_to_name(.., how != PICK_NONE && menu_head_objsym) */
         let cname = OCLASS_NAME[oc];
-        if (((g.iflags?.menuobjsyms ?? 4) & 1))
+        if (g.iflags?.menuobjsyms & 1)
             cname += ' '.repeat(Math.max(0, 7 - cname.length)) + `  ('${def_oc_syms_chars[oc]}')`;
         windowLines.push(menucolor_row(`${String.fromCharCode(invlet++)} - ${cname}`));
     }

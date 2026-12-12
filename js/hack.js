@@ -2059,7 +2059,7 @@ async function _pickup_menu(atTile, count = 0) {
                 /* C pickup.c:1122 let_to_name(*pack, FALSE, how != PICK_NONE
                  * && iflags.menu_head_objsym), invent.c:4825-4833 padding. */
                 let hdr = CLASS_NAME[oc] ?? 'Items';
-                if (((g.iflags?.menuobjsyms ?? 4) & 1))
+                if (g.iflags?.menuobjsyms & 1)
                     hdr += ' '.repeat(Math.max(0, 7 - hdr.length))
                         + `  ('${def_oc_syms_chars[oc]}')`;
                 out.push(menu_heading_text(hdr));
