@@ -1,6 +1,6 @@
 // One point per settled command boundary, including the starting position.
-// The adapter pairs the parser checkpoint (frame) with the observed screen,
-// turn and key settings. Only commit advances history and drops redo points.
+// UndoHistory pairs the parser checkpoint (frame) with the observed screen,
+// turn and key settings. Only a new move advances history and drops redo points.
 // The limit counts moves, so we retain up to limit + 1 points.
 //
 // A signed seek (including zero) or a cancelled # prompt stops deferred
@@ -20,6 +20,7 @@ export const clearHistoryRequest = () => { request = null; };
 export class UndoHistory {
     points = [];
     cursor = -1;
+    rawCount = null; // '' at a fresh boundary, null inside a prompt
     pending = false; // whether the current command has received a key
     live = true; // false until the adapter reinstalls the selected frame
     frame = null;
@@ -42,6 +43,33 @@ export class UndoHistory {
         if (this.live) this.frame = { state: captureState(), atPrompt };
     }
 
+    // Match the raw boundary prefix, not the game's edited count. Once a
+    // non-count key (including Backspace) reaches the game, later keys
+    // belong to that reader until it returns to a command boundary.
+    rawUndoMoves(code) {
+        const count = this.rawCount;
+        this.rawCount = null;
+        if (count === null) return;
+        const { undoKey, numberPad } = this.point;
+        if (code === undoKey) {
+            const digits = numberPad ? count.slice(1) : count;
+            if (!digits) return 1; // bare undo or keypad n with no digits
+            if (Number(digits) > 0) return Number(digits);
+            return; // all zeros pass the key through
+        }
+        const key = String.fromCharCode(code);
+        if (numberPad && !count) {
+            if (key === 'n') this.rawCount = key;
+        } else if (/\d/.test(key)) this.rawCount = count + key;
+    }
+
+    // Tentative until the next boundary. A seek restores the saved
+    // conduct along with the rest of the hero, even on a zero seek.
+    beforeGameKey() {
+        if (!this.pending && this.hasRedo) game.u.uconduct.reserved1++;
+        this.pending = true;
+    }
+
     // Once readKey parks, pair that checkpoint with the visible screen.
     // A menu, count digit or More wait is still inside the same command.
     settle(observation, storage) {
@@ -53,7 +81,8 @@ export class UndoHistory {
         // Record even free and unknown commands and moves with Undo off.
         // Only a cancelled # without redo replaces the current point.
         if (!cancelled) {
-            this.points.length = ++this.cursor; // discard redo
+            this.cursor++;
+            this.points.length = this.cursor; // discard redo
             storage?.discardRedo();
             if (this.cursor === this.maxPoints) {
                 this.points.shift();
@@ -66,6 +95,7 @@ export class UndoHistory {
             undoKey: game.iflags.undo === false ? null : game.Cmd.swap_yz ? CTRL_Y : CTRL_Z,
             numberPad: game.Cmd.num_pad,
         };
+        this.rawCount = '';
         this.pending = false;
         return observation;
     }
@@ -76,6 +106,7 @@ export class UndoHistory {
         // Even a clamped seek must discard count digits, the # prompt and
         // any tentative undo conduct already applied on the first key.
         if (this.pending || next !== this.cursor) this.live = false;
+        this.rawCount = '';
         this.pending = false;
         this.cursor = next;
         return this.savedObservation();
