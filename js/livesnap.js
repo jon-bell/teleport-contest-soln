@@ -248,7 +248,7 @@ const entities = (ctx, part, kind, codec) => mapEntries(
 /**
  * MapColumns and cell memory: scans row-major (`y` 0..ROWNO-1, `x` 0..COLNO-1),
  * builds one column array per MapColumns field, and omits any column where every
- * cell equals `MAP_DEFAULTS[field]` (or `false`); omits `rememberedGlyph` if all
+ * cell equals `MAP_DEFAULTS[field]` (or `false`), unless supplied explicitly; omits `rememberedGlyph` if all
  * `{ kind: 'unexplored' }` and `lastSeenTerrain` if all `'stone'`.
  * Import counterpart: `restoreMapMemoryAndDrawnGlyphs(level, map, drawnGlyphs, ctx, x0 = 1)` — shared by
  * `restoreLevelOrderingAndOccupancy()` (`x0 = 0, drawnGlyphs = null`) and `importPortableSave()` (after `docrt()`,
@@ -276,10 +276,15 @@ function compressMapColumns(level, ctx) {
     }
     const varies = (f, col) => { const def = initial(f); return col.some(v => v !== def); };
     const columns = Object.fromEntries(Object.entries(allColumns).filter(([f, col]) => varies(f, col)));
+    // Keep supplied constant-column shape while deriving values from live cells.
+    const supplied = level._livesnapConstantColumns;
+    for (const f of supplied?.columns ?? []) columns[f] ??= Array(COLNO * ROWNO).fill(initial(f));
     return {
         width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
-            ...rememberedGlyph.some(s => s.kind !== 'unexplored') && { rememberedGlyph },
+            ...Object.fromEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph')
+                .map(f => [f, Array(COLNO * ROWNO).fill(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])])),
+            ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
     };
@@ -1298,6 +1303,9 @@ export async function importPortableSave(record) {
 // its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
 // list keeps the redraw.  Also called by `restoreLevelOrderingAndOccupancy()` with `x0 = 0, drawnGlyphs = null`.
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, x0 = 1) {
+    if (x0 === 0) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
+        ([group, values, def]) => [group, Object.keys(values).filter(f => f !== 'lastSeenTerrain'
+            && values[f].every(v => JSON.stringify(v) === JSON.stringify(schema.$defs[def].properties[f]['x-livesnap-columnDefault'])))]);
     const colEntries = Object.entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
