@@ -299,6 +299,9 @@ const set_square = (x, y, typ, flags, horizontal) => {
     recalc_block_point(x, y);
 };
 
+// yn_function's fourth parameter controls both reading and recording
+// replies in the command queue. Modules ask again on each repeat.
+const QUEUE_REPEAT_REPLIES = false;
 const OPERATIONS = {
     on: ext_listen,
     ...stateOperations,
@@ -306,7 +309,7 @@ const OPERATIONS = {
     rn2: (_, n) => rn2(n),
     displayRn2: (_, n) => rn2_on_display_rng(n),
     pline: (_, text) => pline('%s', native_text(text)),
-    yn: (_, q) => yn_function(native_text(q), 'yn', 'n', false),
+    yn: (_, q) => yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES),
     hero: (_, oid) => {
         const { u } = game;
         const view = {
