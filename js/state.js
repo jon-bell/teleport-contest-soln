@@ -144,6 +144,25 @@ function copyStoredLevel(ledger, entry, copies) {
     return copy;
 }
 
+// Only captures share scalar leaves. On restore, leafImages identifies
+// saved records and rows that need a shallow writable copy, with no
+// children to reconnect. Keep symbol keys and sparse row holes distinct.
+const scalar = v => v === null || typeof v !== 'object' || v[IMMUTABLE];
+const sameFields = (value, keys, image) => keys.length === image.keys.length
+    && keys.every((k, i) => k === image.keys[i] && Object.is(value[k], image.copy[k]));
+
+function captureRow(row) {
+    const previous = leaves.get(row);
+    let same = previous && previous.length === row.length;
+    for (let i = 0; same && i < row.length; i++)
+        same = Object.is(row[i], previous[i]) && (i in row) === (i in previous);
+    if (same) return previous;
+    const copy = row.slice();
+    leafImages.set(copy, copy);
+    leaves.set(row, copy);
+    return copy;
+}
+
 // Copy an object graph iteratively (avoiding recursion depth limits on long
 // monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
 // objects that already have a counterpart; of those, the `inPlace` ones are
@@ -174,56 +193,32 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             copies.set(value, copy);
             return copy;
         }
-        // Share unchanged scalar/immutable rows, including the terminal grid.
-        // Apply and detached copies must allocate their own mutable arrays.
-        if (sharing && Array.isArray(value) && value.length >= 16
-            && value.every(v => v === null || typeof v !== 'object' || v[IMMUTABLE])) {
-            const previous = leaves.get(value);
-            let same = previous && previous.length === value.length;
-            for (let i = 0; same && i < value.length; i++)
-                same = Object.is(value[i], previous[i]) && (i in value) === (i in previous);
-            copy = same ? previous : value.slice();
-            if (!same) leafImages.set(copy, copy);
-            leaves.set(value, copy);
-            copies.set(value, copy);
-            return copy;
-        }
         // Only containers need a second pass to reconnect their children.
         let src = false;
-        if (Array.isArray(value)) {
+        if (sharing && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
+            copy = captureRow(value);
+        } else if (Array.isArray(value)) {
             copy = value.slice();
             src = detached ? Object.assign(copy, value) : null;
         } else {
             const proto = Object.getPrototypeOf(value);
             if (proto === Object.prototype) {
-                // Scalar records usually stay unchanged across moves. Compare before
-                // spreading them; changed records take the ordinary copy path.
+                // Compare before spreading the common unchanged plain record.
                 const previous = sharing && leaves.get(value);
-                if (previous) {
-                    const keys = Object.keys(value);
-                    if (keys.length === previous.keys.length && !Object.getOwnPropertySymbols(value).length
-                        && keys.every((k, i) => k === previous.keys[i] && Object.is(value[k], previous.copy[k]))) {
-                        copies.set(value, previous.copy);
-                        return previous.copy;
-                    }
+                if (previous && !Object.getOwnPropertySymbols(value).length
+                    && sameFields(value, Object.keys(value), previous)) {
+                    copies.set(value, previous.copy);
+                    return previous.copy;
                 }
                 copy = { ...value };
-                if (sharing) {
-                    const keys = Reflect.ownKeys(copy);
-                    if (keys.every(k => copy[k] === null || typeof copy[k] !== 'object' || copy[k][IMMUTABLE])) {
-                        const same = previous && keys.length === previous.keys.length
-                            && keys.every((k, i) => k === previous.keys[i] && Object.is(copy[k], previous.copy[k]));
-                        if (same) copy = previous.copy;
-                        else {
-                            const image = { keys, copy };
-                            leaves.set(value, image);
-                            leafImages.set(copy, image);
-                        }
-                        copies.set(value, copy);
-                        return copy;
-                    }
+                const keys = sharing && Reflect.ownKeys(copy);
+                if (!keys || !keys.every(k => scalar(copy[k]))) src = copy;
+                else if (previous && sameFields(copy, keys, previous)) copy = previous.copy;
+                else {
+                    const image = { keys, copy };
+                    leaves.set(value, image);
+                    leafImages.set(copy, image);
                 }
-                src = copy;
             }
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
