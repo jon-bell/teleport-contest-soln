@@ -11,6 +11,7 @@ import { remembered_glyph_cell, GLYPH_OBJ_OFF, displayed_glyph_descriptor } from
 import { savedTerrain } from './livesnap_monsters.js';
 import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
+import { engr_text_prefix } from './mklev.js';
 
 const defs = schema.$defs;
 const masked = codec => ({ enc: v => codec.enc(v) ?? null, dec: w => w === null ? 0 : codec.dec(w) });
@@ -374,9 +375,11 @@ export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: {
 
 /** 9.2 — text and remembered are the visible suffixes; `off` characters before them were wiped. */
 const hiddenPrefix = (fieldName, hidden) => ({
-    enc: engr => engr[hidden] > 0 || engr[hidden + '_explicit'] ? nativeText.enc(' '.repeat(engr[hidden]) + engr[fieldName]) : undefined,
+    enc: engr => engr[hidden] > 0 || engr[hidden + '_explicit'] ? nativeText.enc(engr_text_prefix(engr, hidden) + engr[fieldName]) : undefined,
     dec: (w, ctx, engr) => {
-        engr[hidden] = w === undefined ? 0 : nativeText.dec(w).length - engr[fieldName].length;
+        const saved = w === undefined ? '' : nativeText.dec(w);
+        engr[hidden] = w === undefined ? 0 : saved.length - engr[fieldName].length;
+        engr[hidden + '_prefix'] = saved.slice(0, engr[hidden]);
         engr[hidden + '_explicit'] = w !== undefined;
     },
 });
