@@ -2666,8 +2666,10 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     }
     // Keep the native physical backdrop beneath Extension landmarks and slide
     // images; UTF8's held-paint path must restore it when the overlay leaves.
-    if ((landmark && utf8 || resolved) && !loc.disp_ext_backdrop)
-        loc.disp_ext_backdrop = loc.disp_flushed_cell;
+    // Keep the backdrop in the captured cache, whose lifetime follows Undo.
+    const backdrop = loc.disp_capture_cache?.backdrop
+        ?? ((landmark && utf8 || resolved && gs.symset?.[PRIMARYSET]?.handling === H_UTF8)
+            ? loc.disp_flushed_cell : null);
     // A landmark replaces the resolved background, including generic symsets
     // and SYMBOLS overrides; neither may remap its literal glyph back to floor.
     if (landmark) {
@@ -2743,16 +2745,16 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         || loc.disp_cls === GLYPHCLS_UNEXPLORED))
         loc.disp_capture_cache = null;
     if (utf8) {
-        const backdrop = loc.disp_ext_backdrop ?? loc.disp_flushed_cell;
         loc.disp_capture_cell = landmark
-            ? { ...backdrop, color } : backdrop;
+            ? { ...(backdrop ?? loc.disp_flushed_cell), color } : backdrop ?? loc.disp_flushed_cell;
     }
     /* C display.c:2031-2052: an unchanged gbuf entry is not printed.
      * A fuzzer more() returns before docorner (topl.c:209-210), so
      * wrapped topline text still covers that unchanged glyph. */
     else if (!sameUnexplored && !(loc.disp_capture_cell?.toplSpill && !_glyphChanged))
         loc.disp_capture_cell = null;
-    if (!landmark && !resolved) delete loc.disp_ext_backdrop;
+    if (!landmark && !resolved && loc.disp_capture_cache?.backdrop)
+        loc.disp_capture_cache = loc.disp_capture_cache.cell;
     /* C display.c:2033-2052 compares glyph identity AND buffered paint.
      * An unexplored symbol override differs from nul_gbuf's literal blank
      * even when the glyph family is unchanged. Its flush follows bot(). */
@@ -2829,6 +2831,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
+    if (backdrop && (landmark || resolved))
+        loc.disp_capture_cache = { cell: loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop };
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
     /* display.c:2011-2027 mention_map: a newly shown non-wall/non-room glyph on an
@@ -5840,15 +5844,18 @@ function _buffered_capture_cell(loc, x, y) {
     if (loc.disp_cls === GLYPHCLS_UNEXPLORED && ch === ' ' && color === NO_COLOR && !dec && !attr && !loc.disp_is_warning)
         return _unexplored_cell();
     const glyphNumber = display_glyph_number(null, loc);
-    const prev = loc.disp_capture_cache;
+    const cache = loc.disp_capture_cache;
+    const prev = cache?.cell ?? cache;
     if (prev && prev.glyphNumber === glyphNumber
         && (loc.disp_cls !== GLYPHCLS_SWALLOW || (prev.glyph.pm === loc.disp_mon_pm
             && prev.glyph.swallowSymbol === loc.disp_swallow_sym))
         && prev.ch === ch && prev.color === color
         && prev.dec === dec && prev.attr === attr) return prev;
-    return loc.disp_capture_cache = { [IMMUTABLE]: true, ch, color, dec, attr, glyphNumber,
+    const cell = { [IMMUTABLE]: true, ch, color, dec, attr, glyphNumber,
         glyph: displayed_glyph_descriptor(loc),
         unexplored: loc.disp_cls === GLYPHCLS_UNEXPLORED ? (game._unexploredId = (game._unexploredId | 0) + 1) : 0 };
+    loc.disp_capture_cache = cache?.backdrop ? { cell, backdrop: cache.backdrop } : cell;
+    return cell;
 }
 /* C end.c:1128 really_done() reached inside goto_level's delay_flushing window
  * (do.c:1720-1841; done() never returns, so it never closes): every flush the

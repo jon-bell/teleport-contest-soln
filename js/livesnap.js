@@ -1246,7 +1246,10 @@ export async function importPortableSave(record) {
                 // Control glyphs keep their buffer identity and the physical paint beneath it.
                 if (loc.disp_ch !== '\x01')
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
-                loc.disp_capture_cell = loc.disp_capture_cache = null;
+                loc.disp_capture_cell = null;
+                if (loc.disp_capture_cache?.backdrop)
+                    loc.disp_capture_cache = { cell: null, backdrop: loc.disp_capture_cache.backdrop };
+                else loc.disp_capture_cache = null;
                 const buffered = bufferedPaint.get(y * COLNO + x);
                 // Retain physical descriptors, including erased blanks and dormant Rogue colours.
                 const physical = game._epyxPhys?.get(y * COLNO + x);
