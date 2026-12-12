@@ -3,7 +3,7 @@ import {
     bool, same, enumOf, choice, alignMask, registry, terrain, mapEntries, deferredFieldCodecs as lazy,
     schema, objectKey, monsterKey, objectSlot, mapSymbol, moduleObjectTypeByKey as extObjectByKey,
     mapped, record, int, listOf, coordId, coord, dungeonName, charCode, snakeCase, levelId, prefixed,
-    constant, linked, orNull, orAbsent, historic, int64, nativeText, point, schemaChoice, objectRef,
+    constant, linked, orNull, orAbsent, int64, nativeText, point, schemaChoice, objectRef,
     monsterRef, members, linkList, countedList, encode, decode,
 } from './livesnap_codecs.js';
 import { objectType } from './livesnap_objects.js';
@@ -294,7 +294,7 @@ export const LEVEL_MEMORY = mapped('levelMemory', {
         shopType: ['shoptype', orNull(shopType)],
     }, 'same'],
     flags: ['flags', record(LEVEL_MEMORY_FLAGS)],
-    customName: ['custom', orAbsent(nativeText)], knownBranch: ['br.id', orAbsent(historic('branch'))],
+    customName: ['custom', orAbsent(nativeText)], knownBranch: ['br.id', orAbsent(prefixed('branch'))],
     finalRestingPlaces: ['final_resting_place', cemetery],
     rooms: ['msrooms', {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
