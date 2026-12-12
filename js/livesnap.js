@@ -92,7 +92,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { COLNO, ROWNO, MAXNROFROOMS, MAX_NUM_WORMS, MAX_TYPE, CMD_PARAM, INTERNALCMD, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import { COLNO, ROWNO, SUBROOM_BASE, MAX_NUM_WORMS, MAX_TYPE, CMD_PARAM, INTERNALCMD, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
@@ -132,8 +132,7 @@ import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.
 import { regcomp } from './posixregex.js';
 import { spkeys_binds } from './cmd.js';
 
-/** C keeps subrooms after the main rooms: rooms[MAXNROFROOMS + 1 ..]. */
-const SUBROOM_BASE = MAXNROFROOMS + 1, RULESET = registry.ruleset;
+const RULESET = registry.ruleset;
 const OMIT_SCHEMA_DEFAULTS = false, RESTORE_SCHEMA_DEFAULTS = true;
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */

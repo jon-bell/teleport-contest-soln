@@ -2063,6 +2063,7 @@ export const WM_C_INNER = 2;
 
 // Maximum values
 export const MAXNROFROOMS = 40;
+export const SUBROOM_BASE = MAXNROFROOMS + 1; // leave space for the main-room sentinel
 export const MAXDUNGEON = 16;
 export const MAXLEVEL = 32;
 // MAXOCLASSES: canonical home is objects.js; MAXMCLASSES: canonical home is symbols.js
