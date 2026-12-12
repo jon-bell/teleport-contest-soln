@@ -12,7 +12,21 @@ import { captureState } from './state.js';
 const CTRL_Y = 0x19, CTRL_Z = 0x1a;
 const CANCEL = Symbol('cancel');
 let request = null;
-export const requestSeek = moves => { request = moves; };
+// Only the argument after the verb counts. Leave an invalid or disabled
+// counted form intact for cmd.js to report as an unknown command.
+let argument = 1;
+export function parseSeekCount(line) {
+    argument = 1;
+    const match = /^(undo|redo) (\d+)$/i.exec(line);
+    if (!match || game.iflags.undo === false || Number(match[2]) === 0) return line;
+    argument = Number(match[2]);
+    return match[1];
+}
+export function requestSeek(func) {
+    const moves = game.iflags.undo === false ? 0 : argument;
+    request = func === 'doundo' ? -moves : moves;
+    argument = 1;
+}
 export const cancelExtcmd = () => { request = CANCEL; };
 export const historyRequested = () => request !== null;
 export const clearHistoryRequest = () => { request = null; };
