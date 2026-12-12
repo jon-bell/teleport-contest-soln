@@ -295,12 +295,12 @@ export function captureState() {
     // Pre-register an empty replacement Map for `levelStore` so the main pass
     // does not walk stored levels; copyStoredLevel() runs afterwards, once
     // `copies` contains every object reachable from the active game and roots.
-    const { levelStore } = game;
-    const storedLevels = levelStore && new Map();
-    if (levelStore) copies.set(levelStore, storedLevels);
+    const store = game.levelStore;
+    const images = store && new Map();
+    if (store) copies.set(store, images);
     const snapshot = cloneGraph({ game, roots: roots.map(r => r.get()) }, copies, { sharing: true });
-    for (const [ledger, entry] of levelStore ? Map.prototype.entries.call(levelStore) : [])
-        storedLevels.set(ledger, levelStore instanceof StoredLevels && levelStore.pending.has(ledger)
+    if (store) for (const [ledger, entry] of Map.prototype.entries.call(store))
+        images.set(ledger, store instanceof StoredLevels && store.pending.has(ledger)
             ? entry : copyStoredLevel(ledger, entry, copies));
     return snapshot;
 }
@@ -311,15 +311,16 @@ export function applyState(snapshot) {
     if (stored) copies.set(stored, levels);
     // Reuse the dying live level's Location grid in place (new GameMap identity
     // still resets display caches, without allocating 1,680 Location copies).
-    if (game.level?.locations) copies._reuseLocs = game.level.locations;
+    copies._reuseLocs = game.level?.locations;
     // Refill the exported `game` singleton and setter-less container roots in place
     // so every module holding a direct reference sees the restored contents.
     const inPlace = [snapshot.game];
     copies.set(snapshot.game, game);
-    roots.forEach((root, i) => {
+    snapshot.roots.forEach((image, i) => {
+        const root = roots[i];
         if (root.set) return;
-        copies.set(snapshot.roots[i], root.get());
-        inPlace.push(snapshot.roots[i]);
+        copies.set(image, root.get());
+        inPlace.push(image);
     });
     const state = cloneGraph(snapshot, copies, { inPlace, useTwins: true });
     // Reuse an untouched live twin, defer an independent image, or copy
