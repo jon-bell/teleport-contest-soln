@@ -337,8 +337,9 @@ const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' }
 function generatedDungeonState(views, ctx) {
     const branches = game._dungeon_branches.map(b => encode(F.BRANCH, b, ctx));
     // The dictionary's insertion order can differ from the traversal order (floating branches).
-    const branchRecords = game._livesnapBranchTraversal === ids(branches).join()
-        ? game._livesnapBranchKeys.map(id => branches.find(b => b.id === id)) : branches;
+    const traversal = ids(branches);
+    const unchanged = game._livesnapBranchTraversal === traversal.join();
+    const branchRecords = unchanged ? game._livesnapBranchKeys.map(id => branches.find(b => b.id === id)) : branches;
     const specials = game._sp_levchn.map((s, i) => [`special:${i + 1}`, encode(F.SPECIAL_LEVEL, s, ctx)]);
     const generated = new Set([...views.keys(),
         ...Object.keys(game.level_info ?? {}).filter(l => game.level_info[l].flags & VISITED).map(Number),
@@ -350,8 +351,9 @@ function generatedDungeonState(views, ctx) {
             themedRoomsAlignmentOrder: game._luathemes_loaded?.[dnum] ? game._themedAlign.map(n => THEME_ALIGNMENTS[n]) : null,
         }]),
         // C sorts a branch whose near end is not placed yet after all the others
-        branches: keyed(branchRecords), branchOrder: ids(game._livesnapBranchTraversal === ids(branches).join() ? branches
-            : [...branches].sort((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
+        branches: keyed(branchRecords),
+        branchOrder: unchanged ? traversal
+            : ids(branches.toSorted((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
         specialLevels: Object.fromEntries(specials), specialLevelOrder: specials.map(([id]) => id),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
@@ -1008,8 +1010,9 @@ export async function importPortableSave(record) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
+    const { ordering, commandContext } = global;
     const ctx = Object.assign(createEntityShellRegistry(), {
-        global, billObjects: global.ordering.billObjects,
+        global, billObjects: ordering.billObjects,
         referenceGnuErePatterns: !savedTty,
     });
     const modules = global.extensions?.[MODULES];
@@ -1023,8 +1026,8 @@ export async function importPortableSave(record) {
     restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
     for (const [k, tbl] of GLOBAL_TABLES) decode(tbl, game, global[k], ctx);
     // Portable retravel memory supplies the executor target when travel is inactive.
-    if (!savedTty && !global.hero.travelTarget && global.commandContext.rememberedTravelTarget)
-        [game.u.tx, game.u.ty] = global.commandContext.rememberedTravelTarget;
+    if (!savedTty && !global.hero.travelTarget && commandContext.rememberedTravelTarget)
+        [game.u.tx, game.u.ty] = commandContext.rememberedTravelTarget;
     // restore.c: role_init() also sets Priest clerical light spell and resets `pl_character`
     // to the default masculine role name, so restore `global.player.characterCode` afterward
     // to preserve any post-polymorph sex-change name.
@@ -1036,12 +1039,12 @@ export async function importPortableSave(record) {
     if (game.context.resume_wish) game.iflags.term_gone = 1;
     adj_erinys(game.u.ualign.abuse);
     const [cachedOn, special] = savedTty?.tutorialAlignment
-        ?? [global.commandContext.monsterAlignmentCacheMove, global.commandContext.monsterAlignmentCacheSpecialLevel];
+        ?? [commandContext.monsterAlignmentCacheMove, commandContext.monsterAlignmentCacheSpecialLevel];
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) restoreEntityRecords(part, ctx);
-    game.migrating_mons = monChain.dec(global.ordering.migratingMonsters, ctx);
-    game.mydogs = monChain.dec(global.ordering.followersInTransit, ctx);
-    _gm_migrating().migrating_objs = objChain.dec(global.ordering.migratingObjects, ctx);
+    game.migrating_mons = monChain.dec(ordering.migratingMonsters, ctx);
+    game.mydogs = monChain.dec(ordering.followersInTransit, ctx);
+    _gm_migrating().migrating_objs = objChain.dec(ordering.migratingObjects, ctx);
     // The port reads punishment through both the global and hero worn-slot views.
     game.uball = game.u.uball; game.uchain = game.u.uchain;
     // worn.c:setworn tracks worn items with oc_oprop == 0 in u.uprops[0].extrinsic.
@@ -1139,7 +1142,7 @@ export async function importPortableSave(record) {
     }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     restoreMessageHistory(global.history, presentation?.messageWindow);
-    const pendingToplineMove = global.commandContext.extensions?.[PENDING_TOPLINE_MOVE];
+    const pendingToplineMove = commandContext.extensions?.[PENDING_TOPLINE_MOVE];
     // A standing message's move is not the resumable action's fallback clock.
     if (pendingToplineMove !== undefined || resumableCommandWork(game))
         game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
