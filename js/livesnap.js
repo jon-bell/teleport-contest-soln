@@ -48,12 +48,13 @@ function restorePrngStreams(streams) {
     game.dispCtx = restoreIsaac64Stream(streams.display);
 }
 
-async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers, colorSlot) {
+async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, tty) {
+    const { visionClear = [], visionPointers, colorSlot } = tty ?? {};
     // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
-    const savedMonsterSpotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
-    const savedObjectDiscovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
-    const savedEngravingKnowledge = [..._engr_map.values()].map(e => [e, e.erevealed]);
-    const savedPunishmentFeeling = game.u.bc_felt;
+    const spotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
+    const discovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
+    const engravings = [..._engr_map.values()].map(e => [e, e.erevealed]);
+    const { bc_felt } = game.u;
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
     assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
     // Reapplying an unchanged set would erase its installed branch wall colors.
@@ -73,11 +74,11 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, v
     if (polyDead) game.u.uhp = 0;
     await docrt();
     if (polyDead) { await bot(); game.u.uhp = -1; }
-    for (const [o, dknown] of savedObjectDiscovery) o.dknown = dknown;
-    for (const [e, wasRevealed] of savedEngravingKnowledge) e.erevealed = wasRevealed;
+    for (const [o, dknown] of discovery) o.dknown = dknown;
+    for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
     importKnowledge(global, ctx);
-    for (const [m, wasSpotted, everSeen] of savedMonsterSpotting) Object.assign(m, { mspotted: wasSpotted, meverseen: everSeen });
-    game.u.bc_felt = savedPunishmentFeeling;
+    for (const [m, mspotted, meverseen] of spotting) Object.assign(m, { mspotted, meverseen });
+    game.u.bc_felt = bc_felt;
 }
 
 /** Make newgame() build the record's character without asking anything. */
@@ -1122,8 +1123,7 @@ export async function importPortableSave(record) {
     game.iflags.terrain_typ = MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
-    await redrawWithoutLearning(global, ctx, activeMons, colors, symbols,
-        savedTty?.visionClear, savedTty?.visionPointers, savedTty?.colorSlot);
+    await redrawWithoutLearning(global, ctx, activeMons, colors, symbols, savedTty);
     // Supplied drawn glyphs already resolve reflections, including
     // hallucinations. Suspend live overlays through the first input paint
     // to avoid resolving the same reflection twice.
