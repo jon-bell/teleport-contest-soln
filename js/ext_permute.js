@@ -44,7 +44,7 @@ import { show_glyph_cell, _show_remembered_glyph, flush_screen, flush_pending_me
 import { vision_recalc, vision_reset } from './vision.js';
 import { fix_wall_spines } from './mkmaze.js';
 import { nh_delay_output } from './animframes.js';
-import { engr_at, rloc_engr } from './engrave.js';
+import { _engr_map, refile_engr_at } from './mklev.js';
 
 export async function permute_rectangles(rectangles, order, options = {}) {
     if (!Object.keys(options).length) options = { animationStep: 1 };
@@ -102,9 +102,11 @@ export async function permute_rectangles(rectangles, order, options = {}) {
             [area.nhx, area.nhy] = shift([area.nhx, area.nhy]);
         }
     }
-    // Snapshot engravings before relocating so swapping rectangles cannot clobber each other.
-    const engravings = moved.map((sq) => engr_at(...sq));
-    engravings.forEach((e, k) => e && rloc_engr(e, ...shift(moved[k])));
+    // Re-key the whole engraving chain in its original order, without random relocation
+    // or overwriting another engraving while swapping its square.
+    const engravings = [..._engr_map].map(([at, e]) => [e, shift(at.split(',').map(Number))]);
+    _engr_map.clear();
+    engravings.forEach(([e, at]) => refile_engr_at(e, ...at));
     if (level.mapdesc)
         level.mapdesc = Object.fromEntries(Object.entries(level.mapdesc)
             .map(([k, d]) => [String(shift(k.split(',').map(Number))), d]));
