@@ -21,7 +21,7 @@
 // Our own saves also retain paint, overlays, vision caches and native
 // bytes for continuation. Neither path recovers an Undo stack.
 //
-// The field tables in livesnap_fields.js describe individual records.
+// livesnap_fields.js re-exports the tables for individual records.
 // livesnap_command_context.js carries interrupted work across the prompt.
 // livesnap_history.js handles message recall. Both run before the adapter
 // commits the first point to the new session's command history.
@@ -657,7 +657,7 @@ function exportContext(config, current) {
         }
     }
 
-    // gmst_invent orders the suspended tutorial hero's free objects.
+    // During the tutorial gmst_invent orders the suspended real hero's free objects.
     for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) ownObjects('global', head);
     for (const head of [game.migrating_mons, game.mydogs]) ownMonsters('global', head);
     ctx.following = new Set(members(game.mydogs, 'nmon'));
