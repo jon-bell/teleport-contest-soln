@@ -14,8 +14,8 @@ const resolveRef = node => {
     return resolved.get(node);
 };
 const jsonValueType = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
-const emptyProperties = {}, propertyRows = new WeakMap();
-function propertyRowsFor(props) {
+const noFields = {}, propertyRows = new WeakMap();
+function fieldsOf(props) {
     let rows = propertyRows.get(props);
     if (!rows) {
         rows = Object.entries(props).map(([k, prop]) =>
@@ -44,10 +44,10 @@ function matchesArm(value, node) {
     if (arm.enum) return arm.enum.includes(tag);
     if (vt !== 'object') return true;
     return (arm.required ?? []).every(k => k in value)
-        && propertyRowsFor(arm.properties ?? emptyProperties).every(([k, prop]) => !(k in value)
+        && fieldsOf(arm.properties ?? noFields).every(([k, prop]) => !(k in value)
             || jsonValueType(value[k]) === 'object' || matchesArm(value[k], prop));
 }
-export function portableSaveDefaults(value, node, restoreDefaults) {
+export function portableSaveDefaults(value, node, restore) {
     if (value === null || typeof value !== 'object') return value;
     let at = resolveRef(node);
     for (let arms; (arms = at?.oneOf ?? at?.anyOf);)
@@ -55,17 +55,17 @@ export function portableSaveDefaults(value, node, restoreDefaults) {
     if (Array.isArray(value)) {
         if (!at?.items) return value;
         // Both fixed arrays and variable lists retain every position.
-        return value.map(item => portableSaveDefaults(item, at.items, restoreDefaults));
+        return value.map(item => portableSaveDefaults(item, at.items, restore));
     }
-    const out = {}, props = at?.properties ?? emptyProperties;
-    for (const [k, prop, defaultJSON] of propertyRowsFor(props)) {
+    const out = {}, props = at?.properties ?? noFields;
+    for (const [k, prop, defaultJSON] of fieldsOf(props)) {
         // No explicit default means keep the value, including zero and
         // fixed arrays of zeros. An empty list can have a default of [].
         if (k in value) {
-            const member = portableSaveDefaults(value[k], prop, restoreDefaults);
-            if (restoreDefaults || defaultJSON === null || JSON.stringify(member) !== defaultJSON)
+            const member = portableSaveDefaults(value[k], prop, restore);
+            if (restore || defaultJSON === null || JSON.stringify(member) !== defaultJSON)
                 out[k] = member;
-        } else if (restoreDefaults && defaultJSON !== null) {
+        } else if (restore && defaultJSON !== null) {
             const initial = prop.default;
             out[k] = initial && typeof initial === 'object' ? structuredClone(initial) : initial;
         }
@@ -73,6 +73,6 @@ export function portableSaveDefaults(value, node, restoreDefaults) {
     // Preserve dictionary entries and extension payloads. This walk
     // applies defaults only. It does not validate closed core records.
     for (const k of Object.keys(value))
-        if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restoreDefaults);
+        if (!Object.hasOwn(props, k)) out[k] = portableSaveDefaults(value[k], at?.additionalProperties, restore);
     return out;
 }
