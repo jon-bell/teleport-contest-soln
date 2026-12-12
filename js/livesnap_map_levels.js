@@ -339,18 +339,14 @@ export const ZAP_DIRECTIONS = DIRECTIONS.slice(1, 5);
 /** oc_dir is a zap direction for wands/spellbooks, otherwise a strike mask. */
 export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] : dir ? DIRECTIONS[dir + 4] : 'none' };
 
-// ── 12.1 CommandContextState ───────────────────────────────────────────────
+// Trap fields depend on type. Only emit the matching fields and leave
+// the shell's initial values in place when a field is absent.
 const typed = (types, codec) => ({
     enc: (trap, ctx) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(trap, ctx) : undefined,
     dec: (w, ctx, trap) => w === undefined ? undefined : codec.dec(w, ctx, trap, trap),
 });
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
 const field = (name, codec) => ({ enc: owner => codec.enc(owner[name]), dec: (w, ctx, owner) => { owner[name] = codec.dec(w); } });
-/**
- * 9.1 — trap.launch and trap.vl are read according to the trap's type via `typed(types, codec)`
- * (gates on `types.includes(trapKey.enc(trap.ttyp))`): `DESTINATIONS` = `['level teleporter',
- * 'magic portal', 'trap door', 'hole']`, `PITS` = `['pit', 'spiked pit']`.
- */
 export const TRAP = mapped('trapRecord', {
     id: coordId('trap', 'tx', 'ty'), type: ['ttyp', trapKey], position: coord('tx', 'ty'),
     destinationLevel: {
@@ -358,9 +354,8 @@ export const TRAP = mapped('trapRecord', {
         dec: (w, ctx, trap) => { trap.dst = w ? levelId.dec(w) : { dnum: -1, dlevel: -1 }; },
     },
     seen: 'tseen', triggeredOnce: 'once', madeByHero: 'madeby_u',
-    // Above: `destinationLevel` gates on `DESTINATIONS = ['level teleporter','magic portal','trap door','hole']`
-    // (`dst.dlevel > 0 ? levelId : null`; decodes null -> `{-1,-1}`); `typed(types, codec)` gates on
-    // `types.includes(trapKey.enc(trap.ttyp))`; `PITS = ['pit','spiked pit']`; `field(name, codec)` reads/writes `owner[name]`.
+    // Teleport traps use two native names for the same destination.
+    // Preserve that alias so permutation shifts the endpoint only once.
     destinationPosition: typed(['teleportation trap'], {
         enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
         dec: (w, ctx, trap) => { trap.launch = trap.teledest = point.dec(w); },
@@ -388,8 +383,8 @@ export const ENGRAVING = mapped('engraving', {
     type: ['engr_type', schemaChoice('engravingContext', 'type')], completionMove: 'engr_time',
     actualText: ['text', nativeText], rememberedText: ['remembered', nativeText], pristineText: ['pristine', nativeText],
     guardsObjects: 'guardobjects', wipeproof: 'nowipeout', read: 'eread', revealed: 'erevealed',
-    // wiping hides leading blanks of the stored text (engr.off of them) until a level save re-exposes them;
-    // Preserve explicit default members too: the kit's comparator does not restoreOmittedDefaults these dynamic defaults.
+    // Wiping hides leading blanks until level save. An explicitly supplied
+    // recoverable value must survive even when it equals the visible text.
     recoverableText: hiddenPrefix('text', 'off'), recoverableRememberedText: hiddenPrefix('remembered', 'remembered_off'),
 });
 /** 9.10 WaterLevelState: the Plane of Water's bubbles or the Plane of Air's clouds (mkmaze.js bubbles_state). */
@@ -506,5 +501,6 @@ export const region = {
     },
 };
 
-// ── 14 Presentation ────────────────────────────────────────────────────────
+// Keep each exclusion as one record. The level's chain already carries
+// the partition and order produced by construction or permutation.
 export const EXCLUSION_ZONE = mapped('exclusionZone', { type: 'zonetype', rectangle: rect });
