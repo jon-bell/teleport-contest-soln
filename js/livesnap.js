@@ -49,7 +49,7 @@ function restorePortablePrngStreamsAfterImportDraws(savedPrngStreams) {
     game.dispCtx = restoreIsaac64Stream(savedPrngStreams.display);
 }
 
-async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers) {
+async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers, colorSlot) {
     // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
     const savedMonsterSpotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
     const savedObjectDiscovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
@@ -60,6 +60,10 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, v
     // Reapplying an unchanged set would erase its installed branch wall colors.
     if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
     if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
+    if (colorSlot === 0 || colorSlot === 1) {
+        clear_all_glyphmap_colors();
+        apply_customizations(colorSlot, 1);
+    }
     check_gold_symbol(); reglyph_darkroom(); vision_reset();
     // Bubble movement can unblock a square still covered by a gas cloud.
     // Replay the incremental grid's exceptions before deriving visibility.
@@ -101,7 +105,7 @@ import { docrt, newclipping, _show_remembered_glyph, show_glyph_cell, show_detec
 import { bot, timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
-import { reset_customcolors } from './glyphs.js';
+import { reset_customcolors, clear_all_glyphmap_colors, apply_customizations } from './glyphs.js';
 import { worn } from './worn.js';
 import { is_weptool } from './mhitm.js';
 import { adj_erinys } from './mon.js';
@@ -636,6 +640,9 @@ function presentationDocument(level, topline, ctx) {
         // A glyph can still occupy nul_gbuf's literal blank, or have paint from an earlier
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
+            // Slot names give import order, not the last applied colour state.
+            ...game._glyphColorSlot != null && game._glyphColorSlot !== (game.gs.symset[1].name ? 1 : 0)
+                && { colorSlot: game._glyphColorSlot },
             // Tutorial exit rewinds moves, making an older alignment cache live again.
             ...game.gg.gmst_stored && { tutorialAlignment: [alignmentMove, alignmentLevel && `level:${ledger_no(alignmentLevel.dlevel)}`] },
             ...visionClear.length && { visionClear },
@@ -1113,7 +1120,7 @@ export async function importPortableSave(record) {
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
     await redrawWithoutLearning(global, ctx, activeMons, colors, symbols,
-        savedTty?.visionClear, savedTty?.visionPointers);
+        savedTty?.visionClear, savedTty?.visionPointers, savedTty?.colorSlot);
     // Supplied drawn glyphs already resolve reflections, including
     // hallucinations. Suspend live overlays through the first input paint
     // to avoid resolving the same reflection twice.
