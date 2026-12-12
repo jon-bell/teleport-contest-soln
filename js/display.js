@@ -2687,7 +2687,9 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
     }, loc)];
     const cc = gm?.customcolor;
-    if (imported && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
+    // An explicit Extension landmark colour takes precedence over glyph colours.
+    if (imported && landmark?.color === undefined
+        && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
         && (game.iflags?.colorcount ?? 256) >= 256 && cc)
         color = cc & NH_BASIC_COLOR ? cc & 0xff : NO_COLOR;
     const u = gm?.u;
