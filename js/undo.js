@@ -3,14 +3,13 @@
 // turn and key settings. Only commit advances history and drops redo points.
 // The limit counts moves, so we retain up to limit + 1 points.
 //
-// cmd.js leaves a request for the adapter when # input finishes. Signed
-// moves seek backwards or forwards, zero restores the current point, and
-// undefined means cancel. A cancel preserves any redo tail by seeking zero.
-// With no tail it joins the new screen and frame to the current point.
+// cmd.js leaves a request when # input finishes. The loop checks it
+// before deferred work. The adapter consumes it when input parks.
+// A signed move count seeks, including zero when undo is disabled.
+// An absent count means cancel. With redo available the adapter seeks
+// by zero to erase the prompt. Otherwise it joins the post-cancel
+// screen and frame to the current point, even at the starting position.
 
-// The one live game may leave a request during command dispatch. The loop
-// checks it before deferred work. Only the adapter consumes it, after input
-// parks. A zero move request (including disabled #undo) still erases input.
 let request = null;
 export const requestHistory = moves => { request = { moves }; };
 export const takeHistoryRequest = () => {
@@ -26,7 +25,7 @@ export class History {
     pending = false; // whether the current command has received a key
     live = true; // false until the adapter reinstalls the selected frame
     frame = null;
-    constructor(limit) {
+    constructor(limit = null) {
         limit ??= 100;
         if (!Number.isInteger(limit)) throw new RangeError('historyLimit must be an integer');
         this.limit = Math.max(1, Math.min(250, limit));
