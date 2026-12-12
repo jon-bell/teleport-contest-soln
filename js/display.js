@@ -2664,6 +2664,10 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         }
     }
     }
+    // Keep the native physical backdrop beneath Extension landmarks and slide
+    // images; UTF8's held-paint path must restore it when the overlay leaves.
+    if ((landmark && utf8 || resolved) && !loc.disp_ext_backdrop)
+        loc.disp_ext_backdrop = loc.disp_flushed_cell;
     // A landmark replaces the resolved background, including generic symsets
     // and SYMBOLS overrides; neither may remap its literal glyph back to floor.
     if (landmark) {
@@ -2738,14 +2742,17 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     if (!sameUnexplored && (cls === GLYPHCLS_UNEXPLORED
         || loc.disp_cls === GLYPHCLS_UNEXPLORED))
         loc.disp_capture_cache = null;
-    if (utf8)
+    if (utf8) {
+        const backdrop = loc.disp_ext_backdrop ?? loc.disp_flushed_cell;
         loc.disp_capture_cell = landmark
-            ? { ...loc.disp_flushed_cell, color } : loc.disp_flushed_cell;
+            ? { ...backdrop, color } : backdrop;
+    }
     /* C display.c:2031-2052: an unchanged gbuf entry is not printed.
      * A fuzzer more() returns before docorner (topl.c:209-210), so
      * wrapped topline text still covers that unchanged glyph. */
     else if (!sameUnexplored && !(loc.disp_capture_cell?.toplSpill && !_glyphChanged))
         loc.disp_capture_cell = null;
+    if (!landmark && !resolved) delete loc.disp_ext_backdrop;
     /* C display.c:2033-2052 compares glyph identity AND buffered paint.
      * An unexplored symbol override differs from nul_gbuf's literal blank
      * even when the glyph family is unchanged. Its flush follows bot(). */
