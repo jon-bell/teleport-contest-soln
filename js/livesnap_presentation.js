@@ -38,10 +38,12 @@ const SYM_BY_IDX = new Map(LOADSYMS.filter(sp => sp.range !== 1).map(sp => [sp.i
 const SYM_BY_NAME = new Map(LOADSYMS.filter(sp => sp.range !== 1).map(sp => [sp.name, sp.idx]));
 const symbolOverrides = (fieldName, init) => ({
     enc: g => {
-        const ov = g.go?.[fieldName] ?? [], b = g.go?.ov_primary_syms?.[BOULDER_IDX] || DEFAULT_BOULDER_CODE_POINT, out = [];
+        const ov = g.go?.[fieldName] ?? [], b = g._livesnapBoulderCodePoint ?? (g.go?.ov_primary_syms?.[BOULDER_IDX] || DEFAULT_BOULDER_CODE_POINT), out = [];
+        const supplied = g._livesnapSymbolOverrideOrder?.[fieldName] ?? [];
         for (const [idx, symbol] of SYM_BY_IDX) {
-            if (idx === BOULDER_IDX) {
-                if (fieldName === 'ov_rogue_syms' && (ov[idx] || 96) !== b) out.push({ symbol, codePoint: ov[idx] || 96 });
+            if (supplied.includes(symbol) && SYM_BY_NAME.get(symbol) === idx) out.push({ symbol, codePoint: ov[idx] });
+            else if (idx === BOULDER_IDX) {
+                if (fieldName === 'ov_rogue_syms' && (ov[idx] || 96) !== (b || 96)) out.push({ symbol, codePoint: ov[idx] || 96 });
             } else if (ov[idx]) out.push({ symbol, codePoint: ov[idx] });
         }
         // The wire arrays retain their order even though the native tables are indexed.
@@ -73,8 +75,9 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     primaryCustomGlyphOverrides: customGlyphOverrides('_primaryCustomGlyphOverrides'),
     rogueCustomGlyphOverrides: customGlyphOverrides('_rogueCustomGlyphOverrides'),
     boulderCodePoint: {
-        enc: g => g.go?.ov_primary_syms?.[BOULDER_IDX] || DEFAULT_BOULDER_CODE_POINT,
+        enc: g => g._livesnapBoulderCodePoint ?? (g.go?.ov_primary_syms?.[BOULDER_IDX] || DEFAULT_BOULDER_CODE_POINT),
         dec: (w, ctx, g) => {
+            g._livesnapBoulderCodePoint = w;
             init_ov_primary_symbols(); init_ov_rogue_symbols();
             if (w !== DEFAULT_BOULDER_CODE_POINT) g.go.ov_primary_syms[BOULDER_IDX] = g.go.ov_rogue_syms[BOULDER_IDX] = w;
         },

@@ -696,6 +696,8 @@ function set_boulder_symbol(target, opts, op, negated, report) {
     game.go ||= {};
     (game.go.ov_primary_syms ||= [])[idx] = sym.charCodeAt(0);
     (game.go.ov_rogue_syms ||= [])[idx] = sym.charCodeAt(0);
+    if (game._livesnapBoulderCodePoint !== undefined)
+        game._livesnapBoulderCodePoint = sym.charCodeAt(0);
     return true;
 }
 
