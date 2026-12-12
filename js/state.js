@@ -163,6 +163,26 @@ function captureRow(row) {
     return copy;
 }
 
+// Compare bytes to preserve signed zero and NaN payloads. Only captures
+// can reuse an old image. Restore needs writable storage and seeds the
+// next comparison with the image we just restored.
+const bytes = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+function checkpointView(view, sharing, live) {
+    const previous = sharing && capturedViews.get(view);
+    if (previous && previous.byteLength === view.byteLength) {
+        const a = bytes(view), b = bytes(previous);
+        let i = 0;
+        while (i < a.length && a[i] === b[i]) i++;
+        if (i === a.length) return previous;
+    }
+    const copy = view instanceof DataView
+        ? new DataView(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength))
+        : view.slice();
+    if (sharing) capturedViews.set(view, copy);
+    else if (live) capturedViews.set(copy, view);
+    return copy;
+}
+
 // Copy an object graph iteratively (avoiding recursion depth limits on long
 // monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
 // objects that already have a counterpart; of those, the `inPlace` ones are
@@ -223,24 +243,10 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             else if (value instanceof Map) { copy = new Map(); src = value; }
             else if (value instanceof Set) { copy = new Set(); src = value; }
             else if (ArrayBuffer.isView(value)) {
-                if (detached) copy = new value.constructor(copyOf(value.buffer), value.byteOffset,
-                    value instanceof DataView ? value.byteLength : value.length);
-                else {
-                    // Compare bytes, retaining signed zero and NaN payloads exactly.
-                    // Restore always allocates a private mutable view.
-                    const previous = sharing && capturedViews.get(value);
-                    let same = previous && previous.byteLength === value.byteLength;
-                    if (same) {
-                        const a = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-                        const b = new Uint8Array(previous.buffer, previous.byteOffset, previous.byteLength);
-                        for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
-                    }
-                    copy = same ? previous : value instanceof DataView
-                        ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
-                        : value.slice();
-                    if (sharing) capturedViews.set(value, copy);
-                    else if (copies._live) capturedViews.set(copy, value);
-                }
+                // Detached graphs preserve aliases between views of one buffer.
+                copy = detached ? new value.constructor(copyOf(value.buffer), value.byteOffset,
+                    value instanceof DataView ? value.byteLength : value.length)
+                    : checkpointView(value, sharing, copies._live);
             }
             else if (value instanceof RegExp) {
                 copy = new RegExp(value.source, value.flags);
