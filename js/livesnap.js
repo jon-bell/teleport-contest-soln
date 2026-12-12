@@ -431,7 +431,8 @@ function generatedDungeonState(views, ctx) {
             themedRoomsAlignmentOrder: game._luathemes_loaded?.[dnum] ? game._themedAlign.map(n => THEME_ALIGNMENTS[n]) : null,
         }]),
         // C sorts a branch whose near end is not placed yet after all the others
-        branches: keyed(branchRecords), branchOrder: ids([...branches].sort((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
+        branches: keyed(branchRecords), branchOrder: ids(game._livesnapBranchTraversal === ids(branches).join() ? branches
+            : [...branches].sort((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
         specialLevels: Object.fromEntries(specials), specialLevelOrder: specials.map(([id]) => id),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
