@@ -2694,7 +2694,10 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         && (game.iflags?.colorcount ?? 256) >= 256 && cc)
         color = cc & NH_BASIC_COLOR ? cc & 0xff : NO_COLOR;
     const u = gm?.u;
-    if (!landmark && u?.p) { ch = u.utf8str; decgfx = utf8 = false; }
+    // Colour-only landmarks retain the background's Unicode symbol.
+    if (u?.p && landmark?.ch === undefined) {
+        ch = u.utf8str; decgfx = utf8 = false;
+    }
     /* C display.c:2033-2052 compares glyphinfo before tty_print_glyph applies
      * the live color option. Until reset_glyphmap, an unchanged glyph retains
      * its buffered color and does not repaint just because color was toggled. */
@@ -2736,7 +2739,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         || loc.disp_cls === GLYPHCLS_UNEXPLORED))
         loc.disp_capture_cache = null;
     if (utf8)
-        loc.disp_capture_cell = loc.disp_flushed_cell;
+        loc.disp_capture_cell = landmark
+            ? { ...loc.disp_flushed_cell, color } : loc.disp_flushed_cell;
     /* C display.c:2031-2052: an unchanged gbuf entry is not printed.
      * A fuzzer more() returns before docorner (topl.c:209-210), so
      * wrapped topline text still covers that unchanged glyph. */
