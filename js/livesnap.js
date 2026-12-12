@@ -658,7 +658,9 @@ function exportContext(config, current) {
     }
 
     // During the tutorial gmst_invent orders the suspended real hero's free objects.
-    for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) ownObjects('global', head);
+    ownObjects('global', game.invent);
+    ownObjects('global', game.gg.gmst_invent);
+    ownObjects('global', game.migrating_objs);
     for (const head of [game.migrating_mons, game.mydogs]) ownMonsters('global', head);
     ctx.following = new Set(members(game.mydogs, 'nmon'));
     for (const [ledger, view] of views) {
@@ -768,9 +770,10 @@ function validatePortableWornMasks(parts, refuse) {
             }
         }
     };
-    const globalObjects = parts.global.entities.objects;
-    for (const hero of [parts.global.hero, parts.global.tutorial?.suspension?.hero].filter(Boolean)) {
-        const inventory = (hero.inventory ?? []).map(id => globalObjects[id]);
+    const { global } = parts;
+    // Active and suspended hero inventories both order global objects.
+    for (const hero of [global.hero, global.tutorial?.suspension?.hero].filter(Boolean)) {
+        const inventory = (hero.inventory ?? []).map(id => global.entities.objects[id]);
         checkSlots(hero.equipment, rules.heroEquipmentSlots, inventory, 'global');
         checkSlots(hero.punishment, rules.punishmentSlots, inventory, 'global');
     }
@@ -800,12 +803,12 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     validatePortableWornMasks(record.game.parts, refuse);
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
-    const presentation = record.game.parts.presentation;
-    for (const rules of [global.gameplayFlags?.autopickupExceptions, global.gameplayFlags?.messageRules,
+    const { presentation } = record.game.parts, flags = global.gameplayFlags;
+    for (const rules of [flags?.autopickupExceptions, flags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
         for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION] || pattern === '');
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
-    for (const { command } of global.gameplayFlags?.commandBindings ?? []) {
+    for (const { command } of flags?.commandBindings ?? []) {
         if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
         const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
         const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & INTERNALCMD));
@@ -813,7 +816,7 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
             refuse(`invalid command binding ${command}`);
     }
     const commands = new Set();
-    for (const { command } of global.gameplayFlags?.commandAutocompletions ?? []) {
+    for (const { command } of flags?.commandAutocompletions ?? []) {
         if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
         commands.add(command);
     }
