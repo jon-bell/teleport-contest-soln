@@ -917,8 +917,9 @@ function importWorms(part) {
     const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
     for (const { id, segments, nextGrowthMove } of Object.values(part.entities.worms)) {
         const n = Number(id.slice(5));
-        wtails[n] = F.wormSegments.dec(segments);
-        wheads[n] = members(wtails[n], 'nseg').at(-1) ?? null;
+        let headHelper = wtails[n] = F.wormSegments.dec(segments);
+        while (headHelper?.nseg) headHelper = headHelper.nseg;
+        wheads[n] = headHelper;
         wgrowtime[n] = Number(nextGrowthMove);
     }
     return { wheads, wtails, wgrowtime };
