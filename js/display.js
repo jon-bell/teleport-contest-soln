@@ -1772,7 +1772,8 @@ function _epyx_terrain(loc, g) {
 }
 export function terrain_glyph(loc, x, y, assumeVisible = false) {
     const g = _terrain_glyph_base(loc, x, y, assumeVisible);
-    g.cmap ??= _default_cmap_at(loc, g.ch, g.color);
+    // A room's identity is known before its symbol override changes the character.
+    g.cmap ??= loc.typ === ROOM ? S_ROOM_C : _default_cmap_at(loc, g.ch, g.color);
     /* Blank defines every back_to_glyph terrain symbol. Wall overrides are
      * already resolved by _wall_symbol_glyph; S_pool is the other supported
      * explicit terrain override (symbols.c:239 gives overrides precedence). */
