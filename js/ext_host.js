@@ -37,9 +37,14 @@ const MODULE_JSON = {
 };
 
 let listing = [];
-let loaded = [];
-let branchMod;
-let listenersByEvent = {};
+let loaded, branchMod, listenersByEvent;
+resetModules();
+
+function resetModules() {
+    loaded = [];
+    branchMod = undefined;
+    listenersByEvent = {};
+}
 
 const stopOnAnswer = (...stopping) => (answer) => stopping.includes(answer);
 const observeAllListeners = () => false;
@@ -128,9 +133,7 @@ const find_listed = (id) => listing.find((m) => m.id === id);
 // Read the configured modules' listings; no module code runs.  A module that
 // breaks a rule refuses the launch, naming itself and the rule.
 export function ext_configure(jsModules = []) {
-    loaded = [];
-    branchMod = undefined;
-    listenersByEvent = {};
+    resetModules();
     listing = jsModules.map((record) => {
         const refuse = (rule) => { throw new ExtensionError(`extension ${record?.id}: ${rule}`); };
         const { id, entry, files } = record ?? {};
@@ -268,9 +271,7 @@ function check_api_uses(files, ext_provides) {
 // selection is final.  Nothing here draws a random number.  A module that
 // cannot be loaded refuses the game.
 export async function ext_load() {
-    loaded = [];
-    branchMod = undefined;
-    listenersByEvent = {};
+    resetModules();
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     for (const listed of ext_enabled()) {
@@ -346,6 +347,7 @@ export const ext_loaded = () => loaded;
 
 // The loaded module that replaces Sokoban, or undefined.
 export const ext_branch = () => branchMod;
+const branchLevels = () => branchMod?.definition.levels;
 
 // The module builder that makes the special level `file` in place of its
 // .lua script (a branch level, or a module's replacement for a native level).
@@ -361,14 +363,14 @@ export function ext_builder(file) {
 // Sokoban climbs upward from its entry level (levels[0] at dlevel = n) to its
 // top level (levels[n-1] at dlevel = 1), hence `levels[levels.length - dlevel]`.
 export function ext_level_id() {
-    const levels = ext_branch()?.definition.levels, { dnum, dlevel } = game.u.uz;
+    const levels = branchLevels(), { dnum, dlevel } = game.u.uz;
     return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
 }
 
 // The definition of the branch level the hero is on, and what the branch's
 // module has stored under `key`.
-const here = () => ext_branch()?.definition.levels.find((level) => level.id === ext_level_id());
-const branch_state = (key) => key && game.ext.state[ext_branch().id][key];
+const here = () => branchLevels()?.find((level) => level.id === ext_level_id());
+const branch_state = (key) => key && game.ext.state[branchMod.id][key];
 
 // Whether (x, y) is the square the current branch level's floatState names:
 // water there carries the hero (API.md, level.floatState).
@@ -384,20 +386,20 @@ export const ext_water_name = (x, y) => here()?.waterNames
 // The replaced branch in the game's own text: its displayName, a leading
 // "The " lowered, or dropped before a noun; without a replacement, Sokoban.
 export const ext_branch_name = (beforeNoun) =>
-    (ext_branch()?.definition.displayName ?? 'Sokoban').replace(/^The /, beforeNoun ? '' : 'the ');
+    (branchMod?.definition.displayName ?? 'Sokoban').replace(/^The /, beforeNoun ? '' : 'the ');
 // The conduct disclosure of the branch: the name of its boulder rules, and the
 // module's own conducts that are still kept.
-export const ext_rules_name = () => ext_branch()?.definition.rulesName;
-export const ext_conducts = () => (ext_branch()?.definition.conducts ?? [])
+export const ext_rules_name = () => branchMod?.definition.rulesName;
+export const ext_conducts = () => (branchMod?.definition.conducts ?? [])
     .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
 // Resolve each level's stashState container (API.md Section 2, level.stashState):
 // checks floor (`fobj`) and buried (`buriedobjlist`) on that level (live or in
 // levelStore), plus `migrating_objs` tagged with `(ox=dnum, oy=dlevel)` after
 // endgame retention (do.js cant_go_back).  Uncarried containers only; 0 RNG.
 export function ext_stashes() {
-    const result = [], branch = ext_branch()?.definition, dnum = game.sokoban_dnum;
-    for (const [i, level] of (branch?.levels ?? []).entries()) {
-        const oid = branch_state(level.stashState), dlevel = branch.levels.length - i;
+    const result = [], levels = branchLevels() ?? [], dnum = game.sokoban_dnum;
+    for (const [i, level] of levels.entries()) {
+        const oid = branch_state(level.stashState), dlevel = levels.length - i;
         if (!Number.isSafeInteger(oid) || oid < 1) continue;
         const current = game.u.uz.dnum === dnum && game.u.uz.dlevel === dlevel;
         const owner = current ? game : game.levelStore?.get(game.dungeons[dnum].ledger_start + dlevel);
@@ -411,20 +413,20 @@ export function ext_stashes() {
 }
 // Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
 export function ext_level_solved(dlevel) {
-    const levels = ext_branch()?.definition.levels;
+    const levels = branchLevels();
     return levels && branch_state(levels[levels.length - dlevel]?.completionState) === true;
 }
 
 // A special level's name in the wizard's level lists and the overview.
 export const ext_level_name = (id) =>
-    ext_branch()?.definition.levels.find((level) => level.id === id)?.displayName ?? id;
+    branchLevels()?.find((level) => level.id === id)?.displayName ?? id;
 
 // dat/dungeon.lua as the game reads it: with a replacement branch, Sokoban's
 // entry lists that branch's levels, entry level first, and nothing else
 // (API.md, "Replacing Sokoban during dungeon setup").  Omitting `nlevels`
 // drops native Sokoban's rnd(2) variant roll; omitting `bonetag` disables bones.
 export function ext_dungeon_table(table) {
-    const levels = ext_branch()?.definition.levels;
+    const levels = branchLevels();
     return !levels ? table : table.map((dungeon) => (dungeon.name !== 'Sokoban' ? dungeon : {
         name: 'Sokoban', base: levels.length, alignment: 'neutral', flags: ['mazelike'], entry: -1, branches: [],
         levels: levels.map((level, index) => ({ name: level.id, base: levels.length - index })),
