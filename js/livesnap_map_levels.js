@@ -77,7 +77,7 @@ export const mapCell = {
             fountainBlessed: key === 'fountain' && !!loc.horizontal, graveDisturbed: key === 'grave' && !!loc.horizontal,
             digDownAllowed: key !== 'secret door' && !!loc.candig, arborealSecretDoor: key === 'secret door' && !!loc.candig,
             lit: !!loc.lit, wasLit: !!loc.waslit, seenDirections: loc.seenv | 0,
-            roomMembershipSearch: neighborSearch.enc(loc.roomno | 0),
+            roomMembershipSearch: room ? null : neighborSearch.enc(loc.roomno | 0),
             room, roomEdge: !!loc.edge,
         };
     },
