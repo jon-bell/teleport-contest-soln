@@ -5890,7 +5890,9 @@ export function levelgen_frozen_cell(x, y) {
  * (detect.c:1105), stay off the background until a flush or row_refresh. */
 export function unflushed_forced_cell(x, y) {
     const loc = game.level?.at(x, y);
-    const cell = loc?.disp_flush_epoch === _flush_epoch ? loc.disp_flushed_cell : null;
+    // A restored held control byte also refers to physical paint, never a glyph to print.
+    const cell = loc?.disp_capture_cell?.ch === ROGUE_HERO_CH ? loc.disp_capture_cell
+        : loc?.disp_flush_epoch === _flush_epoch ? loc.disp_flushed_cell : null;
     /* g_putch's control-byte symbols leave the preceding paint in place. */
     return cell?.ch === ROGUE_HERO_CH
         ? (game._epyxPhys?.get(y * COLNO + x) ?? _EMPTY_CAPTURE_CELL) : cell;
