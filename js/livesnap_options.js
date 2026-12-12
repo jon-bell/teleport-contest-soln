@@ -19,7 +19,12 @@ const defs = schema.$defs;
 export const IDENTITY = mapped('identityState', {
     nextEntity: 'context.ident', nextTimer: ['svt.timer_id', withDefault(int64, 1)],
     nextLightSource: 'context.ident',
-    nextDungeonBranch: ['context.branch_id', { enc: (v, ctx, g) => String(v ?? g._dungeon_branches.length), dec: int64.dec }],
+    // Allocated dungeon connections. The port can derive the initial
+    // counter from the layout when setup did not store a separate value.
+    nextDungeonBranch: ['context.branch_id', {
+        enc: (allocated, ctx, g) => String(allocated ?? g._dungeon_branches.length),
+        dec: int64.dec,
+    }],
     heroSequence: 'hero_seq',
 });
 export const TIME = mapped('timeState', {
