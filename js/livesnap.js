@@ -49,7 +49,7 @@ function restorePortablePrngStreamsAfterImportDraws(savedPrngStreams) {
     game.dispCtx = restoreIsaac64Stream(savedPrngStreams.display);
 }
 
-async function redrawImportedMapPreservingDiscoverySpottingAndEngravingKnowledge(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers) {
+async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, visionClear = [], visionPointers) {
     // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
     const savedMonsterSpotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
     const savedObjectDiscovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
@@ -995,33 +995,10 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
     lights_rest_snapshot({ global: active.lights.reverse(), local: [] });   // it prepends each in turn
 }
 
-/**
- * Overwrite the newly built game with the record's, leaving it ready for the game loop:
- *   1. `learnModuleDefaultTypes()` + `portableSaveDefaults(..., true)` expands schema defaults; re-boxes
- *      `tty.v1.nativeText` paths so `nativeText.dec()` recovers raw bytes; sets `ctx.referencePatterns =
- *      !presentation?.extensions?.[TTY_EXTENSION]` so js/livesnap_fields.js `compilePattern()` enables
- *      GNU ERE mode (`regcomp(p, glibc)` in js/posixregex.js) for Linux reference records.
- *   2. Preserves `game._livesnapGameId = manifest.gameId` (reused by future `exportPortableSave()`),
- *      restores `game.iflags.undo = record.settings?.historyEnabled !== false`, decodes dungeon,
- *      identity/time/player/flags/hero/commandContext, runs `role_init()` + restores `pl_character`,
- *      restores `WIZARD_OPTIONS` (`debug_hunger`/`debug_mongen`), sets `iflags.term_gone = 1` if
- *      `context.resume_wish`, syncs `game.uball`/`game.uchain`, rebuilds `u.uprops[0].extrinsic`
- *      from `worn` items (excl. `W_SWAPWEP|W_QUIVER`, `!MKOBJ_OC_OPROP[o.otyp]`, `W_WEP` requiring
- *      `oclass === 2 || is_weptool(o)`), imports entities/knowledge/tutorial/levels (extracting active
- *      level from `levelStore`, subtracting `omoves` from stored `stasis_until`), rebuilds derived fields,
- *      runs `ext_restore(global.extensions[MODULES].moduleState)`, applies display options, snapshots
- *      `[mon, mspotted, meverseen]` (`fmon`), `[obj, dknown]` (`ctx.made`), `[engr, erevealed]` (`_engr_map`),
- *      and `u.bc_felt` before `await docrt()` (temporarily zeroing `u.uhp = 0` when `polyDead`: `(uhp|0) === -1 &&
- *      umonnum !== umonster`, then calling `await bot()` and restoring `u.uhp = -1`), restores `dknown`/`erevealed`,
- *      re-runs `importKnowledge(global, ctx)`, and restores `mspotted`/`meverseen`/`bc_felt` before `restoreMapMemoryAndDrawnGlyphs()`
- *      (under `program_state.in_docrt = true`), `showStatusTime()`, and `restoreMessageHistory()`.
- *   3. Returns `installRng` callback for `phase2-adapter.mjs` `atPrompt`: restores ^P recall, `coreCtx`/`dispCtx`
- *      (ignoring `rng.lua`); if `tty.v1` is absent, mirrors `_blPctSlots` banks (`s.fill(s[0] || s[1])`) and returns;
- *      when `tty.v1` is present restores `_getlin_hist`, `TTY_FIELDS` (rebased `+length` via `ttyField()`),
- *      `TTY_OPTIONS`, `_r1wipe` (`r1WipeWire(tty.r1wipe, true) ?? null`), `tty.buffer` (`drawGlyph()` under
- *      `in_docrt`), `tty.paint` (`disp_ch`/`disp_color`/`disp_decgfx`/`disp_attr`, clearing `disp_capture_cell`/
- *      `disp_capture_cache` + `invalidate_map_row`), returning `tty.screen`.
- */
+// Decode over the bootstrap game. Resolve references across all parts
+// before making the current level live. Restore display options before
+// redraw, and saved memory afterwards because redraw observes the world.
+// The adapter calls the returned function at the first command boundary.
 export async function importPortableSave(record) {
     learnModuleDefaultTypes(record.game);
     const { manifest, parts } = portableSaveDefaults(record.game, schema.$defs.bundle, RESTORE_SCHEMA_DEFAULTS);
@@ -1029,7 +1006,12 @@ export async function importPortableSave(record) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
-    const { global, presentation } = parts, ctx = Object.assign(createEntityShellRegistry(), { global, billObjects: global.ordering.billObjects, referenceGnuErePatterns: !presentation?.extensions?.[TTY_EXTENSION] });
+    const { global, presentation } = parts;
+    const savedTty = presentation?.extensions?.[TTY_EXTENSION];
+    const ctx = Object.assign(createEntityShellRegistry(), {
+        global, billObjects: global.ordering.billObjects,
+        referenceGnuErePatterns: !savedTty,
+    });
     const savedModules = global.extensions?.[MODULES]?.modules ?? [], loadedModules = ext_loaded();
     if (savedModules.length !== loadedModules.length || savedModules.some(({ id, version, namespace }, i) => {
         const loaded = loadedModules[i];
@@ -1040,7 +1022,7 @@ export async function importPortableSave(record) {
     restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
     for (const [k, tbl] of GLOBAL_TABLES) decode(tbl, game, global[k], ctx);
     // Portable retravel memory supplies the executor target when travel is inactive.
-    if (!presentation?.extensions?.[TTY_EXTENSION] && !global.hero.travelTarget && global.commandContext.rememberedTravelTarget)
+    if (!savedTty && !global.hero.travelTarget && global.commandContext.rememberedTravelTarget)
         [game.u.tx, game.u.ty] = global.commandContext.rememberedTravelTarget;
     // restore.c: role_init() also sets Priest clerical light spell and resets `pl_character`
     // to the default masculine role name, so restore `global.player.characterCode` afterward
@@ -1052,7 +1034,7 @@ export async function importPortableSave(record) {
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) game.iflags.term_gone = 1;
     adj_erinys(game.u.ualign.abuse);
-    const [cachedOn, special] = presentation?.extensions?.[TTY_EXTENSION]?.tutorialAlignment
+    const [cachedOn, special] = savedTty?.tutorialAlignment
         ?? [global.commandContext.monsterAlignmentCacheMove, global.commandContext.monsterAlignmentCacheSpecialLevel];
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) restoreEntityRecords(part, ctx);
@@ -1079,7 +1061,12 @@ export async function importPortableSave(record) {
     }
     importKnowledge(global, ctx);
     restoreTutorialSuspension(global.tutorial, ctx);
-    game.levelStore = new Map(Object.keys(parts).filter(id => manifest.levels.some(l => l.levelId === id)).map(id => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
+    // The manifest sorts level ids lexicographically. Preserve the supplied parts
+    // order separately so moving the active level out of storage and back
+    // does not silently reorder the next export.
+    game.levelStore = new Map(Object.keys(parts)
+        .filter(id => manifest.levels.some(level => level.levelId === id))
+        .map(id => [Number(id.slice(6)), restoreLevelOrderingAndOccupancy(parts[id], ctx)]));
     game._livesnapLevelOrder = [...game.levelStore.keys()];
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
@@ -1118,7 +1105,7 @@ export async function importPortableSave(record) {
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
     if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
-    const ttyFields = presentation?.extensions?.[TTY_EXTENSION]?.fields;
+    const ttyFields = savedTty?.fields;
     if (ttyFields) for (const k of ['_ttyClipY', '_ttyClipYmax']) if (k in ttyFields) game[k] = ttyFields[k];
     // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
     game.iflags.use_color = game.iflags.wc_color !== false;
@@ -1127,16 +1114,23 @@ export async function importPortableSave(record) {
     game.iflags.terrain_typ = MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
-    await redrawImportedMapPreservingDiscoverySpottingAndEngravingKnowledge(global, ctx, activeMons, colors, symbols, presentation?.extensions?.[TTY_EXTENSION]?.visionClear, presentation?.extensions?.[TTY_EXTENSION]?.visionPointers);
-    // Portable drawn glyphs already resolve reflections, including hallucinations.
-    const reflections = !presentation?.extensions?.[TTY_EXTENSION] && presentation?.drawnGlyphs && structuredClone(game.ext.reflect);
+    await redrawWithoutLearning(global, ctx, activeMons, colors, symbols,
+        savedTty?.visionClear, savedTty?.visionPointers);
+    // Supplied drawn glyphs already resolve reflections, including
+    // hallucinations. Suspend live overlays through the first input paint
+    // to avoid resolving the same reflection twice.
+    const reflections = !savedTty && presentation?.drawnGlyphs && structuredClone(game.ext.reflect);
     if (reflections) game.ext.reflect = {};
     // Applying saved glyphs is part of the redraw, not newly discovered terrain to announce.
     game.program_state.in_docrt = true;
-    try { restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }); }
-    finally { game.program_state.in_docrt = false; }
+    try {
+        restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map,
+            presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) });
+    } finally {
+        game.program_state.in_docrt = false;
+    }
     // Public object glyphs name the prototype; own saves retain module memory separately.
-    for (const [part, at, id] of presentation?.extensions?.[TTY_EXTENSION]?.moduleMemory ?? []) {
+    for (const [part, at, id] of savedTty?.moduleMemory ?? []) {
         const level = part === manifest.currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
         const loc = level?.locations[at % COLNO]?.[Math.floor(at / COLNO)];
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
@@ -1147,15 +1141,11 @@ export async function importPortableSave(record) {
     // A standing message's move is not the resumable action's fallback clock.
     if (pendingToplineMove !== undefined || resumableCommandWork(game))
         game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
-    // `installRng` callback: runs in phase2-adapter.mjs `atPrompt` once moveloop_core() parks at
-    // the command boundary.  Restores ^P recall offsets (`_prevmsg_next`, `_prevmsg_history_length`,
-    // `_prevmsg_combo`, `_prevmsg_emptyTopl`, `_prevmsg_cycleEmpty`, `_prevmsg_emptyLen`, `_msg_moves[last]`),
-    // installs saved `coreCtx`/`dispCtx` via `restoreIsaac64Stream()` LAST (ignoring reserved `rng.lua`, erasing
-    // bootstrap/docrt draws), and for self-exports with `org.mazesofmenace.tty.v1` (`TTY_EXTENSION`)
-    // restores `_getlin_hist`, `TTY_FIELDS` (rebased `+length` via `ttyField`), `TTY_OPTIONS`, `tty.buffer`
-    // via `drawGlyph()`, physical `tty.paint` (`invalidate_map_row`), and returns `game._screen_output = tty.screen`.
+
+    // Input housekeeping can file the standing message and draw again.
+    // Wait for it before setting recall offsets, RNG streams and tty paint.
+    // Undo can revisit this boundary, so each call needs fresh mutable data.
     return function installSavedRngAndPresentationAtCommandBoundary() {
-        // The import-boundary history frame reuses this callback after undo.
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const { history } = global, pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) Object.assign(game, {
@@ -1166,7 +1156,7 @@ export async function importPortableSave(record) {
         restorePortablePrngStreamsAfterImportDraws(global.rng);
         // Re-entry can paint bot() once more, including over map row 20. Restore the
         // delivered fields and physical frame after that paint; do not evaluate bot() again.
-        const tty = structuredClone(presentation?.extensions?.[TTY_EXTENSION]);
+        const tty = structuredClone(savedTty);
         if (!tty) {
             // Initial import bot() wrote only one _blPctSlots bank; mirror it so the first HP/Pw drop is not read as UP.
             for (const s of Object.values(game._blPctSlots ?? {})) s.fill(s[0] || s[1]);
@@ -1174,8 +1164,15 @@ export async function importPortableSave(record) {
         }
         restoreStaleVisionState(tty.staleVision);
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
-        for (const [target, keys, src, rebase] of [[game, TTY_FIELDS, tty.fields, true], [game.iflags, TTY_OPTIONS, tty.options, false]])
-            for (const k of keys) if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k]; else delete target[k];
+        for (const [target, keys, src, rebase] of [
+            [game, TTY_FIELDS, tty.fields, true],
+            [game.iflags, TTY_OPTIONS, tty.options, false],
+        ]) {
+            for (const k of keys) {
+                if (k in src) target[k] = rebase ? ttyField(k, src[k], len) : src[k];
+                else delete target[k];
+            }
+        }
         // Restored field changes request their own paint; docrt's initial
         // notification belongs only to games before their first unhilite turn.
         game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
@@ -1231,6 +1228,8 @@ export async function importPortableSave(record) {
             }
             invalidate_map_row(y);
         }
+        // Overlay removal needs the original physical cell, even when
+        // neither the visible image nor the buffered glyph contains it.
         for (const [at, backdrop] of tty.backdrops ?? [])
             game.level.locations[at % COLNO][Math.trunc(at / COLNO)].disp_capture_cache = { cell: null, backdrop };
         // Restoring map paint invalidates the redraw cache; reinstall its boundary value last.
