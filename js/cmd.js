@@ -10636,11 +10636,11 @@ function _you_have(attr, ps) { return _enlght_line('You ', _enl_tense('have ', '
 function _you_can(attr, ps) { return _enlght_line('You ', _enl_tense('can ', 'could '), attr, ps || ''); }
 /* C insight.c:360 N_times(n, outbuf) — "once" / "twice" / "thrice" / "%ld times". */
 function _N_times(n) {
-    switch (n | 0) {
+    switch (n) {
     case 1: return 'once';
     case 2: return 'twice';
     case 3: return 'thrice';
-    default: return `${n | 0} times`;
+    default: return `${n} times`;
     }
 }
 /* C ref: attrib.c attrname[] — indexed by A_*, NOT by the display order the
