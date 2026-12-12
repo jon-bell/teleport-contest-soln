@@ -27,14 +27,14 @@ export class UndoHistory {
     constructor(limit) {
         limit ??= 100;
         if (!Number.isInteger(limit)) throw new RangeError('historyLimit must be an integer');
-        this.maxPoints = 1 + Math.max(1, Math.min(250, limit));
+        this.limit = Math.max(1, Math.min(250, limit));
     }
     get point() { return this.points[this.cursor]; }
-    get hasRedo() { return this.cursor < this.points.length - 1; }
+    get hasTail() { return this.cursor < this.points.length - 1; }
     get requestedSeek() {
         // With redo waiting, undo the prompt itself. Otherwise cancellation
         // replaces the current point, including a newly imported start.
-        if (request === CANCEL) return this.hasRedo ? 0 : null;
+        if (request === CANCEL) return this.hasTail ? 0 : null;
         return request;
     }
     // parse_input calls this before tty housekeeping. The first imported
@@ -66,7 +66,7 @@ export class UndoHistory {
     // Tentative until the next boundary. A seek restores the saved
     // conduct along with the rest of the hero, even on a zero seek.
     beforeGameKey() {
-        if (!this.pending && this.hasRedo) game.u.uconduct.reserved1++;
+        if (!this.pending && this.hasTail) game.u.uconduct.reserved1++;
         this.pending = true;
     }
 
@@ -84,7 +84,7 @@ export class UndoHistory {
             this.cursor++;
             this.points.length = this.cursor; // discard redo
             storage?.discardRedo();
-            if (this.cursor === this.maxPoints) {
+            if (this.cursor === this.limit + 1) {
                 this.points.shift();
                 this.cursor--;
             }
