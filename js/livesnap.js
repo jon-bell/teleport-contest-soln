@@ -199,7 +199,7 @@ const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l
 // decomposed fields have no independent source. Empty object and
 // objectColor columns both use null, even for a colored remembered glyph.
 function compressMapColumns(level, ctx) {
-    const mapCellCount = COLNO * ROWNO;
+    const mapColumn = value => Array(COLNO * ROWNO).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
     const initial = f => f in F.MAP_DEFAULTS ? F.MAP_DEFAULTS[f] : false;
     for (let y = 0; y < ROWNO; y++) {
@@ -207,7 +207,7 @@ function compressMapColumns(level, ctx) {
             const at = y * COLNO + x, loc = level.locations[x][y], cell = F.mapCell.enc(loc);
             // Insertion order is the first row-major occurrence of each field.
             for (const f of Object.keys(cell)) {
-                const col = allColumns[f] ??= Array(mapCellCount).fill(initial(f));
+                const col = allColumns[f] ??= mapColumn(initial(f));
                 col[at] = cell[f];
             }
             glyphCtx.loc = loc;
@@ -220,12 +220,12 @@ function compressMapColumns(level, ctx) {
     const columns = Object.fromEntries(Object.entries(allColumns).filter(([f, col]) => varies(f, col)));
     // Keep supplied constant-column shape while deriving values from live cells.
     const supplied = level._livesnapConstantColumns;
-    for (const f of supplied?.columns ?? []) columns[f] ??= Array(mapCellCount).fill(initial(f));
+    for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(initial(f));
     return {
         width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
             ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
-                f => [f, Array(mapCellCount).fill(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
+                f => [f, mapColumn(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
             ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
