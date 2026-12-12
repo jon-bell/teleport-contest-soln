@@ -4522,11 +4522,20 @@ const perminv_modes = [
     ['in-use', 'inuse-only', 'subset: items currently in use'],
 ];
 
+/* Continuous saves can retain the two TTY_PERM_INVENT modes even though
+ * this tty build does not offer them in its parser or mode picker. */
+function perminv_mode_info(mode) {
+    return perminv_modes[mode] || [
+        ['on+grid', 'all+grid', 'all except gold, plus unused letters'],
+        ['gold+grid', 'full+grid', 'full inventory, plus unused letters'],
+    ][mode - 5];
+}
+
 /* C options.c:3115-3133 optfn_perminv_mode(get_val); `op` is null when
  * handler_perminv_mode() reports the mode it has just set. */
 export function perminv_mode_val(op) {
     const fl = game.iflags, mode = fl.perminv_mode | 0;
-    let s = perminv_modes[mode][2];
+    let s = perminv_mode_info(mode)[2];
     if (mode && !fl.perm_invent && op)
         s = (mode === 8 ? s.replace(' currently', '') : s.replace(' inventory', ' invent')) + " ('perm_invent' is Off)";
     return s;
@@ -4541,7 +4550,7 @@ async function handler_perminv_mode(preserveStatus = false) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count < 0) return; /* ESC */
     const newPi = count > 0 ? (fl.perminv_mode = picks[count > 1 && picks[0] - 1 === oldPi ? 1 : 0] - 1) : oldPi;
-    await pline("'perminv_mode' %s '%s' (%s).", newPi !== oldPi ? 'changed to' : 'is still', perminv_modes[newPi][0], perminv_mode_val(null));
+    await pline("'perminv_mode' %s '%s' (%s).", newPi !== oldPi ? 'changed to' : 'is still', perminv_mode_info(newPi)[0], perminv_mode_val(null));
     if (newPi && !oldOn) fl.perm_invent = can_set_perm_invent();
     else if (!newPi && oldOn) fl.perm_invent = false;
     if (newPi !== oldPi || !!fl.perm_invent !== oldOn) game.go.opt_need_redraw = true;
