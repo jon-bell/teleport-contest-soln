@@ -89,7 +89,8 @@ const speIs = value => ({ enc: spe => spe === value, dec: (w, ctx, obj) => w ? v
 const spe1 = speIs(1);
 // Use the range minimum for a typed field outside 0..7. The comparison
 // in unmodeledState keeps the original spe, e.g. after a wizard wish.
-const speInRange0To7 = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: int.dec };
+const speRange = (min, max) => ({ enc: spe => spe >= min && spe <= max ? spe : min, dec: int.dec });
+const boundedSpe = speRange(0, 7);
 const speChoice = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
 const speSchemaEnum = field => {
     const keys = defs.object.oneOf.find(arm => arm.properties[field]).properties[field].enum;
@@ -116,7 +117,7 @@ const STATE_KINDS = {
     'egg': [['species', 'corpsenm', species], ['laidByHero', 'spe', spe1], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', historic('fruit')),
     'candy wrapper': speRow('wrapper', speChoice(enumOf('candyWrapper'), 'Apollo')),
-    'towel': speRow('wetness', speInRange0To7), 'candelabrum': speRow('attachedCandles', speInRange0To7), 'stack variant': speRow('stackVariant', speInRange0To7),
+    'towel': speRow('wetness', boundedSpe), 'candelabrum': speRow('attachedCandles', boundedSpe), 'stack variant': speRow('stackVariant', boundedSpe),
     'magic lamp': speRow('djinniPresent', spe1), 'venom': speRow('createdByHero', spe1),
     'special container': speEnum('specialContents'), 'scare monster scroll': speEnum('pickupState'), 'mail scroll': speEnum('provenance'),
     'leash': [['leashedMonster', 'corpsenm', {
@@ -206,7 +207,7 @@ const OBJECT_EXTRA = [
         dec: (w, ctx, obj) => { if (w) (obj.oextra ??= {}).omid = formerMonster.dec(w); },
     }],
     ['billingWeight', '', {
-        enc: obj => obj.globby && obj.oextra?.omid || null,
+        enc: obj => obj.globby ? obj.oextra?.omid || null : null,
         dec: (w, ctx, obj) => { if (w) (obj.oextra ??= {}).omid = w; },
     }],
 ];
