@@ -1463,18 +1463,21 @@ async function tty_get_ext_cmd_inner() {
      * resolved and before it is quoted in the "unknown extended command"
      * message. */
     buf = mungspaces(buf);
-    /* phase2/UNDO.md: "#undo N" and "#redo N", N at least 1, are the counted
-     * forms while the undo option is on; doundo()/doredo() pick the count up. */
-    const [, counted, count] = /^(undo|redo) (\d+)$/i.exec(buf) ?? [];
-    const n = g.iflags.undo !== false && Number(count);
-    extHistoryCount = n > 0 ? n : 1;
-    const cmdName = n > 0 ? counted : buf;
-    if (!extcmd_exact_match(cmdName)) {
-        if (buf === '') return -1;
-        await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
-        return EXT_CMD_UNKNOWN;
+    // Only strip a positive argument when seeking is enabled. Otherwise
+    // the whole line (including " 0", for example) must match a command.
+    // Unknown lines count as moves. An empty line cancels the prompt.
+    const [, verb, digits] = /^(undo|redo) (\d+)$/i.exec(buf) ?? [];
+    extHistoryCount = 1;
+    let name = buf;
+    if (g.iflags.undo !== false && Number(digits) > 0) {
+        extHistoryCount = Number(digits);
+        name = verb;
     }
-    return EXTCMDLIST.indexOf(extcmd_exact_match(cmdName));
+    const match = extcmd_exact_match(name);
+    if (match) return EXTCMDLIST.indexOf(match);
+    if (buf === '') return -1;
+    await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
+    return EXT_CMD_UNKNOWN;
 }
 
 // ── C cmd.c:1560 domonability() — #monster: use the poly'd form's ability. ────
