@@ -1220,6 +1220,9 @@ export async function importPortableSave(record) {
         try { for (const { x, y, glyph: wire, paint, monster } of tty.buffer) {
             const loc = game.level.locations[x][y];
             drawGlyph(x, y, loc, wire, ctx, !!painted);
+            if (wire.kind === 'warning' && !monster) {
+                loc.disp_cls = 'warning'; loc.disp_is_warning = false;
+            }
             if (monster) {
                 loc.disp_mon_pm = null; [loc.disp_mon_kind, loc.disp_mon_female] = monster;
                 if (paint) loc.disp_glyphmap_color = paint[1];
