@@ -2664,11 +2664,13 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         }
     }
     }
-    // Keep the native physical backdrop beneath Extension landmarks and slide
+    // Keep the native physical backdrop beneath Extension landmarks, reflections and slide
     // images; UTF8's held-paint path must restore it when the overlay leaves.
     // Keep the backdrop in the captured cache, whose lifetime follows Undo.
+    const reflected = gs.symset?.[PRIMARYSET]?.handling === H_UTF8 && ext_reflection(x, y);
+    const overlay = landmark || resolved || reflected;
     const backdrop = loc.disp_capture_cache?.backdrop
-        ?? ((landmark && utf8 || resolved && gs.symset?.[PRIMARYSET]?.handling === H_UTF8)
+        ?? ((landmark && utf8 || resolved && gs.symset?.[PRIMARYSET]?.handling === H_UTF8 || reflected)
             ? loc.disp_flushed_cell : null);
     // A landmark replaces the resolved background, including generic symsets
     // and SYMBOLS overrides; neither may remap its literal glyph back to floor.
@@ -2753,7 +2755,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
      * wrapped topline text still covers that unchanged glyph. */
     else if (!sameUnexplored && !(loc.disp_capture_cell?.toplSpill && !_glyphChanged))
         loc.disp_capture_cell = null;
-    if (!landmark && !resolved && loc.disp_capture_cache?.backdrop)
+    if (!overlay && loc.disp_capture_cache?.backdrop)
         loc.disp_capture_cache = loc.disp_capture_cache.cell;
     /* C display.c:2033-2052 compares glyph identity AND buffered paint.
      * An unexplored symbol override differs from nul_gbuf's literal blank
@@ -2831,7 +2833,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
-    if (backdrop && (landmark || resolved))
+    if (backdrop && overlay)
         loc.disp_capture_cache = { cell: loc.disp_capture_cache?.cell ?? loc.disp_capture_cache, backdrop };
     loc.gnew = 1;
     if (_glyphChanged || paintedBefore !== _buffered_capture_cell(loc, x, y)) invalidate_map_row(y);
