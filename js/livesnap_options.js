@@ -105,7 +105,7 @@ const MESSAGE_ACTIONS = schemaChoice('messageRule', 'action', ['show', 'hide', '
 // !presentation?.extensions?.[TTY_EXTENSION]` set in js/livesnap.js `importRecord()`) may contain
 // GNU ERE syntax absent from the ordinary BSD rc parser; `regcomp(p, ctx.referenceGnuErePatterns)` enables glibc mode.
 const compilePortableGnuErePattern = (p, ctx) => {
-    try { return regcomp(p, ctx.referenceGnuErePatterns); }
+    try { return regcomp(p, ctx.referenceGnuErePatterns || p === ''); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
 const messageRule = {

@@ -863,7 +863,7 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const presentation = record.game.parts.presentation;
     for (const rules of [global.gameplayFlags?.autopickupExceptions, global.gameplayFlags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
-        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION]);
+        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION] || pattern === '');
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     for (const { command } of global.gameplayFlags?.commandBindings ?? []) {
         if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
