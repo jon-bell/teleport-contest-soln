@@ -234,6 +234,10 @@ const ROLE_INITRECORD = [
     0, // 12 Wiz
 ];
 const NEWHP_MAXULEV = 30; /* C global.h MAXULEV */
+// Level drain needs the increments at their original indices. Livesnap
+// carries both full arrays, including unused zero slots, at every level.
+export const newLevelGains = () => Array(NEWHP_MAXULEV).fill(0);
+
 /* C attrib.c:1080 newhp(void) — role/race hit-point advancement, called at
  * hero init (u.ulevel==0) and on every level gain (u.ulevel>0). Role/race
  * data is looked up by flags.initrole/initrace, mirroring the gu.urole /
@@ -292,8 +296,7 @@ export function newhp() {
     if ((u.ulevel | 0) < NEWHP_MAXULEV) {
         /* C attrib.c:1131: remember increment; future level drain could
          * take it away again. */
-        if (!u.uhpinc)
-            u.uhpinc = new Array(NEWHP_MAXULEV).fill(0);
+        u.uhpinc ||= newLevelGains();
         u.uhpinc[u.ulevel | 0] = hp;
     } else {
         /* C attrib.c:1133-1139: after level 30, throttle hit point gains

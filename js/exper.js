@@ -10,7 +10,7 @@ import './exper_pure.js';
 import { PM_WIZARD } from './pm.generated.js';
 import { flush_screen } from './display.js';
 import { pline, livelog_printf } from './pline.js';
-import { adjabil, minuhpmax, setuhpmax, acurr, newhp } from './attrib.js';
+import { adjabil, minuhpmax, setuhpmax, acurr, newhp, newLevelGains } from './attrib.js';
 import { Goodbye } from './role.js';
 import { monhp_per_lvl } from './makemon.js';
 import { KILLED_BY, DIED, LL_MINORAC, Upolyd, DRAIN_RES, A_WIS } from './const.js';
@@ -165,7 +165,7 @@ export function newpw() {
         /* C exper.c:66-79: shared tail (en<=0 → 1, ueninc cap). */
         if (en <= 0) en = 1;
         if ((u.ulevel | 0) < MAXULEV) {
-            if (!u.ueninc) u.ueninc = new Array(MAXULEV).fill(0);
+            u.ueninc ||= newLevelGains();
             u.ueninc[u.ulevel | 0] = en;
         }
         return en;
@@ -187,7 +187,7 @@ export function newpw() {
     if (en <= 0) en = 1;
     /* C exper.c:68-79: cap at MAXULEV; throttle after level 30 */
     if ((u.ulevel | 0) < MAXULEV) {
-        if (!u.ueninc) u.ueninc = new Array(MAXULEV).fill(0);
+        u.ueninc ||= newLevelGains();
         u.ueninc[u.ulevel | 0] = en;
     } else {
         /* C: char lim = 4 - u.uenmax / 200; lim = max(lim, 1); */
