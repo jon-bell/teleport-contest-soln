@@ -665,10 +665,12 @@ function presentationDocument(level, topline, ctx) {
         for (let x = 0; x < COLNO; x++)
             if (Number(row[x]) !== Number(!does_block(x, y))) visionClear.push([x, y, Number(row[x])]);
     const painted = (game._inMovemonMore ? game._paintedSnapshot : capture_painted_frame())?.cells;
-    const drawnGlyphs = [], buffer = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
+    const drawnGlyphs = [], buffer = [], backdrops = [], standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
             const loc = level.locations[x][y], cell = { ...ctx, loc }, held = painted?.get(y * COLNO + x);
+            // An overlay can hide historical paint which neither glyph nor visible tty paint records.
+            if (loc.disp_capture_cache?.backdrop) backdrops.push([y * COLNO + x, loc.disp_capture_cache.backdrop]);
             // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
             const drawn = held ? F.drawnDescriptor(held.glyph, cell)
                 : (!painted || loc.disp_ch === ' ') ? F.drawnGlyph(loc, cell) : { kind: 'unexplored' };
@@ -701,6 +703,7 @@ function presentationDocument(level, topline, ctx) {
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
+            ...backdrops.length && { backdrops },
             ...ctx.moduleMemory.length && { moduleMemory: ctx.moduleMemory },
             ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
         }) },
@@ -1273,6 +1276,8 @@ export async function importPortableSave(record) {
             }
             invalidate_map_row(y);
         }
+        for (const [at, backdrop] of tty.backdrops ?? [])
+            game.level.locations[at % COLNO][Math.trunc(at / COLNO)].disp_capture_cache = { cell: null, backdrop };
         // Restoring map paint invalidates the redraw cache; reinstall its boundary value last.
         game._redrawClean = tty.fields._redrawClean ?? false;
         return (game._screen_output = tty.screen);
