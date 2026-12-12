@@ -1236,15 +1236,23 @@ export async function importPortableSave(record) {
                 if (loc.disp_ch !== '\x01')
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(y * COLNO + x) ?? [' ', 8 /* NO_COLOR */, false, 0];
                 loc.disp_capture_cell = loc.disp_capture_cache = null;
-                // Menu erasure can leave a literal blank without a glyph descriptor.
-                const physical = game._epyxPhys?.get(y * COLNO + x);
-                if (physical && !physical.glyph) loc.disp_capture_cell = physical;
                 const buffered = bufferedPaint.get(y * COLNO + x);
+                // Retain physical descriptors, including erased blanks and dormant Rogue colours.
+                const physical = game._epyxPhys?.get(y * COLNO + x);
+                if (physical && loc.disp_ch !== '\x01') {
+                    loc.disp_capture_cell = physical;
+                    loc.disp_color = physical.color;
+                    if (!buffered) {
+                        if (physical.glyph?.cls === 'obj') loc.disp_obj_mod_id = physical.glyph.mod_id;
+                        if (physical.glyph?.swallowSymbol !== undefined) loc.disp_swallow_sym = physical.glyph.swallowSymbol;
+                    }
+                }
                 if (buffered) {
+                    if (physical) loc.disp_flushed_cell = physical;
                     // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
-                    loc.disp_capture_cell = buffered[0] == null && !painted.has(y * COLNO + x) ? null : {
-                        ...(painted.get(y * COLNO + x) ?? game._epyxPhys?.get(y * COLNO + x) ?? { glyph: { cls: 'unexplored' } }),
-                        ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
+                    loc.disp_capture_cell = physical ?? (buffered[0] == null && !painted.has(y * COLNO + x) ? null : {
+                        ...(painted.get(y * COLNO + x) ?? { glyph: { cls: 'unexplored' } }),
+                        ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr });
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
                 }
             }
