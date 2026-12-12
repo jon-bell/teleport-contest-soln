@@ -269,6 +269,7 @@ function compressMapColumns(level, ctx) {
                 col[at] = cell[f];
             }
             glyphCtx.loc = loc;
+            if (game._epyxPhys && loc.remembered_glyph?.mod_id) ctx.moduleMemory.push([ctx.part, at, loc.remembered_glyph.mod_id]);
             rememberedGlyph.push(F.glyph.enc(loc.remembered_glyph, glyphCtx));
             lastSeenTerrain.push(F.mapCell.terrainKey(loc.lastseentyp));
         }
@@ -700,6 +701,7 @@ function presentationDocument(level, topline, ctx) {
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
             paint: [...painted ?? []].map(([at, c]) => [at, c.ch, c.color, c.dec, c.attr]), buffer,
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
+            ...ctx.moduleMemory.length && { moduleMemory: ctx.moduleMemory },
             ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
         }) },
     };
@@ -718,7 +720,7 @@ function presentationDocument(level, topline, ctx) {
  */
 export function exportPortableSave(config, topline) {
     const current = ledger_no(game.u.uz), currentLevel = `level:${current}`;
-    const ctx = { game, part: 'global', savePartOwner: new Map(), gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}` };
+    const ctx = { game, part: 'global', savePartOwner: new Map(), moduleMemory: [], gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}` };
     const views = ctx.views = collectActiveAndStoredLevels();
     for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) assignObjectSavePart(ctx, 'global', head);
     for (const head of [game.migrating_mons, game.mydogs]) assignMonsterSavePart(ctx, 'global', head);
@@ -1177,6 +1179,12 @@ export async function importPortableSave(record) {
     game.program_state.in_docrt = true;
     try { restoreMapMemoryAndDrawnGlyphs(game.level, parts[manifest.currentLevel].map, presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }); }
     finally { game.program_state.in_docrt = false; }
+    // Public object glyphs name the prototype; own saves retain module memory separately.
+    for (const [part, at, id] of presentation?.extensions?.[TTY_EXTENSION]?.moduleMemory ?? []) {
+        const level = part === manifest.currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
+        const loc = level?.locations[at % COLNO]?.[Math.floor(at / COLNO)];
+        if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
+    }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     restoreMessageHistory(global.history, presentation?.messageWindow);
     const pendingToplineMove = global.commandContext.extensions?.[PENDING_TOPLINE_MOVE];
