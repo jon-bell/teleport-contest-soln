@@ -641,20 +641,21 @@ function presentationDocument(level, topline, ctx) {
 // Used-up bill objects are also global, but their shopkeepers belong to
 // levels. Assign every owner before encoding any cross-part references.
 function exportContext(config, current) {
+    const owners = new Map();
     const ctx = {
-        game, part: 'global', savePartOwner: new Map(), moduleMemory: [],
+        game, part: 'global', savePartOwner: owners, moduleMemory: [],
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
     const views = ctx.views = collectActiveAndStoredLevels();
     function ownObjects(part, head) {
         for (const obj of members(head, 'nobj')) {
-            ctx.savePartOwner.set(obj, part);
+            owners.set(obj, part);
             ownObjects(part, obj.cobj);
         }
     }
     function ownMonsters(part, head) {
         for (const mon of members(head, 'nmon')) {
-            ctx.savePartOwner.set(mon, part);
+            owners.set(mon, part);
             ownObjects(part, mon.minvent);
         }
     }
@@ -674,24 +675,23 @@ function exportContext(config, current) {
     }
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])
-        if (obj && !ctx.savePartOwner.has(obj)) ctx.savePartOwner.set(obj, 'global');
+        if (obj && !owners.has(obj)) owners.set(obj, 'global');
 
-    // Bill objects, timers and lights share a traversal order. The active
-    // batch comes first, then inactive levels by numeric ledger number.
-    const batches = [
-        [current, views.get(current)],
-        ...[...views].filter(([ledger]) => ledger !== current).sort((a, b) => a[0] - b[0]),
-    ];
-    const monsters = new Map([...ctx.savePartOwner.keys()].filter(e => 'm_id' in e).map(m => [m.m_id, m]));
+    const monsters = new Map([...owners.keys()].filter(e => 'm_id' in e).map(m => [m.m_id, m]));
     ctx.monsterById = mid => monsters.get(mid);
     const shopkeepers = [...monsters.values()].filter(m => m.mextra?.eshk);
     ctx.billOwner = obj => shopkeepers.find(s => s.mextra.eshk.bill?.slice(0, s.mextra.eshk.billct | 0).some(e => e.bo_id === obj.o_id));
+
+    // This traversal is independent of the parts directory and entity ids.
+    const inactive = [...views].filter(([ledger]) => ledger !== current);
+    inactive.sort((a, b) => a[0] - b[0]);
+    const batches = [[current, views.get(current)], ...inactive];
     ctx.billObjects = batches.flatMap(([, v]) => objChain.enc(v.billobjs));
     const timerLevels = new Map(batches.flatMap(([l, v]) => (v.timers ?? []).map(t => [t, `level:${l}`])));
     ctx.levelOfTimer = t => timerLevels.get(t);
     ctx.timers = [...timerLevels.keys()].map(t => encode(F.TIMER, t, ctx));
     ctx.lights = batches.flatMap(([, v]) => v.light_sources ?? []).map(light => {
-        const part = ctx.savePartOwner.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
+        const part = owners.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
         return { part, record: F.lightSource.enc(light, { ...ctx, part }) };
     });
     return ctx;
