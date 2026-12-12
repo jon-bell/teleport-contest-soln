@@ -194,19 +194,12 @@ const entities = (ctx, part, kind, codec) => mapEntries(
     [...ctx.savePartOwner].filter(([entity, owner]) => owner === part && kind in entity),
     ([entity]) => [entityId(kind === 'o_id' ? 'object' : 'monster', entity), codec(entity, ctx)]);
 
-/**
- * MapColumns and cell memory: scans row-major (`y` 0..ROWNO-1, `x` 0..COLNO-1),
- * builds one column array per MapColumns field, and omits any column where every
- * cell equals `MAP_DEFAULTS[field]` (or `false`), unless supplied explicitly; omits `rememberedGlyph` if all
- * `{ kind: 'unexplored' }` and `lastSeenTerrain` if all `'stone'`.
- * Import counterpart: `restoreMapMemoryAndDrawnGlyphs(level, map, drawnGlyphs, ctx, x0 = 1)` — shared by
- * `restoreLevelOrderingAndOccupancy()` (`x0 = 0, drawnGlyphs = null`) and `importPortableSave()` (after `docrt()`,
- * under `program_state.in_docrt = true`, `x0 = 1`): decodes `mapCell` fields, restores
- * `loc.remembered_glyph` (default `{ kind: 'unexplored' }`) and `loc.lastseentyp` (default `'stone'`),
- * and when `drawnGlyphs` is present calls `drawGlyph(x, y, loc, drawn.get(at) ?? rem, ctx)`
- * (skipping `ext_mon` species and delegating to `showGlyph()`).
- */
+// A column covers the entire map (80 × 21 cells), one value per y * width + x.
+// Compress whole columns only. Default cells inside a present column stay.
+// Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
+// decomposed object, objectColor, trap etc. have no independent source.
 function compressMapColumns(level, ctx) {
+    const mapCellCount = COLNO * ROWNO;
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
     const initial = f => f in F.MAP_DEFAULTS ? F.MAP_DEFAULTS[f] : false;
     for (let y = 0; y < ROWNO; y++) {
@@ -214,7 +207,7 @@ function compressMapColumns(level, ctx) {
             const at = y * COLNO + x, loc = level.locations[x][y], cell = F.mapCell.enc(loc);
             // Insertion order is the first row-major occurrence of each field.
             for (const f of Object.keys(cell)) {
-                const col = allColumns[f] ??= Array(COLNO * ROWNO).fill(initial(f));
+                const col = allColumns[f] ??= Array(mapCellCount).fill(initial(f));
                 col[at] = cell[f];
             }
             glyphCtx.loc = loc;
@@ -227,12 +220,12 @@ function compressMapColumns(level, ctx) {
     const columns = Object.fromEntries(Object.entries(allColumns).filter(([f, col]) => varies(f, col)));
     // Keep supplied constant-column shape while deriving values from live cells.
     const supplied = level._livesnapConstantColumns;
-    for (const f of supplied?.columns ?? []) columns[f] ??= Array(COLNO * ROWNO).fill(initial(f));
+    for (const f of supplied?.columns ?? []) columns[f] ??= Array(mapCellCount).fill(initial(f));
     return {
         width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
-            ...Object.fromEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph')
-                .map(f => [f, Array(COLNO * ROWNO).fill(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])])),
+            ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
+                f => [f, Array(mapCellCount).fill(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
             ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
@@ -243,32 +236,17 @@ function compressMapColumns(level, ctx) {
 const wallSet = uz => In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : Is_knox_level(uz) ? 'Fort Ludios'
     : In_sokoban(uz) ? 'Sokoban' : 'main';
 
-/**
- * Encode one `level:<ledger>` part (active or stored); paired with `restoreLevelOrderingAndOccupancy()` / `importPortableSave()`:
- *   - rooms/subrooms: `SUBROOM_BASE = MAXNROFROOMS + 1` (41); `restoreLevelOrderingAndOccupancy()` splits at `roomnoidx > MAXNROFROOMS`,
- *     appends `{ hx: -1 }` sentinels, mirrors subrooms into `level.rooms[SUBROOM_BASE + i]`, sets `nsubrooms`.
- *   - ordering.piles: row-major `level.levelObjects[x][y]` via `pileChain = chain('object', 'nexthere')`,
- *     independent of `ordering.floorObjects` (`objChain = chain('object', 'nobj')` from `view.fobj`);
- *     `restoreLevelOrderingAndOccupancy()` decodes `ordering.piles` via `pileChain.dec()` into `level.levelObjects[x][y]`.
- *   - billobjs & misc: `restoreLevelOrderingAndOccupancy()` rebuilds `billobjs` by filtering `ctx.billObjects` to objects
- *     whose `placement.shopkeeper.$ref.startsWith(part.partId + '#')`; also restores `stairs` (`next`),
- *     `exclusions` (`EXCLUSION_ZONE`), `updest`/`dndest` (`arrivalDestination`), `track` (`HERO_TRACK.slice(1)`),
- *     `bonesinfo` (`cemetery`), and `damagelist` (`shopDamage`).
- *   - stasis_until: stored levels add `view.omoves` (save.c:570); `importPortableSave()` subtracts `stored.omoves` back.
- *   - engravings: reversed newest-first on export, reversed back to creation order in `restoreLevelOrderingAndOccupancy()`;
- *     traps: `ftrap` linked newest-first, `level.traps` reversed to creation order in `restoreLevelOrderingAndOccupancy()`.
- *   - worms (`collectActiveAndStoredLevels` calls `worms_save_snapshot` -> `worm:<n>` <-> `importWorms` rebuilds `wheads`/`wtails`/`wgrowtime`
- *     + `importPortableSave` calls `worms_rest_snapshot` & `place_wsegs(mon, null)`);
- *     regions (`regions_save_snapshot` -> `region:<i+1>` <-> `regions_rest_snapshot(view.regions, 0, true)`).
- *   - waterLevel: emitted on Plane of Water/Air (via `waterLevel.enc` / `bubbles_state()`, active or stored `view.bubbles`);
- *     `restoreLevelOrderingAndOccupancy()` builds stored snapshot via `waterLevel.toSnapshot()`, `importPortableSave()` calls `waterLevel.dec()` on active level.
- */
+// For each chain keep the records keyed by id and the traversal order
+// separately. In particular piles and floorObjects link the same objects
+// through different pointers. Preserve exclusion rectangles as filed,
+// including the row runs a previous permutation may have produced.
 function exportLevelEntitiesAndOrdering(ledger, view, base) {
     const part = `level:${ledger}`, uz = ledgerLevel(ledger), { level } = view;
     // C getlev() reconstructs a stored level's doorindex from its last main room.
     const lastRoom = level.rooms[level.nroom - 1], doorindex = view.stored
         ? (lastRoom?.fdoor | 0) + (lastRoom?.doorct | 0) : level.doorindex;
     const ctx = { ...base, part, wallSet: wallSet(uz) };
+    // The sentinel after the 40 main slots puts the first subroom at room:41.
     const rooms = [...level.rooms.slice(0, level.nroom), ...(level._subrooms ?? []).slice(0, level._nsubroom | 0)];
     ctx.roomIds = new Map(rooms.map((r, i) => [r, `room:${i < level.nroom ? i : SUBROOM_BASE + i - level.nroom}`]));
     const roomRecords = rooms.map(r => ({ ...encode(F.ROOM, r, ctx), id: ctx.roomIds.get(r) }));
@@ -324,12 +302,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     };
 }
 
-/**
- * `ai.mazesofmenace.phase2.map-descriptions.v1`: encodes `level.mapdesc` ("x,y" -> description)
- * as row-major sorted `{ position: [x, y], ...description }` (omitted if empty).
- * Import counterpart (`restoreLevelOrderingAndOccupancy()`): maps `part.extensions[MAP_DESCRIPTIONS].descriptions`
- * back into `level.mapdesc` keyed by `String(position)`.
- */
+// The runtime uses coordinate keys. The level extension uses row-major positions.
 function mapDescriptions(level) {
     const descriptions = Object.entries(level.mapdesc ?? {})
         .map(([at, d]) => ({ position: at.split(',').map(Number), ...d }))
@@ -337,13 +310,8 @@ function mapDescriptions(level) {
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
 
-/**
- * `ai.mazesofmenace.phase2.modules.v1` (`MODULES`): enabled `modules` (`{ id, version, namespace }`),
- * `moduleState` (`structuredClone(game.ext.state)`), `objectTypes`/`monsterTypes` (`{ key, like }`),
- * and `artifactTypes` (`{ key: 'mod:'+id }`).
- * Import counterpart: `importPortableSave()` calls `ext_restore(global.extensions[MODULES].moduleState)`
- * (js/ext_host.js) to validate schema_version, replace `game.ext.state` wholesale, and rebuild `game.ext.reflect`.
- */
+// Kit module state belongs to global, independent of the private tty extension.
+// Bootstrap registers types in module order before ext_restore installs state.
 function modulesExtension() {
     const typeList = (types, like) => Object.values(types).map(t => ({ key: moduleKey(t), ...like && { like: like.enc(t.like) } }));
     return ext_loaded().length ? { [MODULES]: {
@@ -918,44 +886,37 @@ function restoreEntityRecords(part, ctx) {
     }
 }
 
-/**
- * Decode one level part into a `levelStore` view (see `collectActiveAndStoredLevels()` / `exportLevelEntitiesAndOrdering()`):
- *   - Restores `map.columns` + `remembered_glyph` + `lastseentyp` via `restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, 0)`,
- *     splits main rooms vs subrooms (`SUBROOM_BASE = MAXNROFROOMS + 1 = 41`) with `{ hx: -1 }` sentinels and `nsubrooms`,
- *     restores `level.mapdesc` from `MAP_DESCRIPTIONS`, `bonesinfo` (`cemetery`), `damagelist`
- *     (`shopDamage`), `levelObjects[x][y]` from `ordering.piles` (`nexthere`), `ftrap` + reversed
- *     `level.traps`, `stairs` (`next`), reversed `engravings`, `fmon` (`_mapRemoved` on limbo/detached),
- *     `worms` (`importWorms`), `bubbles` (`waterLevel.toSnapshot`), `regions`, `billobjs` (filtered by
- *     shopkeeper `$ref` starting with `${part.partId}#`), `updest`/`dndest`, and `track` (`HERO_TRACK.slice(1)`).
- */
+// Decode positions and map bits before connecting the chains. A stair
+// records a local square and a destination level. Its presence neither
+// supplies a remote coordinate nor repaints terrain changed by a wizard.
+// The active level leaves the store only after all views have been built.
 function restoreLevelOrderingAndOccupancy(part, base) {
+    const { ordering, entities } = part;
     const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, 0);
     const rooms = part.roomOrder.map(id => Object.assign(decode(F.ROOM, ctx.room(id), part.rooms[id], ctx), { roomnoidx: Number(id.slice(5)) }));
-    const mainCount = rooms.findIndex(r => r.roomnoidx > MAXNROFROOMS);
+    const mainCount = rooms.findIndex(r => r.roomnoidx >= SUBROOM_BASE);
     level.nroom = mainCount < 0 ? rooms.length : mainCount;
     level.rooms = [...rooms.slice(0, level.nroom), { hx: -1 }];
     level._subrooms = [...rooms.slice(level.nroom), { hx: -1 }];
     level._nsubroom = rooms.length - level.nroom;
     if (level._nsubroom) level._subrooms.forEach((r, i) => { level.rooms[SUBROOM_BASE + i] = r; });
     for (const r of rooms) r.nsubrooms = r.sbrooms.length;
-    // Rebuilds `level.levelObjects[x][y]` via `pileChain.dec(objects, ctx)` from `part.ordering.piles`,
-    // separate from `fobj: objChain.dec(part.ordering.floorObjects, ctx)`.
     const described = part.extensions?.[MAP_DESCRIPTIONS]?.descriptions;
     if (described) level.mapdesc = mapEntries(described, ({ position, ...desc }) => [String(position), desc]);
-    level.bonesinfo = F.cemetery.dec(part.entities.cemetery, ctx);
-    level.damagelist = F.shopDamage.dec(part.entities.shopDamage, ctx);
+    level.bonesinfo = F.cemetery.dec(entities.cemetery, ctx);
+    level.damagelist = F.shopDamage.dec(entities.shopDamage, ctx);
     level.doors = part.doors.map(point.dec);
     level.doorindex = level.doors.length;
     decode(F.LEVEL_FLAGS, level.flags, part.flags, ctx);
-    for (const { at: [x, y], objects } of part.ordering.piles) level.levelObjects[x][y] = pileChain.dec(objects, ctx);
-    level.buriedobjlist = objChain.dec(part.ordering.buriedObjects, ctx);
-    const traps = part.ordering.traps.map(id => decode(F.TRAP, F.TRAP_SHELL(), part.entities.traps[id], ctx));
+    for (const { at: [x, y], objects } of ordering.piles) level.levelObjects[x][y] = pileChain.dec(objects, ctx);
+    level.buriedobjlist = objChain.dec(ordering.buriedObjects, ctx);
+    const traps = ordering.traps.map(id => decode(F.TRAP, F.TRAP_SHELL(), entities.traps[id], ctx));
     const ftrap = linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
-    const stairs = linkList(part.ordering.stairs.map(id => decode(F.STAIRWAY, { tolev: {} }, part.entities.stairs[id], ctx)));
-    const fmon = monChain.dec(part.ordering.monsters, ctx), grid = new Map();
+    const stairs = linkList(ordering.stairs.map(id => decode(F.STAIRWAY, { tolev: {} }, entities.stairs[id], ctx)));
+    const fmon = monChain.dec(ordering.monsters, ctx), grid = new Map();
     for (const mon of members(fmon, 'nmon')) {
         if (mon.mstate & (MON_LIMBO | MON_DETACH)) { mon._mapRemoved = true; continue; }
         const at = (mon.mx | 0) * 256 + (mon.my | 0), prev = grid.get(at);
@@ -963,11 +924,12 @@ function restoreLevelOrderingAndOccupancy(part, base) {
         if (mon === game.u.usteed) { mon._mapRemoved = true; grid.delete(at); }
         else grid.set(at, mon);
     }
-    const regionList = part.ordering.regions.map(id => F.region.dec(part.entities.regions[id], { ...ctx, lastActive: Number(part.lastActiveMove) }));
+    const omoves = Number(part.lastActiveMove);
+    const regionList = ordering.regions.map(id => F.region.dec(entities.regions[id], { ...ctx, lastActive: omoves }));
     return {
-        level, omoves: Number(part.lastActiveMove), stairs, fmon, fobj: objChain.dec(part.ordering.floorObjects, ctx), ftrap,
+        level, omoves, stairs, fmon, fobj: objChain.dec(ordering.floorObjects, ctx), ftrap,
         exclusion_zones: part.exclusions.map(z => decode(F.EXCLUSION_ZONE, {}, z, ctx)),
-        engravings: new Map(part.ordering.engravings.map(id => decode(F.ENGRAVING, { off: 0, remembered_off: 0 }, part.entities.engravings[id], ctx))
+        engravings: new Map(ordering.engravings.map(id => decode(F.ENGRAVING, { off: 0, remembered_off: 0 }, entities.engravings[id], ctx))
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
         worms: importWorms(part), bubbles: part.waterLevel ? F.waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
