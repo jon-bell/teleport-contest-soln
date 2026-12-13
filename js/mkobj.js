@@ -57,7 +57,7 @@ import { COIN_CLASS } from "./const.js"; // objclass.h COIN_CLASS
 export function weight(obj) {
     if (!obj) return 0;
     const otyp = obj.otyp | 0;
-    let wt = ext.obj(obj)?.weight ?? ((otyp >= 0 && otyp < OC_WEIGHT.length) ? (OC_WEIGHT[otyp] | 0) : 0);
+    let wt = ext.unit_weight(obj);
 
     /* C mkobj.c:1892,1958,1968: quan stays long through the validity test,
      * corpse product, and coin division; only the coin quotient is cast. */

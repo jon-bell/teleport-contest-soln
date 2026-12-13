@@ -19,6 +19,7 @@ import { cloneData, replaceInstalledState } from './ext_state.js';
 export { cloneData, ext_storable } from './ext_state.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
+import { OC_WEIGHT } from './oc_weight.generated.js';
 
 const MODULE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+\.mjs$/;
 export const isString = (pattern) => (value) => typeof value === 'string' && pattern.test(value);
@@ -128,6 +129,10 @@ export function material(obj) {
 const LARGE_BOX = 214, CHEST = 215, BAG_OF_TRICKS = 220;
 export const Is_box = (obj) => ext_obj(obj)?.box ?? (obj.otyp === LARGE_BOX || obj.otyp === CHEST);
 export const Is_container = (obj) => ext_obj(obj)?.box ?? (obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS);
+
+// Weight of one uneaten item before quantity, contents or special-case adjustments.
+export const unit_weight = (obj) => ext_obj(obj)?.weight ?? (OC_WEIGHT[obj.otyp | 0] | 0);
+
 // Tracks whether a prior session in this process added types to static tables,
 // so a subsequent ordinary game still truncates them back to vanilla in ext_load().
 let typesBuilt = false;
