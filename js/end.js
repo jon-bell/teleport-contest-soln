@@ -2286,7 +2286,8 @@ async function really_done(how) {
             // The hero's inventory identifies only its top-level objects; stashes
             // also identify their contents, in the same outside-in order.
             const identify = async (obj, contents) => {
-                if (!obj.mod_id) discover_object(obj.otyp | 0, true, true, false);
+                if (!obj.mod_id)
+                    discover_object(obj.otyp | 0, true, true, false);
                 obj.known = obj.bknown = obj.dknown = obj.rknown = 1;
                 set_cknown_lknown(obj);
                 if (SchroedingersBox(obj)) {
