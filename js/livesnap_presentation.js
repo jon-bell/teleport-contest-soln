@@ -4,7 +4,7 @@ import {
     init_ov_primary_symbols, init_ov_rogue_symbols,
 } from './symbols.js';
 import { SYM_BOULDER } from './const.js';
-import { mapped, nativeText, schemaChoice, inSavedOrder } from './livesnap_codecs.js';
+import * as C from './livesnap_codecs.js';
 import { attr2attrname, clr2colorname, color_attr_parse_str } from './coloratt.js';
 import { compilePortableGnuErePattern, option, autoOption } from './livesnap_options.js';
 import { CONDTESTS, cond_enabled_arr, store_status_hilite } from './options.js';
@@ -49,7 +49,7 @@ const symbolOverrides = (fieldName, init) => ({
             } else if (ov[idx]) out.push({ symbol, codePoint: ov[idx] });
         }
         // The wire arrays retain their order even though the native tables are indexed.
-        return inSavedOrder(out, supplied, r => r.symbol);
+        return C.inSavedOrder(out, supplied, r => r.symbol);
     },
     dec: (w, ctx, g) => {
         const b = g.go?.[fieldName]?.[BOULDER_IDX] || 0;
@@ -70,7 +70,7 @@ const DEF_WARN = [48, 49, 50, 51, 52, 53], ATTR_VALUES = [0, 1, 2, 3, 4, 5, 7];
 //   - `warningCodePoints`: `gw.warnsyms ?? DEF_WARN` (6); `menuColorRules`: reversed `menu_colorings` + `color_attr_parse_str` + `regcomp`.
 //   - `statusConditions`: `CONDTESTS`/`cond_enabled_arr()` -> `game._condEnabled`;
 //     `statusHighlightRules`: `status_hilite_linestr_gather()` (js/botl.js) <-> `store_status_hilite()` (js/options.js).
-export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
+export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     primarySymbolSet: portableSymbolSet(0), rogueSymbolSet: portableSymbolSet(1),
     primaryCustomGlyphOverrides: customGlyphOverrides('_primaryCustomGlyphOverrides'),
     rogueCustomGlyphOverrides: customGlyphOverrides('_rogueCustomGlyphOverrides'),
@@ -91,14 +91,14 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     menuObjectSymbols: 'iflags.menuobjsyms',
     menuColorRules: {
         enc: g => (g.menu_colorings ?? []).toReversed().map(r => ({
-            pattern: nativeText.enc(r.origstr ?? r.match.source),
+            pattern: C.nativeText.enc(r.origstr ?? r.match.source),
             colorSpec: clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
         })),
         dec: (w, ctx, g) => {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
                 const ca = {};
                 if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
-                const p = nativeText.dec(pattern);
+                const p = C.nativeText.dec(pattern);
                 return { match: compilePortableGnuErePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
             }) : null;
         },
@@ -107,7 +107,7 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     statusConditions: {
         enc: g => {
             const keys = CONDTESTS.filter((_, i) => cond_enabled_arr()[i]).map(row => row[0]);
-            return inSavedOrder(keys, g._livesnapStatusConditionOrder);
+            return C.inSavedOrder(keys, g._livesnapStatusConditionOrder);
         },
         dec: (keys, ctx, g) => {
             g._condEnabled = CONDTESTS.map(row => keys.includes(row[0]));
@@ -117,16 +117,16 @@ export const DISPLAY_OPTIONS = mapped('displayOptionsPresentation', {
     statusLines: ['iflags.wc2_statuslines', [2, 3]],
     statusHighlightTurns: 'iflags.hilite_delta',
     statusHighlightRules: {
-        enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
+        enc: () => status_hilite_linestr_gather().map(line => C.nativeText.enc(line.str)),
         dec: (rules, ctx, game) => {
             game.status_field_hilites = []; game.status_condition_hilites = [];
-            for (const rule of rules) store_status_hilite(nativeText.dec(rule));
+            for (const rule of rules) store_status_hilite(C.nativeText.dec(rule));
         },
     },
     persistentInventory: option('perm_invent'), useMenuColor: option('menucolors'), topScoresWindow: option('toptenwin'),
 }, { auto: autoOption });
-const COORD_DISPLAY = schemaChoice('mapWindowPresentation', 'coordinateDisplay', [...'nmcfs']);
-export const MAP_WINDOW = mapped('mapWindowPresentation', {
+const COORD_DISPLAY = C.schemaChoice('mapWindowPresentation', 'coordinateDisplay', [...'nmcfs']);
+export const MAP_WINDOW = C.mapped('mapWindowPresentation', {
     coordinateDisplay: ['iflags.getpos_coords', { enc: v => COORD_DISPLAY.enc(v || 'n'), dec: COORD_DISPLAY.dec }],
     locationFilter: 'iflags.getloc_filter',
     petHighlightAttribute: ['iflags.wc2_petattr', ATTR_VALUES],
