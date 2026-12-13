@@ -7,7 +7,6 @@ import { bubbles_state, bubbleBounceBounds } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
 
-const defs = C.schema.$defs, lazy = C.deferredFieldCodecs;
 const masked = codec => ({ enc: v => codec.enc(v) ?? null, dec: w => w === null ? 0 : codec.dec(w) });
 const boolBits = (...names) => names.map((name, i) => [name, 1 << i, C.bool]);
 const WALL_BITS = [['wallNonDiggable', 8, C.bool], ['wallNonPassable', 16, C.bool]];
@@ -33,7 +32,7 @@ const TERRAIN_FLAGS = {
     'throne': boolBits('throneLooted'), 'grave': boolBits('graveEmpty'),
 };
 TERRAIN_FLAGS['drawbridge down'] = TERRAIN_FLAGS['drawbridge up'];
-for (const { key } of C.registry.enums.terrain) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
+for (const { key } of C.enums.terrain) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
 /** {terrain, ...named flag fields, terrainTransitionResidue} of one typ/flags pair. */
 const terrainFlags = {
     enc: (typ, flags) => {
@@ -49,7 +48,7 @@ const terrainFlags = {
         return flags | (value === true ? bits : value & bits);
     }, w.terrainTransitionResidue ?? 0),
 };
-lazy.terrainFlags = terrainFlags;
+C.lazy.terrainFlags = terrainFlags;
 // A set horizontal bit survives terrain replacement, even on a floor.
 // Only structural terrain interprets a clear bit as vertical. Fountains
 // and graves reuse the bit for unrelated flags.
@@ -86,7 +85,7 @@ export const mapCell = {
     }),
 };
 /** MapColumns defaults, for cells and for leaving out constant columns. */
-export const MAP_DEFAULTS = C.mapEntries(Object.entries(defs.mapColumns.properties), ([f, col]) => [f, col['x-livesnap-columnDefault']]);
+export const MAP_DEFAULTS = C.mapEntries(Object.entries(C.defs.mapColumns.properties), ([f, col]) => [f, col['x-livesnap-columnDefault']]);
 
 // ── remembered and drawn glyphs ────────────────────────────────────────────
 // The port keeps a glyph as a descriptor {cls, cmap | otyp, corpsenm, female,
@@ -149,7 +148,7 @@ export const glyph = {
         case 'object': {
             const { detail } = w, modObj = detail.object && C.moduleObjectTypeByKey(detail.object);
             const otyp = modObj ? modObj.like : detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
-                : detail.kind === 'object class' ? C.registry.enums.object.find(e => e.class === detail.objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex
+                : detail.kind === 'object class' ? C.enums.object.find(e => e.class === detail.objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex
                 : C.objectSlot.dec(detail.object ?? detail.appearance);
             return remembered_glyph_cell({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
                 ...otyp > 0 && otyp < FIRST_OBJECT && { savedDetail: { ...detail } },
@@ -165,7 +164,7 @@ export const glyph = {
     },
 };
 const WALL_NAMES = [, ...'vwall hwall tlcorn trcorn blcorn brcorn crwall tuwall tdwall tlwall trwall'.split(' ')];
-lazy.glyph = glyph;
+C.lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
 export const drawnDescriptor = (desc, ctx) => {
     // Remembered monsters/warnings can reach the tty without their identity fields.
@@ -253,7 +252,7 @@ const ANCHOR_NAMES = {
     minesEnd: 'mineend', sokobanEnd: 'sokoend', fakeWizardPortal: 'portal',
     wizardTower1: 'wiz1', wizardTower2: 'wiz2', wizardTower3: 'wiz3',
 };
-export const LEVEL_ANCHORS = Object.keys(defs.levelAnchors.properties)
+export const LEVEL_ANCHORS = Object.keys(C.defs.levelAnchors.properties)
     .map(wire => [wire, `${ANCHOR_NAMES[wire] ?? wire.replace(/Plane$|Level$/, '').toLowerCase()}_level`, C.levelId]);
 export const DUNGEON_NUMBERS = [
     ['mainDungeon', '', C.constant('The Dungeons of Doom')],
@@ -321,7 +320,7 @@ export const KILLER = C.mapped('immediateKiller', { format: 'format', name: ['na
 export const DELAYED_KILLER = [['property', 'id', C.enumOf('property')], ...KILLER];
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
-const DIRECTIONS = C.registry.enums.objectDirection.map(entry => entry.key);
+const DIRECTIONS = C.enums.objectDirection.map(entry => entry.key);
 export const ZAP_DIRECTIONS = DIRECTIONS.slice(1, 5);
 /** oc_dir is a zap direction for wands/spellbooks, otherwise a strike mask. */
 export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] : dir ? DIRECTIONS[dir + 4] : 'none' };

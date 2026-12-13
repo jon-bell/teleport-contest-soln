@@ -41,7 +41,7 @@ const lockAttempt = {
         door: (w.door ?? (w.target?.kind === 'door' ? w.target.position : null)) && C.point.dec(w.door ?? w.target.position),
     },
 };
-const REPEAT_KINDS = C.schema.$defs.repeatCommandEntry.oneOf.map(arm => arm.properties.kind.const);
+const REPEAT_KINDS = C.defs.repeatCommandEntry.oneOf.map(arm => arm.properties.kind.const);
 /** One node of the saved command queue that the repeat command replays. */
 const repeatEntry = {
     enc: node => [

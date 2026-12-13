@@ -9,7 +9,6 @@ import {
 import { txt2key } from './options.js';
 import { def_oc_syms_chars } from './drawing.js';
 
-const defs = C.schema.$defs;
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
 // Note: `identity.gameId` is added by js/livesnap.js `globalDocument()` from `ctx.gameId`
 // (`game._livesnapGameId ?? 'game:'+seed+':'+datetime`) and restored from `manifest.gameId`.
@@ -71,7 +70,7 @@ const RENAMED_OPTIONS = C.mapEntries(Object.entries({
 const objectClass = C.enumOf('objectClass');
 const DISCLOSE = C.schemaChoice('disclosurePolicy', 'inventory', ['-', '+', 'y', 'n', '#', '?']);
 /** flags.end_disclose: one character each for C's disclosure_options "iavgco"; 'none' is all '-'. */
-const DISCLOSURES = Object.keys(defs.disclosurePolicy.properties);
+const DISCLOSURES = Object.keys(C.defs.disclosurePolicy.properties);
 const disclosurePolicy = {
     enc: p => C.mapEntries(DISCLOSURES, (wire, i) => [wire, DISCLOSE.enc(p === 'none' ? '-' : p?.[i] ?? 'n')]),
     dec: w => DISCLOSURES.map(wire => DISCLOSE.dec(w[wire])).join(''),
@@ -81,7 +80,7 @@ const suppressAlert = {
     enc: v => v ? `${v >>> 24}.${(v >> 16) & 0xff}.${(v >> 8) & 0xff}` : '',
     dec: w => w ? w.split('.').reduce((packed, part, i) => packed | (part << (24 - 8 * i)), 0) : 0,
 };
-const KEY_LAYOUTS = defs.gameplayFlags.properties.directionKeyLayout.enum;
+const KEY_LAYOUTS = C.defs.gameplayFlags.properties.directionKeyLayout.enum;
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
     enc: iflags => KEY_LAYOUTS[iflags.num_pad ? 2 + (iflags.num_pad_mode | 0) : (iflags.num_pad_mode | 0)],

@@ -3,14 +3,13 @@ import * as C from './livesnap_codecs.js';
 import { DEAF, TIMEOUT } from './const.js';
 import { MAXSPELL } from './spell.js';
 
-const defs = C.schema.$defs, lazy = C.deferredFieldCodecs;
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
 /** Base/bonus/temporary/parked arrays use status order; exercise uses C order. */
 // Display index -> C exercise index (this permutation is its own inverse).
 const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
-const ATTRIBUTE_NAMES = EXERCISE_INDEX.map(i => Object.keys(defs.attributes.properties)[i]);
+const ATTRIBUTE_NAMES = EXERCISE_INDEX.map(i => Object.keys(C.defs.attributes.properties)[i]);
 const ATTRIBUTE_FIELDS = ['acurr', 'amax', 'abon', 'aexe', 'atemp', 'atime'];
-const ATTRIBUTE_PARTS = Object.keys(defs.attributeValue.properties).map((part, i) => [part, ATTRIBUTE_FIELDS[i]]);
+const ATTRIBUTE_PARTS = Object.keys(C.defs.attributeValue.properties).map((part, i) => [part, ATTRIBUTE_FIELDS[i]]);
 const attributes = {
     enc: u => C.mapEntries(ATTRIBUTE_NAMES, (name, i) =>
         [name, C.mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
@@ -28,11 +27,11 @@ const attributeSet = {
 const PROPERTY = C.mapped('propertyState', {}, 'same');
 /** C's one HDeaf is two words in the port: u.uprops[DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
-    enc: (u, ctx) => C.mapEntries(C.registry.enums.property, ({ key, cIndex }) => [key, C.encode(PROPERTY,
+    enc: (u, ctx) => C.mapEntries(C.enums.property, ({ key, cIndex }) => [key, C.encode(PROPERTY,
         cIndex === DEAF ? { ...u.uprops[DEAF], intrinsic: ((u.uprops[DEAF]?.intrinsic | u.HDeaf) & ~TIMEOUT)
             | Math.max((u.uprops[DEAF]?.intrinsic | 0) & TIMEOUT, (u.HDeaf | 0) & TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
     dec: (w, ctx, g, u) => {
-        for (const { key, cIndex } of C.registry.enums.property) u.uprops[cIndex] = w?.[key] ? C.decode(PROPERTY, {}, w[key], ctx) : { intrinsic: 0, extrinsic: 0, blocked: 0 };
+        for (const { key, cIndex } of C.enums.property) u.uprops[cIndex] = w?.[key] ? C.decode(PROPERTY, {}, w[key], ctx) : { intrinsic: 0, extrinsic: 0, blocked: 0 };
         u.HDeaf = u.uprops[DEAF].intrinsic;
     },
 };
@@ -48,7 +47,7 @@ const levelTransition = {
     dec: w => (MECHANISMS.find(([name]) => name === w.mechanism)?.[1] ?? 0)
         | (w.removePortal && UTOTYPE_RMPORTAL) | (w.deferred && UTOTYPE_DEFERRED),
 };
-const TRAP_KINDS = defs.heroTrapState.properties.kind.enum;
+const TRAP_KINDS = C.defs.heroTrapState.properties.kind.enum;
 const heroTrap = {
     enc: u => ({ kind: u.utrap ? TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
     dec: (w, ctx, g, u) => { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
@@ -56,8 +55,8 @@ const heroTrap = {
 const HUNGER = C.schemaChoice('hungerState', 'category');
 const SKILL = C.mapped('skillEntry', { current: 'skill', maximum: 'max_skill', advance: 'advance' });
 const skillMap = {
-    enc: (skills, ctx) => C.mapEntries(C.registry.enums.skill, ({ key, cIndex }) => [key, C.encode(SKILL, skills?.[cIndex] ?? {}, ctx)]),
-    dec: (w, ctx) => C.registry.enums.skill.map(({ key }) => w?.[key] ? C.decode(SKILL, {}, w[key], ctx) : { skill: 0, max_skill: 0, advance: 0 }),
+    enc: (skills, ctx) => C.mapEntries(C.enums.skill, ({ key, cIndex }) => [key, C.encode(SKILL, skills?.[cIndex] ?? {}, ctx)]),
+    dec: (w, ctx) => C.enums.skill.map(({ key }) => w?.[key] ? C.decode(SKILL, {}, w[key], ctx) : { skill: 0, max_skill: 0, advance: 0 }),
 };
 // Save occupied slots in order. Knowledge is remaining retention time
 // in turns. Only the menu converts it to a percentage. Rebuild the full
@@ -78,15 +77,15 @@ const achievements = {
     dec: w => w.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
 
-// Forward refs via `lazy`: `HERO.polymorph` -> `lazy.appearance`, `underGlyph` (`HERO.punishment`) -> `lazy.glyph`,
-// and `VAULT_GUARD` (`savedTerrain` for `fakeCorridor`) -> `lazy.terrainFlags`.
+// Forward refs via `C.lazy`: `HERO.polymorph` -> `C.lazy.appearance`, `underGlyph` (`HERO.punishment`) -> `C.lazy.glyph`,
+// and `VAULT_GUARD` (`savedTerrain` for `fakeCorridor`) -> `C.lazy.terrainFlags`.
 const NO_GLYPH = -1, BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 const sicknessMask = C.bitNames('sicknessKind');
 const sicknessKinds = C.orderedSet(sicknessMask, '_livesnapSicknessOrder');
 /** u.bglyph and u.cglyph: what lay under the ball and the chain when last felt. */
 const underGlyph = {
-    enc: (desc, ctx) => desc === undefined || desc === NO_GLYPH ? { kind: 'unexplored' } : lazy.glyph.enc(desc, ctx),
-    dec: (w, ctx) => lazy.glyph.dec(w, ctx),
+    enc: (desc, ctx) => desc === undefined || desc === NO_GLYPH ? { kind: 'unexplored' } : C.lazy.glyph.enc(desc, ctx),
+    dec: (w, ctx) => C.lazy.glyph.dec(w, ctx),
 };
 
 // The owner is game. Plain paths start at u and a leading dot selects
@@ -114,7 +113,7 @@ export const HERO = C.mapped('hero', {
         currentHp: 'mh', maximumHp: 'mhmax', remainingTurns: 'mtimedone',
         savedHumanCurrentAttributes: ['macurr', attributeSet], savedHumanMaximumAttributes: ['mamax', attributeSet],
         savedHumanGender: 'mfemale',
-        appearance: ['.youmonst', { enc: (m, ctx) => lazy.appearance.enc(m, ctx), dec: (w, ctx, g) => lazy.appearance.dec(w, ctx, g.youmonst) }],
+        appearance: ['.youmonst', { enc: (m, ctx) => C.lazy.appearance.enc(m, ctx), dec: (w, ctx, g) => C.lazy.appearance.dec(w, ctx, g.youmonst) }],
     }, { prefix: 'u.' }],
     attributes: ['.u', attributes], properties: ['.u', properties],
     visionRanges: ['.u', { night: 'nv_range', xray: 'xray_range', unblindTelepathy: 'unblind_telepat_range' }],

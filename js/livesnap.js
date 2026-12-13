@@ -85,7 +85,7 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
 export function prepareSavedCharacterWithoutPrompts(record) {
     const { player } = record.game.parts.global;
     decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
-    game.flags.initalign = registry.enums.alignment.findIndex(e => e.key === player.alignment);
+    game.flags.initalign = enums.alignment.findIndex(e => e.key === player.alignment);
     game.tutorial_set_in_config = true;
     game.ext.enabled = (record.config.jsModules ?? []).map(m => m.id);
 }
@@ -112,7 +112,7 @@ import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
 import {
-    encode, decode, members, linkList, schema, registry, int64, nativeText, ledgerLevel, dungeonName, point,
+    encode, decode, members, linkList, defs, enums, registry, int64, nativeText, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
@@ -127,7 +127,6 @@ import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
 import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
 import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
 import * as F from './livesnap_fields.js';
-import { PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
 import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
@@ -228,7 +227,7 @@ function compressMapColumns(level, ctx) {
         width: NH.COLNO, height: NH.ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
             ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
-                f => [f, mapColumn(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
+                f => [f, mapColumn(defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
             ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
@@ -395,7 +394,7 @@ function knowledgeState(ctx) {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
         objectDiscoveries: discoveryOrder(game._disco),
         objectTypeKnowledge: Object.fromEntries([
-            ...registry.enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
+            ...enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
             ...Object.values(ext_types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
         ]),
         levelOverview: mapEntries(game._mapseen_entries ?? [], seen => {
@@ -480,16 +479,16 @@ function objectDefinition({ cIndex, class: oclass }) {
 // Export counterpart of `restoreObjectDefinitionsAndAppearances()` (which restores MKOBJ_OC_MATERIAL, MKOBJ_OC_PROB,
 // `_objDescrIdx`/`_objDescriptions`/`_objColors`/`_objMaterials`/`_objTough`, recomputes
 // MKOBJ_OCLASS_PROB_TOTALS, and calls `object_runtime_rest_snapshot()` in js/o_init.js).
-// `appearanceDefinitions` encodes `registry.enums.objectAppearance` via `objectDefinition(e)`
+// `appearanceDefinitions` encodes `enums.objectAppearance` via `objectDefinition(e)`
 // omitting `generationProbability` and `directionBehavior`.
 function staticOverlays() {
     return {
         fruits: members(game.ffruit, 'nextf').map(f => ({ id: `fruit:${f.fid}`, name: nativeText.enc(f.fname) })),
         objectDefinitions: Object.fromEntries([
-            ...registry.enums.object.map(e => [e.key, objectDefinition(e)]),
+            ...enums.object.map(e => [e.key, objectDefinition(e)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
             ...Object.values(ext_types.objects).map(type => {
-                const like = registry.enums.object.find(e => e.cIndex === type.like);
+                const like = enums.object.find(e => e.cIndex === type.like);
                 return [moduleKey(type), {
                     ...objectDefinition(like), unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,
                     ...like.class === 'wand' && { directionBehavior: 'non-directional' },
@@ -497,7 +496,7 @@ function staticOverlays() {
                 }];
             }),
         ]),
-        appearanceDefinitions: mapEntries(registry.enums.objectAppearance, e => {
+        appearanceDefinitions: mapEntries(enums.objectAppearance, e => {
             const { generationProbability, directionBehavior, ...overlay } = objectDefinition(e);
             return [e.key, overlay];
         }),
@@ -510,7 +509,7 @@ const TUTORIAL_FUNCTIONS = ['tutorial_cmd_before', 'tutorial_enter', 'tutorial_l
 const scriptState = () => ({
     kind: 'upstream-5.0.0',
     data: {
-        callbacks: mapEntries(CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [registry.enums[`${name}Handler`][0].key] : []]),
+        callbacks: mapEntries(CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [enums[`${name}Handler`][0].key] : []]),
         tutorialTransitionAvailable: !!game.nhcore_call_available?.[NH.NHCORE_ENTER_TUTORIAL],
         questTextLoaded: quest_text_loaded(),
     },
@@ -1170,9 +1169,9 @@ export async function importPortableSave(record) {
     if (commandContext.repeatCommand[0]?.command === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
-    const pendingToplineMove = commandContext.extensions?.[PENDING_TOPLINE_MOVE];
+    const pendingToplineMove = commandContext.extensions?.[F.PENDING_TOPLINE_MOVE];
     // A standing message's move is not the resumable action's fallback clock.
-    if (pendingToplineMove !== undefined || resumableCommandWork(game))
+    if (pendingToplineMove !== undefined || F.resumableCommandWork(game))
         game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
 
     // Input housekeeping can file the standing message and draw again.
@@ -1292,7 +1291,7 @@ export async function importPortableSave(record) {
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, x0 = 1) {
     if (x0 === 0) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
         ([group, values, def]) => [group, Object.keys(values).filter(f => f !== 'lastSeenTerrain'
-            && values[f].every(v => JSON.stringify(v) === JSON.stringify(schema.$defs[def].properties[f]['x-livesnap-columnDefault'])))]);
+            && values[f].every(v => JSON.stringify(v) === JSON.stringify(defs[def].properties[f]['x-livesnap-columnDefault'])))]);
     const colEntries = Object.entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * NH.COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
@@ -1344,7 +1343,7 @@ async function showStatusTime(shown) {
 function importKnowledge(global, ctx) {
     const { knowledge, progress, staticOverlays } = global;
     for (const [, col] of F.OBJECT_KNOWLEDGE) game[col] = {};
-    for (const { key, cIndex } of registry.enums.object) {
+    for (const { key, cIndex } of enums.object) {
         if (!knowledge.objectTypeKnowledge[key]) continue;
         const row = decode(F.OBJECT_KNOWLEDGE, {}, knowledge.objectTypeKnowledge[key], ctx);
         for (const [col, val] of Object.entries(row)) if (val != null) game[col][cIndex] = val;
@@ -1371,7 +1370,7 @@ function importKnowledge(global, ctx) {
 
 /** 11.4: the shuffled appearances, materials and probabilities of the object table. */
 function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceDefinitions }) {
-    for (const { key, cIndex } of [...registry.enums.object, ...registry.enums.objectAppearance]) {
+    for (const { key, cIndex } of [...enums.object, ...enums.objectAppearance]) {
         const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
         const shown = slot.descriptionSource ? objectSlot.dec(slot.descriptionSource) : cIndex;
         MKOBJ_OC_MATERIAL[cIndex] = enumOf('material').dec(slot.material);

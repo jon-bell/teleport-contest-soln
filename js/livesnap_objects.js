@@ -36,10 +36,9 @@ function objectRecordFields() {
     });
 }
 
-const defs = C.schema.$defs;
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
     'buried', 'shop-bill', 'free', 'deleted'];
-const migrationFlags = C.bitFlags(Object.keys(defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, MIGR_NOBREAK << i]));
+const migrationFlags = C.bitFlags(Object.keys(C.defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, MIGR_NOBREAK << i]));
 const migrationTraits = C.bitNames('migrationTrait');
 /** Where an object is: obj.where plus whichever owner pointer goes with it. */
 const placement = {
@@ -92,7 +91,7 @@ const speRange = (min, max) => ({ enc: spe => spe >= min && spe <= max ? spe : m
 const boundedSpe = speRange(0, 7);
 const speChoice = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
 const speSchemaEnum = field => {
-    const keys = defs.object.oneOf.find(arm => arm.properties[field]).properties[field].enum;
+    const keys = C.defs.object.oneOf.find(arm => arm.properties[field]).properties[field].enum;
     return speChoice(C.choice(keys), keys[0]);
 };
 const tinPreparation = C.enumOf('tinPreparation');
@@ -129,7 +128,7 @@ const STATE_KINDS = {
     'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: w => w ? 0 : 1 }),
 };
 /** The registry entry of an object's otyp (a module type's is its `like` type's). */
-const objectType = obj => C.registry.enums.object.find(entry => entry.cIndex === obj.otyp);
+const objectType = obj => C.enums.object.find(entry => entry.cIndex === obj.otyp);
 /** An object's type: its otyp, or the module type it names in mod_id (4.1.1). */
 const savedObjectType = {
     enc: obj => C.moduleKey(ext_obj(obj)) ?? C.objectKey.enc(obj.otyp),

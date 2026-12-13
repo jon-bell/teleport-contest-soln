@@ -4,7 +4,6 @@ import { depth, ledger_no } from './dungeon.js';
 import { game } from './gstate.js';
 import { stateRoot } from './state.js';
 
-const defs = C.schema.$defs, lazy = C.deferredFieldCodecs;
 export const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null };
 
 export const levelAddress = {
@@ -15,7 +14,7 @@ export const levelAddress = {
 // ── 6 Monster ──────────────────────────────────────────────────────────────
 const MON_DETACH = 0x02, MON_MIGRATING = 0x04, MON_LIMBO = 0x08;
 const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
-const transit = C.bitFlags(Object.keys(defs.monsterTransitState.properties).map((k, i) => [k, 0x10 << i]));
+const transit = C.bitFlags(Object.keys(C.defs.monsterTransitState.properties).map((k, i) => [k, 0x10 << i]));
 const placementOf = (mon, ctx) => mon.mstate & MON_LIMBO ? 'limbo'
     : mon.mstate & MON_MIGRATING ? 'migrating'
     : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
@@ -107,7 +106,7 @@ const appearance = {
         if (detail !== null) (mon.mextra ??= {}).mcorpsenm = detail;
     },
 };
-lazy.appearance = appearance;
+C.lazy.appearance = appearance;
 
 /** `parentMonster` is the enclosing monster; parentmid is rebuilt from it. */
 const parentMonster = { enc: (extra, ctx) => ctx.monsterId, dec: (w, ctx, extra) => { extra.parentmid = Number(w.slice(8)); } };
@@ -136,9 +135,9 @@ const BONES = C.mapped('bonesExtra', {
 /** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
 function savedTerrain(typ, flags) {
     return {
-        enc: owner => Object.fromEntries(Object.entries(lazy.terrainFlags.enc(owner[typ], owner[flags]))
+        enc: owner => Object.fromEntries(Object.entries(C.lazy.terrainFlags.enc(owner[typ], owner[flags]))
             .filter(([, value]) => value !== null && value !== false)),
-        dec: (w, ctx, owner) => { owner[typ] = C.terrain.dec(w.terrain); owner[flags] = lazy.terrainFlags.dec(w); },
+        dec: (w, ctx, owner) => { owner[typ] = C.terrain.dec(w.terrain); owner[flags] = C.lazy.terrainFlags.dec(w); },
     };
 }
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
