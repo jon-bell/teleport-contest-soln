@@ -3246,7 +3246,8 @@ function _obj_to_glyph(obj, raw = false) {
      * above returns random_obj_to_glyph() before this point, which is why the
      * `!Hallucination` term this condition used to carry is gone rather than
      * rewritten: C's obj_is_generic() has no Hallucination term either. */
-    if (otyp !== CORPSE && !(obj.dknown | 0) && !obj.mod_id
+    if (otyp !== CORPSE && !(obj.dknown | 0)
+        && !obj.mod_id
         && _obj_is_generic(otyp, obj.oclass | 0)) {
         /* generic_obj_to_glyph uses the object's stored class as an object
          * index. A mimic's zeroobj deliberately has oclass=0 even when its
@@ -4003,7 +4004,8 @@ function _maybe_display_usteed() {
             mndx: ext_mon(mndx)?.like ?? mndx,
             ch: monster_symbol(mlet),
             /* C display.c:2986-3003: GLYPH_RIDDEN_*_OFF has NO_COLOR under has_rogue_color */
-            color: rogue_ibm_color() ? NO_COLOR : _mon_mcolor(mndx, 7),
+            color: rogue_ibm_color() ? NO_COLOR
+                                     : _mon_mcolor(mndx, 7),
         };
     }
     return _hero_glyph();
@@ -4977,7 +4979,8 @@ function _capture_painted_cells() {
             }
             for (const [x, cell] of row.entries) {
                 if (_painted(cell))
-                    cells.set(y * COLNO + x, x === ux && y === uy && heroMon
+                    cells.set(y * COLNO + x, x === ux && y === uy
+                        && heroMon
                         ? _capture_cell_rogue_color(cell, x, y, true, rogueClear)
                         : _capture_cell_rogue_color(cell, x, y, false, rogueClear));
             }
@@ -7271,7 +7274,8 @@ function _locate_extra_tfields(row) {
     } else if (!dlm && _threeStatusLines()) {
         const p3 = _statusLine2Parts();
         desc = p3 ? String(p3.desc || '').trimEnd() : '';
-        if (desc && plain.startsWith(desc)) from = desc.length;
+        if (desc && plain.startsWith(desc))
+            from = desc.length;
     }
     if (from < 0) return { dlm, desc, plain, extras: [] };
     const found = [];
@@ -8111,7 +8115,8 @@ function _status_temp_hilites(row, cells) {
          * that result, including a fresh rule awaiting its next timer stamp.
          * BL_XP uses the latched status clock; fields first evaluated at a
          * read boundary use the completed paint's live count. */
-        const hiliteMoves = fname === 'experience-level' || fname === 'experience'
+        const hiliteMoves = fname === 'experience-level'
+            || fname === 'experience'
             ? (game.bl_hilite_moves | 0) : (game.moves | 0);
         /* botl.c:1577: a changed field selects a fresh rule; its old
          * timeout must not immediately expire that new highlight. */
