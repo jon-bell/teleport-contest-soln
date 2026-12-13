@@ -17737,17 +17737,14 @@ async function _ynq_cmd(query) {
     return ch;
 }
 
-/* C cmd.c:4852-4877 act_on_act(): the menu choices that queue one command. */
-const MCMD_EXTCMD = { PRAY: 'dopray', ENGRAVE: 'doengrave',
-    ATTRIBUTES: 'doattributes', JUMP: 'dojump' };
-
 async function doherecmdmenu() {
     const g = game;
     const u = g.u || {};
     const x = u.ux | 0, y = u.uy | 0;
     const loc = g.level?.at(x, y);
     const typ = loc ? (loc.typ | 0) : STONE;
-    const items = [];   /* { act, txt } in C's add order */
+    // C cmd.c act_on_act order. Simple choices can name their queued command directly.
+    const items = [];
 
     /* ── there_cmd_menu_self (cmd.c) ─────────────────────────────────────── */
     if ((IS_FOUNTAIN(typ) || IS_SINK(typ)) && can_reach_floor(false))
@@ -17790,8 +17787,8 @@ async function doherecmdmenu() {
     items.push({ act: 'SEARCH', txt: 'Search around you' });
     items.push({ act: 'LOOK_HERE', txt: 'Look at what is here' });
     items.push(
-        { act: 'PRAY', txt: 'Pray here' }, { act: 'ENGRAVE', txt: 'Engrave here' },
-        { act: 'ATTRIBUTES', txt: 'View attributes' }, { act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
+        { command: 'dopray', txt: 'Pray here' }, { command: 'doengrave', txt: 'Engrave here' },
+        { command: 'doattributes', txt: 'View attributes' }, { act: 'PREVIOUS_MESSAGES', txt: 'Access memories' });
 
     if (num_spells() > 0)
         items.push({ act: 'CAST_SPELL', txt: 'Cast a spell' });
@@ -17805,7 +17802,7 @@ async function doherecmdmenu() {
     }
     const jumping = u.uprops?.[JUMPING]; /* youprop.h Jumping */
     if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
-        items.push({ act: 'JUMP', txt: 'Jump' });
+        items.push({ command: 'dojump', txt: 'Jump' });
 
     /* C cmd.c:4650: test the buffered glyph itself.  Mapping can leave a
      * trap or engraving over a visible hero without changing hero state. */
@@ -17929,8 +17926,8 @@ async function doherecmdmenu() {
     } else if (pick >= 0 && items[pick].act === 'PICKUP') {
         // C cmd.c act_on_act(MCMD_PICKUP).
         cmdq_add_ec(CQ_CANNED, 'dopickup');
-    } else if (pick >= 0 && MCMD_EXTCMD[items[pick].act]) {
-        cmdq_add_ec(CQ_CANNED, MCMD_EXTCMD[items[pick].act]);
+    } else if (items[pick]?.command) {
+        cmdq_add_ec(CQ_CANNED, items[pick].command);
     } else if (pick >= 0 && items[pick].act === 'PREVIOUS_MESSAGES') {
         cmdq_add_key(CQ_CANNED, 16); // C('p')
     } else if (pick >= 0)
@@ -20189,7 +20186,7 @@ async function handler_rebind_keys_add(keyfirst) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) {
         const i = picks[0];
-        let ec = null, cmdstr, cmdstrFormatted = false;
+        let ec = null, cmdstr;
         if (i === -1) {
             cmdstr = 'nothing';
         } else {
@@ -20197,7 +20194,6 @@ async function handler_rebind_keys_add(keyfirst) {
             if (ec.flags & 0x4000 /* CMD_PARAM */) {
                 const parambuf = mungspaces(await getlin(`Command ${ec.name} requires a parameter:`));
                 cmdstr = nh_snprintf(null, BUFSZ - 1, '%s(%s)', ec.name, parambuf);
-                cmdstrFormatted = true;
             } else {
                 cmdstr = ec.name;
             }
@@ -20220,11 +20216,11 @@ async function handler_rebind_keys_add(keyfirst) {
         }
         /* Save the old command before bind_key overwrites or frees
            the binding returned by cmdbind_get. */
-        const prevcmd = cmdbind_get(key);
-        const savedCommand = prevcmd?.cmd;
+        const binding = cmdbind_get(key);
+        const prevcmd = binding && { cmd: binding.cmd };
         if (bind_key(key, cmdstr, true)) {
-            if (prevcmd && savedCommand !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${savedCommand.name}" to "${cmdstr}".`);
+            if (prevcmd && prevcmd.cmd !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.cmd.name}" to "${cmdstr}".`);
             else if (!prevcmd)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
@@ -20937,8 +20933,8 @@ export function commands_init() {
     bind_key(M('N'), 'name', false);
 }
 
-const _extFuncTabMap = new Map();
-for (const extcmd of EXTCMDLIST) if (!_extFuncTabMap.has(extcmd.func)) _extFuncTabMap.set(extcmd.func, extcmd);
+// Insert aliases in reverse so the first listed command wins each lookup.
+const _extFuncTabMap = new Map(EXTCMDLIST.toReversed().map(entry => [entry.func, entry]));
 export function ext_func_tab_from_func(fn) {
     return _extFuncTabMap.get(fn) ?? null;
 }
