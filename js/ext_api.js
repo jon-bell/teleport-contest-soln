@@ -9,10 +9,8 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import {
-    object_material, isString, intRange, ext_listen, ext_types, ext_obj, ext_mon,
-    ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError,
-} from './ext_host.js';
+import { isString, intRange, ext_listen, ext_views, ExtensionError } from './ext_host.js';
+import * as ext from './ext.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
 import { stateOperations } from './ext_state.js';
@@ -63,20 +61,20 @@ import { permute_rectangles, chain } from './ext_permute.js';
 
 // ── Views: what a module sees of an object or a monster ───────────────────
 function object_view(obj) {
-    const type = ext_obj(obj);
+    const type = ext.obj(obj);
     return {
         oid: obj.o_id, id: type?.name ?? OC_NAME[obj.otyp], type: type?.id ?? OC_NAME[obj.otyp],
         quantity: obj.quan, class: def_oc_syms_chars[obj.oclass],
-        material: MATERIAL_NAMES[object_material(obj)],
+        material: MATERIAL_NAMES[ext.material(obj)],
         called: frameTextUtf8(obj.oextra?.oname) ?? null, eroded: obj.oeroded | 0,
-        artifact: ext_artifact(obj)?.id ?? null,
+        artifact: ext.artifact(obj)?.id ?? null,
         locked: !!obj.olocked, broken: !!obj.obroken,
     };
 }
 
 function monster_view(mon) {
     const mndx = mon.mnum ?? mon.mndx, name = monPmname(mndx, 0);
-    return { mid: mon.m_id, name, type: ext_mon(mndx)?.id ?? name, called: frameTextUtf8(mon.mextra?.mgivenname) ?? null,
+    return { mid: mon.m_id, name, type: ext.mon(mndx)?.id ?? name, called: frameTextUtf8(mon.mextra?.mgivenname) ?? null,
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
 
@@ -93,7 +91,7 @@ const live_monster = (mid) => live_monsters().find((m) => m.m_id === mid);
 // A live monster of one of the calling module's own species.
 const owned_monster = (mod, mid) => {
     const mon = live_monster(mid);
-    return ext_mon(mon?.mnum)?.mods.has(mod.id) ? mon : undefined;
+    return ext.mon(mon?.mnum)?.mods.has(mod.id) ? mon : undefined;
 };
 const can_move_mon = (mon) => mon && !mon.wormno && !mon.mtrapped && mon !== game.u.usteed && mon !== game.u.ustuck;
 const on_map = (x, y) => {
@@ -128,7 +126,7 @@ function hero_zone() {
     const { u } = game;
     return NH.In_endgame(u.uz) ? 'endgame' : on_level(u.uz, game.sanctum_level) ? 'sanctum'
         : In_W_tower(u.ux, u.uy, u.uz) ? 'wizard_tower'
-        : NH.In_sokoban(u.uz) && !ext_branch() ? 'sokoban' : null;
+        : NH.In_sokoban(u.uz) && !ext.branch() ? 'sokoban' : null;
 }
 
 // Object `oid` in the chain `first` or inside a container of it: { obj,
@@ -174,7 +172,7 @@ const with_making = (type, fn) => {
     return fn().finally(() => { delete game.ext.making; });
 };
 function object_otyp({ id, buc }) {
-    const type = ext_types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
+    const type = ext.types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
     check(otyp && (buc === undefined || BUC[buc]), `bad object "${id}"`);
     return [otyp, type];
 }
@@ -312,7 +310,7 @@ const OPERATIONS = {
             x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
             dex: acurr(u, NH.A_DEX), cha: acurr(u, NH.A_CHA), female: !!game.flags.female, role: game.urole.name.m,
             inventory: obj_chain(game.invent).map(obj => ({ ...object_view(obj), lit: !!obj.lamplit })),
-            amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
+            amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext.level_id(),
             place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
         };
         if (oid != null) view.carries = !!find_nested(game.invent, oid);
@@ -355,8 +353,8 @@ const OPERATIONS = {
         return true;
     },
     shove: async (_, mid, x, y) => {
-        const mon = live_monster(mid), { u } = game;
-        if (!can_move_mon(mon) || (x === u.ux && y === u.uy) || (x === mon.mx && y === mon.my)
+        const mon = live_monster(mid);
+        if (!can_move_mon(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my)
             || !map_pair([x, y]) || !goodpos(x, y, mon, 0)) return false;
         await rloc_to(mon, x, y);
         return true;
@@ -388,7 +386,7 @@ const OPERATIONS = {
             if (!placed) return false;
         } else {
             const typ = on_map(x, y).typ;
-            if ((!NH.ACCESSIBLE(typ) && !((typ === NH.POOL || typ === NH.MOAT) && ext_float_at(x, y))) || m_at(x, y)) return false;
+            if ((!NH.ACCESSIBLE(typ) && !((typ === NH.POOL || typ === NH.MOAT) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
         await teleds(x, y, 0);
         return true;
@@ -412,7 +410,7 @@ const OPERATIONS = {
 
     createObject: async (_, spec, x, y) => {
         if (x !== undefined) on_map(x, y);
-        const artifact = ext_types.artifacts[spec.artifact];
+        const artifact = ext.types.artifacts[spec.artifact];
         check(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
         // API.md Section 5: allocate via mksobj() BEFORE checking exist_artifact
         // so o_id still advances when an already-existing artifact returns null.
@@ -443,7 +441,7 @@ const OPERATIONS = {
     consume: async (_, oid) => {
         const held = find_nested(game.invent, oid), found = held ?? find_nested(game.fobj, oid);
         if (!found) return false;
-        const { obj, within } = found, artifact = ext_artifact(obj);
+        const { obj, within } = found, artifact = ext.artifact(obj);
         if (within.length) {
             if (obj.quan > 1) obj.owt = weight(Object.assign(obj, { quan: obj.quan - 1 }));
             else obj_extract_self(obj);
@@ -458,7 +456,7 @@ const OPERATIONS = {
     },
     setLock: async (mod, oid, lock, known) => {
         check(typeof lock === 'string' && Object.hasOwn(LOCKS, lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
-        const obj = level_object(oid)?.obj, type = ext_obj(obj);
+        const obj = level_object(oid)?.obj, type = ext.obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
         Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
         if (obj.where === NH.OBJ_INVENT) update_inventory();
@@ -468,7 +466,7 @@ const OPERATIONS = {
     // The branch's prize, as Sokoban's bag or amulet is: one a game.
     markPrize: (mod, oid) => {
         const obj = level_object(oid)?.obj, prize = (game.context.achieveo ??= {});
-        if (!obj || ext_branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(NH.ACH_SOKO_PRIZE)) return false;
+        if (!obj || ext.branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(NH.ACH_SOKO_PRIZE)) return false;
         Object.assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
         obj.nomerge = 1;
         return true;
@@ -490,7 +488,7 @@ const OPERATIONS = {
     // so blocked squares return null with 0 RNG; tamedog() runs before inventory.
     'monster.create': async (mod, { id, peaceful, tame, inventory = [] }, x, y) => {
         const mndx = monster_named(id)?.mndx;
-        check(ext_mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
+        check(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
         on_map(x, y);
         check(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) object_otyp(spec);
@@ -521,8 +519,8 @@ const OPERATIONS = {
     'monster.stow': with_owned_monster(async (mon, oid, containerOid) => {
         const pack = obj_chain(mon.minvent);
         const obj = pack.find((o) => o.o_id === oid), box = pack.find((o) => o.o_id === containerOid);
-        if (!obj || !box || obj === box || obj.owornmask || !Is_container(box) || OC_NAME[box.otyp] === 'bag of tricks'
-            || ext_obj(box)?.holds === false) return false;
+        if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
+            || ext.obj(box)?.holds === false) return false;
         obj_extract_self(obj);
         await add_to_container(box, obj);
         box.owt = weight(box);
@@ -534,7 +532,7 @@ const OPERATIONS = {
     // slot (mtrack[0].x = MIGR_EXACT_XY, mtrack[1] = { x, y }) in place.
     'monster.transfer': async (mod, mid, levelId, x, y) => {
         const level = level_named(mod, levelId), mon = owned_monster(mod, mid);
-        const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && ext_mon(m.mnum)?.mods.has(mod.id));
+        const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && ext.mon(m.mnum)?.mods.has(mod.id));
         if (!map_pair([x, y]) || !(mon ?? migrating)) return false;
         if (mon) await migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else Object.assign(migrating, { mux: level.dnum, muy: level.dlevel,
@@ -600,12 +598,12 @@ const OPERATIONS = {
     // object/floatState, (3) already matching typ+doormask, (4) non-open-door
     // with hero or obstructed(x, y, true).  0 RNG.
     'map.setStructure': async (_, x, y, kind) => {
-        const loc = on_map(x, y), { u } = game;
+        const loc = on_map(x, y);
         check(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
         const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
-        const here = x === u.ux && y === u.uy, water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
+        const here = NH.u_at(x, y), water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
         if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
-            || (water && (here || occupied || ext_float_at(x, y)))
+            || (water && (here || occupied || ext.float_at(x, y)))
             || (loc.typ === typ && (loc.flags | 0) === doormask)
             || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
         const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
@@ -622,7 +620,7 @@ const OPERATIONS = {
         check(x1 <= x2 && y1 <= y2, 'bad rect');
         premap_detect([x1, y1, x2, y2]);
         for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
-            if (cansee(x, y) || (x === game.u.ux && y === game.u.uy)) newsym(x, y);
+            if (cansee(x, y) || NH.u_at(x, y)) newsym(x, y);
     },
     // Turn rock, floor, a wall or water into floor or water, with NetHack's
     // own consequences for whoever and whatever is there.
@@ -633,7 +631,7 @@ const OPERATIONS = {
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
         if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
-        else if (x === game.u.ux && y === game.u.uy) await pooleffects(false);
+        else if (NH.u_at(x, y)) await pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
         vision_recalc(0);
         newsym(x, y);
@@ -688,7 +686,7 @@ const OPERATIONS = {
     // `game.ext.making` stamps `obj.mod_id`; `contents` runs while sp_lev's
     // container frame is pushed, then spo_pop_container() closes it.
     'des.object': async (_, spec) => {
-        const type = ext_types.objects[spec?.id];
+        const type = ext.types.objects[spec?.id];
         const made = await with_making(type, () => design_call('object', native_spec(spec, type && OC_NAME[type.like])));
         const view = made.obj && object_view(made.obj);
         try { if (typeof spec?.contents === 'function') await spec.contents(view); }
