@@ -1733,7 +1733,9 @@ async function farlookFromScreen(quick) {
          * rule drops it in vpline (pline.c:246-264) before anything paints,
          * so there is no --More-- before the tip (mac-d-msgtype-dot-055
          * step 4: "." hides it and the tip window is the next frame). */
+        // Let pline join or page an unread line before the getpos tip.
         if ((tipWillShow || verbose) && !g.iflags?.debug_fuzzer && !winStopLive
+            && !(tipWillShow && g._pending_message)
             && !msgtype_suppressed(preMsg)) {
             // pager.c:1905-1908 uses pline; vpline (pline.c:282) records
             // the prompt even when its display is paged separately below.
