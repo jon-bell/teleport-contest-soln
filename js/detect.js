@@ -545,7 +545,8 @@ export function premap_detect(rect = null) {
             if (!loc || skip_premap_detect(loc))
                 continue;
             loc.seenv = SVALL;
-            if (!rect || !cansee(x, y)) loc.waslit = true;
+            if (!rect || !cansee(x, y))
+                loc.waslit = true;
             /* C 2147-2148: an SDOOR loses its wall_info here — see rm.h */
             if (loc.typ === SDOOR)
                 loc.wall_info = 0;
