@@ -64,7 +64,7 @@ import { acurr, exercise, change_luck, adjalign, adjattrib, minuhpmax, setuhpmax
 import { losexp } from './exper.js';
 /* dofiretrap's Underwater/Drain_resistance guards (trap.c:4247, :4291). */
 import { HALF_PHDAM, DRAIN_RES, MON_DETACH, SHOPBASE, UTOTYPE_FALLING, UTOTYPE_NONE } from './const.js';
-import { MON_ENDGAME_FREE, TERRAIN_FALLOUT_MASK } from './const.js';
+import { prepare_mon_detach } from './mon.js';
 import { canseemon, canspotmon, newsym, map_trap, tmp_at, obj_to_glyph, remembered_glyph_is_invisible, unmap_object, Unaware as _trap_Unaware, feel_newsym, map_invisible, shieldeff, topl_force_break_now, flush_pending_messages } from './display.js';
 import { bot } from './botl.js';
 import { pline, pline_xy, Norep, You_hear, You_hear as _trap_You_hear, livelog_printf } from './pline.js';
@@ -651,8 +651,8 @@ export async function monkilled_dies(mtmp, fltxt, nocorpse) {
     if (mtmp === game.u.usteed)
         await dismount_steed(DISMOUNT_GENERIC);
     if (!((mtmp.mstate | 0) & MON_DETACH)) {
-        mtmp.mstate = (mtmp.mstate & ~TERRAIN_FALLOUT_MASK) | MON_DETACH
-            | (In_endgame(game.u.uz) ? MON_ENDGAME_FREE : 0); /* C mon.c:2801-2809 */
+        prepare_mon_detach(mtmp);
+        mtmp.mstate |= MON_DETACH;
         game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1;
     }
     const dropCorpse = !nocorpse && await corpse_chance_mon(mtmp);

@@ -150,7 +150,8 @@ import { Adjmonnam as Adjmonnam_gz } from './do_name.js';
 import { resists_blnd as resists_blnd_gz } from './mondata.js';
 import { mhitm_ad_blnd as mhitm_ad_blnd_gz } from './uhitm.js';
 import { seemimic } from './mon.js';
-import { TERRAIN_FALLOUT_MASK, mon_offmap, MON_ENDGAME_FREE, In_endgame } from './const.js';
+import { mon_offmap } from './const.js';
+import { prepare_mon_detach } from './mon.js';
 import { resists_magm as resists_magm_dm, defended as defended_dm, Resists_Elem } from './mondata.js';
 import { slimeproof, M2_NEUTER, ROCK_CLASS, G_NOCORPSE, G_GENOD } from './mklev.js';
 import { MONS_CWT } from './mklev.js';
@@ -2214,8 +2215,7 @@ export async function mondied_dm(mdef, mondead_only = false) {
                     if ((mv.died | 0) < 255) mv.died = (mv.died | 0) + 1;
                 }
                 record_death_achievement(mndx_dead, mdef);
-                mdef.mstate &= ~TERRAIN_FALLOUT_MASK;
-                if (In_endgame(game.u.uz)) mdef.mstate |= MON_ENDGAME_FREE;
+                prepare_mon_detach(mdef);
                 mdef.mstate = (mdef.mstate | 0) | MON_DETACH;
                 game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1; /* C mon.c:2796 m_detach */
                 if (mdef.m_id === game.stealmid) thiefdead(); // C mon.c:2782-2783
@@ -2293,8 +2293,7 @@ export async function mondied_dm(mdef, mondead_only = false) {
     /* C mon.c:2700 leaves mx/my untouched on death (the zeroing is #if 0'd
      * out in C itself — "too many places assume that the stale monst->mx,my
      * values are still valid"). Off-map status is carried by mstate alone. */
-    mdef.mstate &= ~TERRAIN_FALLOUT_MASK;
-    if (In_endgame(game.u.uz)) mdef.mstate |= MON_ENDGAME_FREE;
+    prepare_mon_detach(mdef);
     mdef.mstate = (mdef.mstate | 0) | MON_DETACH;
     game.iflags.purge_monsters = (game.iflags.purge_monsters | 0) + 1; /* C mon.c:2796 m_detach */
     /* C mon.c:2709-2710 mon_leaving_level(): a long worm takes its whole tail

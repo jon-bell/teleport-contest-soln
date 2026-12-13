@@ -5876,13 +5876,19 @@ async function unlink_mon(mtmp, onmap) {
     forget_polearm_target(mtmp);
 }
 
+// Clear deferred terrain effects and set the free flag in the endgame.
+// Callers handle duplicate detachments and the purge count separately.
+export function prepare_mon_detach(mtmp) {
+    mtmp.mstate &= ~TERRAIN_FALLOUT_MASK;
+    if (In_endgame(game.u.uz))
+        mtmp.mstate = (mtmp.mstate | 0) | MON_ENDGAME_FREE;
+}
+
 /* C mon.c:2788-2796: mark a detached monster only after relobj, shkgone
  * and wormgone. A dropped boulder can kill the hero and enter savebones
  * before this point; dmonsfree must still see the old purge counter. */
 async function finish_mon_detach(mtmp) {
-    mtmp.mstate &= ~TERRAIN_FALLOUT_MASK;
-    if (In_endgame(game.u.uz))
-        mtmp.mstate = (mtmp.mstate | 0) | MON_ENDGAME_FREE;
+    prepare_mon_detach(mtmp);
     if ((mtmp.mstate | 0) & MON_DETACH) {
         await lifecycle_impossible('m_detach: %s is already detached?', minimal_monnam(mtmp, false));
     } else {
