@@ -81,11 +81,11 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     }
     for (const area of [...(level.rooms ?? []).filter((r) => r?.hx >= 0), game.updest, game.dndest]) {
         if (!area?.lx) continue;
-        [area.lx, area.ly] = shift([area.lx, area.ly]);
-        [area.hx, area.hy] = shift([area.hx, area.hy]);
+        relocate([area], 'lx', 'ly');
+        relocate([area], 'hx', 'hy');
         if (area.nlx) {
-            [area.nlx, area.nly] = shift([area.nlx, area.nly]);
-            [area.nhx, area.nhy] = shift([area.nhx, area.nhy]);
+            relocate([area], 'nlx', 'nly');
+            relocate([area], 'nhx', 'nhy');
         }
     }
     // Re-key the whole engraving chain in its original order, without random relocation
