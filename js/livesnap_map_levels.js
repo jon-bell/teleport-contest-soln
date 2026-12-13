@@ -12,11 +12,7 @@ const boolBits = (...names) => names.map((name, i) => [name, 1 << i, C.bool]);
 const WALL_BITS = [['wallNonDiggable', 8, C.bool], ['wallNonPassable', 16, C.bool]];
 const WALL_FLAGS = [['wallMode', 7, C.same], ...WALL_BITS];
 // A door's highest set state bit wins, so test them in descending order.
-const DOOR_BITS = { locked: 8, closed: 4, open: 2, broken: 1 };
-const doorState = {
-    enc: mask => Object.keys(DOOR_BITS).find(state => mask & DOOR_BITS[state]) ?? 'doorway',
-    dec: state => DOOR_BITS[state] ?? 0,
-};
+const doorState = C.firstFlag({ locked: 8, closed: 4, open: 2, broken: 1 }, 'doorway');
 const maskEnum = (name, bits) => [name, bits, masked(C.enumOf(name))];
 const TERRAIN_FLAGS = {
     'stone': WALL_BITS, 'iron bars': WALL_BITS,

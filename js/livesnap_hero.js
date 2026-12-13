@@ -2,10 +2,7 @@
 import * as C from './livesnap_codecs.js';
 import { glyph } from './livesnap_map_levels.js';
 import { appearance } from './livesnap_monsters.js';
-import {
-    DEAF, TIMEOUT, UTOTYPE_ATSTAIRS, UTOTYPE_FALLING, UTOTYPE_PORTAL,
-    UTOTYPE_RMPORTAL, UTOTYPE_DEFERRED,
-} from './const.js';
+import * as NH from './const.js';
 import { MAXSPELL } from './spell.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
@@ -30,26 +27,25 @@ const attributeSet = {
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
 const PROPERTY = C.mapped('propertyState', {}, 'same');
-/** C's one HDeaf is two words in the port: u.uprops[DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
+/** C's one HDeaf is two words in the port: u.uprops[NH.DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
     enc: (u, ctx) => C.mapEntries(C.enums.property, ({ key, cIndex }) => [key, C.encode(PROPERTY,
-        cIndex === DEAF ? { ...u.uprops[DEAF], intrinsic: ((u.uprops[DEAF]?.intrinsic | u.HDeaf) & ~TIMEOUT)
-            | Math.max((u.uprops[DEAF]?.intrinsic | 0) & TIMEOUT, (u.HDeaf | 0) & TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
+        cIndex === NH.DEAF ? { ...u.uprops[cIndex], intrinsic: ((u.uprops[cIndex]?.intrinsic | u.HDeaf) & ~NH.TIMEOUT)
+            | Math.max(u.uprops[cIndex]?.intrinsic & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
     dec: (w, ctx, g, u) => {
         for (const { key, cIndex } of C.enums.property) u.uprops[cIndex] = w?.[key] ? C.decode(PROPERTY, {}, w[key], ctx) : { intrinsic: 0, extrinsic: 0, blocked: 0 };
-        u.HDeaf = u.uprops[DEAF].intrinsic;
+        u.HDeaf = u.uprops[NH.DEAF].intrinsic;
     },
 };
 
 // ── 5 Hero ─────────────────────────────────────────────────────────────────
-const MECHANISMS = [['stairs', UTOTYPE_ATSTAIRS], ['falling', UTOTYPE_FALLING], ['portal', UTOTYPE_PORTAL]];
+const mechanism = C.firstFlag({
+    stairs: NH.UTOTYPE_ATSTAIRS, falling: NH.UTOTYPE_FALLING, portal: NH.UTOTYPE_PORTAL,
+}, 'ordinary');
+const transitionFlags = C.bitFlags([['removePortal', NH.UTOTYPE_RMPORTAL], ['deferred', NH.UTOTYPE_DEFERRED]]);
 const levelTransition = {
-    enc: utotype => ({
-        mechanism: MECHANISMS.find(([, bit]) => utotype & bit)?.[0] ?? 'ordinary',
-        removePortal: !!(utotype & UTOTYPE_RMPORTAL), deferred: !!(utotype & UTOTYPE_DEFERRED),
-    }),
-    dec: w => (MECHANISMS.find(([name]) => name === w.mechanism)?.[1] ?? 0)
-        | (w.removePortal && UTOTYPE_RMPORTAL) | (w.deferred && UTOTYPE_DEFERRED),
+    enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
+    dec: w => (typeof w.mechanism === 'string' && mechanism.dec(w.mechanism)) | transitionFlags.dec(w),
 };
 const TRAP_KINDS = C.defs.heroTrapState.properties.kind.enum;
 const heroTrap = {

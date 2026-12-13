@@ -203,6 +203,11 @@ export const coord = (x = 'x', y = 'y') => ({
 });
 /** A {x, y} object of its own. */
 export const point = { enc: v => [v?.x | 0, v?.y | 0], dec: w => ({ x: w[0], y: w[1] }) };
+// For exclusive states, the first matching bit in declaration order wins.
+export const firstFlag = (bits, fallback) => ({
+    enc: mask => Object.keys(bits).find(name => mask & bits[name]) ?? fallback,
+    dec: name => bits[name] ?? 0,
+});
 /** One boolean in a shared mask. Decode accumulates bits over preceding
  * rows (or the shell's initial value). Some native bits mean the inverse. */
 export const maskBit = (bit, whenSet = true) => ({
