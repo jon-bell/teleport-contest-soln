@@ -418,19 +418,24 @@ function discoveries(keys) {
     for (const otyp of keys.map(objectKey.dec)) (disco[MKOBJ_OC_CLASS[otyp]] ??= []).push(otyp);
     return disco;
 }
-// Used by both `knowledgeState()`/`progressState()`/`importKnowledge()` (`game.mvitals = restoreVitality(...)`)
-// and `tutorialSuspensionState()`/`restoreTutorialSuspension()` (`game.gg.gmst_mvitals`).  `monsterKey.all()` covers native + module species.
+// Export every native and module key in registry order. Native progress
+// tables keep only nonzero rows. Egg knowledge can create a row on its
+// own, even when the tutorial or current game has no other species data.
+const progressTable = (types, fields) => ({
+    enc: (table, ctx) => mapEntries(types.all(), ([key, i]) => [key, encode(fields, table?.[i] ?? {}, ctx)]),
+    dec: (rows, ctx, eggs) => {
+        const table = {};
+        for (const [key, i] of types.all()) {
+            const row = rows[key] ? decode(fields, {}, rows[key], ctx) : {};
+            if (eggs?.[key]) row.mvflags |= NH.MV_KNOWS_EGG;
+            if (Object.values(row).some(Boolean)) table[i] = row;
+        }
+        return table;
+    },
+});
+const artifacts = progressTable(artifactKey, F.ARTIFACT);
+const vitality = progressTable(monsterKey, F.MONSTER_VITALITY);
 const eggKnowledge = vitals => mapEntries(monsterKey.all().filter(([, mndx]) => vitals?.[mndx]?.mvflags & NH.MV_KNOWS_EGG), ([k]) => [k, true]);
-const vitalityState = (vitals, ctx) => mapEntries(monsterKey.all(), ([k, mndx]) => [k, encode(F.MONSTER_VITALITY, vitals?.[mndx] ?? {}, ctx)]);
-function restoreVitality(rows, eggs, ctx) {
-    const vitals = {};
-    for (const [key, mndx] of monsterKey.all()) {
-        const vital = rows?.[key] ? decode(F.MONSTER_VITALITY, {}, rows[key], ctx) : {};
-        if (eggs?.[key]) vital.mvflags |= NH.MV_KNOWS_EGG;
-        if (Object.values(vital).some(Boolean)) vitals[mndx] = vital;
-    }
-    return vitals;
-}
 /** The suspended ordinary game shares the active game's entity registry. */
 const suspendedRealGame = () => ({ ...game, u: copy_you(game.gg.gmst_ubak ?? game.u), invent: game.gg.gmst_invent,
     spl_book: game.gg.gmst_spl_book, context: { travel: false }, unweapon: false, youmonst: { cham: -1 } });
@@ -441,7 +446,7 @@ function tutorialSuspensionState(ctx) {
         const parked = suspendedRealGame(), inv = members(parked.invent, 'nobj');
         for (const [mask, slot] of worn) parked.u[slot] = inv.find(o => o.owornmask & mask) ?? null;
         suspension = { moves: int64.enc(gg.gmst_moves), hero: encode(F.HERO, parked, { ...ctx, game: parked }),
-            objectDiscoveries: discoveryOrder(gg.gmst_disco), monsterVitality: vitalityState(gg.gmst_mvitals, ctx),
+            objectDiscoveries: discoveryOrder(gg.gmst_disco), monsterVitality: vitality.enc(gg.gmst_mvitals, ctx),
             eggKnowledge: eggKnowledge(gg.gmst_mvitals) };
     }
     return { hungerWarningCompleted: Lua.tutorial_hunger_completed(), suspension };
@@ -454,16 +459,16 @@ function restoreTutorialSuspension(tutorial, ctx) {
     decode(F.HERO, parked, saved.hero, { ...ctx, game: parked });
     Object.assign(game.gg, { gmst_stored: true, gmst_moves: Number(saved.moves), gmst_ubak: copy_you(parked.u),
         gmst_invent: parked.invent, gmst_spl_book: parked.spl_book, gmst_disco: discoveries(saved.objectDiscoveries),
-        gmst_mvitals: restoreVitality(saved.monsterVitality, saved.eggKnowledge, ctx) });
+        gmst_mvitals: vitality.dec(saved.monsterVitality ?? {}, ctx, saved.eggKnowledge) });
 }
 
 function progressState(ctx) {
     const killer = game.svk?.killer;
     return {
         quest: encode(F.QUEST, game.quest_status, ctx),
-        artifacts: mapEntries(artifactKey.all(), ([k, i]) => [k, encode(F.ARTIFACT, game._artiexist?.[i] ?? {}, ctx)]),
+        artifacts: artifacts.enc(game._artiexist, ctx),
         artifactDiscoveryOrder: (game.artidisco ?? []).filter(Boolean).map(artifactKey.enc),
-        monsterVitality: vitalityState(game.mvitals, ctx), remainingOracles: oracle_keys(), castleTune: game._tune ?? '',
+        monsterVitality: vitality.enc(game.mvitals, ctx), remainingOracles: oracle_keys(), castleTune: game._tune ?? '',
         immediateKiller: killer?.name ? encode(F.KILLER, killer, ctx) : null,
         delayedKillers: members(killer?.next).map(d => encode(F.DELAYED_KILLER, d, ctx)),
     };
@@ -511,11 +516,11 @@ function staticOverlays() {
 
 /** 11.5: which of the four Lua callback tables hold their one tutorial handler. */
 const CALLBACKS = ['commandBefore', 'levelEnter', 'levelLeave', 'endTurn'];
-const TUTORIAL_FUNCTIONS = ['tutorial_cmd_before', 'tutorial_enter', 'tutorial_leave', 'tutorial_turn'];
+const tutorialHandler = name => enums[`${name}Handler`][0];
 const scriptState = () => ({
     kind: 'upstream-5.0.0',
     data: {
-        callbacks: mapEntries(CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [enums[`${name}Handler`][0].key] : []]),
+        callbacks: mapEntries(CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [tutorialHandler(name).key] : []]),
         tutorialTransitionAvailable: !!game.nhcore_call_available?.[NH.NHCORE_ENTER_TUTORIAL],
         questTextLoaded: quest_text_loaded(),
     },
@@ -1134,7 +1139,7 @@ export async function importPortableSave(record) {
     game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
     for (const [i, name] of CALLBACKS.entries()) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
-        if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
+        if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], tutorialHandler(name).luaFunction, !enabled);
     }
     if (modules) ext.restore(modules.moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
@@ -1373,13 +1378,8 @@ function importKnowledge(global, ctx) {
         id: 0, format: 0, name: '', ...progress.immediateKiller && decode(F.KILLER, {}, progress.immediateKiller, ctx),
         next: linkList(progress.delayedKillers.map(k => decode(F.DELAYED_KILLER, {}, k, ctx))),
     };
-    game.mvitals = restoreVitality(progress.monsterVitality, knowledge.eggKnowledge, ctx);
-    game._artiexist = {};
-    for (const [key, i] of artifactKey.all()) {
-        if (!progress.artifacts[key]) continue;
-        const state = decode(F.ARTIFACT, {}, progress.artifacts[key], ctx);
-        if (Object.values(state).some(Boolean)) game._artiexist[i] = state;
-    }
+    game.mvitals = vitality.dec(progress.monsterVitality ?? {}, ctx, knowledge.eggKnowledge);
+    game._artiexist = artifacts.dec(progress.artifacts, ctx);
 }
 
 /** 11.4: the shuffled appearances, materials and probabilities of the object table. */
