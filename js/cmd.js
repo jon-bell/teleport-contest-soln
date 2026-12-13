@@ -26,7 +26,7 @@ import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, men
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
 import { delobj, assigninvlet } from './invent.js';
-import { o_on, check_for_puzzling_nonmerge } from './invent.js';
+import { o_on, check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -327,7 +327,6 @@ import { lookaround, end_running, avoid_moving_on_trap, avoid_moving_on_liquid, 
 import { floorfood, corpse_floor_xname, doeat, morehungry, is_fainted, reset_faint, init_uhunger, start_tin, opentin, use_tin_opener, set_tin_variety, food_disappears, is_edible } from './eat.js';
 import { tinnable } from './apply.js';
 import { feel_cockatrice, getobj } from './invent.js';
-import { doname_with_cgender, doname_with_price_and_cgender } from './objnam.js';
 import { Align2amask } from "./const.js";
 import { eaten_stat } from './eat.js';
 import { tin_ok as eat_tin_ok } from './eat.js';
@@ -5396,7 +5395,7 @@ async function _pickinv_item_text(obj, hand, with_price, glyphInfo) {
     // add_menu copies the text.  Retained bytes matter to later object names.
     /* C invent.c:3260,3366; pickup.c:1082,1143 */
     check_for_puzzling_nonmerge(game.invent);
-    const formatted = with_price ? await doname_with_price_and_cgender(obj) : await doname_with_cgender(obj);
+    const formatted = await doname_for_list(obj, with_price);
     const body = formatted.slice(0, 78 - 4);
     maybereleaseobuf(formatted);
     return `${String.fromCharCode(obj.invlet ?? 97)} - ${menucolor_text(body)}`;
@@ -11526,10 +11525,10 @@ async function _look_here_pile(objCnt = null, pickedSome = false, skipDfeature =
     for (let o = head; o; o = o.nexthere) {
         if ((o.otyp | 0) === 265 /* CORPSE */ && will_feel_cockatrice(o, false)) {
             feltCockatrice = o;
-            objLines.push(`${await doname_with_cgender(o)}...`);
+            objLines.push(`${await doname_for_list(o, false)}...`);
             break;
         }
-        objLines.push(await doname_with_price_and_cgender(o));
+        objLines.push(await doname_for_list(o, true));
     }
     /* C invent.c:4291-4294 — when there is a dfeature here it is the window's
      * first line, followed by a blank separator line, BEFORE the header:

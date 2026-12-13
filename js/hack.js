@@ -94,8 +94,7 @@ import { A_DEX, FROMFORM, FROMOUTSIDE, NO_KILLER_PREFIX, W_ARTI } from './const.
 import { Boots_off, LEVITATION_BOOTS_OTYP_DW, RIN_LEVITATION_OTYP, Ring_off, off_msg, stop_donning } from './do_wear.js'; // relocate-fns
 import { is_weptool } from './mhitm.js'; // relocate-fns
 import { doname } from './objnam.js'; // relocate-fns
-import { doname_with_price_and_cgender } from './objnam.js';
-import { check_for_puzzling_nonmerge } from './invent.js';
+import { check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
 import { rn1 } from './rng.js'; // relocate-fns
 import { selftouch } from './trap.js'; // relocate-fns
 import { _fumble_hallucinating, stop_occupation } from './allmain.js'; // relocate-fns
@@ -2034,7 +2033,7 @@ async function _pickup_menu(atTile, count = 0) {
      * repaint must not re-run doname, whose currency() draws rn2 while
      * Hallucination (invent.c:1550). */
     check_for_puzzling_nonmerge(atTile[0]); /* pickup.c:1082 */
-    const _pickup_nameOf = async (it) => it.nameStr ??= await doname_with_price_and_cgender(it.obj);
+    const _pickup_nameOf = async (it) => it.nameStr ??= await doname_for_list(it.obj, true);
     /* C wintty.c:1466-1470 — a page-entry paint marks a selected count==-1
      * entry '*', while set_item_state's in-place rewrite (wintty.c:1175)
      * marks it '+'; '#' is a typed count, '-' unselected.  This renderer

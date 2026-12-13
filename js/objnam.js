@@ -4667,13 +4667,10 @@ export async function doname_vague_quan(obj) {
 export async function doname_with_price(obj) {
     return await doname_base(obj, DONAME_WITH_PRICE);
 }
-/* Name of object including corpse genders. */
-export async function doname_with_cgender(obj) {
-    return await doname_base(obj, DONAME_FORCE_GENDER);
-}
-/* doname with both price and corpse gender */
-export async function doname_with_price_and_cgender(obj) {
-    return await doname_base(obj, DONAME_WITH_PRICE | DONAME_FORCE_GENDER);
+/* Object lists distinguish corpse genders, even when omitting prices. */
+export async function doname_for_list(obj, withPrice) {
+    const flags = DONAME_FORCE_GENDER | (withPrice ? DONAME_WITH_PRICE : 0);
+    return await doname_base(obj, flags);
 }
 
 /* C obj.h:208/249 is_weptool(o) — TOOL_CLASS && oc_skill != P_NONE. */

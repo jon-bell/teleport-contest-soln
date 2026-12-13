@@ -33,7 +33,7 @@ import { build_window_screen, menu_search_case, tty_window_offx, menu_search_cor
 import { _topl_joins_committed, docorner_blank_utf8_captures, docrt, flush_screen, obj_to_glyph, status_r1_menu_docrt, use_last_flush_snapshot } from './display.js'; // relocate-fns
 import { nhgetch } from './input.js'; // relocate-fns
 import { doname_with_price, not_fully_identified } from './objnam.js'; // relocate-fns
-import { doname_with_cgender, doname_with_price_and_cgender, puzzling_index } from './objnam.js';
+import { doname_for_list, puzzling_index } from './objnam.js';
 import { CORPSTAT_MALE, CORPSTAT_FEMALE, ismnum } from './const.js';
 import { map_menu_cmd } from './options.js'; // relocate-fns
 import { set_cursor, topline_more_loop } from './read.js'; // relocate-fns
@@ -615,6 +615,9 @@ function count_unidentified(chain) {
     return n;
 }
 
+// List builders use the same naming rules after checking the object chain.
+export { doname_for_list };
+
 /* C invent.c:2701 check_for_puzzling_nonmerge() — mark the puzzling items:
  * inventory letters whose corpses share a species but not a gender. */
 export function check_for_puzzling_nonmerge(objchn) {
@@ -849,7 +852,7 @@ async function _identify_objlist_menu_body(promptText) {
     for (const oc of classOrder)
         for (const e of entries)
             if ((e.obj.oclass | 0) === oc)
-                e.name = await doname_with_price_and_cgender(e.obj);
+                e.name = await doname_for_list(e.obj, true);
 
     const LETTERSET = new Map(entries.map(e => [e.obj.invlet | 0, e]));
     let escaped = false;
@@ -1253,10 +1256,10 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
         for (; o; o = o.nexthere) {
             if ((o.otyp | 0) === _CORPSE_OTYP && will_feel_cockatrice(o, false)) {
                 felt = true;
-                lines.push(`${await doname_with_cgender(o)}...`);
+                lines.push(`${await doname_for_list(o, false)}...`);
                 break;
             }
-            lines.push(await doname_with_price_and_cgender(o));
+            lines.push(await doname_for_list(o, true));
         }
         await displayLookWindow(lines);
         if (felt) await _feel_cockatrice_lk(o, false); /* C reuses the loop var itself */

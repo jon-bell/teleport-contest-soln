@@ -90,8 +90,7 @@ import { hliquid, x_monnam } from './do_name.js';
  * bodies from their owning files, imported read-only. */
 import { is_pool } from './dbridge.js';
 import { will_feel_cockatrice, look_here } from './invent.js';
-import { check_for_puzzling_nonmerge } from './invent.js';
-import { doname_with_price_and_cgender } from './objnam.js';
+import { check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
 import { t_at } from './trap.js';
 import { extract_from_minvent } from './worn.js';
 import { can_reach_floor } from './engrave.js';
@@ -1430,7 +1429,7 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
                 sel: (qflags & USE_INVLET) ? obj.invlet
                     : first && obj.oclass === _COIN_CLASS ? '$' : null,
                 gsel: def_oc_syms_chars[MKOBJ_OC_CLASS[obj.otyp]],
-                text: await doname_with_price_and_cgender(obj) });
+                text: await doname_for_list(obj, true) });
             first = false;
         }
     }
