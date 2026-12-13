@@ -620,6 +620,7 @@ function presentationDocument(level, topline, ctx) {
             // Air's incremental boundary pointers need not equal a fresh rebuild.
             ...Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
             screen: game._screen_output, unwrappedMessages: [...game._getlin_hist ?? []],
+            ...game._topl_unfiled && { unfiled: true },
             // A consecutive redraw reuses its settled paint; losing this cache advances the status banks again.
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined && (k !== '_redrawClean' || game[k])), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
             options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
@@ -1174,6 +1175,13 @@ export async function importPortableSave(record) {
     // Re-entry can paint bot() once more, including over map row 20.
     // Restore the physical frame after that paint without evaluating bot().
     function restorePrivateTty(tty, historyLength) {
+        // Esc can leave the pending line outside the port's array. Its queued
+        // start still belongs to that line, not to a later identical pline.
+        if (tty.unfiled && global.history.pendingMessage) {
+            game._topl_unfiled = game._msg_history.pop();
+            game._msg_moves.pop();
+            historyLength--;
+        }
         restoreStaleVisionState(tty.staleVision);
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [
