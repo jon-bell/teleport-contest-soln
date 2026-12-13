@@ -9,7 +9,7 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import { isString, intRange, ext_listen, ext_views, ExtensionError } from './ext_host.js';
+import { ext_listen, ext_views } from './ext_host.js';
 import * as ext from './ext.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
@@ -51,7 +51,6 @@ import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
 import * as NH from './const.js';
 import * as SPLEV from './sp_lev.js';
-import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
 import { check_mapchr } from './nhlua.js';
 import { OC_NAME } from './oc_name_data.js';
@@ -227,22 +226,36 @@ function design_value(value) {
 // Temporary runtime coders do not turn nested callbacks into build(api).
 let runtimeCoder = null;
 const inBuilder = () => !!game.gc.coder && game.gc.coder !== runtimeCoder;
-const designOrigin = () => [game.gx.xstart, game.gx.xsize, game.gy.ystart, game.gy.ysize];
-function setDesignOrigin([xstart, xsize, ystart, ysize]) {
-    Object.assign(game.gx, { xstart, xsize });
-    Object.assign(game.gy, { ystart, ysize });
-}
-async function design_call(name, ...args) {
-    const building = inBuilder(), coder = game.gc.coder;
-    const flags = { ...game.level.flags }, map = game.splev_map, origin = coder && designOrigin();
-    if (!building) {
-        // A runtime region callback may already have a temporary coder/croom.
-        game.gc.coder = null;
+function beginRuntimeDesign(createCoder = true) {
+    if (inBuilder()) return;
+    // A runtime region callback may already have a temporary coder/croom.
+    const coder = game.gc.coder, map = game.splev_map;
+    const { xstart, xsize } = game.gx, { ystart, ysize } = game.gy;
+    game.gc.coder = null;
+    if (createCoder) {
+        const flags = { ...game.level.flags };
         SPLEV.create_des_coder();
         Object.assign(game.level.flags, flags);
         runtimeCoder = game.gc.coder;
-        setDesignOrigin([0, NH.COLNO, 0, NH.ROWNO]);
     }
+    Object.assign(game.gx, { xstart: 0, xsize: NH.COLNO });
+    Object.assign(game.gy, { ystart: 0, ysize: NH.ROWNO });
+    return () => {
+        if (createCoder) {
+            game.splev_map = map;
+            runtimeCoder = coder;
+        }
+        game.gc.coder = coder;
+        // A top-level des call keeps its new origin. Nested calls and
+        // selection arguments always leave the caller's origin intact.
+        if (coder || !createCoder) {
+            Object.assign(game.gx, { xstart, xsize });
+            Object.assign(game.gy, { ystart, ysize });
+        }
+    };
+}
+async function design_call(name, ...args) {
+    const restore = beginRuntimeDesign();
     try {
         const result = await SPLEV[`lspo_${name}`](...args.map(design_value));
         if (name === 'region' && result?.needsContentsCall) {
@@ -256,11 +269,7 @@ async function design_call(name, ...args) {
         }
         return result;
     } finally {
-        if (!building) {
-            game.splev_map = map;
-            game.gc.coder = runtimeCoder = coder;
-            if (origin) setDesignOrigin(origin);
-        }
+        restore?.();
     }
 }
 
@@ -271,7 +280,7 @@ const DES_PLAIN = 'door engraving exclusion feature ladder level_flags level_ini
 
 // A map description as a level keeps it: { text, glyph?, color? }, or a throw.
 function ext_description(text, color, glyph) {
-    check(isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
+    check(ext.isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
     check(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph)
         || LOADSYMS.some((s) => s.range === NH.SYM_PCHAR && s.name === glyph))), 'bad glyph');
     check(color == null || (typeof color === 'string'
@@ -402,7 +411,7 @@ const OPERATIONS = {
         return true;
     },
     passage: (_, text) => {
-        check(isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
+        check(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
         // A command's result is still on the tty when end_turn opens a window.
         restore_command_topline();
         return dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
@@ -553,7 +562,7 @@ const OPERATIONS = {
         return true;
     }),
     'monster.flee': with_owned_monster(async (mon, turns) => {
-        if (!intRange(turns, 1, 127)) return false;
+        if (!ext.intRange(turns, 1, 127)) return false;
         await monflee(mon, turns, true, false);
         return true;
     }),
@@ -665,21 +674,14 @@ const OPERATIONS = {
 
     ...Object.fromEntries(DES_PLAIN.map((name) => [`des.${name}`, (_, ...args) => design_call(name, ...args)])),
     'selection.area': (_, ...corners) => {
-        const runtime = !inBuilder(), coder = game.gc.coder, origin = designOrigin();
-        // Selection arguments are evaluated before the runtime des scope begins.
-        if (runtime) {
-            game.gc.coder = null;
-            setDesignOrigin([0, NH.COLNO, 0, NH.ROWNO]);
-        }
+        // Selection needs the absolute origin but no temporary des coder.
+        const restore = beginRuntimeDesign(false);
         try {
-            const selection = l_selection_fillrect(...corners);
+            const selection = SPLEV.l_selection_fillrect(...corners);
             selections.add(selection);
             return selection;
         } finally {
-            if (runtime) {
-                game.gc.coder = coder;
-                setDesignOrigin(origin);
-            }
+            restore?.();
         }
     },
     // An object of a module type is created through its `like` native name while
@@ -735,7 +737,7 @@ export function ext_api(mod) {
         get(obj, prop) {
             if (Object.hasOwn(obj, prop)) return obj[prop];
             if (typeof prop === 'string' && prop !== 'then')
-                throw new ExtensionError(`extension ${moduleId}: it uses ${prefix}.${prop}, which this host does not provide`);
+                throw new ext.ExtensionError(`extension ${moduleId}: it uses ${prefix}.${prop}, which this host does not provide`);
         },
     });
     const api = {};
