@@ -1,4 +1,4 @@
-import { object_material } from './ext_host.js';
+import * as ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot } from './state.js';
 import { xname } from './do_wear.js';
@@ -487,18 +487,18 @@ function obj_oc_material(otyp) {
     return MKOBJ_OC_MATERIAL[otyp | 0] | 0;
 }
 export function is_rustprone(otmp) {
-    return object_material(otmp) === IRON;
+    return ext.material(otmp) === IRON;
 }
 export function is_crackable(otmp) {
-    return object_material(otmp) === GLASS && (otmp.oclass | 0) === ARMOR_CLASS;
+    return ext.material(otmp) === GLASS && (otmp.oclass | 0) === ARMOR_CLASS;
 }
 export function is_corrodeable(otmp) {
-    const m = object_material(otmp);
+    const m = ext.material(otmp);
     return m === COPPER || m === IRON;
 }
 /* C objclass.h:193 — is_organic(otmp) := objects[otmp->otyp].oc_material <= WOOD */
 function is_organic(otmp) {
-    return object_material(otmp) <= WOOD;
+    return ext.material(otmp) <= WOOD;
 }
 export function is_damageable(otmp) {
     return is_rustprone(otmp) || is_flammable(otmp) || is_rottable(otmp)

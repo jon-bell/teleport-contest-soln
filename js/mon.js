@@ -1,9 +1,9 @@
 // Phase II extension & Livesnap hooks (API.md Section 2 & 3, FIELDS.md):
-//   - `fixed` module objects: can_carry() returns 0 and meatobj() skips `ext_obj(otmp)?.fixed`.
-//   - `monster_lifesave` / `monster_killed`: lifesaved_monster() invokes `ext_monster_hook('monster_lifesave', mon)`
+//   - `fixed` module objects: can_carry() returns 0 and meatobj() skips `ext.obj(otmp)?.fixed`.
+//   - `monster_lifesave` / `monster_killed`: lifesaved_monster() invokes `ext.monster_hook('monster_lifesave', mon)`
 //     when mlifesaver() finds no amulet; mondead() / xkilled() invoke `monster_killed`.
 //   - Livesnap derivation: adj_erinys(abuse) is called by js/livesnap.js importRecord().
-import { object_material, ext_monster_hook, ext_obj } from './ext_host.js';
+import * as ext from './ext.js';
 import { discard_minvent, obj_nexto } from './mkobj.js';
 import { stateRoot } from './state.js';
 // mon.js — C ref: mon.c.
@@ -1567,7 +1567,7 @@ export async function meatobj(mtmp) {
         otmp2 = otmp.nexthere;
 
         /* avoid special items */
-        if (is_mines_prize(otmp) || is_soko_prize(otmp) || ext_obj(otmp)?.fixed)
+        if (is_mines_prize(otmp) || is_soko_prize(otmp) || ext.obj(otmp)?.fixed)
             continue;
 
         /* touch sensitive items */
@@ -1828,7 +1828,7 @@ export async function m_consume_obj(mtmp, otmp) {
 
     /* C: non-pets heal by the raw objects[].oc_weight column. */
     if (!ispet && (mtmp.mhp | 0) < (mtmp.mhpmax | 0))
-        healmon(mtmp, ext_obj(otmp)?.weight ?? (OC_WEIGHT[otmp.otyp | 0] | 0), 0);
+        healmon(mtmp, ext.obj(otmp)?.weight ?? (OC_WEIGHT[otmp.otyp | 0] | 0), 0);
 
     if (Has_contents(otmp))
         await meatbox_consume(mtmp, otmp);
@@ -1991,7 +1991,7 @@ export async function lifesaved_monster(mon) {
     if (!amulet) {
         /* mon.c:2857: no amulet.  An extension module's monster_lifesave
          * listener may save the monster in its place, in its own words. */
-        if (await ext_monster_hook('monster_lifesave', mon) === true) {
+        if (await ext.monster_hook('monster_lifesave', mon) === true) {
             mon.mcanmove = 1;
             mon.mfrozen = 0;
             mon.mhpmax = Math.max(mon.mhpmax | 0, 10);
@@ -4984,7 +4984,7 @@ export async function mpickgold(grd) {
     const gold = g_at(grd.mx | 0, grd.my | 0);
     if (!gold)
         return;
-    const mat_idx = game._objMaterials?.[gold.otyp] ?? object_material(gold);
+    const mat_idx = game._objMaterials?.[gold.otyp] ?? ext.material(gold);
     obj_extract_self(gold);
     await add_to_minv(grd, gold);
     if (cansee(grd.mx | 0, grd.my | 0)) {
@@ -5091,7 +5091,7 @@ export function can_carry(mtmp, otmp) {
     const newload = obj_weight(otmp);
 
     /* C: notake(mdat) → can't carry anything */
-    if ((mflags1 & M1_NOTAKE) || ext_obj(otmp)?.fixed)
+    if ((mflags1 & M1_NOTAKE) || ext.obj(otmp)?.fixed)
         return 0;
 
     if (otyp === CORPSE_OTYP) {
@@ -5106,7 +5106,7 @@ export function can_carry(mtmp, otmp) {
     /* objects[otyp].oc_material: MKOBJ_OC_MATERIAL is the RUNTIME table --
      * o_init.js shuffle writes the swapped materials back into it
      * (C o_init.c:141-146), so a shuffled silver appearance is seen here. */
-    if ((object_material(otmp) === SILVER_DM) && mon_hates_silver(mtmp)
+    if ((ext.material(otmp) === SILVER_DM) && mon_hates_silver(mtmp)
         && (otyp !== BELL_OF_OPENING_DM
             || (((mtmp.data?.mflags3 | 0) & M3_COVETOUS_DM) === 0 /* !is_covetous */)))
         return 0;
@@ -6428,7 +6428,7 @@ async function _xkilled_adjust_alignment(mtmp, mndx) {
     /* C mon.c:3714-3715 — malign was already adjusted for u.ualign.type and
      * randomization; apply it.  Fires for EVERY kill. */
     adjalign(mtmp.malign | 0);
-    await ext_monster_hook('monster_killed', mtmp, { how: 'hero' });
+    await ext.monster_hook('monster_killed', mtmp, { how: 'hero' });
 }
 
 const A_NONE_U = -128; /* align.h:19 */
@@ -6470,7 +6470,7 @@ export async function monkilled(mon, msg, adtyp) {
             : adtyp === AD_DCAY && completelyrots(pd) ? 'rot' : null;
         if (rxt) await pline('May %s %s in peace.', noit_mon_nam(mon), rxt);
     }
-    await ext_monster_hook('monster_killed', mon, { how: 'other' }); /* mon.c:3428 */
+    await ext.monster_hook('monster_killed', mon, { how: 'other' }); /* mon.c:3428 */
 }
 
 const AD_RBRE = 242; /* monattk.h:89 */

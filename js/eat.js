@@ -1,6 +1,6 @@
 import { CQ_REPEAT, mon_offmap } from './const.js';
 import { message_started } from './display.js';
-import { object_material, ext_obj } from './ext_host.js';
+import * as ext from './ext.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
 // Phase II Livesnap & undo hook (FIELDS.md 12.2):
@@ -300,7 +300,7 @@ export { getrumor };
  * Returns 0 for safe food, 1 to stop, or 2 to eat despite the warning. */
 async function _edibility_prompts(otmp) {
     const cadaver = (otmp.otyp | 0) === CORPSE_OTYP;
-    const material = object_material(otmp);
+    const material = ext.material(otmp);
     const mnum = otmp.corpsenm | 0;
     let stoneorslime = false, rotted = 0;
     const foodsmell = Tobjnam_eat(otmp, 'smell');
@@ -522,7 +522,7 @@ async function eatspecial() {
         vault_gd_watching(GD_EATGOLD);
         return;
     }
-    if (object_material(otmp) === PAPER) {
+    if (ext.material(otmp) === PAPER) {
         // C eat.c:2434-2440; v5 global.h always enables MAIL_STRUCTURES.
         if (otmp.otyp === 364 /* SCR_MAIL */)
             await pline('This junk mail is less than satisfying.');
@@ -568,7 +568,7 @@ function nonfood_nutrition(otmp) {
     switch (otmp.oclass) {
     case 4: return 15; // RING
     case 5: return typ === FAKE_AMULET_OF_YENDOR ? 1 : 20;
-    case 6: return (!otmp.mod_id && typ === 262) ? 200 : (!otmp.mod_id && typ === 263) ? 50 : (ext_obj(otmp)?.weight ?? (OC_WEIGHT[typ] | 0));
+    case 6: return (!otmp.mod_id && typ === 262) ? 200 : (!otmp.mod_id && typ === 263) ? 50 : (ext.obj(otmp)?.weight ?? (OC_WEIGHT[typ] | 0));
     case 8: return 10; // POTION
     case 9: return 6; // SCROLL
     case 10: return 20; // SPBOOK
@@ -578,7 +578,7 @@ function nonfood_nutrition(otmp) {
     case 14: return typ === 475 ? 2000 : 2500; // boulder/statue
     case 15: case 16: return 200; // BALL, CHAIN
     case 17: return 0; // VENOM
-    default: return ext_obj(otmp)?.weight ?? (OC_WEIGHT[typ] | 0);
+    default: return ext.obj(otmp)?.weight ?? (OC_WEIGHT[typ] | 0);
     }
 }
 
@@ -605,7 +605,7 @@ async function doeat_nonfood(otmp) {
         livelog_printf(LL_CONDUCT, 'ate for the first time (%s)', await _food_xname(otmp, false));
     }
     conduct.food = (conduct.food | 0) + 1;
-    const material = object_material(otmp);
+    const material = ext.material(otmp);
     if (material === LEATHER || material === BONE
         || material === DRAGON_HIDE || material === WAX) {
         if (!(conduct.unvegan | 0) && !ll_conduct) {
@@ -2151,10 +2151,10 @@ function _foodword(otmp) {
      * corpse (FLESH, which would read "meat") is called "food". */
     if ((otmp.oclass | 0) === FOOD_CLASS) return 'food';
     /* C eat.c:2502-2504. */
-    if ((otmp.oclass | 0) === GEM_CLASS && object_material(otmp) === GLASS
+    if ((otmp.oclass | 0) === GEM_CLASS && ext.material(otmp) === GLASS
         && otmp.dknown)
         discover_object(otmp.otyp | 0, true, true, true);
-    return FOODWORDS[object_material(otmp)] ?? 'stuff';
+    return FOODWORDS[ext.material(otmp)] ?? 'stuff';
 }
 
 /* Prop accessors mirroring the validated ones in js/zap.js (_Blind) and
@@ -4036,13 +4036,13 @@ function _is_edible_metallivorous(mondata) {
 
 function _is_edible_metallic(obj) {
     const IRON = 11, MITHRIL = 17;
-    const omat = object_material(obj);
+    const omat = ext.material(obj);
     return ((omat | 0) >= IRON && (omat | 0) <= MITHRIL);
 }
 
 function _is_edible_rustprone(obj) {
     const IRON = 11;
-    const omat = object_material(obj);
+    const omat = ext.material(obj);
     return ((omat | 0) === IRON);
 }
 
@@ -4053,7 +4053,7 @@ function _is_edible_rustprone(obj) {
 
 function _is_edible_organic(obj) {
     const WOOD = 8;
-    const omat = object_material(obj);
+    const omat = ext.material(obj);
     return ((omat | 0) <= WOOD);
 }
 

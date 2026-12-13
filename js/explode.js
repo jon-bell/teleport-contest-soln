@@ -1,4 +1,4 @@
-import { object_material, ext_attack_refused } from './ext_host.js';
+import * as ext from './ext.js';
 // explode.js — C ref: explode.c.
 import { nh_delay_output } from './animframes.js';
 import { exercise } from './attrib.js';
@@ -532,7 +532,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
 
                 const target = m_at(xx, yy) || (u_at(xx, yy) ? u.usteed : null);
                 /* attack_monster "magic:blast": a module monster may evade; the floor is still hit */
-                const evaded = target && await ext_attack_refused(target, 'magic:blast', false);
+                const evaded = target && await ext.attack_refused(target, 'magic:blast', false);
                 if (!(u.uswallow && !_expl_mon_moving()))
                     await zap_over_floor(xx, yy, type, expl_shopdamage, false,
                                          exploding_wand_typ);
@@ -976,7 +976,7 @@ export async function scatter(sx, sy, blastforce, scflags, obj) {
          * exceptions, even when either exception guarantees a break test. */
         const destroy_roll = (scflags & MAY_DESTROY)
             && (!rn2(10)
-                || object_material(otmp) === _KO_GLASS_MATERIAL
+                || ext.material(otmp) === _KO_GLASS_MATERIAL
                 || (otmp.otyp | 0) === _KO_EGG_OTYP);
         if (destroy_roll) {
             if (await breaks(otmp, sx, sy))

@@ -1,4 +1,4 @@
-import { object_material, ext_obj } from './ext_host.js';
+import * as ext from './ext.js';
 // @ts-nocheck
 // mkobj.js — Container-fill helpers that mirror nethack-c/src/mklev.c and
 // nethack-c/src/mkobj.c logic that mklev.js cannot carry without merge conflicts.
@@ -57,7 +57,7 @@ import { COIN_CLASS } from "./const.js"; // objclass.h COIN_CLASS
 export function weight(obj) {
     if (!obj) return 0;
     const otyp = obj.otyp | 0;
-    let wt = ext_obj(obj)?.weight ?? ((otyp >= 0 && otyp < OC_WEIGHT.length) ? (OC_WEIGHT[otyp] | 0) : 0);
+    let wt = ext.obj(obj)?.weight ?? ((otyp >= 0 && otyp < OC_WEIGHT.length) ? (OC_WEIGHT[otyp] | 0) : 0);
 
     /* C mkobj.c:1892,1958,1968: quan stays long through the validity test,
      * corpse product, and coin division; only the coin quotient is cast. */
@@ -1654,12 +1654,12 @@ export function is_flammable(otmp) {
         return false;
     if (obj_oc_oprop(otyp) === FIRE_RES || otyp === WAN_FIRE)
         return false;
-    const omat = object_material(otmp);
+    const omat = ext.material(otmp);
     return (omat <= WOOD && omat !== LIQUID) || omat === PLASTIC;
 }
 
 export function is_rottable(otmp) {
-    const omat = object_material(otmp);
+    const omat = ext.material(otmp);
     return (omat <= WOOD && omat !== LIQUID) || omat === DRAGON_HIDE;
 }
 

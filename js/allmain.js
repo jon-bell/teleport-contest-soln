@@ -4,11 +4,11 @@ import { remember_stopped_toplines, checkpoint_topline, topline_started } from '
 //     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
 //     and returns without redrawing the imported screen, and moveloop_core_impl() skips
 //     `resume_wish` while `resumed_at_prompt` is true.
-//   - Extension `end_turn` hook: end_turn_callbacks() calls `ext_hook('end_turn', { timeSpent })`
+//   - Extension `end_turn` hook: end_turn_callbacks() calls `ext.hook('end_turn', { timeSpent })`
 //     and flushes the screen (`flush_screen(1)`) only when at least one listener is registered.
 import { reroll_menu } from './invent.js';
 import { tty_cliparound } from './display.js';
-import { ext_hook } from './ext_host.js';
+import * as ext from './ext.js';
 import { historyRequested } from './undo.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';
@@ -2832,7 +2832,7 @@ export async function end_turn_callbacks() {
      * SUPPRESS_HISTORY), so a listener's message pages it with --More--. */
     const shown = game._topl_suppress_once && game._pending_message;
     if (shown) game._topl_show_only = shown;
-    const listening = ext_hook('end_turn', { timeSpent: !!game.context.move });
+    const listening = ext.hook('end_turn', { timeSpent: !!game.context.move });
     await listening;
     if (shown && game._topl_show_only === shown) game._topl_show_only = null;
     if (listening) {

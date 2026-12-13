@@ -5,9 +5,7 @@
 //     while allowing that box to be placed inside other containers; tip_target_candidate()
 //     skips `holds === false` boxes as `#tip` targets.
 //   - Box/container checks use Is_box / Is_container (js/ext_host.js).
-import {
-    object_material, ext_obj, ext_object_hook, ext_own_object_hook, Is_box, Is_container as isContainer
-} from './ext_host.js';
+import * as ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { set_cursor } from './read.js';
 import { body_part } from './polyself.js';
@@ -208,7 +206,7 @@ export function container_at(x, y, countem) {
     let containerCount = 0;
 
     for (let cobj = lobj; cobj; cobj = cobj.nexthere) {
-        if (isContainer(cobj)) {
+        if (ext.isContainer(cobj)) {
             containerCount++;
             if (!countem)
                 break;
@@ -599,7 +597,7 @@ async function doloot_core() {
                 const containers = [];
                 for (let cobj = g.level?.levelObjects?.[cc.x]?.[cc.y];
                      cobj; cobj = cobj.nexthere) {
-                    if (isContainer(cobj))
+                    if (ext.isContainer(cobj))
                         containers.push(cobj);
                 }
                 const menuItems = [];
@@ -640,7 +638,7 @@ async function doloot_core() {
                 let cobj = lvlObjs?.[cc.x]?.[cc.y] ?? null;
                 while (cobj) {
                     const nobj = cobj.nexthere;
-                    if (isContainer(cobj)) {
+                    if (ext.isContainer(cobj)) {
                         anyfound = true;
                         const ref = { obj: cobj };
                         timepassed |= await do_loot_cont(ref, 1, 1);
@@ -1001,7 +999,7 @@ export async function autopick_testobj(otmp, calc_costly) {
     if (_autopick_costly && !otmp.no_charge)
         return false;
     /* or if it's in use, such as a bag of holding blowing up */
-    if (otmp.in_use || ext_obj(otmp)?.fixed)
+    if (otmp.in_use || ext.obj(otmp)?.fixed)
         return false;
 
     if ((g.flags?.pickup_thrown ?? true) /* default On, optlist.h:579 */ && (otmp.how_lost | 0) === LOST_THROWN)
@@ -1270,13 +1268,13 @@ function _pu_loot_subclass(obj, discovered) {
         if (obj.dknown && discovered
             && (t === 220 || t === 252))
             return 2;
-        if (isContainer(obj)) return 1;
+        if (ext.isContainer(obj)) return 1;
         return ((t >= 247 && t <= 251) || t === 253 || t === 254
                 || (t >= 256 && t <= 258) || t === 252) ? 3 : 4;
     }
     if ((obj.oclass | 0) === 13 /* GEM_CLASS */) {
         const seen = !!obj.dknown;
-        switch (object_material(obj)) {
+        switch (ext.material(obj)) {
         case 20: return !seen ? 1 : !discovered ? 2 : 3; // GEMSTONE
         case 19: return !seen ? 1 : !discovered ? 2 : 4; // GLASS
         default: return !seen ? 5 : obj.otyp !== 474 ? (!discovered ? 6 : 7) : 8;
@@ -1624,8 +1622,8 @@ export async function lift_object(obj, container, cnt, telekinesis) {
         await You("cannot get your %s around this %s.", _cmd_mod.body_part(HAND), xname(obj));
         return -1;
     }
-    if (ext_obj(obj)?.fixed) {
-        await pline('%s', ext_obj(obj).fixed);
+    if (ext.obj(obj)?.fixed) {
+        await pline('%s', ext.obj(obj).fixed);
         return -1;
     }
     const throwsRocks = throws_rocks(g.youmonst?.data);
@@ -1866,7 +1864,7 @@ export async function pickup_object(obj, count, telekinesis) {
     if (g.u?.uwep && g.u.uwep === picked)
         (g.gm || (g.gm = {})).mrg_to_wielded = true; // C pickup.c:1882
     await pickup_prinv(picked, cnt.v, 'lifting');
-    await ext_object_hook('pickup', picked, { quantity: cnt.v || picked.quan });
+    await ext.object_hook('pickup', picked, { quantity: cnt.v || picked.quan });
     if (picked.ghostly)
         await fix_ghostly_obj(picked); // C pickup.c:1884-1885
     if (g.gm) g.gm.mrg_to_wielded = false; // C pickup.c:1886
@@ -2794,8 +2792,8 @@ export async function in_container(obj) {
     /* C:2617-2622 — boxes, boulders and big statues do not fit. */
     const type = obj.otyp | 0;
     /* an extension's box that holds nothing takes nothing, and fits as any small object */
-    if (ext_obj(box)?.holds === false
-        || (ext_obj(obj) ? Is_box(obj) && ext_obj(obj).holds !== false
+    if (ext.obj(box)?.holds === false
+        || (ext.obj(obj) ? ext.isBox(obj) && ext.obj(obj).holds !== false
             : type === ICE_BOX_OTYP || type === 214 /* LARGE_BOX */ || type === 215 /* CHEST */)
         || type === 475 /* BOULDER */
         || (type === 476 /* STATUE */
@@ -3051,7 +3049,7 @@ function tip_target_candidate(box, otmp) {
     const typ = otmp.otyp | 0;
     /* bag of tricks passes the Is_container() test, only include it if it
        isn't known to be a bag of tricks */
-    return otmp !== box && Is_container(otmp) && ext_obj(otmp)?.holds !== false
+    return otmp !== box && Is_container(otmp) && ext.obj(otmp)?.holds !== false
         && !(typ === 220 && otmp.dknown && game._oc_name_known?.[typ]);
 }
 
@@ -3263,7 +3261,7 @@ async function _tip_target_destination(box) {
 }
 
 // object_used "loot": a module's box has been tipped (or found empty).
-const ext_tipped = (box) => ext_own_object_hook('object_used', box, { how: 'loot' });
+const ext_tipped = (box) => ext.own_object_hook('object_used', box, { how: 'loot' });
 
 async function _tip_carried_contents(box, target) {
     const srcheld = box.where === 3; /* OBJ_INVENT */

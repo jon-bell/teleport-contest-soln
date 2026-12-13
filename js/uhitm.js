@@ -1,8 +1,8 @@
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
 //   - `cleave_clockwise()` exposes Cleaver sweep direction for js/livesnap_history.js
 //     `HISTORY.nextCleaverSweepDirection` (`moduleStatic()`) and `stateRoot()`.
-//   - `ext_attack_refused()` checks `attack_monster` / `hero_attack_monster`.
-import { object_material, ext_attack_refused } from './ext_host.js';
+//   - `ext.attack_refused()` checks `attack_monster` / `hero_attack_monster`.
+import * as ext from './ext.js';
 import { Your, pline_The, verbalize, pline_mon, You } from './pline.js';
 import { stateRoot } from './state.js';
 import { nh_delay_output } from './animframes.js';
@@ -1227,7 +1227,7 @@ export async function do_attack(mtmpOrX, y, kickOnly = false) {
     /* uhitm.c:515: the extension modules' attack_monster listeners (for one of
      * their own species) and hero_attack_monster listeners may refuse the
      * melee attack; the turn is spent. */
-    if (!kickOnly && await ext_attack_refused(mtmp, 'melee')) return true;
+    if (!kickOnly && await ext.attack_refused(mtmp, 'melee')) return true;
     /* C uhitm.c:515 — go.override_confirmation = FALSE (set by attack_checks) */
     if (!kickOnly) {
         (game.go ||= {}).override_confirmation = false;
@@ -6655,7 +6655,7 @@ export async function hmon(mon, obj, thrown, dieroll) {
      * (uhitm.c:826); an applied polearm only attack_monster (dothrow.c:2257).
      * A refused hit does no damage. */
     const missile = thrown === HMON_THROWN || thrown === HMON_KICKED;
-    if (missile && await ext_attack_refused(mon, 'projectile', true)) return true;
+    if (missile && await ext.attack_refused(mon, 'projectile', true)) return true;
     const anger_guards = (mon.mpeaceful
         && (mon.ispriest || mon.isshk
             || mon.data?.pmidx === PM_WATCHMAN || mon.data?.pmidx === PM_WATCH_CAPTAIN));
@@ -7296,7 +7296,7 @@ const ART_OGRESMASHER = 16; /* artilist.h */
 const LEATHER = 7;          /* objclass.h:20 */
 
 /* obj.h is_flimsy(): oc_material <= LEATHER or RUBBER_HOSE (otyp 78) */
-const is_flimsy_dm = (otmp) => object_material(otmp) <= LEATHER
+const is_flimsy_dm = (otmp) => ext.material(otmp) <= LEATHER
     || (otmp.otyp | 0) === 78 /* RUBBER_HOSE */;
 
 export async function mhitm_knockback(magr, mdef, mattk, mhm, weapon_used) {

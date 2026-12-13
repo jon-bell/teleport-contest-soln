@@ -3,10 +3,10 @@
 //     glyph/color after symset remapping, retaining named symbols' DEC flags.
 //   - Extension custom monster color: _mon_mlet()/_mon_mcolor(), _render_monster_glyph(),
 //     show_detected_monster_glyph(), flash_glyph_at() draw module species using
-//     `ext_mon(mndx).like` glyph and declared `mcolor`.
+//     `ext.mon(mndx).like` glyph and declared `mcolor`.
 //   - Extension reflections (api.map.reflect): show_reflection() paints hero >
 //     monster > top floor object from source square without updating map memory;
-//     re-applied by newsym() (ext_reflection) and _flush_screen_repaint() (ext_reflections).
+//     re-applied by newsym() (ext.reflection) and _flush_screen_repaint() (ext.reflections).
 //     Module monster colors resolve at the target, as map_glyphinfo does.
 //     Reflected objects retain native pile and gender highlighting via `_glyph_attr(cell)`
 //     and `cell.objpile` passed into `show_glyph_cell()`.
@@ -17,7 +17,7 @@
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
 //     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
 //   - Undo perf: cached paint cells carry `IMMUTABLE` (js/state.js) for reference sharing.
-import { object_material, ext_mon, ext_reflection, ext_reflections, ext_water_name } from './ext_host.js';
+import * as ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot, IMMUTABLE } from './state.js';
 import { SYM_PCHAR, PARKEDMONSTER, COPYRIGHT_BANNER_C } from './const.js';
@@ -1611,7 +1611,7 @@ export function pager_water_classes(x, y, glyph) {
             waterbodyNames[idx] = types.map(typ => {
                 loc.typ = typ;
                 /* A module water name stays out of the match list; lookat() names it. */
-                const text = typ === MOAT && ext_water_name(x, y) ? 'moat' : waterbody_name(x, y);
+                const text = typ === MOAT && ext.water_name(x, y) ? 'moat' : waterbody_name(x, y);
                 return text === 'pool of water' ? 'pool' : text === 'molten lava' ? 'lava' : text;
             });
         }
@@ -2669,7 +2669,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // flushes. Save the first backdrop because later flushes see the overlay.
     // It travels with the Location through Undo and in Livesnap's tty.backdrops.
     const enhanced = gs.symset?.[PRIMARYSET]?.handling === H_UTF8;
-    const reflected = enhanced && ext_reflection(x, y);
+    const reflected = enhanced && ext.reflection(x, y);
     const overlay = landmark || resolved || reflected;
     const backdrop = loc.disp_capture_cache?.backdrop
         ?? ((landmark && utf8 || resolved && enhanced || reflected)
@@ -3217,8 +3217,8 @@ export function bw_terrain_inverse_at(loc) {
         loc.disp_cmap ?? _default_cmap_at(loc, loc.disp_ch,
                                           loc.disp_glyph_color)) === 1;
 }
-const _mon_mlet = (mndx) => { const m = ext_mon(mndx)?.like ?? mndx; return (m >= 0 && m < MON_MLET.length) ? MON_MLET[m] : 53; };
-const _mon_mcolor = (mndx, fallback = 7) => { const t = ext_mon(mndx), m = t?.like ?? mndx; return t?.mcolor ?? ((m >= 0 && m < MON_MCOLOR.length) ? MON_MCOLOR[m] : fallback); };
+const _mon_mlet = (mndx) => { const m = ext.mon(mndx)?.like ?? mndx; return (m >= 0 && m < MON_MLET.length) ? MON_MLET[m] : 53; };
+const _mon_mcolor = (mndx, fallback = 7) => { const t = ext.mon(mndx), m = t?.like ?? mndx; return t?.mcolor ?? ((m >= 0 && m < MON_MCOLOR.length) ? MON_MCOLOR[m] : fallback); };
 function _obj_to_glyph(obj, raw = false) {
     const otyp = (obj.otyp | 0);
     /* C display.c:2788-2821 — MG_OBJPILE, applied by the tty as ATR_INVERSE. */
@@ -3528,9 +3528,9 @@ export async function flash_glyph_at(x, y, glyph, repeatcount) {
  * colorMon is the monster at the destination when reflecting elsewhere. */
 export function mon_to_glyph(mon, colorMon = mon) {
     const hallu = _hallucinating_dsp(), raw = mon.data?.pmidx ?? mon.mnum ?? mon.mndx;
-    const modType = hallu ? undefined : ext_mon(raw);
+    const modType = hallu ? undefined : ext.mon(raw);
     const mndx = hallu ? random_monster() : (modType ? modType.like : raw);
-    const colorType = !hallu && ext_mon(colorMon?.data?.pmidx ?? colorMon?.mnum ?? colorMon?.mndx);
+    const colorType = !hallu && ext.mon(colorMon?.data?.pmidx ?? colorMon?.mnum ?? colorMon?.mndx);
     const color = rogue_ibm_color() ? (mon.female ? NO_COLOR : CLR_YELLOW)
         : ((colorType?.like === mndx ? colorType.mcolor : undefined) ?? MON_MCOLOR[mndx]);
     return { ch: monster_symbol(MON_MLET[mndx]), color, decgfx: false,
@@ -3801,7 +3801,7 @@ function _render_monster_glyph(x, y, mon, loc, tg, map_memory, worm_tail, detect
     const _hallu = _hallucinating_dsp();
     /* An extension module's species has no glyphs: it is drawn with the glyph
      * of the species it is like, in the colour it declares, if any. */
-    const modType = _hallu || worm_tail ? undefined : ext_mon((mon.mnum ?? mon.mndx) | 0);
+    const modType = _hallu || worm_tail ? undefined : ext.mon((mon.mnum ?? mon.mndx) | 0);
     const mndx = _hallu
         ? rn2_on_display_rng(MON_MCOLOR.length)
         : (worm_tail ? PM_LONG_WORM_TAIL_DISP : modType ? modType.like : ((mon.mnum ?? mon.mndx) | 0));
@@ -3869,7 +3869,7 @@ function _oos_sensed_monster(x, y, loc) {
 export function show_detected_monster_glyph(x, y, mndx, mon, detected) {
     if (suppress_map_output() || !isok(x, y)) return;
     const pet = !detected && !!mon.mtame;
-    const modType = ext_mon(mndx);
+    const modType = ext.mon(mndx);
     if (modType) mndx = modType.like;
     let color = modType?.mcolor ?? MON_MCOLOR[mndx];
     if (rogue_ibm_color())
@@ -4001,7 +4001,7 @@ function _maybe_display_usteed() {
             : (steed.mnum ?? steed.mndx) | 0;
         const mlet = _mon_mlet(mndx);
         return {
-            mndx: ext_mon(mndx)?.like ?? mndx,
+            mndx: ext.mon(mndx)?.like ?? mndx,
             ch: monster_symbol(mlet),
             /* C display.c:2986-3003: GLYPH_RIDDEN_*_OFF has NO_COLOR under has_rogue_color */
             color: rogue_ibm_color() ? NO_COLOR
@@ -4028,7 +4028,7 @@ function _hero_glyph() {
     const mndx = Upolyd ? (u.umonnum | 0) : _race;
     const mlet = _mon_mlet(mndx);
     return {
-        mndx: ext_mon(mndx)?.like ?? mndx,
+        mndx: ext.mon(mndx)?.like ?? mndx,
         ch: monster_symbol(mlet),
         /* showrace: recorded hero cell is white, not the race monster's colour */
         color: !Upolyd ? CLR_WHITE : _mon_mcolor(mndx, CLR_WHITE),
@@ -4140,7 +4140,7 @@ export function show_reflection(x, y, [sx, sy]) {
 }
 export function newsym(x, y, waitForDiagnostic = false) {
     native_newsym(x, y, waitForDiagnostic);
-    const source = ext_reflection(x, y);
+    const source = ext.reflection(x, y);
     if (source) show_reflection(x, y, source);
 }
 export function native_newsym(x, y, waitForDiagnostic) {
@@ -14706,7 +14706,7 @@ function _flush_screen_repaint(mode) {
         return;
     }
     /* Reflection overlays follow what their source squares hold now. */
-    for (const [target, source] of ext_reflections())
+    for (const [target, source] of ext.reflections())
         if (!show_reflection(...target, source)) native_newsym(...target);
     _flush_ran_bot = false;
     let _mapPrinted = false;
@@ -18146,7 +18146,7 @@ export async function retouch_object_hero(obj, loseit) {
         await pline(_blast);
     }
     if (touched) {
-        const ag = (object_material(obj) === SILVER) && (((game.u?.ulycn ?? -1) | 0) >= LOW_PM || !!(game.youmonst?.data && _rt_hates_silver(game.youmonst.data)));
+        const ag = (ext.material(obj) === SILVER) && (((game.u?.ulycn ?? -1) | 0) >= LOW_PM || !!(game.youmonst?.data && _rt_hates_silver(game.youmonst.data)));
         const bane = _rt_bane_applies_hero(obj.oartifact | 0);
         if (!ag && !bane) return 1;
         await pline(`You can't handle ${_rt_yname(obj)}${obj.owornmask ? ' anymore' : ''}!`);

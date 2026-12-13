@@ -1,9 +1,9 @@
-import { object_material, ext_attack_refused } from './ext_host.js';
+import * as ext from './ext.js';
 // mthrowu.js — C ref: mthrowu.c.
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
 //   - `mtoss_annoy_move()` exposes the returning-weapon message cooldown for
 //     js/livesnap_history.js `HISTORY.returningWeaponMessageCooldownMove` (`moduleStatic()`).
-//   - `ext_attack_refused()` checks `attack_monster` / `hero_attack_monster`.
+//   - `ext.attack_refused()` checks `attack_monster` / `hero_attack_monster`.
 import { nh_delay_output } from './animframes.js';
 import { stateRoot } from './state.js';
 import { exercise } from './attrib.js';
@@ -168,7 +168,7 @@ export async function thitu(tlev, dam, otmp, name) {
         otmp = null; /* C mthrowu.c:138 *objp = obj = 0; scatter() caller in js/explode.js:1048 clears stmp.obj */
         return 1;
     }
-    if (otmp && object_material(otmp) === SILVER) {
+    if (otmp && ext.material(otmp) === SILVER) {
         const hs = ((u.ulycn ?? -1) | 0) >= 0
             || (game.youmonst && game.youmonst.data
                 && !!hates_silver_thitu(game.youmonst.data));
@@ -1118,7 +1118,7 @@ export async function ohitmon(mtmp, otmp, range, verbose) {
 
     /* attack_monster "projectile": a refused missile drops here at the end of
      * its flight, or flies on */
-    if (await ext_attack_refused(mtmp, 'projectile', false)) {
+    if (await ext.attack_refused(mtmp, 'projectile', false)) {
         if (range) return 0;
         await drop_throw(otmp, 0, mtmp.mx, mtmp.my);
         return 1;
@@ -1159,7 +1159,7 @@ export async function ohitmon(mtmp, otmp, range, verbose) {
         return true;
     } else {
         /* ── HIT ── C:371-500 */
-        const material = object_material(otmp);
+        const material = ext.material(otmp);
         const harmless = (stone_missile_mu(otmp) && passes_rocks_mu(mtmp.data));
 
         damage = dmgval(otmp, mtmp);
@@ -1334,7 +1334,7 @@ function passes_rocks_mu(ptr) {
  * material, and defsym.h:470 RING_CLASS 4. */
 function stone_missile_mu(o) {
     const GEMSTONE = 20, MINERAL = 21, RING_CLASS = 4;
-    const m = object_material(o);
+    const m = ext.material(o);
     return (m === GEMSTONE || m === MINERAL) && (o.oclass | 0) !== RING_CLASS;
 }
 
