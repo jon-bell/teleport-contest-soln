@@ -5,7 +5,7 @@
 // that first input wait, when the final history length is known.
 import { game } from './gstate.js';
 import * as C from './livesnap_codecs.js';
-import { topline_started, matches_start } from './display.js';
+import * as Display from './display.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
 import { cleave_clockwise } from './uhitm.js';
@@ -61,11 +61,11 @@ const recallLine = (text, move, semantic) => ({ text: recallText(text, semantic)
 // A suppressed line may still be waiting to enter history. Put it last
 // before separating the standing message from the bounded ring.
 export function exportMessageHistory(ctx) {
-    topline_started();
+    Display.topline_started();
     const filed = game._msg_history.map((text, i) =>
         recallLine(text, game._msg_moves[i], game._msg_semantics?.[i] ?? text));
     const hidden = game._topl_unfiled;
-    if (hidden) filed.push(recallLine(hidden, game._messageStarts?.find(matches_start(hidden))?.move));
+    if (hidden) filed.push(recallLine(hidden, game._messageStarts?.find(Display.matches_start(hidden))?.move));
     const standing = !hidden && game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's

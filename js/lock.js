@@ -1,4 +1,4 @@
-import { pline_started, msgtype_suppressed } from './display.js';
+import * as Display from './display.js';
 // @ts-nocheck
 // lock.js — Door and lock operations.
 // C ref: nethack-c-v5/upstream/src/lock.c.
@@ -936,9 +936,9 @@ function _forceEmit(msg, botl = capture_pre_movemon_botl()) {
 }
 
 async function _forceEmitPaged(msg) {
-    if (msgtype_suppressed(msg)) return;
+    if (Display.msgtype_suppressed(msg)) return;
     const botl = capture_pre_movemon_botl();
-    pline_started(msg);
+    Display.pline_started(msg);
     /* C topl.c:262-276 update_topl: after ESC at a --More-- (WIN_STOP) a pline
      * that fits is appended to toplines but never drawn; the live pline path
      * models that, the staged queue does not. */

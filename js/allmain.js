@@ -1,4 +1,4 @@
-import { remember_stopped_toplines, checkpoint_topline, topline_started } from './display.js';
+import * as Display from './display.js';
 // Phase II game-loop hooks (FIELDS.md, API.md Section 3):
 //   - Livesnap resume guards: js/livesnap.js importPortableSave() sets `game.context.move = 0` and
 //     `game.program_state.resumed_at_prompt = true`; faithful_input_redraw() immediately clears
@@ -574,7 +574,7 @@ export async function newgame() {
     }
     // The insurance checkpoint follows the legacy synopsis and copies its
     // standing line without advancing the tty ring (even if greetings hide).
-    checkpoint_topline();
+    Display.checkpoint_topline();
     // C allmain.c:835-836 — elapsed play starts after the introduction.
     g.urealtime = { realtime: 0, start_timing: getnow(), finish_time: 0 };
     // C ref: allmain.c:840 — useful data now exists (impossible() reads this).
@@ -730,7 +730,7 @@ export async function newgame() {
             .filter(m => msgtype_type(m) !== 'hide');
         if (startupMsgs.length) {
             g._prevmsg = startupMsgs.at(-1);
-            topline_started(g.moves);
+            Display.topline_started(g.moves);
         }
         if (tutorialNoticeBeforePreamble)
             deferredPreambleParts = preambleMsgs.filter(m => msgtype_type(m) !== 'hide');
@@ -2020,7 +2020,7 @@ async function eat_occupation_turn() {
         const partUrgent = (_fromPreEat && preEatUrgent.has(part))
             || (g._topl_urgent_marks || []).includes(part);
         if (partUrgent && g._topl_win_stop) {
-            remember_stopped_toplines(); // C wintty.c:2347-2348 clears and remembers it.
+            Display.remember_stopped_toplines(); // C wintty.c:2347-2348 clears and remembers it.
             g._topl_win_stop = false;
             g._topl_win_stop_buf = null;
             _committed = '';

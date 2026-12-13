@@ -1,7 +1,4 @@
-import {
-    checkpoint_topline, pline_more, message_started, file_unfiled_toplines,
-    note_pline_cursor, map_landmark,
-} from './display.js';
+import * as Display from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -4380,7 +4377,7 @@ export async function doprev_message(liveTopline) {
      * Leaving the flag set from call 1 skipped the caller's park and parked
      * the cursor on the hero instead (df-xa214c7db92 step 33: C [37,0,1]). */
     g._prevmsg_window_shown = false;
-    file_unfiled_toplines(); // The port's live history view must include retained gt.toplines.
+    Display.file_unfiled_toplines(); // The port's live history view must include retained gt.toplines.
     const stored = Array.isArray(g._msg_history) ? g._msg_history : [];
     // getline.c:82 rebuilds gt.toplines with the query before each read.
     const history = liveTopline === undefined ? stored : [...stored, liveTopline];
@@ -5868,7 +5865,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
              * so space / CR / LF answer "no selection" and the accelerator
              * answers with itself. */
             const letCode = otmp.invlet | 0;
-            message_started(mesg); // tty_message_menu calls tty_putstr, preserving gp.prevmsg.
+            Display.message_started(mesg); // tty_message_menu calls tty_putstr, preserving gp.prevmsg.
             const morc = await force_more(mesg, letCode);
             g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 */
             if (morc === letCode && countRef)
@@ -5886,7 +5883,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
     if (xtraChoice && allowedLets == null && !g.invent
         && !g.iflags?.force_invmenu && !g.iflags?.menu_requested) {
         const mesg = `- - ${xtraChoice}.`;
-        message_started(mesg);
+        Display.message_started(mesg);
         const morc = await force_more(mesg, 45 /* HANDS_SYM */);
         g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 */
         if (morc === 45 && countRef) countRef.count = -1;
@@ -6630,7 +6627,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
                  * Mac macx2 arm t24-a-regex-v021 (MSGTYPE=hide "x{0,255}"). */
                 if (g.iflags?.debug_fuzzer || msgtype_suppressed('No count allowed with this command.'))
                     await pline('No count allowed with this command.');
-                else await pline_more('No count allowed with this command.');
+                else await Display.pline_more('No count allowed with this command.');
                 hadRetry = true;
                 /* C topl.c:394 TOPLINE_SPECIAL_PROMPT: the re-prompt hard-wraps too. */
                 if (g.vision_full_recalc) vision_recalc(0);
@@ -6815,7 +6812,7 @@ export async function getObjFromGetobj(word, okfn, ctrlflags) {
         if (!msgtype_suppressed("You don't have that object.")) {
             // C invent.c:2059 You() reaches pline.c:274 before the pager.
             pline_flush_point();
-            await pline_more("You don't have that object.");
+            await Display.pline_more("You don't have that object.");
         }
         hadRetry = true;
         /* C topl.c:394 TOPLINE_SPECIAL_PROMPT: the re-prompt hard-wraps too. */
@@ -15352,7 +15349,7 @@ async function _do_look_lookat(x, y) {
     const text = game.level.mapdesc?.[`${x},${y}`]?.text, loc = game.level.at(x, y);
     const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
     return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, glyphDec: map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+        : { ...target, glyphDec: Display.map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 
 async function native_lookat(x, y) {
@@ -16889,7 +16886,7 @@ function _result_append_join(g, msg) {
     /* C pline.c:281: this message channel also clears the classification. */
     (g.iflags ||= {}).last_msg = PLNMSG_UNKNOWN;
     g._prevmsg = String(msg);
-    message_started(msg);
+    Display.message_started(msg);
     /* C ref: win/tty/topl.c — ONE gt.toplines.  When the result channel is empty
      * but the LIVE topline already carries text an earlier step of this run
      * committed (js/allmain.js _run_commit_result, which sets _toplRunCommitted),
@@ -16931,7 +16928,7 @@ function _result_append_join(g, msg) {
             _pline_flush_frame_record(-2, String(msg));
         }
     }
-    note_pline_cursor(); /* this channel also calls C's putmesg() */
+    Display.note_pline_cursor(); /* this channel also calls C's putmesg() */
 }
 
 /* C ref: drawing.c def_oc_syms — the per-object-class symbol, indexed by
@@ -20111,7 +20108,7 @@ export async function makemap_prepost(pre, wiztower) {
          * including those just set by the room-entry greeting above.
          * Checkpoint defaults to On (optlist.h:225-227). */
         if (g.flags.ins_chkpt ?? true) {
-            checkpoint_topline();
+            Display.checkpoint_topline();
             /* savelev(WRITING) first purges dead monsters (save.c:487-488) —
              * e.g. a statue trap's mk_trap_statue() leftover from the level
              * just loaded — so a no-time level teleport right after cannot

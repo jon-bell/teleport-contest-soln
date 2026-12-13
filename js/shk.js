@@ -28,7 +28,7 @@ import { m_canseeu } from './dochug.js';
 import { dochug } from './monmove.js';
 import { newobj } from './game.js';
 import { topl_park_cursor, force_more, impossible_sync } from './display.js';
-import { msgtype_suppressed, nh_sprintf, obj_to_glyph, menu_item_marker } from './display.js';
+import * as Display from './display.js';
 import { pline, You_hear, Norep, pline_The, There, You_cant, Your } from './pline.js';
 /* C pline.c You/Your — use the shared async formatters.  Sale settlement
  * awaits these message boundaries; older unrelated callers retain their
@@ -609,7 +609,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
             selector,
             text: `${String(amt).padStart(amt_width)} Zm, ${p}`,
             indx: i, page: entryPage, selected: false, mark: '-',
-            glyph: obj_to_glyph(otmp),
+            glyph: Display.obj_to_glyph(otmp),
         });
     }
 
@@ -632,7 +632,7 @@ async function menu_pick_pay_items(ibillct, ibill) {
             /* set_item_state (wintty.c:1176-1192) paints a toggled row's '-'
              * in the item's colour too; an untouched row keeps the plain '-' */
             out.push(`${e.selector} ${e.mark === '-' && !e.touched
-                ? (showGlyph ? menu_item_marker({ glyph: e.glyph }, 0, true) : e.mark)
+                ? (showGlyph ? Display.menu_item_marker({ glyph: e.glyph }, 0, true) : e.mark)
                 : menucolor_text(e.mark, e.text)} ${menucolor_text(e.text)}`);
         }
         for (let i = 0; i < out.length; i++) {
@@ -3720,7 +3720,7 @@ async function _inherits_clear(shkp, taken) {
     return taken;
 }
 async function pline_with_status_flush(fmt, ...args) {
-    if (!msgtype_suppressed(nh_sprintf(fmt, ...args)))
+    if (!Display.msgtype_suppressed(Display.nh_sprintf(fmt, ...args)))
         await _shk_vpline_flush();
     await pline(fmt, ...args);
 }
