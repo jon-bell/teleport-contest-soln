@@ -39,6 +39,7 @@ import { canspotmon, map_invisible, display_glyph_number } from './display.js';
 import { update_mapseen_for } from './dungeon.js';
 import { s_suffix } from './hacklib.js';
 import { Some_Monnam } from './do_name.js';
+import { cmdq_answer } from './cmd.js';
 import { set_occupation, confdir, movecmd, cmdq_pop, cmdq_clear, cmdq_add_key, redraw_cmd, dxdy_moveok, xytodir, readchar, show_direction_keys } from './cmd.js';
 import { getpos } from './getpos.js';
 import { useup } from './invent.js';
@@ -623,7 +624,7 @@ async function _ynq(query) {
     try { key = await nhgetch(); } finally { g._topl_suppress_history = _sh; }
     const ch = (typeof key === 'number') ? String.fromCharCode(key).toLowerCase() : '';
     const _filed = (a) => {
-        if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
+        cmdq_answer(g, a);
         putmsghistory(prompt + ' ' + a);
         if (topl_park_cursor(null, prompt + ' ')[1])
             g._topl_sticky = g._topl_sticky_prompt = null;

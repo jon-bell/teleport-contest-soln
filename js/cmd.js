@@ -3820,7 +3820,7 @@ export async function y_n_default(query, def) {
          * — the ANSWERED prompt is what the next remember_topl files, so a later
          * ^P recalls "Really save? [yn] (n) y", never the bare question. */
         const _answered = (a) => {
-            if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, a.charCodeAt(0));
+            cmdq_answer(g, a);
             putmsghistory(`${prompt} ${a}`);
             g._toplEmptyAfterSuppress = false;
             /* The bare prompt still riding _pending_message (re-published by the
@@ -7228,6 +7228,12 @@ export function cmdq_add_key(q, key) {
     while (cq && cq.next) cq = cq.next;
     if (cq) cq.next = tmp;
     else g.gc.command_queue[q] = tmp;
+}
+
+// Record the accepted prompt answer, including a default chosen with Esc.
+// Replaying the command consumes this key and must not append it again.
+export function cmdq_answer(g, answer) {
+    if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, answer.charCodeAt(0));
 }
 
 /* C cmd.c:335 — count prefix for a recorded object selection. */
@@ -17723,7 +17729,7 @@ async function _ynq_cmd(query) {
      * (df-xb363ae6b21 step 81). */
     /* C topl.c:531-536 clean_up: gt.toplines = prompt + key2txt(q); the prompt
      * was SUPPRESS_HISTORY, so the next remember_topl() files the ANSWERED line. */
-    if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, ch.charCodeAt(0));
+    cmdq_answer(g, ch);
     putmsghistory(`${prompt} ${key2txt(ch.charCodeAt(0))}`);
     g._toplEmptyAfterSuppress = false;
     /* C win/tty/topl.c:547-548 clears WIN_MESSAGE when cw->cury is nonzero. */
