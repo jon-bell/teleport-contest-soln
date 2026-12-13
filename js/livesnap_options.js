@@ -3,9 +3,7 @@ import * as C from './livesnap_codecs.js';
 import { DOSET_BOOLS } from './doset_data.js';
 import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
-import {
-    spkeys_binds, key2txt, reset_commands, bind_specialkey, bind_key, parseautocomplete,
-} from './cmd.js';
+import * as Commands from './cmd.js';
 import { txt2key } from './options.js';
 import { def_oc_syms_chars } from './drawing.js';
 
@@ -124,19 +122,19 @@ const commandBindings = {
             ...list.filter(b => b.userbind && b.cmd && b.cmd.key !== b.key)
                 .map(b => [b.key, b.cmd.name + (b.cmd.flags & 0x4000 ? `(${b.param})` : '')]),
             ...EXTCMDLIST.filter(ec => ec.key && !keys.has(ec.key)).map(ec => [ec.key, 'nothing']),
-            ...spkeys_binds.filter(b => b.name && g.Cmd.spkeys[b.nhkf] !== b.key)
+            ...Commands.spkeys_binds.filter(b => b.name && g.Cmd.spkeys[b.nhkf] !== b.key)
                 .map(b => [g.Cmd.spkeys[b.nhkf], b.name]),
-        ].sort((a, b) => rank(a[0]) - rank(b[0])).map(([key, command]) => ({ key: key2txt(key), command }));
+        ].sort((a, b) => rank(a[0]) - rank(b[0])).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
     },
     dec: (w, ctx, g) => {
         // derivations.json: rebuild command table cleanly from ruleset defaults + directionKeyLayout + restOnSpace first
         g.Cmd.cmdbinds = null;
         delete g._command_binding_statics;
-        reset_commands(true);
-        reset_commands(false);
+        Commands.reset_commands(true);
+        Commands.reset_commands(false);
         g._livesnapCommandBindingOrder = w.map(({ key, command }) => {
             const byte = txt2key(key);
-            if (!bind_specialkey(byte, command)) bind_key(byte, command, true);
+            if (!Commands.bind_specialkey(byte, command)) Commands.bind_key(byte, command, true);
             return byte;
         });
     },
@@ -150,7 +148,7 @@ const commandAutocompletions = {
         return C.inSavedOrder(rows, g._livesnapAutocompleteOrder, r => r.command);
     },
     dec: (w, ctx, g) => {
-        for (const { command, enabled } of w) parseautocomplete(command, enabled);
+        for (const { command, enabled } of w) Commands.parseautocomplete(command, enabled);
         g._livesnapAutocompleteOrder = w.map(r => r.command);
     },
 };

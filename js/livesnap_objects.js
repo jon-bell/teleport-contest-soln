@@ -4,7 +4,7 @@
 // fields before raw overrides so unusual native values survive a reload.
 import * as C from './livesnap_codecs.js';
 import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
-import { OBJ_FLOOR, OBJ_BURIED, OBJ_MIGRATING, MIGR_NOBREAK, MIGR_TO_SPECIES } from './const.js';
+import * as NH from './const.js';
 import { ext_obj } from './ext_host.js';
 import { permonstTemplate } from './makemon.js';
 
@@ -13,7 +13,7 @@ function objectRecordFields() {
         id: ['o_id', C.prefixed('object')], type: savedObjectType, placement,
         position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (w, ctx, obj) => { if (w) [obj.ox, obj.oy] = w; } },
         quantity: 'quan', weight: 'owt', inventoryLetter: ['invlet', C.charCode], artifact: 'oartifact', age: 'age',
-        wornMask: { enc: obj => obj.where === OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask), dec: (w, ctx, obj) => { obj.owornmask ??= Number(w); } },
+        wornMask: { enc: obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask), dec: (w, ctx, obj) => { obj.owornmask ??= Number(w); } },
         propertiesMask: C.constant('0'), nutritionRemaining: 'oeaten', timersAttached: 'timed', condition: C.record(OBJECT_CONDITION),
         blessed: ['blessed', C.bool], cursed: ['cursed', C.bool],
         knownExact: 'known', knownDescription: 'dknown', knownBuc: 'bknown', knownErosionProof: 'rknown',
@@ -25,7 +25,7 @@ function objectRecordFields() {
         '': { enc: () => undefined, dec: (w, ctx, obj) => typeFields.dec(ctx.wire, ctx, obj) },
         extra: C.record(OBJECT_EXTRA),
         extensions: {
-            enc: obj => obj.otyp === SADDLE && obj.where !== OBJ_MIGRATING && obj.corpsenm > 0
+            enc: obj => obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
                 ? { 'org.nethack.saddle-carrier-history': { formerCarrier: `monster:${obj.corpsenm}` } } : {},
             dec: (w, ctx, obj) => {
                 const carrier = w['org.nethack.saddle-carrier-history']?.formerCarrier;
@@ -38,7 +38,7 @@ function objectRecordFields() {
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
     'buried', 'shop-bill', 'free', 'deleted'];
-const migrationFlags = C.bitFlags(Object.keys(C.defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, MIGR_NOBREAK << i]));
+const migrationFlags = C.bitFlags(Object.keys(C.defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, NH.MIGR_NOBREAK << i]));
 const migrationTraits = C.bitNames('migrationTrait');
 /** Where an object is: obj.where plus whichever owner pointer goes with it. */
 const placement = {
@@ -56,8 +56,8 @@ const placement = {
                 kind,
                 destination: levelAddress.enc({ dnum: obj.ox, dlevel: obj.oy }, ctx),
                 migrationOrigin: levelAddress.enc({ dnum: obj.omigr_from_dnum, dlevel: obj.omigr_from_dlevel }, ctx),
-                arrival: arrival.enc(obj.owornmask & (MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
-                migrationTraits: obj.owornmask & MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
+                arrival: arrival.enc(obj.owornmask & (NH.MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
+                migrationTraits: obj.owornmask & NH.MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
             };
         default: return { kind };
         }
@@ -145,7 +145,7 @@ const typeFields = {
     },
     dec: (w, ctx, obj) => {
         const { stateKind } = objectType(obj);
-        if (!(obj.where === OBJ_MIGRATING && (obj.owornmask & MIGR_TO_SPECIES)))
+        if (!(obj.where === NH.OBJ_MIGRATING && (obj.owornmask & NH.MIGR_TO_SPECIES)))
             obj.corpsenm = obj.globby ? C.monsterKey.dec(C.objectKey.enc(obj.otyp).slice(8))
                 : ['boulder', 'loadstone'].includes(C.objectKey.enc(obj.otyp)) ? 0 : -1;
         if (stateKind === 'tin') tin.dec(w, ctx, obj);
@@ -160,7 +160,7 @@ const typeFields = {
 const UNMODELED = ['spe', 'usecount', 'corpsenm'];
 const unmodeledState = {
     enc: (obj, ctx) => {
-        if (obj.where === OBJ_MIGRATING && obj.owornmask & MIGR_TO_SPECIES) return {};
+        if (obj.where === NH.OBJ_MIGRATING && obj.owornmask & NH.MIGR_TO_SPECIES) return {};
         const typed = typeFields.enc(obj, ctx);
         const projected = { otyp: obj.otyp, usecount: 0 };
         typeFields.dec(typed, ctx, projected);
@@ -210,7 +210,7 @@ const OBJECT_EXTRA = [
     }],
 ];
 const SADDLE = C.objectKey.dec('saddle');
-const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;
+const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 
 // Native how_lost codes in registry order.
 const OBJECT_LOSS_REASONS = { none: 0, used: 5, destroyed: 4, stolen: 3, sold: 6, dropped: 2, migrated: 7, other: 1 };

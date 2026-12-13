@@ -59,10 +59,10 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
     assign_graphics(NH.Is_rogue_level(game.u.uz) ? 1 : 0);
     // Reapplying an unchanged set would erase its installed branch wall colors.
     if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
-    if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
+    if (colors !== (game.iflags.customcolors !== false)) Glyphs.reset_customcolors();
     if (colorSlot === 0 || colorSlot === 1) {
-        clear_all_glyphmap_colors();
-        apply_customizations(colorSlot, 1);
+        Glyphs.clear_all_glyphmap_colors();
+        Glyphs.apply_customizations(colorSlot, 1);
     }
     check_gold_symbol(); Display.reglyph_darkroom(); Vision.vision_reset();
     // Bubble movement can unblock a square still covered by a gas cloud.
@@ -105,12 +105,12 @@ import * as Display from './display.js';
 import { bot, timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
-import { reset_customcolors, clear_all_glyphmap_colors, apply_customizations } from './glyphs.js';
+import * as Glyphs from './glyphs.js';
 import { worn } from './worn.js';
 import { is_weptool } from './mhitm.js';
 import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
-import { nhl_callback, nhcb_name, tutorial_hunger_completed } from './nhlua.js';
+import * as Lua from './nhlua.js';
 import {
     encode, decode, members, linkList, defs, enums, registry, int64, nativeText, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, enumOf, mapEntries,
@@ -122,13 +122,13 @@ import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
 import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
-import { worms_save_snapshot, worms_rest_snapshot, place_wsegs } from './worm.js';
-import { regions_save_snapshot, regions_rest_snapshot } from './region.js';
+import * as Worm from './worm.js';
+import * as Region from './region.js';
 import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
-import { isWanNothingNodir, object_tough, object_runtime_rest_snapshot } from './o_init.js';
+import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
-import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
+import * as History from './livesnap_history.js';
 import { regcomp } from './posixregex.js';
 import { spkeys_binds } from './cmd.js';
 
@@ -174,7 +174,7 @@ function collectActiveAndStoredLevels() {
     const views = new Map([...game.levelStore ?? []].map(([ledger, view]) => [ledger, { ...view, stored: true }]));
     views.set(ledger_no(game.u.uz), {
         ...mapEntries(LEVEL_PIECES, p => [p, game[p]]), omoves: game.moves, track: game._track, engravings: _engr_map,
-        worms: worms_save_snapshot(), regions: { ...regions_save_snapshot(), current: true },
+        worms: Worm.worms_save_snapshot(), regions: { ...Region.regions_save_snapshot(), current: true },
         timers: members(game.gt?.timer_base), light_sources: members(light_chain()),
     });
     if (!game._livesnapLevelOrder) return views;
@@ -438,10 +438,10 @@ function tutorialSuspensionState(ctx) {
             objectDiscoveries: discoveryOrder(gg.gmst_disco), monsterVitality: vitalityState(gg.gmst_mvitals, ctx),
             eggKnowledge: eggKnowledge(gg.gmst_mvitals) };
     }
-    return { hungerWarningCompleted: tutorial_hunger_completed(), suspension };
+    return { hungerWarningCompleted: Lua.tutorial_hunger_completed(), suspension };
 }
 function restoreTutorialSuspension(tutorial, ctx) {
-    tutorial_hunger_completed(tutorial.hungerWarningCompleted);
+    Lua.tutorial_hunger_completed(tutorial.hungerWarningCompleted);
     const saved = tutorial.suspension;
     if (!saved) { game.gg.gmst_stored = false; game.gg.gmst_invent = null; return; }
     const parked = suspendedRealGame();
@@ -471,8 +471,8 @@ function objectDefinition({ cIndex, class: oclass }) {
         unidentifiedDescription: OC_DESCR[shown] ?? null,
         color: enumOf('color').enc(game._objColors?.[cIndex] ?? MKOBJ_OC_COLOR[cIndex]),
         material: enumOf('material').enc(MKOBJ_OC_MATERIAL[cIndex]),
-        tough: object_tough(cIndex), generationProbability: MKOBJ_OC_PROB[cIndex],
-        directionBehavior: F.objectDirection.enc(cIndex === WAN_NOTHING && isWanNothingNodir() ? 1 : OC_DIR[cIndex], ZAP_CLASSES.includes(oclass)),
+        tough: Objects.object_tough(cIndex), generationProbability: MKOBJ_OC_PROB[cIndex],
+        directionBehavior: F.objectDirection.enc(cIndex === WAN_NOTHING && Objects.isWanNothingNodir() ? 1 : OC_DIR[cIndex], ZAP_CLASSES.includes(oclass)),
         descriptionSource: shown === cIndex ? null : objectSlot.enc(shown),
     };
 }
@@ -525,7 +525,7 @@ function globalDocument(ctx) {
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: exportPortablePrngStreams(),
         tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx.views, ctx), knowledge: knowledgeState(ctx),
-        progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: exportMessageHistory(ctx),
+        progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: History.exportMessageHistory(ctx),
         entities: {
             ...ownedEntities(ctx),
             timers: keyed(ctx.timers), lightSources: keyed(partLights(ctx)),
@@ -1100,10 +1100,10 @@ export async function importPortableSave(record) {
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
     const activePart = parts[manifest.currentLevel];
     if (activePart.waterLevel) F.waterLevel.dec(activePart.waterLevel);
-    worms_rest_snapshot(view.worms);
-    regions_rest_snapshot(view.regions, 0, true);
+    Worm.worms_rest_snapshot(view.worms);
+    Region.regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
-    for (const mon of activeMons) if (mon.wormno) await place_wsegs(mon, null);
+    for (const mon of activeMons) if (mon.wormno) await Worm.place_wsegs(mon, null);
     game.iflags.purge_monsters = activeMons.filter(m => (m.mstate & MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
     restoreTimerQueueAndLightSourceOrder(parts, game.levelStore, manifest.currentLevel, ctx);
@@ -1113,7 +1113,7 @@ export async function importPortableSave(record) {
     game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
     for (const [i, name] of CALLBACKS.entries()) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
-        if (!!game.nhcb_counts[i] !== enabled) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
+        if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
     }
     if (modules) ext_restore(modules.moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
@@ -1156,7 +1156,7 @@ export async function importPortableSave(record) {
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
     }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
-    restoreMessageHistory(global.history, presentation?.messageWindow, savedTty?.checkpointDisplaced);
+    History.restoreMessageHistory(global.history, presentation?.messageWindow, savedTty?.checkpointDisplaced);
     // dotravel_target returns early on the hero's square, before clearing
     // getloc_travelmode. An older message alone cannot establish that latch.
     if (!savedTty && commandContext.repeatCommand[0]?.command === 'travel'
@@ -1386,7 +1386,7 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
     }
     MKOBJ_OCLASS_PROB_TOTALS.fill(0);
     MKOBJ_OC_PROB.forEach((prob, otyp) => { MKOBJ_OCLASS_PROB_TOTALS[MKOBJ_OC_CLASS[otyp]] += prob; });
-    object_runtime_rest_snapshot({
+    Objects.object_runtime_rest_snapshot({
         wandNothingDirection: F.ZAP_DIRECTIONS.indexOf(objectDefinitions['wand of nothing'].directionBehavior),
         probabilities: MKOBJ_OC_PROB, classTotals: MKOBJ_OCLASS_PROB_TOTALS,
     });
