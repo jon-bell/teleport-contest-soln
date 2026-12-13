@@ -318,10 +318,13 @@ function mapDescriptions(level) {
 
 // Kit module state belongs to global, independent of the private tty extension.
 // Bootstrap registers types in module order before ext.restore installs state.
+const moduleIdentities = () => ext.loaded().map(({ id, version, content }) =>
+    ({ id, version, namespace: content?.namespace ?? null }));
 function modulesExtension() {
     const typeList = (types, like) => Object.values(types).map(t => ({ key: moduleKey(t), ...like && { like: like.enc(t.like) } }));
-    return ext.loaded().length ? { [MODULES]: {
-        modules: ext.loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null })),
+    const modules = moduleIdentities();
+    return modules.length ? { [MODULES]: {
+        modules,
         moduleState: structuredClone(game.ext.state),
         objectTypes: typeList(ext.types.objects, objectKey), monsterTypes: typeList(ext.types.monsters, monsterKey),
         artifactTypes: typeList(ext.types.artifacts),
@@ -1051,17 +1054,18 @@ export async function importPortableSave(record) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
-    const { ordering, commandContext } = global;
+    const { ordering, commandContext, history } = global;
+    const { drawnGlyphs, statusTimeShown, messageWindow } = presentation ?? {};
     const ctx = Object.assign(createEntityShellRegistry(), {
         global, billObjects: ordering.billObjects,
         referenceGnuErePatterns: !savedTty,
     });
     const modules = global.extensions?.[MODULES];
-    const savedModules = modules?.modules ?? [], loadedModules = ext.loaded();
-    if (savedModules.length !== loadedModules.length || savedModules.some(({ id, version, namespace }, i) => {
-        const loaded = loadedModules[i];
-        return id !== loaded.id || version !== loaded.version || namespace !== (loaded.content?.namespace ?? null);
-    })) throw new Error('livesnap: saved module identity or order differs');
+    const saved = modules?.modules ?? [], loaded = moduleIdentities();
+    // Check the identity fields in launch order, regardless of JSON property order.
+    if (saved.length !== loaded.length || saved.some((mod, i) =>
+        Object.keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
+        throw new Error('livesnap: saved module identity or order differs');
     game._livesnapGameId = manifest.gameId;
     game.iflags.undo = record.settings?.historyEnabled !== false;
     restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
@@ -1164,7 +1168,7 @@ export async function importPortableSave(record) {
     // Supplied drawn glyphs already resolve reflections, including
     // hallucinations. Suspend live overlays through the first input paint
     // to avoid resolving the same reflection twice.
-    const reflections = !savedTty && presentation?.drawnGlyphs && structuredClone(game.ext.reflect);
+    const reflections = !savedTty && drawnGlyphs && structuredClone(game.ext.reflect);
     if (reflections) game.ext.reflect = {};
     // Keep terrain announcements suppressed for both the saved glyphs
     // and the later restoration of the private buffer.
@@ -1174,25 +1178,26 @@ export async function importPortableSave(record) {
         finally { game.program_state.in_docrt = false; }
     }
     redraw(() => restoreMapMemoryAndDrawnGlyphs(game.level, activePart.map,
-        presentation?.drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }));
+        drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }));
     // Public object glyphs name the prototype; own saves retain module memory separately.
     for (const [part, at, id] of savedTty?.moduleMemory ?? []) {
         const level = part === manifest.currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
         const loc = level?.locations[at % NH.COLNO]?.[Math.floor(at / NH.COLNO)];
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
     }
-    if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
-    History.restoreMessageHistory(global.history, presentation?.messageWindow, savedTty?.checkpointDisplaced);
+    if (statusTimeShown != null) await showStatusTime(Number(statusTimeShown));
+    History.restoreMessageHistory(history, messageWindow, savedTty?.checkpointDisplaced);
+    const repeat = commandContext.repeatCommand[0]?.command;
     // dotravel_target returns early on the hero's square, before clearing
     // getloc_travelmode. An older message alone cannot establish that latch.
-    if (!savedTty && commandContext.repeatCommand[0]?.command === 'travel'
-        && !commandContext.rememberedTravelTarget && global.history.pendingMessage?.text === 'You are already here.'
-        && presentation?.messageWindow?.requiresAcknowledgement)
+    if (!savedTty && repeat === 'travel'
+        && !commandContext.rememberedTravelTarget && history.pendingMessage?.text === 'You are already here.'
+        && messageWindow?.requiresAcknowledgement)
         game.iflags.getloc_travelmode = true;
     // A queued clicklook used getdir's displacement unless the here menu
     // could offer Look at map symbol too. No turn passed before this prompt.
     const { ux, uy, dx, dy } = game.u;
-    if (commandContext.repeatCommand[0]?.command === 'clicklook'
+    if (repeat === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
     const pendingToplineMove = commandContext.extensions?.[F.PENDING_TOPLINE_MOVE];
@@ -1205,7 +1210,7 @@ export async function importPortableSave(record) {
     // Undo can revisit this boundary, so each call needs fresh mutable data.
     return function finishImportAtPrompt() {
         if (reflections) game.ext.reflect = structuredClone(reflections);
-        const { history } = global, pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
+        const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) Object.assign(game, {
             _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
@@ -1223,7 +1228,7 @@ export async function importPortableSave(record) {
     function restorePrivateTty(tty, historyLength) {
         // Esc can leave the pending line outside the port's array. Its queued
         // start still belongs to that line, not to a later identical pline.
-        if (tty.unfiled && global.history.pendingMessage) {
+        if (tty.unfiled && history.pendingMessage) {
             game._topl_unfiled = game._msg_history.pop();
             game._msg_moves.pop();
             historyLength--;
