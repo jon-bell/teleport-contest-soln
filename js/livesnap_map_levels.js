@@ -3,7 +3,7 @@ import * as C from './livesnap_codecs.js';
 import { objectType } from './livesnap_objects.js';
 import { remembered_glyph_cell, GLYPH_OBJ_OFF, displayed_glyph_descriptor } from './display.js';
 import { savedTerrain } from './livesnap_monsters.js';
-import { bubbles_state, bubbleBounceBounds } from './mkmaze.js';
+import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
 
@@ -378,28 +378,24 @@ export const ENGRAVING = C.mapped('engraving', {
 // map has outer x = 3..78, y = 1..20, so the wire uses x = 4..77, y = 2..19.
 // Expand by one when restoring the runtime rectangle, including stored levels.
 const decodeBubbles = ({ bounds, bubbles, order }) => ({
-    bounds: [bounds.lowX - 1, bounds.lowY - 1, bounds.highX + 1, bounds.highY + 1],
-    bubbles: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),
+    xmin: bounds.lowX - 1, ymin: bounds.lowY - 1, xmax: bounds.highX + 1, ymax: bounds.highY + 1,
+    records: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),
 });
 export const waterLevel = {
     enc: (water, saved = null) => {
-        const { bounds, bubbles, hero } = saved
-            ? { bounds: [saved.xmin, saved.ymin, saved.xmax, saved.ymax], bubbles: saved.records, hero: -1 }
-            : bubbles_state(), id = i => `bubble:${i + 1}`;
+        const { xmin, ymin, xmax, ymax, records, hero } = saved || bubbles_state();
+        const id = i => `bubble:${i + 1}`;
         return {
             kind: water ? 'water bubbles' : 'air clouds',
-            bounds: bubbleBounceBounds(bounds),
+            bounds: { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 },
             // bm is C's bitmap: width, height, then one row of bits per line
-            bubbles: C.mapEntries(bubbles, (b, i) => [id(i), { id: id(i), origin: [b.x, b.y], velocity: { dx: b.dx | 0, dy: b.dy | 0 },
+            bubbles: C.mapEntries(records, (b, i) => [id(i), { id: id(i), origin: [b.x, b.y], velocity: { dx: b.dx | 0, dy: b.dy | 0 },
                 width: b.bm[0], height: b.bm[1], rows: b.bm.slice(2, 2 + b.bm[1]) }]),
-            order: bubbles.map((_, i) => id(i)), heroSteeringBubble: hero < 0 ? null : id(hero),
+            order: records.map((_, i) => id(i)), heroSteeringBubble: saved || hero < 0 ? null : id(hero),
         };
     },
-    toSnapshot: wire => {
-        const { bounds: [xmin, ymin, xmax, ymax], bubbles: records } = decodeBubbles(wire);
-        return { xmin, ymin, xmax, ymax, records };
-    },
-    dec: wire => bubbles_state({ ...decodeBubbles(wire), hero: wire.order.indexOf(wire.heroSteeringBubble) }),
+    toSnapshot: decodeBubbles,
+    dec: wire => bubbles_state(decodeBubbles(wire), wire.order.indexOf(wire.heroSteeringBubble)),
 };
 
 /** 9.5 — a timer's target is an object, or a map square packed as (x << 16) | y. */
