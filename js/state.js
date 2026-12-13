@@ -58,22 +58,6 @@ function startPass(live = false) {
     return copies;
 }
 
-// Make `target` hold what `source` holds, keeping its identity.
-// The worklist needs the original Map/Set for iteration, null for an
-// indexed array, and the refilled object for named properties. A view is
-// already complete, so false skips the second pass.
-function refill(target, source) {
-    if (ArrayBuffer.isView(target)) {
-        target.set(source);
-        return false;
-    }
-    if (target instanceof Map || target instanceof Set) { target.clear(); return source; }
-    if (Array.isArray(target)) target.length = 0;
-    else for (const k of Object.keys(target)) if (!Object.hasOwn(source, k)) delete target[k];
-    Object.assign(target, source);
-    return Array.isArray(target) ? null : target;
-}
-
 // A level the hero has left lies unchanged in game.levelStore until the hero
 // returns, unless the rest of the game still refers into it.  Such a frozen
 // level is copied once: every snapshot refers to that one copy, and applying a
@@ -151,18 +135,6 @@ const scalar = v => v === null || typeof v !== 'object' || v[IMMUTABLE];
 const sameFields = (value, keys, image) => keys.length === image.keys.length
     && keys.every((k, i) => k === image.keys[i] && Object.is(value[k], image.copy[k]));
 
-function captureSparseRow(row) {
-    const previous = leaves.get(row);
-    let same = previous && previous.length === row.length;
-    for (let i = 0; same && i < row.length; i++)
-        same = Object.is(row[i], previous[i]) && (i in row) === (i in previous);
-    if (same) return previous;
-    const copy = row.slice();
-    leafImages.set(copy, copy);
-    leaves.set(row, copy);
-    return copy;
-}
-
 // Compare bytes to preserve signed zero and NaN payloads. Only captures
 // can reuse an old image. Restore needs writable storage and seeds the
 // next comparison with the image we just restored.
@@ -173,17 +145,6 @@ function sameBytes(view, previous) {
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
 }
-function copyCheckpointView(view, capture, live) {
-    const previous = capture && viewImages.get(view);
-    if (previous && sameBytes(view, previous)) return previous;
-    const copy = view instanceof DataView
-        ? new DataView(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength))
-        : view.slice();
-    if (capture) viewImages.set(view, copy);
-    else if (live) viewImages.set(copy, view);
-    return copy;
-}
-
 // Copy an object graph iteratively (avoiding recursion depth limits on long
 // monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
 // objects that already have a counterpart; of those, the `inPlace` ones are
@@ -214,7 +175,16 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             copy = Array.isArray(value) ? value.slice() : { ...value };
             leaves.set(copy, leaf);
         } else if (capture && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
-            copy = captureSparseRow(value);
+            const previous = leaves.get(value);
+            let same = previous && previous.length === value.length;
+            for (let i = 0; same && i < value.length; i++)
+                same = Object.is(value[i], previous[i]) && (i in value) === (i in previous);
+            if (same) copy = previous;
+            else {
+                copy = value.slice();
+                leafImages.set(copy, copy);
+                leaves.set(value, copy);
+            }
         } else if (Array.isArray(value)) {
             copy = value.slice();
             src = detached ? Object.assign(copy, value) : null;
@@ -242,9 +212,19 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
             else if (value instanceof Set) { copy = new Set(); src = value; }
             else if (ArrayBuffer.isView(value)) {
                 // Detached graphs preserve aliases between views of one buffer.
-                copy = detached ? new value.constructor(copyOf(value.buffer), value.byteOffset,
-                    value instanceof DataView ? value.byteLength : value.length)
-                    : copyCheckpointView(value, capture, copies._live);
+                if (detached) copy = new value.constructor(copyOf(value.buffer), value.byteOffset,
+                    value instanceof DataView ? value.byteLength : value.length);
+                else {
+                    const previous = capture && viewImages.get(value);
+                    if (previous && sameBytes(value, previous)) copy = previous;
+                    else {
+                        copy = value instanceof DataView
+                            ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
+                            : value.slice();
+                        if (capture) viewImages.set(value, copy);
+                        else if (copies._live) viewImages.set(copy, value);
+                    }
+                }
             }
             else if (value instanceof RegExp) {
                 copy = new RegExp(value.source, value.flags);
@@ -258,8 +238,19 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
         return copy;
     };
     for (const original of inPlace) {
-        const target = copies.get(original), src = refill(target, original);
-        if (src !== false) pending.push(src, target);
+        // Refill roots in place. Views are complete; the worklist uses the
+        // original Map/Set, null for indexed arrays, or the refilled object.
+        const target = copies.get(original);
+        if (ArrayBuffer.isView(target)) target.set(original);
+        else if (target instanceof Map || target instanceof Set) {
+            target.clear();
+            pending.push(original, target);
+        } else {
+            if (Array.isArray(target)) target.length = 0;
+            else for (const k of Object.keys(target)) if (!Object.hasOwn(original, k)) delete target[k];
+            Object.assign(target, original);
+            pending.push(Array.isArray(target) ? null : target, target);
+        }
     }
     const result = copyOf(source);
     // A pending copy still refers to its original's objects: point it at their copies.

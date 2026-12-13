@@ -77,16 +77,6 @@ export async function nhl_done(L) {
 
 // ASTs are read-only code; interpreter environments hold the per-game values.
 const luaAstCache = new Map();
-function luaAst(source) {
-    let ast = luaAstCache.get(source);
-    if (!ast) {
-        ast = parse(tokenize(source));
-        if (luaAstCache.size === 8) luaAstCache.delete(luaAstCache.keys().next().value);
-    }
-    luaAstCache.delete(source);
-    luaAstCache.set(source, ast);
-    return ast;
-}
 
 export async function nhl_loadlua(L, name) {
     /* dat_content() is called OUTSIDE any catch on purpose: a "this name
@@ -97,7 +87,14 @@ export async function nhl_loadlua(L, name) {
         await impossible('nhl_loadlua: Error opening (%s)', name);
         return false;
     }
-    await L.run(luaAst(source));
+    let ast = luaAstCache.get(source);
+    if (!ast) {
+        ast = parse(tokenize(source));
+        if (luaAstCache.size === 8) luaAstCache.delete(luaAstCache.keys().next().value);
+    }
+    luaAstCache.delete(source);
+    luaAstCache.set(source, ast);
+    await L.run(ast);
     return true;
 }
 
