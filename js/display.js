@@ -2621,7 +2621,6 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     const cmapOverride = cmapIndex >= 0
         && game.go.ov_primary_syms[cmapIndex === 20 && !game._symsetDarkroomPending
             ? (_darkroom_alias_blank() ? SYM_OFFSETS.X : 19) : cmapIndex];
-    const _ovCmap = cmapOverride && cmap == null ? _default_cmap_at(loc, ch, loc.disp_glyph_color) : cmap;
     /* C display.c:2653,2864: stomach cells use showsyms for every set,
      * including the hand-modelled IBM/DEC sets and SYMBOLS overrides. */
     const rogueOverride = rogue_graphics() && (gs.symset?.[1]?.name
@@ -2807,17 +2806,19 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_cls = cls;
     loc.disp_unmapped = undefined; // painted on this level; see goto_level's gbuf carry
     // C's gbuf retains glyph identity even when colors are disabled.
-    loc.disp_cmap = cls === GLYPHCLS_CMAP ? _ovCmap
+    loc.disp_cmap = cls === GLYPHCLS_CMAP ? (cmapOverride ? cmapIndex : cmap)
         : cls === GLYPHCLS_ENGR ? (loc.typ === CORR ? 24 : 21) : null;
     loc.disp_mon_pm = cls === GLYPHCLS_SWALLOW ? monGlyph
         : cls === GLYPHCLS_MON && monGlyph >= 0 ? glyph_to_mon(monGlyph) : null;
     if (cls === GLYPHCLS_SWALLOW) loc.disp_swallow_sym = cmap; // C's gbuf names the species and stomach symbol.
     const monOffset = monGlyph - loc.disp_mon_pm;
-    loc.disp_mon_female = cls === GLYPHCLS_MON && [GLYPH_MON_FEM_OFF, GLYPH_PET_FEM_OFF, GLYPH_DETECT_FEM_OFF, GLYPH_RIDDEN_FEM_OFF].includes(monOffset);
     // display.h:554-565: normal, pet, detected and ridden glyphs have
     // distinct offsets even when their terminal symbol and color agree.
-    loc.disp_mon_kind = cls !== GLYPHCLS_MON ? null : monOffset >= GLYPH_RIDDEN_MALE_OFF ? 'ridden'
+    const monKind = cls !== GLYPHCLS_MON ? null : monOffset >= GLYPH_RIDDEN_MALE_OFF ? 'ridden'
         : monOffset >= GLYPH_DETECT_MALE_OFF ? 'detected' : monOffset >= GLYPH_PET_MALE_OFF ? 'pet' : 'normal';
+    // Species zero gives the base offset of the female glyphs for this kind.
+    loc.disp_mon_female = cls === GLYPHCLS_MON && monOffset === _monster_glyph_id(0, true, monKind);
+    loc.disp_mon_kind = monKind;
     // C gbuf keeps the trap identity even when no ftrap node exists.
     loc.disp_trap_type = cls === GLYPHCLS_TRAP ? trapType : null;
     /* C's display buffer retains the full glyph number.  Object farlook needs
@@ -14860,15 +14861,10 @@ function _flush_screen_repaint(mode) {
     // and the cursor it leaves behind are the same statement.
     // display.c:2326-2330: a flush without writes or curs_on_u leaves the
     // terminal cursor where the previous print put it.
-    const writtenCursor = _forcedCurs || _last_flush_status_end || (!mode && previousCursor);
-    if (writtenCursor && !mode) {
-        const disp = game?.nhDisplay;
-        if (disp) {
-            disp.cursorCol = writtenCursor[0];
-            disp.cursorRow = writtenCursor[1];
-        }
-    }
-    if (_forcedCurs || _last_flush_status_end || mode) {
+    const writtenCursor = _forcedCurs || _last_flush_status_end;
+    const disp = game?.nhDisplay;
+    if (!mode && disp) [disp.cursorCol, disp.cursorRow] = writtenCursor || previousCursor;
+    if (writtenCursor || mode) {
         note_pline_cursor(false);
         ttyCursor.hadTopline = !String(game._screen_output).startsWith('\n');
     }
