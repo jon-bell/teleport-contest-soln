@@ -317,14 +317,14 @@ export const historic = kind => orNull(prefixed(kind), 0);
 /**
  * A JSON Pointer `$ref` to an object or monster record (FIELDS.md 0 & 3.1).
  * Export writes `#/entities/<kind>s/<id>` within the same part (`ctx.part`), or
- * `<partId>#/entities/<kind>s/<id>` across parts using `ctx.savePartOwner`.
+ * `<partId>#/entities/<kind>s/<id>` across parts using `ctx.owners`.
  * Import calls `ctx.resolveEntity(kind, id)` which lazily creates a shared shell on first
  * mention so forward references and cycles share the same object.
  */
 export const crossPartEntityReference = kind => ({
     enc: (v, ctx) => {
         if (!v) return null;
-        const part = ctx.savePartOwner.get(v);
+        const part = ctx.owners.get(v);
         return { $ref: `${part === ctx.part ? '' : part}#/entities/${kind}s/${entityId(kind, v)}` };
     },
     dec: (w, ctx) => w === null ? null : ctx.resolveEntity(kind, w.$ref.slice(w.$ref.lastIndexOf('/') + 1)),

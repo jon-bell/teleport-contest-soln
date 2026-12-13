@@ -408,7 +408,7 @@ export const TIMER = C.mapped('timer', {
     id: ['tid', C.prefixed('timer')], deadline: 'timeout', action: 'func_index',
     target: {
         enc: (timer, ctx) => timer.kind === TIMER_OBJECT ? C.objectRef.enc(timer.arg.a_obj, ctx)
-            : { level: ctx.levelOfTimer(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
+            : { level: ctx.timerLevels.get(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
         dec: (w, ctx, timer) => {
             const target = w.$ref && C.objectRef.dec(w, ctx);   // C's `anything` is a union: the port mirrors both views
             timer.arg = target ? { a_obj: target, a_monst: target, a_long: null } : { a_long: w.position[0] << 16 | w.position[1] };
@@ -454,7 +454,7 @@ const REGION = C.mapped('region', {
     rectangles: ['rects', C.listOf(rectObj)],
     attachment: {
         enc: (r, ctx) => r.attach_2_u ? { kind: 'hero' }
-            : r.attach_2_m ? { kind: 'monster', monster: C.monsterRef.enc(ctx.monsterById(r.attach_2_m), ctx) } : { kind: 'none' },
+            : r.attach_2_m ? { kind: 'monster', monster: C.monsterRef.enc(ctx.monsters.get(r.attach_2_m), ctx) } : { kind: 'none' },
         dec: (w, ctx, r) => {
             r.attach_2_u = w.kind === 'hero';
             r.attach_2_m = w.monster ? Number(w.monster.$ref.split(':').pop()) : 0;

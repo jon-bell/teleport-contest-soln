@@ -183,7 +183,7 @@ function collectActiveAndStoredLevels() {
 // index here and when resolving relative and cross-part references.
 function ownedEntities(ctx) {
     const rows = (field, kind, encodeRow) => mapEntries(
-        [...ctx.savePartOwner].filter(([entity, part]) => part === ctx.part && field in entity),
+        [...ctx.owners].filter(([entity, part]) => part === ctx.part && field in entity),
         ([entity]) => [entityId(kind, entity), encodeRow(entity, ctx)]);
     return {
         monsters: rows('m_id', 'monster', m => encode(F.MONSTER, m, ctx)),
@@ -663,7 +663,7 @@ function presentationDocument(level, topline, history, ctx) {
 function exportContext(config, current) {
     const owners = new Map();
     const ctx = {
-        game, part: 'global', savePartOwner: owners, moduleMemory: [],
+        game, part: 'global', owners, moduleMemory: [],
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
     const views = ctx.views = collectActiveAndStoredLevels();
@@ -691,9 +691,8 @@ function exportContext(config, current) {
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !owners.has(obj)) owners.set(obj, 'global');
 
-    const monsters = new Map([...owners.keys()].filter(e => 'm_id' in e).map(m => [m.m_id, m]));
-    ctx.monsterById = mid => monsters.get(mid);
-    const shopkeepers = [...monsters.values()].filter(m => m.mextra?.eshk);
+    ctx.monsters = new Map([...owners.keys()].filter(e => 'm_id' in e).map(m => [m.m_id, m]));
+    const shopkeepers = [...ctx.monsters.values()].filter(m => m.mextra?.eshk);
     ctx.billOwner = obj => shopkeepers.find(s => s.mextra.eshk.bill?.slice(0, s.mextra.eshk.billct | 0).some(e => e.bo_id === obj.o_id));
 
     // This traversal is independent of the parts directory and entity ids.
@@ -701,9 +700,8 @@ function exportContext(config, current) {
     inactive.sort((a, b) => a[0] - b[0]);
     const batches = [[current, views.get(current)], ...inactive];
     ctx.billObjects = batches.flatMap(([, v]) => objChain.enc(v.billobjs));
-    const timerLevels = new Map(batches.flatMap(([l, v]) => (v.timers ?? []).map(t => [t, `level:${l}`])));
-    ctx.levelOfTimer = t => timerLevels.get(t);
-    ctx.timers = [...timerLevels.keys()].map(t => encode(F.TIMER, t, ctx));
+    ctx.timerLevels = new Map(batches.flatMap(([l, v]) => (v.timers ?? []).map(t => [t, `level:${l}`])));
+    ctx.timers = [...ctx.timerLevels.keys()].map(t => encode(F.TIMER, t, ctx));
     ctx.lights = batches.flatMap(([, v]) => v.light_sources ?? []).map(light => {
         const part = owners.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
         return { part, record: F.lightSource.enc(light, { ...ctx, part }) };
@@ -880,10 +878,11 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
 // Allocate once on first mention, then fill that same object when its part
 // arrives. All paths to a given id must still alias after import.
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
-function createEntityShellRegistry() {
+function importContext(global, savedTty) {
     const made = new Map();
     return {
-        game, following: new Set(), partOfEntity: new Map(), made,
+        game, global, referenceGnuErePatterns: !savedTty,
+        following: new Set(), owners: new Map(), made,
         resolveEntity(kind, id) {
             return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...F.MONSTER_SHELL }).get(id);
         },
@@ -938,7 +937,7 @@ function restoreEntityRecords(part, ctx) {
     for (const [id, rec] of Object.entries(part.entities.objects)) {
         const obj = F.object.dec(rec, ctx, ctx.resolveEntity('object', id));
         obj.oclass = MKOBJ_OC_CLASS[obj.otyp];
-        ctx.partOfEntity.set(obj, part.partId);
+        ctx.owners.set(obj, part.partId);
     }
     for (const [id, rec] of Object.entries(part.entities.monsters ?? {})) {
         const mon = decode(F.MONSTER, ctx.resolveEntity('monster', id), rec, ctx);
@@ -1012,7 +1011,8 @@ function restoreLevelView(part, base) {
         worms: importWorms(part), bubbles: part.waterLevel ? F.waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
         // the bill objects whose shopkeeper lives here, in the global order (10.2)
-        billobjs: objChain.dec(ctx.billObjects.filter(id => ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(`${part.partId}#`)), ctx),
+        billobjs: objChain.dec(ctx.global.ordering.billObjects.filter(id =>
+            ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(`${part.partId}#`)), ctx),
         ...F.arrivalAreas.dec(part.arrival, ctx),
         track: decode(F.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
@@ -1020,25 +1020,25 @@ function restoreLevelView(part, base) {
 
 /**
  * Timers and light sources go to the batch of the part that owns their target (10.2, 10.3):
- *   - `batchOf`: `'global'` or `currentPart` -> `null` (active lists); other `level:<N>` -> `views.get(N)`.
- *   - Timers (`timerQueue`): routed by `record.target.level ?? ctx.partOfEntity.get(timer.arg.a_obj)`;
+ *   - `batchOf`: `'global'` or `currentPart` -> `active`; other `level:<N>` -> `views.get(N)`.
+ *   - Timers (`timerQueue`): routed by `record.target.level ?? ctx.owners.get(timer.arg.a_obj)`;
  *     active timers link via `.next` into `game.gt.timer_base`.
  *   - Light sources (`ordering.lightSources`): routed by `$ref` part prefix (`'global'` when local);
- *     active lights pass `active.lights.reverse()` to `lights_rest_snapshot()` (which prepends each).
+ *     active lights pass `active.light_sources.reverse()` to `lights_rest_snapshot()` (which prepends each).
  */
 function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
-    const batchOf = part => part === 'global' || part === currentPart ? null : views.get(Number(part.slice(6)));
-    const active = { timers: [], lights: [] }, { global } = parts;
+    const active = { timers: [], light_sources: [] }, { global } = parts;
+    const batchOf = part => part === 'global' || part === currentPart ? active : views.get(Number(part.slice(6))) ?? active;
     for (const id of global.scheduler.timerQueue) {
         const rec = global.entities.timers[id], timer = decode(F.TIMER, { needs_fixup: 0, next: null }, rec, ctx);
-        (batchOf(rec.target.level ?? ctx.partOfEntity.get(timer.arg.a_obj))?.timers ?? active.timers).push(timer);
+        batchOf(rec.target.level ?? ctx.owners.get(timer.arg.a_obj)).timers.push(timer);
     }
     for (const { $ref } of global.ordering.lightSources) {
         const [part, id] = [$ref.split('#')[0] || 'global', $ref.slice($ref.lastIndexOf('/') + 1)];
-        (batchOf(part)?.light_sources ?? active.lights).push(F.lightSource.dec(parts[part].entities.lightSources[id], ctx));
+        batchOf(part).light_sources.push(F.lightSource.dec(parts[part].entities.lightSources[id], ctx));
     }
     (game.gt ??= {}).timer_base = linkList(active.timers);
-    lights_rest_snapshot({ global: active.lights.reverse(), local: [] });   // it prepends each in turn
+    lights_rest_snapshot({ global: active.light_sources.reverse(), local: [] });   // it prepends each in turn
 }
 
 // Decode over the bootstrap game. Resolve references across all parts
@@ -1056,10 +1056,7 @@ export async function importPortableSave(record) {
     }
     const { ordering, commandContext, history } = global;
     const { drawnGlyphs, statusTimeShown, messageWindow } = presentation ?? {};
-    const ctx = Object.assign(createEntityShellRegistry(), {
-        global, billObjects: ordering.billObjects,
-        referenceGnuErePatterns: !savedTty,
-    });
+    const ctx = importContext(global, savedTty);
     const modules = global.extensions?.[MODULES];
     const saved = modules?.modules ?? [], loaded = moduleIdentities();
     // Check the identity fields in launch order, regardless of JSON property order.

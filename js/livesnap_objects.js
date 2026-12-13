@@ -97,7 +97,7 @@ const STATE_KINDS = {
     'magic lamp': speRow('djinniPresent', spe1), 'venom': speRow('createdByHero', spe1),
     'special container': speEnum('specialContents'), 'scare monster scroll': speEnum('pickupState'), 'mail scroll': speEnum('provenance'),
     'leash': [['leashedMonster', 'corpsenm', {
-        enc: (mid, ctx) => mid > 0 ? C.monsterRef.enc(ctx.monsterById(mid), ctx) : null,
+        enc: (mid, ctx) => mid > 0 ? C.monsterRef.enc(ctx.monsters.get(mid), ctx) : null,
         dec: w => w ? Number(w.$ref.slice(w.$ref.lastIndexOf(':') + 1)) : 0,
     }]],
     'potion origin': [['fromSink', 'corpsenm', { enc: v => v === 1, dec: Number }]],
