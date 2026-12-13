@@ -33,7 +33,7 @@ export function get_table_boolean_opt(args, name, defval) {
     const value = args.get(name);
     if (value == null) return defval;
     if (typeof value === 'boolean') return value ? 1 : 0;
-    if (typeof value === 'number' && (value === 0 || value === 1)) return value;
+    if (value === 0 || value === 1) return value;
     if (typeof value === 'string') {
         const word = value.toLowerCase();
         if (['true', 'yes'].includes(word)) return 1;
