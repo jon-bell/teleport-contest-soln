@@ -615,6 +615,12 @@ function count_unidentified(chain) {
     return n;
 }
 
+// Inventory text embeds a colour switch except for gray and NO_COLOR.
+// The caller resolves the glyph first, including any hallucination roll.
+export function menu_symbol(symbol, color) {
+    return color === 7 || color === 8 ? symbol : `\x1b[${ansiColor(color)}m${symbol}\x1b[39m`;
+}
+
 // List builders use the same naming rules after checking the object chain.
 export { doname_for_list };
 
@@ -1778,8 +1784,7 @@ async function dispinv_inuse_menu(lets, altLabel, want_reply = true) {
             if (show_obj_syms()) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 7 || gc === 8 ? sym
-                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
+                const symTxt = menu_symbol(sym, gc);
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             windowLines.push(txt);

@@ -1,6 +1,6 @@
 import {
-    ansiColor, checkpoint_topline, pline_more, message_started, file_unfiled_toplines,
-    note_pline_cursor,
+    checkpoint_topline, pline_more, message_started, file_unfiled_toplines,
+    note_pline_cursor, map_landmark,
 } from './display.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
@@ -26,7 +26,7 @@ import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, men
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
 import { delobj, assigninvlet } from './invent.js';
-import { o_on, check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
+import { o_on, check_for_puzzling_nonmerge, doname_for_list, menu_symbol } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -184,7 +184,6 @@ import { ROLE_RANKS, rank_of_roleidx, role_index_by_name } from './rank_data.js'
 import { qt_pager, com_pager, find_quest_artifact, ldrname, bind_cmdmod } from './questpgr.js';
 import { checkfile_lookup, dbase_entry_lines, checkfile_entries } from './data_base.js';
 import './pager.js';
-import { map_landmark } from './display.js';
 import { howmonseen } from './vision.js';
 import { collectScreenDescriptionClasses } from './display.js';
 import { pager_warning_classes } from './display.js';
@@ -2253,6 +2252,12 @@ function inventory_special_choice(lets, want_reply) {
     return !lets ? { invlet: 63, text: '(list likely candidates)' } : null;
 }
 
+// The "empty" prefix also applies to hollow statues. A module can
+// explicitly disable storage on a type based on a native container.
+function empty_container(obj, isStatue) {
+    return (Is_container(obj) || isStatue) && !obj.cobj && ext_obj(obj)?.holds !== false;
+}
+
 // C ref: invent.c:2986 display_inventory(lets, want_reply) → dispinv_with_action's
 // PICK_ONE menu of everything the hero is carrying, grouped by object class.
 // Window column: WIN_COL = 80 - maxLineLength - 2.
@@ -2369,8 +2374,7 @@ export async function inventory_menu_legacy(opts) {
             const og = obj_to_glyph(obj);
             const sym = og.ch; // C wintty.c:1475-1483 draws the glyph itself (random under Hallucination)
             const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-            const symTxt = gc === 7 || gc === 8 ? sym
-                : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
+            const symTxt = menu_symbol(sym, gc);
             // C wintty.c:1383-1390: conditional glyphs require no headers.
             const showGlyph = show_obj_syms(!!(opts?.title || special));
             // C invent.c:3320-3330: format and release the same obuf even
@@ -2431,8 +2435,7 @@ export async function inventory_menu_legacy(opts) {
             if (show_obj_syms()) {
                 const sym = og.ch;
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 7 || gc === 8 ? sym
-                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
+                const symTxt = menu_symbol(sym, gc);
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             /* C windows.c:1803-1807 add_menu: menucolors match the doname string; tty colours it after the selector */
@@ -3149,7 +3152,7 @@ export function _drop_doname(obj) {
     if (obj.cknown
         && ((otyp === _DD_BAG_OF_TRICKS || otyp === _DD_HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : ((Is_container(obj) || otyp === _DD_STATUE) && !obj.cobj && ext_obj(obj)?.holds !== false)))
+            : empty_container(obj, otyp === _DD_STATUE)))
         emptyWord = 'empty ';
     let buc = '';
     if (obj.bknown && oclass !== OCLASS_COIN
@@ -5519,7 +5522,7 @@ export async function doname_body(obj, hand, with_price) {
         || (_cknown
             && ((otyp === _EMPTY_BAG_OF_TRICKS || otyp === _EMPTY_HORN_OF_PLENTY)
                 ? (spe === 0 && !known)
-                : ((Is_container(obj) || otyp === _EMPTY_STATUE) && !obj.cobj && ext_obj(obj)?.holds !== false))))
+                : empty_container(obj, otyp === _EMPTY_STATUE))))
         prefix += 'empty ';
     /* is_weptool(obj) — TOOL_CLASS weapon-skill items (pick-axe/grappling hook/
      * unicorn horn).  objnam.c:1382 names them via the WEAPON_CLASS branch. */
@@ -6001,8 +6004,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
             /* C termcap.c:1285 — hilites[CLR_GRAY] is the empty nilstring, and
              * wintty.c toggle_menu_attr skips NO_COLOR: a CLR_GRAY glyph is
              * printed with no SGR at all (the terminal default), not ESC[37m. */
-            const symTxt = gc === 7 || gc === 8 ? sym
-                : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
+            const symTxt = menu_symbol(sym, gc);
             // bit 4 suppresses them when any identifier-zero header exists.
             const showGlyph = show_obj_syms(_specialHdr || _queryHdr);
             windowLines.push(!showGlyph
@@ -6040,8 +6042,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
             if (show_obj_syms()) {
                 const sym = og.ch ?? def_oc_syms_chars[obj.oclass | 0];
                 const gc = g.iflags?.use_color === false ? 8 : og.color | 0;
-                const symTxt = gc === 7 || gc === 8 ? sym
-                    : `\x1b[${ansiColor(gc)}m${sym}\x1b[39m`;
+                const symTxt = menu_symbol(sym, gc);
                 txt = txt.replace(/^(.) - /, (_m, c) => `${c} ${symTxt} `);
             }
             windowLines.push(txt);
@@ -7848,7 +7849,7 @@ async function _weapon_prinv_line(obj, wornMsg) {
         if (obj.cknown
             && ((_ot === 220 /* BAG_OF_TRICKS */ || _ot === 252 /* HORN_OF_PLENTY */)
                 ? (spe === 0 && !obj.known)
-                : ((Is_container(obj) || _ot === 476 /* STATUE */) && !obj.cobj && ext_obj(obj)?.holds !== false)))
+                : empty_container(obj, _ot === STATUE)))
             emptyWord = 'empty ';
     }
     /* C objnam.c:1374-1381 — " containing N item[s]" tail, appended to bp before
