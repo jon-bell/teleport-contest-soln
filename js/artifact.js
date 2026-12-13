@@ -210,7 +210,8 @@ function invoke_ok(obj) {
 
     const otyp = obj.otyp | 0;
     const oc_unique = !!(game._oc_unique && game._oc_unique[otyp]);
-    if ((obj.oartifact | 0) || oc_unique || ext_obj(obj)?.invokable
+    if ((obj.oartifact | 0) || oc_unique
+        || ext_obj(obj)?.invokable
         || (otyp === FAKE_AMULET_OF_YENDOR_OTYP && !obj.known))
         return GETOBJ_SUGGEST;
 
