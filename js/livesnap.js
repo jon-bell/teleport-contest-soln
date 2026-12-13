@@ -126,7 +126,7 @@ import * as Region from './region.js';
 import ext from './ext.js';
 import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
-import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
+import { MODULES, bundleDefaults } from './livesnap_defaults.js';
 import * as History from './livesnap_history.js';
 
 const RULESET = registry.ruleset;
@@ -757,7 +757,7 @@ export function exportPortableSave(config, topline) {
     };
     unbox(record.game);
     if (nativeBytes.length) parts.presentation.extensions[TTY_EXTENSION].nativeText = nativeBytes;
-    record.game = omitSchemaDefaults(record.game);
+    record.game = bundleDefaults(record.game, 'omit');
     return record;
 }
 
@@ -1046,7 +1046,7 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
 // redraw, and saved memory afterwards because redraw observes the world.
 // The adapter calls the returned function at the first command boundary.
 export async function importPortableSave(record) {
-    const { manifest, parts } = restoreSchemaDefaults(record.game);
+    const { manifest, parts } = bundleDefaults(record.game, 'restore');
     const { global, presentation } = parts;
     const savedTty = presentation?.extensions?.[TTY_EXTENSION];
     // Restore byte strings before the field codecs see their Unicode values.
