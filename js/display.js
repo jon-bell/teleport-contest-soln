@@ -15285,7 +15285,7 @@ export async function debugpline(filename, fmt, ...args) {
 /* Deferred paint can file several logical plines after their originating turns.
  * Match the start of each filed buffer against the queued pline starts; joined
  * lines retain the first message's move. Prompts/history-only lines stay null. */
-const _match_start = (line) => (s) => line === s.text || line.startsWith(s.text + '  ');
+export const matches_start = (line) => (s) => line === s.text || line.startsWith(s.text + '  ');
 export function message_started(text, move = game.moves, semanticText) {
     (game._messageStarts ??= []).push({ text: String(text), move, ...semanticText != null && { semanticText } });
 }
@@ -15309,13 +15309,13 @@ export function checkpoint_topline() {
     const text = pages.at(-1);
     g._ckptToplSlot = (g.flags.ins_chkpt ?? true) ? text || null : null;
     g._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(last) : 0);
-    const start = (g._messageStarts ?? []).find(_match_start(text));
+    const start = (g._messageStarts ?? []).find(matches_start(text));
     g._ckptToplMove = start ? start.move : last === text ? g._msg_moves.at(-1) : g._topl_move;
 }
 export function topline_started(move = game._topl_move) {
     const g = game, moves = (g._msg_moves ??= []), hist = _msg_history_arr(), starts = g._messageStarts ?? [];
     while (moves.length < hist.length) {
-        const line = hist[moves.length], i = starts.findIndex(_match_start(line));
+        const line = hist[moves.length], i = starts.findIndex(matches_start(line));
         if (i < 0) moves.push(g._topl_move ?? null);
         else {
             moves.push(starts[i].move);
