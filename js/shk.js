@@ -4836,14 +4836,15 @@ export async function onbill(obj, shkp, silent) {
  * old and newly computed prices.  A nonzero positive amount is another
  * increase-only quote; a negative amount is the special exact-price form
  * used by bill_dummy_object() to preserve the pre-alteration cost. */
-export async function alter_cost(pricedObject, requestedPrice) {
-    for (let billingShopkeeper = next_shkp(game.fmon, true); billingShopkeeper;
-         billingShopkeeper = next_shkp(billingShopkeeper.nmon, true)) {
-        const billEntry = await onbill(pricedObject, billingShopkeeper, true);
+export async function alter_cost(obj, amt) {
+    // As in onbill, shkp is the shopkeeper and ESHK(shkp) holds the bill.
+    for (let shkp = next_shkp(game.fmon, true); shkp;
+         shkp = next_shkp(shkp.nmon, true)) {
+        const billEntry = await onbill(obj, shkp, true);
         if (!billEntry)
             continue;
-        const amount = Number(requestedPrice) || 0;
-        const newPrice = amount === 0 ? get_cost(pricedObject, billingShopkeeper)
+        const amount = Number(amt) || 0;
+        const newPrice = amount === 0 ? get_cost(obj, shkp)
             : amount < 0 ? -amount : amount;
         if (newPrice > billEntry.price || amount < 0) {
             billEntry.price = newPrice;
@@ -4858,21 +4859,21 @@ export async function alter_cost(pricedObject, requestedPrice) {
  * and re-prices the entries whose object is of type oindx (or any gem when
  * oindx is STRANGE_OBJECT).  Called by o_init.c discover_object (:489) and
  * undiscover_object (:521).  RNG-free. */
-export function repriceIdentifiedGemBillEntries(identifiedGemTypeIndex) {
-    for (let billingShopkeeper = next_shkp(game.fmon, true); billingShopkeeper;
-         billingShopkeeper = next_shkp(billingShopkeeper.nmon, true)) {
-        const shopkeeperBill = ESHK(billingShopkeeper);
-        if (!shopkeeperBill || !shopkeeperBill.bill_p) continue;
-        for (let billIndex = 0; billIndex < (shopkeeperBill.billct | 0); ++billIndex) {
-            const billEntry = shopkeeperBill.bill_p[billIndex];
+export function repriceIdentifiedGemBillEntries(oindx) {
+    for (let shkp = next_shkp(game.fmon, true); shkp;
+         shkp = next_shkp(shkp.nmon, true)) {
+        const eshkp = ESHK(shkp);
+        if (!eshkp || !eshkp.bill_p) continue;
+        for (let billIndex = 0; billIndex < (eshkp.billct | 0); ++billIndex) {
+            const billEntry = eshkp.bill_p[billIndex];
             /* used up items are on the billobjs list, which find_oid()
                doesn't search, so they won't be found and aren't repriced */
-            const billedObject = find_oid(billEntry.bo_id >>> 0);
-            if (!billedObject)
+            const obj = find_oid(billEntry.bo_id >>> 0);
+            if (!obj)
                 continue;
-            if ((identifiedGemTypeIndex | 0) !== STRANGE_OBJECT ? ((billedObject.otyp | 0) === (identifiedGemTypeIndex | 0))
-                                  : ((billedObject.oclass | 0) === GEM_CLASS_SHK))
-                billEntry.price = get_cost(billedObject, billingShopkeeper);
+            if ((oindx | 0) !== STRANGE_OBJECT ? ((obj.otyp | 0) === (oindx | 0))
+                                  : ((obj.oclass | 0) === GEM_CLASS_SHK))
+                billEntry.price = get_cost(obj, shkp);
         }
     }
 }
