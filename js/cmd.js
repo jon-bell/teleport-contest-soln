@@ -910,7 +910,7 @@ async function doextcmd() {
         g.ge.ext_tlist = command;
         outcome = {};
         if (command.func === 'doextlist')
-            outcome.value = await doextlist(true);
+            outcome.value = await doextlist();
         else if (!(await dispatch_command(command, outcome)))
             throw new Error('not yet ported: command ' + command.func);
     } while (command.func === 'doextlist');
@@ -3870,6 +3870,7 @@ export async function y_n_default(query, def) {
     }
 }
 async function doterrain() {
+    await menu_entry_page();
     const g = game;
     recalc_mapseen_rooms();
     const items = [
@@ -4059,7 +4060,7 @@ const TER_FULL = 0x10;
 /* C ref: cmd.c:562-721 doextlist().  This is a PICK_ONE NHW_MENU, despite
  * being reached from Help like the neighboring text topics.  The tty puts 23
  * menu records on each page and a separate `(n of N)' footer on row 23. */
-async function doextlist(restoreExtPrompt = false) {
+async function doextlist() {
     const g = game;
     const PAGE_LINES = 23;
     const AUTOCOMPLETE = 0x0002, WIZMODECMD = 0x0004;
@@ -4074,7 +4075,7 @@ async function doextlist(restoreExtPrompt = false) {
     const selRow = (sel, s) => ` ${sel} - ${menucolor_text(s)}`;
     /* wintty.c:1921-1922 tty_display_nhwindow(NHW_MENU): a standing topline
      * (docrt's notice_all_mons announcements) gets its --More-- first. */
-    if (!restoreExtPrompt) await menu_entry_page();
+    await menu_entry_page();
 
     for (;;) {
         // C cmd.c:604-606 omits the search phrase if it won't fit QBUFSZ.
@@ -12778,7 +12779,6 @@ async function showWizbornDiedBornTotals() {
         }
     }
     lines.push('', fmt(totalDied, totalBorn, ' ', ''));
-    g._pending_message = '';
     await display_text_window(lines);
     return ECMD_OK;
 }
@@ -13009,7 +13009,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     case "doextlist": {
         /* C ref: cmd.c extcmdlist { M('?'), "?", ..., doextlist } — the meta
          * key reaches doextlist() straight from rhack(), not via '#'. */
-        outcome.value = await doextlist(false);
+        outcome.value = await doextlist();
     }
         return true;
     case "doextcmd": {
@@ -13821,6 +13821,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         } else if (game.flags.menu_style === MENU_PARTIAL && rows.length === 1) {
             choice = rows[0];
         } else {
+            await menu_entry_page();
             await showClassPrompt();
             let pickKey = await await_menu_key(
                 showClassPrompt, rows.map(r => r.ch).join(''), rows.map(rowGacc).join(''),
@@ -17842,6 +17843,7 @@ async function doherecmdmenu() {
     };
     /* wintty.c:1938-1939: an overlaid menu runs tty_clear_nhwindow(WIN_MESSAGE),
      * erasing getpos's "(For instructions ...)" left on the topline. */
+    await menu_entry_page();
     g._pending_message = '';
     g._topl_sticky = '';
     await _show();
