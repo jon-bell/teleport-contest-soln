@@ -2283,10 +2283,10 @@ async function really_done(how) {
             g._topl_sticky_prompt = null; /* EMPTY, no longer an answered NON_EMPTY prompt */
         }
         if (how !== PANICKED) {
-            for (let obj = g.invent, nextobj = null; obj; obj = nextobj) {
-                nextobj = obj.nobj;
-                if (!obj.mod_id)
-                discover_object(obj.otyp | 0, true, true, false);
+            // The hero's inventory identifies only its top-level objects; stashes
+            // also identify their contents, in the same outside-in order.
+            const identify = async (obj, contents) => {
+                if (!obj.mod_id) discover_object(obj.otyp | 0, true, true, false);
                 obj.known = obj.bknown = obj.dknown = obj.rknown = 1;
                 set_cknown_lknown(obj);
                 if (SchroedingersBox(obj)) {
@@ -2298,22 +2298,14 @@ async function really_done(how) {
                         obj.spe = 0;
                     }
                 }
-            }
-            /* an extension branch's stash, and all it holds, is identified too */
-            const identify = async (obj) => {
-                if (!obj.mod_id) discover_object(obj.otyp | 0, true, true, false);
-                obj.known = obj.bknown = obj.dknown = obj.rknown = 1;
-                set_cknown_lknown(obj);
-                if (SchroedingersBox(obj)) {
-                    if (g._schroedingers_cat) obj.spe = 0;
-                    else {
-                        await observe_quantum_cat(obj, false, false);
-                        if (SchroedingersBox(obj)) g._schroedingers_cat = true;
-                    }
-                }
-                for (let held = obj.cobj; held; held = held.nobj) await identify(held);
+                if (contents)
+                    for (let held = obj.cobj; held; held = held.nobj) await identify(held, true);
             };
-            for (const box of stashes()) await identify(box);
+            for (let obj = g.invent, nextobj = null; obj; obj = nextobj) {
+                nextobj = obj.nobj;
+                await identify(obj, false);
+            }
+            for (const box of stashes()) await identify(box, true);
         }
         if (how !== PANICKED && _end_disclose() !== 'none')
             await disclose(how, taken);

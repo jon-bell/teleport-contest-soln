@@ -104,7 +104,7 @@ const owned_monster = (mod, mid) => {
 };
 const can_move_mon = (mon) => mon && !mon.wormno && !mon.mtrapped && mon !== game.u.usteed && mon !== game.u.ustuck;
 const on_map = (x, y) => {
-    check(Number.isInteger(x) && Number.isInteger(y) && isok(x, y), `(${x}, ${y}) off map`);
+    check(map_pair([x, y]), `(${x}, ${y}) off map`);
     return game.level.at(x, y);
 };
 
