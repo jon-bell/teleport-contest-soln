@@ -118,32 +118,32 @@ const savedObjectType = {
 };
 const migratingToSpecies = obj => obj.where === NH.OBJ_MIGRATING && (obj.owornmask & NH.MIGR_TO_SPECIES);
 function decodeTypeFields(w, ctx, obj) {
-    const { stateKind } = objectType(obj);
+    const { stateKind, key } = objectType(obj);
     if (!migratingToSpecies(obj))
-        obj.corpsenm = obj.globby ? C.monsterKey.dec(C.objectKey.enc(obj.otyp).slice(8))
-            : ['boulder', 'loadstone'].includes(C.objectKey.enc(obj.otyp)) ? 0 : -1;
+        obj.corpsenm = obj.globby ? C.monsterKey.dec(key.slice(8))
+            : ['boulder', 'loadstone'].includes(key) ? 0 : -1;
     if (stateKind === 'tin') tin.dec(w, ctx, obj);
     else C.decode(STATE_KINDS[stateKind], obj, w, ctx);
 }
 /**
  * spe, usecount and corpsenm values the typed fields of this type cannot carry.
  * Decode the typed fields into a throwaway object to detect leftover values
- * (plus condition bits whose type declares meaning 'none') that must travel verbatim.
+ * that must travel verbatim. Also retain active bits the condition codec left out.
  */
-const UNMODELED = ['spe', 'usecount', 'corpsenm'];
-function unmodeledState(obj, typed, ctx) {
+function unmodeledState(obj, typed, condition, ctx) {
     if (migratingToSpecies(obj)) return {};
     const projected = { otyp: obj.otyp, usecount: 0 };
     decodeTypeFields(typed, ctx, projected);
-    const m = objectType(obj).conditionSemantics;
-    return {
-        ...Object.fromEntries(UNMODELED.filter(f => f !== 'corpsenm' || typed.fromSink !== undefined)
-            .filter(f => (obj[f] | 0) !== (projected[f] | 0)).map(f => [f, obj[f] | 0])),
-        ...obj.otrapped && m.hazard === 'none' && { otrapped: 1 },
-        ...obj.obroken && m.broken === 'none' && { obroken: 1 },
-        ...obj.olocked && m.broken !== 'broken lock' && { olocked: 1 },
-        ...obj.bypass && { bypass: 1 },
-    };
+    const raw = {};
+    const fields = ['spe', 'usecount'];
+    if (typed.fromSink !== undefined) fields.push('corpsenm');
+    for (const field of fields)
+        if ((obj[field] | 0) !== (projected[field] | 0)) raw[field] = obj[field] | 0;
+    if (obj.otrapped && !condition.hazardActive) raw.otrapped = 1;
+    if (obj.obroken && !condition.broken) raw.obroken = 1;
+    if (obj.olocked && !condition.locked) raw.olocked = 1;
+    if (obj.bypass) raw.bypass = 1;
+    return raw;
 }
 // Hazard, damage and lock bits belong to condition only when the type
 // gives them that meaning. Otherwise they survive in unmodeledState.
@@ -181,8 +181,8 @@ const OBJECT_EXTRA = [
 const SADDLE = C.objectKey.dec('saddle');
 const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 
-// Native how_lost codes in registry order.
-const OBJECT_LOSS_REASONS = { none: 0, used: 5, destroyed: 4, stolen: 3, sold: 6, dropped: 2, migrated: 7, other: 1 };
+// Index by native how_lost code, including thrown items under 'other'.
+const lossReason = C.choice(['none', 'other', 'dropped', 'stolen', 'destroyed', 'used', 'sold', 'migrated']);
 const OBJECT = C.mapped('object', {
     id: ['o_id', C.prefixed('object')], type: savedObjectType, placement,
     position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (w, ctx, obj) => { if (w) [obj.ox, obj.oy] = w; } },
@@ -193,7 +193,7 @@ const OBJECT = C.mapped('object', {
     knownExact: 'known', knownDescription: 'dknown', knownBuc: 'bknown', knownErosionProof: 'rknown',
     knownContents: 'cknown', knownLock: 'lknown', knownTrap: 'tknown', unpaid: 'unpaid', noCharge: 'no_charge',
     lit: 'lamplit', greased: 'greased', globby: 'globby', pickedUpPreviously: 'pickup_prev', ghostly: 'ghostly',
-    lossReason: ['how_lost', Object.values(OBJECT_LOSS_REASONS)],
+    lossReason: ['how_lost', lossReason],
     nameSource: C.derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player'),
     contents: ['cobj', C.objChain],
 });
@@ -209,7 +209,7 @@ export const object = {
             ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {};
         const { stateKind } = objectType(obj);
         const typed = stateKind === 'tin' ? tin.enc(obj) : C.encode(STATE_KINDS[stateKind], obj, ctx);
-        record.unmodeledState = unmodeledState(obj, typed, ctx);
+        record.unmodeledState = unmodeledState(obj, typed, record.condition, ctx);
         return Object.assign(record, typed);
     },
     dec: (w, ctx, obj) => {
