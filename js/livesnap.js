@@ -1152,6 +1152,12 @@ export async function importPortableSave(record) {
     }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
     restoreMessageHistory(global.history, presentation?.messageWindow);
+    // dotravel_target returns early on the hero's square, before clearing
+    // getloc_travelmode. An older message alone cannot establish that latch.
+    if (!savedTty && commandContext.repeatCommand[0]?.command === 'travel'
+        && !commandContext.rememberedTravelTarget && global.history.pendingMessage?.text === 'You are already here.'
+        && presentation?.messageWindow?.requiresAcknowledgement)
+        game.iflags.getloc_travelmode = true;
     // A queued clicklook used getdir's displacement unless the here menu
     // could offer Look at map symbol too. No turn passed before this prompt.
     const { ux, uy, dx, dy } = game.u;
