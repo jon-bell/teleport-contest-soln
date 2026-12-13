@@ -278,7 +278,7 @@ export async function ext_load() {
         try {
             const { ext_api, ext_provides } = await import('./ext_api.js');
             check_api_uses(listed.files, ext_provides);
-            const mod = { ...listed, ...await import(module_entry_url(listed.files, listed.entry)), listeners: {} };
+            const mod = { ...await import(module_entry_url(listed.files, listed.entry)), ...listed, listeners: {} };
             if (typeof mod.install !== 'function') throw new Error('no install(api)');
             if (mod.definition) check_definition(mod);
             for (const [name, build] of Object.entries(mod.levels ?? {}))
