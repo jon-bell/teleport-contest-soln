@@ -434,9 +434,7 @@ import { Tobjnam, Tobjnam as _objnam_Tobjnam, The as _objnam_The } from './objna
 import { arti_light_radius, light_sources_list } from './light.js';
 import { maybe_adjust_light } from './mkobj.js';
 import { obj_is_burning } from './light.js';
-import { is_flammable } from './mkobj.js';
-import { is_rottable } from './mkobj.js';
-import { is_rustprone, is_crackable, is_corrodeable, is_damageable } from './mklev.js';
+import { erosion_words } from './objnam.js';
 import { MKOBJ_SVB_BASES } from './mkobj_data.js';
 import { the as _the_objnam } from './objnam.js';
 /* itemactions (iactions.c) formats its title with the(cxname(otmp)) and four of
@@ -5169,34 +5167,9 @@ function _oc_material(otyp) {
  * Appended after greased/poisoned and BEFORE the "+N" enchant. */
 function _add_erosion_words(obj, otyp, oclass) {
     const iscrys = (otyp | 0) === 43; /* CRYSKNIFE */
-    if (!is_damageable(obj) && !iscrys) return '';
-    let s = '';
-    const eroded = iscrys ? 0 : obj.oeroded | 0, eroded2 = iscrys ? 0 : obj.oeroded2 | 0;
-    if (eroded) {
-        if (eroded === 2) s += 'very ';
-        else if (eroded === 3) s += 'thoroughly ';
-        s += is_rustprone(obj) ? 'rusty '
-           : is_crackable(obj) ? 'cracked '
-           : 'burnt ';
-    }
-    if (eroded2) {
-        if (eroded2 === 2) s += 'very ';
-        else if (eroded2 === 3) s += 'thoroughly ';
-        s += is_corrodeable(obj) ? 'corroded ' : 'rotted ';
-    }
-    /* C objnam.c:1148,1183 — wizard identification temporarily reveals
-     * erosion-proofing without changing the object's rknown flag. */
+    // Inventory and drop names use the original truth values of these flags.
     const rknown = game.iflags?.override_ID ? true : !!obj.rknown;
-    if (rknown && obj.oerodeproof) {
-        s += iscrys ? 'fixed '
-           : is_rustprone(obj) ? 'rustproof '
-           : is_corrodeable(obj) ? 'corrodeproof '
-           : is_flammable(obj) ? 'fireproof '
-           : is_crackable(obj) ? 'tempered '
-           : is_rottable(obj) ? 'rotproof '
-           : '';
-    }
-    return s;
+    return erosion_words(obj, iscrys, rknown && obj.oerodeproof);
 }
 /* C ref: objnam.c:5420 Japanese_item_name() — Samurai sees Japanese names for
  * a subset of items (objnam.c:105-120 Japanese_items[]).  Applied in obj_typename

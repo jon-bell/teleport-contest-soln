@@ -4704,6 +4704,12 @@ function add_erosion_words(obj) {
     const iscrys = (obj.otyp | 0) === CRYSKNIFE;
     const rknown = (game.iflags && game.iflags.override_ID)
         ? true : !!(obj.rknown | 0);
+    return erosion_words(obj, iscrys, rknown && (obj.oerodeproof | 0));
+}
+
+// Both naming paths use the same material predicates. Keep the caller's
+// crysknife test and knowledge flags, including wizard identification.
+export function erosion_words(obj, iscrys, showProof) {
     if (!_is_damageable(obj) && !iscrys)
         return '';
     let s = '';
@@ -4720,7 +4726,7 @@ function add_erosion_words(obj) {
         else if (er2 === 3) s += 'thoroughly ';
         s += _is_corrodeable(obj) ? 'corroded ' : 'rotted ';
     }
-    if (rknown && (obj.oerodeproof | 0))
+    if (showProof)
         s += iscrys ? 'fixed '
            : _is_rustprone(obj) ? 'rustproof '
            : _is_corrodeable(obj) ? 'corrodeproof '
