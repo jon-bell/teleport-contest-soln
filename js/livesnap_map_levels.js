@@ -293,14 +293,14 @@ export const LEVEL_MEMORY = C.mapped('levelMemory', {
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const UNQUOTED = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
-const priceBound = (side, end) => ({
+const priceBound = (side, end) => ['_oc_price_seen', {
     enc: q => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`] ? C.int64.enc(q[`oc_${side}_${end}seen`]) : null,
     dec: (w, ctx, row, q) => (w === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: Number(w) }),
-});
+}];
 export const OBJECT_KNOWLEDGE = C.mapped('objectTypeKnowledge', {
     nameKnown: '_oc_name_known', encountered: '_oc_encountered', userName: ['_oc_uname', C.orAbsent(C.nativeText)],
-    sellPriceMinimumSeen: ['_oc_price_seen', priceBound('sell', 'min')], sellPriceMaximumSeen: ['_oc_price_seen', priceBound('sell', 'max')],
-    buyPriceMinimumSeen: ['_oc_price_seen', priceBound('buy', 'min')], buyPriceMaximumSeen: ['_oc_price_seen', priceBound('buy', 'max')],
+    sellPriceMinimumSeen: priceBound('sell', 'min'), sellPriceMaximumSeen: priceBound('sell', 'max'),
+    buyPriceMinimumSeen: priceBound('buy', 'min'), buyPriceMaximumSeen: priceBound('buy', 'max'),
 });
 
 // ── 11.3 ProgressState ─────────────────────────────────────────────────────
@@ -423,11 +423,12 @@ export const TIMER = C.mapped('timer', {
 const LS_OBJECT = 1, LS_MONSTER = 2;
 export const lightSource = {
     enc: (light, ctx) => {
+        const isObject = light.type === LS_OBJECT;
         const hero = light.type === LS_MONSTER && light.id.a_monst === ctx.game.youmonst;
-        const target = light.type === LS_OBJECT ? light.id.a_obj : light.id.a_monst;
+        const target = isObject ? light.id.a_obj : light.id.a_monst;
         return {
-            id: hero ? 'light:hero' : `light:${light.type === LS_OBJECT ? `object:${target.o_id}` : `monster:${target.m_id}`}`,
-            target: hero ? null : (light.type === LS_OBJECT ? C.objectRef : C.monsterRef).enc(target, ctx),
+            id: hero ? 'light:hero' : `light:${C.entityId(isObject ? 'object' : 'monster', target)}`,
+            target: hero ? null : (isObject ? C.objectRef : C.monsterRef).enc(target, ctx),
             radius: light.range, heroAttached: hero,
         };
     },

@@ -12,15 +12,20 @@ function alignmentCache(g) {
     const cached = align_shift_cache();
     return cached[0] === g.moves ? cached : [0, null];
 }
-const prizeType = (oidField, otypField, modField) => ({
-    enc: a => !a?.[oidField] ? null : modField && a[modField] ? `mod:${a[modField]}` : C.orNull(C.objectKey).enc(a[otypField]),
-    dec: (w, ctx, a) => {
-        if (!w) { a[otypField] = 0; if (modField) delete a[modField]; return; }
-        const type = modField && C.moduleObjectTypeByKey(w);
-        a[otypField] = type ? type.like : C.objectKey.dec(w);
-        if (modField) a[modField] = type?.id;
-    },
-});
+// Prize fields share a prefix for the identity, native type and optional module id.
+// Castle uses the historical _old spelling for its identity.
+function prizeType(prefix, oid = prefix + '_oid') {
+    const otyp = prefix + '_otyp', mod = prefix + '_mod';
+    return {
+        enc: a => !a?.[oid] ? null : a[mod] ? `mod:${a[mod]}` : C.orNull(C.objectKey).enc(a[otyp]),
+        dec: (w, ctx, a) => {
+            if (!w) { a[otyp] = 0; delete a[mod]; return; }
+            const type = C.moduleObjectTypeByKey(w);
+            a[otyp] = type ? type.like : C.objectKey.dec(w);
+            a[mod] = type?.id;
+        },
+    };
+}
 /** lock.c xlock; picktyp is the unlocking tool's object type, or for #force 0 (a blunt weapon) or 1 (a blade). */
 const lockAttempt = {
     enc: (xlock, ctx) => !xlock || !(xlock.box || xlock.door || xlock.usedtime) ? null : {
@@ -58,7 +63,7 @@ const tipsShown = {
     dec: w => Array.from({ length: 4 }, (_, tip) => !!(Number(w) & 1 << tip)),
 };
 // Warning masks are native bitsets, but their portable ordered sets retain supplied order.
-const warningTraits = field => C.orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`);
+const warningTraits = field => [field, C.orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`)];
 // A free end_turn hook can leave a transfer pending. The kit extension
 // carries the landing. Our private extensions retain its before/after text
 // and the fallback message clock for later paging. That clock is independent
@@ -122,7 +127,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
         position: 'pos', actionCount: 'actionct',
     }, 'same'],
     warningTarget: ['warntype', {
-        objectTraits: ['obj', warningTraits('obj')], polymorphedTraits: ['polyd', warningTraits('polyd')],
+        objectTraits: warningTraits('obj'), polymorphedTraits: warningTraits('polyd'),
         species: {
             enc: w => w.species ? C.monsterKey.enc(w.speciesidx) : null,
             dec: (w, ctx, warn) => { warn.speciesidx = C.species.dec(w); warn.species = w ? permonstTemplate(warn.speciesidx) : null; },
@@ -134,9 +139,9 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
     novel: ['novel', { object: 'id', passageCount: 'count', passageIndices: C.countedList('pasg', 'count', C.same) }],
     achievementTracking: ['achieveo', {
         minesPrize: 'mines_prize_oid', sokobanPrize: 'soko_prize_oid', castlePrize: 'castle_prize_old',
-        minesPrizeType: prizeType('mines_prize_oid', 'mines_prize_otyp', 'mines_prize_mod'),
-        sokobanPrizeType: prizeType('soko_prize_oid', 'soko_prize_otyp', 'soko_prize_mod'),
-        castlePrizeType: prizeType('castle_prize_old', 'castle_prize_otyp', 'castle_prize_mod'),
+        minesPrizeType: prizeType('mines_prize'),
+        sokobanPrizeType: prizeType('soko_prize'),
+        castlePrizeType: prizeType('castle_prize', 'castle_prize_old'),
         minetownReached: {
             enc: (a, ctx) => !!(a?.minetn_reached || ctx.game.svc?.context?.achieveo?.minetn_reached),
             dec: (w, ctx, a) => { a.minetn_reached = (((ctx.game.svc ??= {}).context ??= {}).achieveo ??= {}).minetn_reached = !!w; },
