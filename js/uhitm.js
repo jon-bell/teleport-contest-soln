@@ -6698,12 +6698,13 @@ export async function hmon_hitmon(mon, obj, thrown, dieroll) {
     const uwep = u.uwep || null;
     const uarm = u.uarm || null;
     const uarms = u.uarms || null;
-    const twoWeaponHitCount = (game.gt && game.gt.twohits) ? (game.gt.twohits | 0) : 0;
+    // Only melee uses the two-weapon hit count from game.gt.twohits.
+    const gt_twohits = (game.gt && game.gt.twohits) ? (game.gt.twohits | 0) : 0;
 
     const hmd = {
         dmg: 0,
         thrown,
-        twohits: thrown ? 0 : twoWeaponHitCount,
+        twohits: thrown ? 0 : gt_twohits,
         dieroll,
         mdat: mon.data,
         use_weapon_skill: false,
