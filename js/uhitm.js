@@ -7293,12 +7293,6 @@ function sticks_dm(ptr) { return sticks(ptr); }
  * exactly as C does before any of the disqualifying checks. */
 const ART_OGRESMASHER = 16; /* artilist.h */
 
-const LEATHER = 7;          /* objclass.h:20 */
-
-/* obj.h is_flimsy(): oc_material <= LEATHER or RUBBER_HOSE (otyp 78) */
-const is_flimsy_dm = (otmp) => ext.material(otmp) <= LEATHER
-    || (otmp.otyp | 0) === 78 /* RUBBER_HOSE */;
-
 export async function mhitm_knockback(magr, mdef, mattk, mhm, weapon_used) {
     const knockdistance = rn2(3) ? 1 : 2;
     let chance = 6;
@@ -7355,7 +7349,7 @@ export async function mhitm_knockback(magr, mdef, mattk, mhm, weapon_used) {
     if (wep) {
         const wo = wep.otyp | 0;
         const blunt = (wo >= 69 && wo <= 81 && wo !== 72) || wo === 259 || wo === 260;
-        if (is_flimsy_dm(wep) || !blunt)
+        if (is_flimsy(wep) || !blunt)
             return false;
     }
     if (unsolid_dm(agrdata))

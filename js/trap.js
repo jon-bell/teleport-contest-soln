@@ -3638,7 +3638,7 @@ async function _set_wounded_legs(side, timex) {
 }
 function _wearing_iron_shoes(mtmp) {
     const armf = which_armor(mtmp, W_ARMF);
-    return !!armf && ext.material(armf) === _IMM_MAT_IRON;
+    return !!armf && _is_rustprone(armf);
 }
 function _body_part(_part) { return body_part_real(FOOT); }
 function _mbodypart(mon, _part) { return mbodypart_real(mon, FOOT); }
@@ -3849,7 +3849,7 @@ function _tr_passes_rocks(pm) {
  * for the HERO, whose W_ARMF slot is u.uarmf. */
 function _u_wearing_iron_shoes() {
     const armf = game.u?.uarmf;
-    return !!armf && ext.material(armf) === _IMM_MAT_IRON;
+    return !!armf && _is_rustprone(armf);
 }
 function _tr_Role_if(pm) {
     return ((game.urole && game.urole.mnum) | 0) === (pm | 0);
@@ -4551,7 +4551,7 @@ async function trapeffect_poly_trap_mon(mtmp, trap) {
 
     /* C trap.c:1098 wearing_iron_shoes: which_armor(W_ARMF) material == IRON */
     const armf_ps = which_armor(mtmp, W_ARMF);
-    if (armf_ps && ext.material(armf_ps) === 11 /* IRON */) {
+    if (armf_ps && _is_rustprone(armf_ps)) {
         /* C trap.c:2496-2515: remove and readd the shoes to forcibly unwear
          * them, poly_obj them (IRON_SHOES <-> KICKING_BOOTS), re-equip */
         let shoes = armf_ps;
@@ -5606,10 +5606,8 @@ const _SPE_NOVEL_OTYP = 408, _SPE_BOOK_OF_THE_DEAD_OTYP = 409; /* js/m_initweap.
 const _POT_ACID_OTYP = 320, _POT_WATER_OTYP = 322;  /* js/potion.js:1209, :55 */
 const EF_NONE = 0;
 /* ── object-material predicates (objclass.h / mkobj.c) ──────────────────────
- * C: is_flammable/is_rustprone/is_corrodeable/is_crackable depend on
- * objects[otyp].oc_material.  MKOBJ_OC_MATERIAL mirrors that table.  These are
- * defined locally (mklev.js keeps its own private copies; we avoid a new export
- * cycle). RNG: none. */
+ * Use the shared material predicates except for the local flammability
+ * test, which has its own fire exemptions. */
 /* Object classes: nethack-c/include/objclass.h:136-142 `enum objclass_classes`,
  * whose members come from the OBJCLASS() rows in nethack-c/include/defsym.h:466-484
  * (defsym.h:406 `#define OBJCLASS(idx, ch, basename, ...) basename##_CLASS = idx`).
@@ -5912,11 +5910,6 @@ const _IMM_M1_BREATHLESS = 0x00000400;
 const _IMM_SCROLL_CLASS = 9, _IMM_POTION_CLASS = 8, _IMM_SPBOOK_CLASS = 10;
 const _IMM_SCR_FIRE = 339, _IMM_SPE_FIREBALL = 368;
 const _IMM_AT_MAGC = 255, _IMM_AT_BREA = 12;
-/* C objclass.h:24 IRON = 11 (mirrors js/mklev.js's correct local copy — NOT
- * the mismatched IRON=7 kept by this file's own erode_obj helpers). */
-const _IMM_MAT_IRON = 11;
-/* C ref: objclass.h:200 is_rustprone(otmp) := objects[otmp->otyp].oc_material == IRON. */
-function _imm_is_rustprone(otmp) { return ext.material(otmp) === _IMM_MAT_IRON; }
 function _imm_is_floater(pm) { return pm.mlet === _IMM_S_EYE || pm.mlet === _IMM_S_LIGHT; }
 const is_floater = _imm_is_floater;
 function is_animal(ptr) { return !!((ptr?.mflags1 | 0) & M1_ANIMAL); }
@@ -6034,7 +6027,7 @@ export async function immune_to_trap(mon, ttype) {
 
         for (let obj = is_you ? game.invent : mon.minvent; obj; obj = obj.nobj) {
             /* rust traps can currently hit only worn armor and weapons */
-            if (_imm_is_rustprone(obj) && (obj.owornmask | 0)) {
+            if (_is_rustprone(obj) && (obj.owornmask | 0)) {
                 /* obj == uquiver / obj == uswapwep: setworn() sets W_QUIVER /
                  * W_SWAPWEP on obj->owornmask in lockstep with uquiver/uswapwep
                  * (nethack-c/src/wield.c:273,282), so the owornmask bit is the
