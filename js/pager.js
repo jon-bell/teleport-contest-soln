@@ -1168,7 +1168,7 @@ export function add_quoted_engraving(x, y, buf, force) {
 
 /* C ref: pager.c:2141-2228 look_engrs(nearby) — '/e' and '/E'. */
 async function look_engrs(nearby) {
-    const engravingLines = [];
+    const lines = [];
     let count = 0;
     const { lo_x, lo_y, hi_x, hi_y } = look_region_nearby(nearby);
     for (let y = lo_y; y <= hi_y; y++) {
@@ -1180,16 +1180,16 @@ async function look_engrs(nearby) {
             if (!e)
                 continue;
             const is_headstone = IS_GRAVE(loc.lastseentyp);
-            let engravingDescription = ` (${is_headstone ? 'grave' : 'engraving'}`;
-            ({ buf: engravingDescription } = add_quoted_engraving(x, y, engravingDescription, true));
+            let lookbuf = ` (${is_headstone ? 'grave' : 'engraving'}`;
+            ({ buf: lookbuf } = add_quoted_engraving(x, y, lookbuf, true));
             /* the paren is used by farlook and add_quoted_engraving() expected
                to see it; we don't want it here (pager.c:2172-2183) */
             if (is_headstone) {
-                engravingDescription = strsubst(engravingDescription, '(grave with ', '');
-                engravingDescription = strsubst(engravingDescription, '(grave whose ', '');
+                lookbuf = strsubst(lookbuf, '(grave with ', '');
+                lookbuf = strsubst(lookbuf, '(grave whose ', '');
             } else {
-                engravingDescription = strsubst(engravingDescription, '(engraving with ', '');
-                engravingDescription = strsubst(engravingDescription, '(engraving ', 'engraving ');
+                lookbuf = strsubst(lookbuf, '(engraving with ', '');
+                lookbuf = strsubst(lookbuf, '(engraving ', 'engraving ');
             }
             let glyph = _glyph_at(x, y), untruncatedObscuringGlyph = '';
             /* C pager.c:2183-2184 also accepts the S_grave cmap glyph. */
@@ -1209,26 +1209,28 @@ async function look_engrs(nearby) {
                           cls: 'engr' };
                 ++count;
             }
-            if (engravingDescription) { /* (redundant) */
+            if (lookbuf) { /* (redundant) */
                 const cmode = _getpos_cmode();
                 if (count === 1) {
-                    engravingLines.push(upstart(`${nearby ? 'nearby ' : ''}seen or remembered engravings${
+                    lines.push(upstart(`${nearby ? 'nearby ' : ''}seen or remembered engravings${
                                             nearby ? '' : ' on this level'}:`));
-                    engravingLines.push('    '); /* separator (Qt fixed-width hack) */
+                    lines.push('    '); /* separator (Qt fixed-width hack) */
                 }
                 /* prefix: "coords  C " where 'C' is the engrvng|grave symbol —
                  * note ONE trailing space here, unlike look_all/look_traps
                  * (pager.c:2219). */
-                const engravingCoordinateAndGlyphPrefix = `${_coord_field(coord_desc(x, y, cmode), cmode)}  ${_encglyph(glyph)} `;
-                /* guard against potential overflow; C counts each glyph encoded */
+                const outbuf = `${_coord_field(coord_desc(x, y, cmode), cmode)}  ${_encglyph(glyph)} `;
+                // Reserve space for the coordinate and glyph prefix (outbuf)
+                // and the entire obscuring suffix. Only the engraving text
+                // in lookbuf may be truncated. C counts each glyph encoded.
                 const encodedObscuringGlyphLength = untruncatedObscuringGlyph ? untruncatedObscuringGlyph.length + ENCGLYPH_LEN - 1 : 0;
-                engravingDescription = engravingDescription.slice(0, BUFSZ - engravingCoordinateAndGlyphPrefix.length - ENCGLYPH_LEN - encodedObscuringGlyphLength);
-                engravingLines.push(engravingCoordinateAndGlyphPrefix + pager_mixed_text(engravingDescription + untruncatedObscuringGlyph));
+                lookbuf = lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN - encodedObscuringGlyphLength);
+                lines.push(outbuf + pager_mixed_text(lookbuf + untruncatedObscuringGlyph));
             }
         }
     }
     if (count)
-        await display_text_window(engravingLines);
+        await display_text_window(lines);
     else
         await pline(`No engravings seen or remembered${nearby ? ' nearby' : ''}.`);
 }

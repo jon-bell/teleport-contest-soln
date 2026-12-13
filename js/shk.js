@@ -1943,45 +1943,47 @@ export async function stolen_container(obj, shkp, price = 0, ininv = false) {
 /* C shk.c:3760 stolen_value().  The bill mutation happens before credit and
  * anger accounting, matching C's ordering; callers which need the displayed
  * warning must await this because the shared message helpers are async. */
-export async function stolen_value(stolenObject, x, y, peaceful, silent) {
-    if (!stolenObject) return 0;
+export async function stolen_value(obj, x, y, peaceful, silent) {
+    if (!obj) return 0;
     let value = 0;
     let gvalue = 0;
     let billamt = 0;
-    const owner = await find_objowner(stolenObject, x | 0, y | 0);
+    const owner = await find_objowner(obj, x | 0, y | 0);
     const rooms = in_rooms(x | 0, y | 0, SHOPBASE);
     const roomno = owner ? (ESHK(owner)?.shoproom | 0) : (rooms[0] | 0);
-    const wasUnpaid = !!stolenObject.unpaid;
-    const cCount = Has_contents(stolenObject)
-        ? count_contents(stolenObject, true, false, true, false) : 0;
-    const uCount = Has_contents(stolenObject)
-        ? count_contents(stolenObject, true, false, false, false) : 0;
+    const wasUnpaid = !!obj.unpaid;
+    const cCount = Has_contents(obj)
+        ? count_contents(obj, true, false, true, false) : 0;
+    const uCount = Has_contents(obj)
+        ? count_contents(obj, true, false, false, false) : 0;
 
     const billOwner = { value: null };
-    const isBillable = await billable(billOwner, stolenObject, roomno, true);
+    const isBillable = await billable(billOwner, obj, roomno, true);
     let shkp = billOwner.value;
     let bp = null;
     if (!isBillable) {
-        bp = (await onbill(stolenObject, shkp, false));
+        bp = (await onbill(obj, shkp, false));
         if (bp) {
-            shkp = billOwner.value || (await find_objowner(stolenObject, x | 0, y | 0));
+            shkp = billOwner.value || (await find_objowner(obj, x | 0, y | 0));
             billamt = (bp.bquan | 0) * (bp.price | 0);
-            if (shkp) await sub_one_frombill(stolenObject, shkp);
+            if (shkp) await sub_one_frombill(obj, shkp);
         }
         if (!bp && !uCount) return 0;
     }
     if (!shkp) return 0;
 
-    if ((stolenObject.oclass | 0) === COIN_CLASS) {
-        gvalue += stolenObject.quan | 0;
+    if ((obj.oclass | 0) === COIN_CLASS) {
+        gvalue += obj.quan | 0;
     } else {
         if (billamt) value += billamt;
-        else if (!stolenObject.no_charge)
-            value += get_pricing_units(stolenObject) * get_cost(stolenObject, shkp);
-        if (Has_contents(stolenObject)) {
-            const containerOnPerson = (stolenObject.where | 0) === OBJ_INVENT;
-            value += (await stolen_container(stolenObject, shkp, 0, containerOnPerson));
-            if (!containerOnPerson) gvalue += contained_gold(stolenObject, true);
+        else if (!obj.no_charge)
+            value += get_pricing_units(obj) * get_cost(obj, shkp);
+        if (Has_contents(obj)) {
+            // Only inventory counts as carried. A detached container (OBJ_FREE)
+            // still contributes its gold to the value of the theft.
+            const containerOnPerson = (obj.where | 0) === OBJ_INVENT;
+            value += (await stolen_container(obj, shkp, 0, containerOnPerson));
+            if (!containerOnPerson) gvalue += contained_gold(obj, true);
         }
     }
     if ((gvalue + value) === 0) return 0;
@@ -2006,7 +2008,7 @@ export async function stolen_value(stolenObject, x, y, peaceful, silent) {
             const still = creditUse ? 'still ' : '';
             let text = `${still}owe ${shkname(shkp)} ${value} ${currency(value)}`;
             if (uCount) text += ` for ${wasUnpaid ? 'it and ' : ''}${cCount > uCount ? 'some of ' : ''}its contents`;
-            else if ((stolenObject.oclass | 0) !== COIN_CLASS) text += ` for ${stolenObject.quan > 1 ? 'them' : 'it'}`;
+            else if ((obj.oclass | 0) !== COIN_CLASS) text += ` for ${obj.quan > 1 ? 'them' : 'it'}`;
             await You_real(`${text}!`);
         }
     } else {
