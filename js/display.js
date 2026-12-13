@@ -926,9 +926,10 @@ function _wall_glyph_offset() {
         : Is_knox_level(uz) ? GLYPH_CMAP_KNOX_OFF
         : In_sokoban(uz) ? GLYPH_CMAP_SOKO_OFF : GLYPH_CMAP_MAIN_OFF;
 }
+const WALL_SETS = ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'];
 export function wall_glyph_set() {
     // C display.h packs eleven wall symbols in each dungeon's glyph family.
-    return ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'][(_wall_glyph_offset() - GLYPH_CMAP_MAIN_OFF) / 11];
+    return WALL_SETS[(_wall_glyph_offset() - GLYPH_CMAP_MAIN_OFF) / 11];
 }
 function _wall_color(cmap = 1) {
     const offset = _wall_glyph_offset();
@@ -1158,7 +1159,7 @@ export function display_glyph_number(glyph, loc = null) {
         if (!Number.isInteger(cm) || cm < 0) return -1;
         if (cm === 0) return GLYPH_CMAP_STONE_OFF;
         if (cm >= 1 && cm <= 11) return (glyph?.wallSet
-            ? GLYPH_CMAP_MAIN_OFF + 11 * ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'].indexOf(glyph.wallSet)
+            ? GLYPH_CMAP_MAIN_OFF + 11 * WALL_SETS.indexOf(glyph.wallSet)
             : _wall_glyph_offset()) + (cm - 1);
         if (cm >= 12 && cm <= 32) return GLYPH_CMAP_A_OFF + (cm - 12);
         if (cm === 33) {
@@ -2545,14 +2546,17 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
      * (display.h cmap_to_glyph); walls and altars use per-branch/alignment
      * glyphs and are not resolved here. Unexplored/nothing glyphs have their
      * own custom colors even when their terminal character is a blank. */
-    if ((cls === GLYPHCLS_CMAP || cls === GLYPHCLS_UNEXPLORED || cls === GLYPHCLS_NOTHING)
-        && game.iflags?.use_color !== false
+    const blankGlyph = cls === GLYPHCLS_UNEXPLORED || cls === GLYPHCLS_NOTHING;
+    if ((cls === GLYPHCLS_CMAP || blankGlyph) && game.iflags?.use_color !== false
         && game.iflags?.customcolors !== false) {
-        const cm = cls === GLYPHCLS_CMAP ? (cmap ?? _default_cmap_at(loc, ch, color)) : -1;
-        const gl = cls === GLYPHCLS_UNEXPLORED ? GLYPH_UNEXPLORED_OFF
-            : cls === GLYPHCLS_NOTHING ? GLYPH_NOTHING_OFF : cm >= 12 && cm <= 32 ? GLYPH_CMAP_A_OFF + cm - 12
-            : cm >= 34 && cm <= 73 ? GLYPH_CMAP_B_OFF + cm - 34 : -1;
-        const cc = gl >= 0 ? glyphmap[gl]?.customcolor : 0;
+        let cc;
+        if (blankGlyph) cc = glyphmap[display_glyph_number({ cls })]?.customcolor;
+        else {
+            const cm = cmap ?? _default_cmap_at(loc, ch, color);
+            const gl = cm >= 12 && cm <= 32 ? GLYPH_CMAP_A_OFF + cm - 12
+                : cm >= 34 && cm <= 73 ? GLYPH_CMAP_B_OFF + cm - 34 : -1;
+            cc = gl >= 0 ? glyphmap[gl]?.customcolor : 0;
+        }
         if (cc && (cc & NH_BASIC_COLOR)) color = cc & 0xff;
         else if (cc && (game.iflags?.colorcount ?? 256) >= 256) color = NO_COLOR;
     }
