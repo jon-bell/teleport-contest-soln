@@ -13490,17 +13490,14 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         // C ref: cmd.c:2489 — C('r') (charCode 18, Ctrl+R) → doredraw() (display.c:1733).
         // doredraw → docrt() → docrt_flags(docrtRecalc): re-renders the map and clears
         // the message line (cls() empties the topline). Returns ECMD_OK — no turn, no RNG.
-        // The clear models that cls(), so it precedes docrt: vision_recalc(0)
-        // runs after cls() and its notice_all_mons (vision.c:856) re-announces
-        // every monster vision_recalc(2) un-spotted ("You see a newt."), which
-        // C leaves standing on the redrawn topline.
-        game._pending_message = '';
+        // A menu-prefix warning or cmd_before listener can leave a message.
+        // Let cls() page that line before vision_recalc(0)'s new notices.
         // Consecutive redraws of an unchanged ordinary game need no map paint.
         // Keep the command itself: parse/repeat state and undo history still advance.
         const cacheable = !_cmd_Hallucination() && !g.a11y?.mon_notices && !g.iflags.debug_fuzzer
             && !g.u.uswallow && !g.u.uinwater && !g.u.uburied;
-        if (!cacheable || !g._redrawClean) {
-            await docrt();
+        if (!cacheable || !g._redrawClean || g._pending_message) {
+            await docrt(true);
             g._redrawClean = cacheable;
         }
         outcome.value = _rhack_cmd_move(ECMD_OK);
