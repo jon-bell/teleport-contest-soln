@@ -602,7 +602,7 @@ function presentationDocument(level, topline, pending, ctx) {
         terminal: { columns: COLNO, rows: ROWNO + 3 },
         messageWindow: {
             currentMessages: topline ? [topline] : [],
-            requiresAcknowledgement: !!topline && topline === standing,
+            requiresAcknowledgement: !!topline && (topline === standing || topline === game._recalledTopline),
             stagedMessages: pending ? [String(pending.text)] : [],
         },
         mapWindow: encode(F.MAP_WINDOW, game, ctx), displayOptions: encode(F.DISPLAY_OPTIONS, game, ctx), drawnGlyphs,
