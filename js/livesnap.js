@@ -97,7 +97,6 @@ import * as NH from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
-import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map, _gm_migrating } from './mklev.js';
 import * as Vision from './vision.js';
@@ -129,8 +128,6 @@ import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
 import * as History from './livesnap_history.js';
-import { regcomp } from './posixregex.js';
-import { spkeys_binds } from './cmd.js';
 
 const RULESET = registry.ruleset;
 const SESSION_FORMAT = 'mazes-phase2-session-3';
@@ -818,18 +815,18 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const flags = global.gameplayFlags;
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
-        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION] || pattern === '');
+        for (const { pattern } of rules ?? []) F.regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION] || pattern === '');
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     for (const { command } of flags?.commandBindings ?? []) {
-        if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
+        if (command === 'nothing' || F.Commands.spkeys_binds.some(b => b.name === command)) continue;
         const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
-        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
+        const entry = F.EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
         if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
             refuse(`invalid command binding ${command}`);
     }
     const commands = new Set();
     for (const { command } of flags?.commandAutocompletions ?? []) {
-        if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
+        if (!F.EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
         commands.add(command);
     }
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
@@ -857,6 +854,18 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
         const m = /\/light:(\d+)$/.exec($ref);
         if (m && Number(m[1]) >= nextLight) refuse('nextLightSource not above live light');
     }
+    const bindings = flags.commandBindings;
+    if (bindings?.length) {
+        const keys = new Set();
+        for (const { key } of bindings) {
+            const code = F.txt2key(key);
+            // Portable spellings can alias one byte (^J and <enter>, for example).
+            if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
+                || !code || keys.has(code))
+                refuse('invalid or duplicate command binding key');
+            keys.add(code);
+        }
+    }
 }
 
 // A worn slot or linked list can reference a record we have yet to decode.
@@ -870,7 +879,7 @@ function createEntityShellRegistry() {
         resolveEntity(kind, id) {
             return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...F.MONSTER_SHELL }).get(id);
         },
-        command: name => EXTCMDLIST.find(e => e.name === name),
+        command: name => F.EXTCMDLIST.find(e => e.name === name),
     };
 }
 

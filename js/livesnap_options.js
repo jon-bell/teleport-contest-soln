@@ -7,6 +7,9 @@ import * as Commands from './cmd.js';
 import { txt2key } from './options.js';
 import { def_oc_syms_chars } from './drawing.js';
 
+// The import checks use the same command tables and parsers as the codecs.
+export { EXTCMDLIST, Commands, regcomp, txt2key };
+
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
 // Note: `identity.gameId` is added by js/livesnap.js `globalDocument()` from `ctx.gameId`
 // (`game._livesnapGameId ?? 'game:'+seed+':'+datetime`) and restored from `manifest.gameId`.
