@@ -279,7 +279,11 @@ export async function report_config_errors(inGame = false) {
         }
         const count = `${n} error${n === 1 ? '' : 's'} in ${get_configfile()}.`;
         if (inGame) await print(`\n${count}\n`);
-        else { raw_print(''); raw_print(count); raw_print(''); }
+        else {
+            raw_print('');
+            raw_print(count);
+            raw_print('');
+        }
         g._config_errors = [];
         g._config_error_ctx = [];
         if (inGame) return; // tty_wait_synch displays WIN_MAP; there is no raw-print wait
