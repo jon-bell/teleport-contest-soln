@@ -11,12 +11,11 @@ const masked = codec => ({ enc: v => codec.enc(v) ?? null, dec: w => w === null 
 const boolBits = (...names) => names.map((name, i) => [name, 1 << i, C.bool]);
 const WALL_BITS = [['wallNonDiggable', 8, C.bool], ['wallNonPassable', 16, C.bool]];
 const WALL_FLAGS = [['wallMode', 7, C.same], ...WALL_BITS];
-const D_BROKEN = 1, D_ISOPEN = 2, D_CLOSED = 4, D_LOCKED = 8;
-/** A door's state is its highest set doormask bit. */
+// A door's highest set state bit wins, so test them in descending order.
+const DOOR_BITS = { locked: 8, closed: 4, open: 2, broken: 1 };
 const doorState = {
-    enc: mask => mask & D_LOCKED ? 'locked' : mask & D_CLOSED ? 'closed' : mask & D_ISOPEN ? 'open'
-        : mask & D_BROKEN ? 'broken' : 'doorway',
-    dec: w => ({ locked: D_LOCKED, closed: D_CLOSED, open: D_ISOPEN, broken: D_BROKEN })[w] ?? 0,
+    enc: mask => Object.keys(DOOR_BITS).find(state => mask & DOOR_BITS[state]) ?? 'doorway',
+    dec: state => DOOR_BITS[state] ?? 0,
 };
 const maskEnum = (name, bits) => [name, bits, masked(C.enumOf(name))];
 const TERRAIN_FLAGS = {
@@ -37,11 +36,13 @@ for (const { key } of C.enums.terrain) if (key.endsWith(' wall') && key !== 'lav
 const terrainFlags = {
     enc: (typ, flags) => {
         const key = C.terrain.enc(typ), rows = TERRAIN_FLAGS[key] ?? [];
-        const named = rows.reduce((mask, [, bits, codec]) => codec.enc(flags & bits) == null ? mask : mask | bits, 0);
-        return {
-            terrain: key, terrainTransitionResidue: flags & 31 & ~named,
-            ...C.mapEntries(rows, ([field, bits, codec]) => [field, codec.enc(flags & bits)]),
-        };
+        // Only a non-null field claims its bits. Unknown values stay in the residue.
+        const cell = { terrain: key, terrainTransitionResidue: flags & 31 };
+        for (const [field, bits, codec] of rows) {
+            cell[field] = codec.enc(flags & bits);
+            if (cell[field] != null) cell.terrainTransitionResidue &= ~bits;
+        }
+        return cell;
     },
     dec: w => (TERRAIN_FLAGS[w.terrain] ?? []).reduce((flags, [field, bits, codec]) => {
         const value = codec.dec(w[field] ?? null);
@@ -74,7 +75,7 @@ export const mapCell = {
             room, roomEdge: !!loc.edge,
         };
     },
-    terrainKey: typ => C.terrain.enc(typ), terrainCode: key => C.terrain.dec(key),
+    terrainKey: C.terrain.enc, terrainCode: C.terrain.dec,
     dec: (w, ctx, loc) => Object.assign(loc, {
         typ: C.terrain.dec(w.terrain), flags: terrainFlags.dec(w),
         horizontal: w.orientation === 'horizontal' || !!w.fountainBlessed || !!w.graveDisturbed,
@@ -185,10 +186,12 @@ export const LEVEL_FLAGS = C.mapped('levelFlags', {
     maze: 'is_maze_lev', cavernous: 'is_cavernous_lev', corridorMaze: 'corrmaze',
     randomMonsterGeneration: 'rndmongen', deathDrops: 'deathdrops', noAutoSearch: 'noautosearch',
 }, { booleans: C.bool, auto: 'snake' });
-const rectangle = (lx, hx, ly, hy, make = null) => C.record([['lowX', lx, C.int], ['highX', hx, C.int], ['lowY', ly, C.int], ['highY', hy, C.int]], make);
-const rect = rectangle('lx', 'hx', 'ly', 'hy');
+const rectangle = (prefix = '', make = null) => C.record(C.mapped('rectangle', {
+    lowX: 'lx', highX: 'hx', lowY: 'ly', highY: 'hy',
+}, { prefix }), make);
+const rect = rectangle();
 /** dest_area: where arrivals land (lx..hy) and the area they avoid (nlx..nhy). */
-const arrivalRectangles = C.record([['area', '', rect], ['exclusionArea', '', rectangle('nlx', 'nhx', 'nly', 'nhy')]]);
+const arrivalRectangles = C.record([['area', '', rect], ['exclusionArea', '', rectangle('n')]]);
 // FIELDS 3.5: null means no arrival restriction. Keep an empty runtime area
 // (coordinate tests remain false) distinct from an explicit all-zero rectangle.
 export const arrivalDestination = {
@@ -446,7 +449,7 @@ export const wormSegments = C.linked({
 
 /** 9.7 — a gas cloud; C's remaining ttl is written as the move it expires on. */
 const REG_HERO_INSIDE = 1, REG_NOT_HEROS = 2;
-const rectObj = rectangle('lx', 'hx', 'ly', 'hy', Object);
+const rectObj = rectangle('', Object);
 const REGION = C.mapped('region', {
     id: null, kind: C.constant('gas cloud'),
     rectangles: ['rects', C.listOf(rectObj)],
