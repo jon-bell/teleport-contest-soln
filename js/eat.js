@@ -1,4 +1,4 @@
-import { CQ_REPEAT, mon_offmap } from './const.js';
+import { CQ_REPEAT, live_on_map } from './const.js';
 import { message_started } from './display.js';
 import * as ext from './ext.js';
 // @ts-nocheck
@@ -2599,7 +2599,7 @@ async function _iter_mons(vfunc) {
     let mtmp2;
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp2) {
         mtmp2 = mtmp.nmon;
-        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp))
+        if (!live_on_map(mtmp))
             continue;
         if (mtmp.data === undefined)
             mtmp.data = permonstTemplate(mtmp.mnum);

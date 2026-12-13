@@ -82,7 +82,7 @@ import { getpos } from './getpos.js';
 import { um_dist } from './apply.js';
 import { carrying, count_unpaid, currency, merge_choice } from './invent.js';
 import { getobj } from './invent.js';
-import { GETOBJ_EXCLUDE, GETOBJ_NOFLAGS, GETOBJ_SUGGEST, mon_offmap } from './const.js';
+import { GETOBJ_EXCLUDE, GETOBJ_NOFLAGS, GETOBJ_SUGGEST, live_on_map } from './const.js';
 import { record_achievement } from './insight.js';
 import { dropy, obj_no_longer_held } from './do.js';
 import { dbase_display_window as dbase_display_window_cmd } from './cmd.js';
@@ -5398,7 +5398,7 @@ export async function make_happy_shoppers(silentkops) {
     /* C mon.c:5758 pacify_guards(): is_watch() monsters become peaceful. */
     for (let mon = game.fmon; mon; mon = mon.nmon) {
         const pm = mon.mndx ?? mon.data?.pmidx ?? mon.data?.mndx;
-        if ((mon.mhp | 0) > 0 && !mon_offmap(mon)
+        if (live_on_map(mon)
             && (pm === PM_WATCHMAN || pm === PM_WATCH_CAPTAIN))
             mon.mpeaceful = 1;
     }

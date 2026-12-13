@@ -21,7 +21,7 @@ import { mwelded } from './wield.js';
 import { flooreffects } from './do.js';
 import { ALLOW_ALL, ALLOW_BARS, ALLOW_DIG, ALLOW_M, ALLOW_MDISP, ALLOW_ROCK, ALLOW_SANCT, ALLOW_SSM, ALLOW_TM, ALLOW_TRAPS, ALLOW_U, ALLOW_WALL, ARTICLE_A, ARTICLE_NONE, ARTICLE_THE, ARTICLE_YOUR, BOLT_LIM, BUSTDOOR, COLNO, CORPSTAT_BURIED, CORPSTAT_FEMALE, CORPSTAT_INIT, CORPSTAT_MALE, CORPSTAT_NONE, CORPSTAT_SPE_VAL, DB_LAVA, DB_MOAT, DB_UNDER, DISMOUNT_GENERIC, DISPLACED, DRAWBRIDGE_UP, D_BROKEN, D_CLOSED, D_LOCKED, EXPL_FIERY, FIRE_RES, FLYING, FOUNTAIN, HATCH_EGG, HEADSTONE, INVIS, IRONBARS, IS_DOOR, IS_OBSTRUCTED, IS_TREE, IS_WATERWALL, In_endgame, Is_earthlevel, Is_juiblex_level, Is_rogue_level, Is_stronghold, Is_waterlevel, LAVAPOOL, LAVAWALL, LEVITATION, LOW_PM, LS_MONSTER, MAGICAL_BREATHING, M_AP_MONSTER, M_AP_NOTHING, M_AP_TYPMASK, HALLUC as MK_HALLUC, INVIS as MK_INVIS, TELEPAT as MK_TELEPAT, MOAT, MON_DETACH, MON_ENDGAME_FREE, MON_FLOOR, M_POISONGAS_BAD, M_POISONGAS_MINOR, M_POISONGAS_OK, NC_SHOW_MSG, NC_VIA_WAND_OR_SPELL, NO_NC_FLAGS, NEED_WEAPON, NOGARLIC, NOTONL, NO_WEAPON_WANTED, OPENDOOR, PLNMSG_GROWL, PLNMSG_HIDE_UNDER, POISON_RES, POOL, RLOC_NOMSG, ROOM, ROWNO, SHOPBASE, STONE, STONE_RES, STRAT_CLOSE, STRAT_WAITFORU, SUPPRESS_SADDLE, TAINT_AGE, TELEP_TRAP, TEMPLE, TRAPNUM, UNLOCKDOOR, Upolyd, WATER, W_AMUL, W_ARM, W_ARMG, W_ARMS, W_NONDIGGABLE, XKILL_NOMSG, engulfing_u, is_pit, ismnum, isok, u_at, MSLOW } from './const.js';
 import { bury_an_obj, is_pick } from './dig.js';
-import { TERRAIN_FALLOUT_MASK, candrown_vs_liquid, mon_offmap, nonflyer_vs_liquid } from './const.js';
+import { TERRAIN_FALLOUT_MASK, candrown_vs_liquid, mon_offmap, live_on_map, nonflyer_vs_liquid } from './const.js';
 import { Flying, Levitation } from './do_wear.js';
 import { unpunish } from './read.js';
 import { Deaf as Deaf_live, GLYPHCLS_INVIS, canseemon, canspotmon, newsym, sensemon, swallowed, unmap_object } from './display.js';
@@ -3873,7 +3873,7 @@ async function m_restartcham(mon) {
 export async function restartcham() {
     for (let mon = game.fmon, next; mon; mon = next) {
         next = mon.nmon;
-        if ((mon.mhp | 0) < 1 || mon_offmap(mon))
+        if (!live_on_map(mon))
             continue;
         await m_restartcham(mon);
     }
@@ -3884,7 +3884,7 @@ export async function rescham() {
      * before the next monster; the general iter_mons has synchronous callers. */
     for (let mon = game.fmon, next; mon; mon = next) {
         next = mon.nmon;
-        if ((mon.mhp | 0) < 1 || mon_offmap(mon))
+        if (!live_on_map(mon))
             continue;
         await normal_shape(mon);
     }
@@ -6379,7 +6379,7 @@ async function _xkilled_adjust_alignment(mtmp, mndx) {
             const guardnum = quest_info(MS_GUARDIAN) | 0;
             for (let m = game.fmon, next; m; m = next) {
                 next = m.nmon; // C mon.c:4532: cache before setmangry can change the chain.
-                if ((m.mhp | 0) < 1 || mon_offmap(m)) continue; /* DEADMONSTER || mon_offmap */
+                if (!live_on_map(m)) continue; /* DEADMONSTER || mon_offmap */
                 if ((m.data?.pmidx | 0) === guardnum)
                     await setmangry(m, true);
             }

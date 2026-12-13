@@ -44,7 +44,7 @@ import { acurr } from './attrib.js';
 /* ── imports for the level-migration chain (mon_leaving_level / relmon /
  * mon_leave / migrate_to_level, below).  Each names its C home. ── */
 import { isok, Has_contents, MON_MIGRATING, MAX_NUM_WORMS } from './const.js';
-import { MON_STILL_ARRIVING, TERRAIN_FALLOUT_MASK, mon_offmap } from './const.js';
+import { MON_STILL_ARRIVING, TERRAIN_FALLOUT_MASK, live_on_map } from './const.js';
 import { within_bounded_area } from './rect.js';   /* C rect.c */
 import { newsym, force_more_from_cls, docrt } from './display.js';    /* C display.c */
 import { remove_worm, wormgone, count_wsegs } from './worm.js';
@@ -1363,7 +1363,7 @@ export { sticks } from './mondata.js'; // C mondata.c:654; preserve existing imp
 
 export function update_mlstmv() {
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp.nmon) {
-        if ((mtmp.mhp | 0) < 1 || mon_offmap(mtmp)) continue;
+        if (!live_on_map(mtmp)) continue;
         mtmp.mlstmv = game.moves;
     }
 }
