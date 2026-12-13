@@ -39,7 +39,8 @@ import { wipeout_text } from './engrave.js'; // relocate-fns
 import { OC_NAME } from './oc_name_data.js';
 import { discover_object, undiscover_object } from './o_init.js'; // relocate-fns
 import { CXN_NORMAL, Ysimple_name2, simpleonames as _ia_simpleonames, an, getObjDescr, xname_flags } from './objnam.js';
-import { artifact_name as artifact_name_exported, exist_artifact, identifyModuleArtifactPreservingCurseKnowledge } from './artifact.js'; // relocate-fns
+import { artifact_name as artifact_name_exported, exist_artifact } from './artifact.js';
+import { identifyModuleArtifactPreservingCurseKnowledge } from './artifact.js'; // relocate-fns
 import { pline, There } from './pline.js'; // relocate-fns
 import { NUMMONS, PM_DEATH, PM_FAMINE, PM_GHOST, PM_JUIBLEX, PM_PESTILENCE } from './pm.generated.js'; // relocate-fns
 import { COIN_CLASS } from './shk.js';

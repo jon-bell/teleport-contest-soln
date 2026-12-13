@@ -40,7 +40,8 @@ import { losehp } from './hack.js';
 import { throwit } from './dothrow.js';
 import { game } from './gstate.js';
 import { depth } from './dungeon.js';
-import { hold_another_object, fully_identify_obj, ext_object_used } from './invent.js';
+import { hold_another_object } from './invent.js';
+import { fully_identify_obj, ext_object_used } from './invent.js';
 import { update_inventory } from './invent.js';
 import { spoteffects } from './hack.js';
 import { getdir } from './cmd.js';
@@ -62,7 +63,8 @@ import { couldsee } from './vision.js';
 import { weight } from './weight.js';
 import { bane_applies_hero, touch_artifact_youmonst } from './wizcmds.js';
 import { BlindedTimeout, flashburn, lightdamage, make_blinded } from './zap.js';
-import { ONAME_BONES, ONAME_GIFT, ONAME_LEVEL_DEF, ONAME_KNOW_ARTI, ONAME_RANDOM, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH } from './const.js'; // relocate-fns
+import { ONAME_BONES, ONAME_GIFT, ONAME_LEVEL_DEF, ONAME_RANDOM, ONAME_VIA_DIP, ONAME_VIA_NAMING, ONAME_WISH } from './const.js';
+import { ONAME_KNOW_ARTI } from './const.js'; // relocate-fns
 import { ARTILIST, _arti_exists_bit, _artiexist, _artifact_origin, _startsWithThe } from './objnam.js';
 import { fuzzymatch, lcase } from './hacklib.js'; // relocate-fns
 import { OC_COST } from './oc_cost_data.js'; // relocate-fns
