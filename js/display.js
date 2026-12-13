@@ -5686,10 +5686,9 @@ export async function level_transition_arrival_more(msg, oldPaint) {
             r1whole: _frame.r1whole,
             r1physical: _frame.r1physical,
         };
-        g._moreRngMark = _frame.rngMark ?? null;
-        g._moreMoves = _frame.turn;
+        mark_more(_frame);
         const _morc = await _topl_more(_pg);
-        g._moreRngMark = g._moreMoves = null;
+        clear_more_mark();
         if (_morc === 27) {
             /* wintty.c:2277-2283: a LATER urgent message clears WIN_STOP and
              * wipes the window, so paging resumes from it (placebc_core's
@@ -12558,6 +12557,16 @@ export function _defer_until_more_dismissed(fn) {
         pushRngLogEntry(`^topl_more_queue[count=${game._deferred_post_more.length|0}]`);
 }
 
+// The adapter reports the turn and RNG position of the message that raised
+// this page. Leave them in place until the caller resumes after dismissal.
+function mark_more(frame) {
+    game._moreRngMark = frame?.rngMark ?? null;
+    game._moreMoves = frame?.turn;
+}
+function clear_more_mark() {
+    game._moreRngMark = game._moreMoves = null;
+}
+
 // C ref: win/tty/topl.c more() — display "<topline>--More--", wait for a dismiss
 // key, consuming (but ignoring) any non-dismiss keys.  No RNG is consumed.
 async function _topl_more(committed, dismissMore) {
@@ -13485,10 +13494,9 @@ export async function force_more(committed, dismissMore, alreadyPainted = false,
          * C blocks INSIDE the pline that raised this page, so a recording that
          * ends here drew nothing past it (runSegment trims to the mark). */
         const rngFrame = _fbFrame?.rngMark != null ? _fbFrame : _nextPlineFrame ? _pf : null;
-        g._moreRngMark = rngFrame?.rngMark ?? null;
-        g._moreMoves = rngFrame?.turn;
+        mark_more(rngFrame);
         _morc = await _topl_more(_pages[i], dismissMore);
-        g._moreRngMark = g._moreMoves = null;
+        clear_more_mark();
         if (_usePlineFrame || _fbFrame || _staleSnap || _ownFlushSuperseded) g._paintedSnapshot = _sv;
         if (_morc === 27 && i === _pages.length - 2 && _pages[i + 1] === 'You die...'
             && _pages[i].length + 2 + _pages[i + 1].length >= TOPL_LIMIT) {
@@ -14050,11 +14058,9 @@ export async function occupation_force_more(committed, frame, framesMoves, frame
                               botl: plineFrame.botl, r1whole: plineFrame.r1whole,
                               r1physical: plineFrame.r1physical };
     // C blocks inside the incoming pline, before later occupation turns.
-    const incoming = plineContext?.frame || plineFrame;
-    g._moreRngMark = incoming?.rngMark ?? null;
-    g._moreMoves = incoming?.turn;
+    mark_more(plineContext?.frame || plineFrame);
     const morc = await _topl_more(committed);
-    g._moreRngMark = g._moreMoves = null;
+    clear_more_mark();
     // Page-cleanup: drop the snapshot we installed (so the post-dismiss render uses the
     // live buffer), matching flush_screen's post-more() snapshot drop.  Leave any
     // pre-existing snapshot we did not install alone.
@@ -14349,10 +14355,9 @@ async function _flush_screen_body(mode, repaint = true) {
             && !(_topl_joins_for(fullTopl) || []).some((j) => j > consumed && j < consumed + committed.length);
         const rngFrame = _forcedFrame?.rngMark != null ? _forcedFrame
             : (_plineFrameRaisedPage || _ownWrapPage) ? plineFrame : null;
-        game._moreRngMark = rngFrame?.rngMark ?? null;
-        game._moreMoves = rngFrame?.turn;
+        mark_more(rngFrame);
         const _morc = await _topl_more(committed);
-        game._moreRngMark = game._moreMoves = null;
+        clear_more_mark();
         const _late = game._flushLateMsgs;
         game._flushLateMsgs = null;
         if (_late && _late.length) {
