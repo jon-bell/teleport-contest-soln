@@ -98,36 +98,6 @@ function thaw(entry) {
     frozen.delete(entry);
 }
 
-// Copy a stored level for a snapshot whose other objects are in `copies`, and
-// freeze the level if none of those objects is part of it.
-// `known !== object` excludes self-mapped shared handles (mockStorage/Lua VMs);
-// any other hit in `copies` means live state outside levelStore aliases into
-// this level, so it must join `copies` instead of being frozen.
-function copyStoredLevel(ledger, entry, copies) {
-    if (frozen.has(entry)) return twin.get(entry).other;
-    const own = new Map();
-    let aliased = false;
-    const copy = cloneGraph(entry, own, {
-        useTwins: true,
-        elsewhere(object) {
-            const known = copies.get(object);
-            aliased ||= known !== undefined && known !== object;
-            return known;
-        },
-    });
-    for (const [object, other] of own) {
-        if (aliased) copies.set(object, other);
-        // Bidirectional pairing: live->copy lets future captures reuse `other`,
-        // copy->live lets applyState() with useTwins reuse the untouched live entry.
-        else twin.set(object, { other, entry }).set(other, { other: object, entry });
-    }
-    if (!aliased) {
-        frozen.set(entry, { ledger, objects: [...own.keys()] });
-        storedImages.add(copy);
-    }
-    return copy;
-}
-
 // Only captures share scalar leaves. On restore, leafImages identifies
 // saved records and rows that need a shallow writable copy, with no
 // children to reconnect. Keep symbol keys and sparse row holes distinct.
@@ -139,12 +109,6 @@ const sameFields = (value, keys, image) => keys.length === image.keys.length
 // can reuse an old image. Restore needs writable storage and seeds the
 // next comparison with the image we just restored.
 const byteView = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
-function sameBytes(view, previous) {
-    if (view.byteLength !== previous.byteLength) return false;
-    const a = byteView(view), b = byteView(previous);
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-    return true;
-}
 // Copy an object graph iteratively (avoiding recursion depth limits on long
 // monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
 // objects that already have a counterpart; of those, the `inPlace` ones are
@@ -216,7 +180,12 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = false, elsewhere,
                     value instanceof DataView ? value.byteLength : value.length);
                 else {
                     const previous = capture && viewImages.get(value);
-                    if (previous && sameBytes(value, previous)) copy = previous;
+                    let same = previous && value.byteLength === previous.byteLength;
+                    if (same) {
+                        const a = byteView(value), b = byteView(previous);
+                        for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
+                    }
+                    if (same) copy = previous;
                     else {
                         copy = value instanceof DataView
                             ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
@@ -285,15 +254,47 @@ export function immutableCopy(value) {
 export function captureState() {
     const copies = startPass();
     // Pre-register an empty replacement Map for `levelStore` so the main pass
-    // does not walk stored levels; copyStoredLevel() runs afterwards, once
+    // does not walk stored levels; copy them afterwards, once
     // `copies` contains every object reachable from the active game and roots.
     const store = game.levelStore;
     const images = store && new Map();
     if (store) copies.set(store, images);
     const snapshot = cloneGraph({ game, roots: registeredRoots.map(r => r.get()) }, copies, { capture: true });
-    if (store) for (const [ledger, entry] of Map.prototype.entries.call(store))
-        images.set(ledger, store instanceof StoredLevels && store.pending.has(ledger)
-            ? entry : copyStoredLevel(ledger, entry, copies));
+
+    // Copy a stored level for a snapshot whose other objects are in `copies`, and
+    // freeze the level if none of those objects is part of it.
+    // `known !== object` excludes self-mapped shared handles (mockStorage/Lua VMs);
+    // any other hit in `copies` means live state outside levelStore aliases into
+    // this level, so it must join `copies` instead of being frozen.
+    if (store) for (const [ledger, entry] of Map.prototype.entries.call(store)) {
+        let copy = entry;
+        if (!(store instanceof StoredLevels && store.pending.has(ledger))) {
+            if (frozen.has(entry)) copy = twin.get(entry).other;
+            else {
+                const own = new Map();
+                let aliased = false;
+                copy = cloneGraph(entry, own, {
+                    useTwins: true,
+                    elsewhere(object) {
+                        const known = copies.get(object);
+                        aliased ||= known !== undefined && known !== object;
+                        return known;
+                    },
+                });
+                for (const [object, other] of own) {
+                    if (aliased) copies.set(object, other);
+                    // Bidirectional pairing: live->copy lets future captures reuse `other`,
+                    // copy->live lets applyState() with useTwins reuse the untouched live entry.
+                    else twin.set(object, { other, entry }).set(other, { other: object, entry });
+                }
+                if (!aliased) {
+                    frozen.set(entry, { ledger, objects: [...own.keys()] });
+                    storedImages.add(copy);
+                }
+            }
+        }
+        images.set(ledger, copy);
+    }
     return snapshot;
 }
 
