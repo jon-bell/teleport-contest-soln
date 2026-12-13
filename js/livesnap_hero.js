@@ -1,5 +1,6 @@
 // Hero attributes, properties, polymorph, equipment and conduct.
 import * as C from './livesnap_codecs.js';
+import { glyph } from './livesnap_map_levels.js';
 import { appearance } from './livesnap_monsters.js';
 import {
     DEAF, TIMEOUT, UTOTYPE_ATSTAIRS, UTOTYPE_FALLING, UTOTYPE_PORTAL,
@@ -80,12 +81,7 @@ const achievements = {
     dec: w => w.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
 
-const NO_GLYPH = -1, BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
-/** u.bglyph and u.cglyph: what lay under the ball and the chain when last felt. */
-const underGlyph = {
-    enc: (desc, ctx) => desc === undefined || desc === NO_GLYPH ? { kind: 'unexplored' } : C.lazy.glyph.enc(desc, ctx),
-    dec: (w, ctx) => C.lazy.glyph.dec(w, ctx),
-};
+const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 
 // The owner is game. Plain paths start at u and a leading dot selects
 // the game itself. Unlisted flags map to u plus the lowercase field name.
@@ -136,7 +132,9 @@ export const HERO = C.mapped('hero', {
     punishment: ['', {
         ball: 'uball', chain: 'uchain', feltMask: 'bc_felt',
         displayOrder: ['bc_order', { enc: o => BC_ORDERS[o | 0], dec: w => BC_ORDERS.findIndex(n => n[0] === w[0]) }],
-        ballUnderlyingGlyph: ['bglyph', underGlyph], chainUnderlyingGlyph: ['cglyph', underGlyph],
+        // Like map memory, the glyph under either object defaults to unexplored
+        // for both an unset descriptor and the native NO_GLYPH (-1).
+        ballUnderlyingGlyph: ['bglyph', glyph], chainUnderlyingGlyph: ['cglyph', glyph],
     }, { prefix: 'u.' }],
     equipment: ['.u', {
         primaryWeapon: 'uwep', secondaryWeapon: 'uswapwep', quiver: 'uquiver', armor: 'uarm', cloak: 'uarmc',

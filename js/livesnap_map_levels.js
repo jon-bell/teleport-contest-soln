@@ -165,7 +165,6 @@ export const glyph = {
     },
 };
 const WALL_NAMES = [, ...'vwall hwall tlcorn trcorn blcorn brcorn crwall tuwall tdwall tlwall trwall'.split(' ')];
-C.lazy.glyph = glyph;
 /** The glyph a map square shows now, from the display's own record of it. */
 export const drawnDescriptor = (desc, ctx) => {
     // Remembered monsters/warnings can reach the tty without their identity fields.
