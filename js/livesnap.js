@@ -621,6 +621,7 @@ function presentationDocument(level, topline, history, ctx) {
             ...Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
             screen: game._screen_output, unwrappedMessages: [...game._getlin_hist ?? []],
             ...game._topl_unfiled && { unfiled: true },
+            ...ctx.checkpointDisplaced !== undefined && { checkpointDisplaced: ctx.checkpointDisplaced },
             // Combination ^P opens its window one key earlier at ring wrap.
             ...game.iflags.prevmsg_window === 'c' && !game._msg_ring_imported
                 && history.messages.length === game.iflags.msg_history
@@ -1151,7 +1152,7 @@ export async function importPortableSave(record) {
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
     }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
-    restoreMessageHistory(global.history, presentation?.messageWindow);
+    restoreMessageHistory(global.history, presentation?.messageWindow, savedTty?.checkpointDisplaced);
     // dotravel_target returns early on the hero's square, before clearing
     // getloc_travelmode. An older message alone cannot establish that latch.
     if (!savedTty && commandContext.repeatCommand[0]?.command === 'travel'

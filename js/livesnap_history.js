@@ -74,10 +74,17 @@ export function exportMessageHistory(ctx) {
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (_ckptToplSlot): until the next ring write, that copy is the oldest
     const copied = capacity > 0 && !!standing && !!game._ckptToplSlot && game._ckptToplHistoryLength === game._msg_history.length;
-    if (copied) messages.splice(0, messages.length === capacity ? 1 : 0, {
-        text: recallText(game._ckptToplSlot),
-        move: nullableInt64.enc(game._ckptToplMove),
-    });
+    if (copied) {
+        // The port still retains the displaced line in its append-only array.
+        // A full wire ring cannot distinguish that copy from an ordinary entry.
+        if (messages.length >= capacity - 1)
+            ctx.checkpointDisplaced = messages.length === capacity
+                ? { text: nativeText.dec(messages[0].text), move: messages[0].move } : null;
+        messages.splice(0, messages.length === capacity ? 1 : 0, {
+            text: recallText(game._ckptToplSlot),
+            move: nullableInt64.enc(game._ckptToplMove),
+        });
+    }
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0
         : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
@@ -91,7 +98,7 @@ export function exportMessageHistory(ctx) {
     };
 }
 
-export function restoreMessageHistory(history, messageWindow) {
+export function restoreMessageHistory(history, messageWindow, checkpointDisplaced) {
     game._msg_semantics = {};
     game._messageStarts = []; // bootstrap messages have no part in the restored tty stream.
     const decodeLine = line => ({ ...line, text: nativeText.dec(line.text) });
@@ -99,11 +106,14 @@ export function restoreMessageHistory(history, messageWindow) {
     const standing = history.pendingMessage && decodeLine(history.pendingMessage);
     // Trim before tty hard wrapping so padding cannot push the next row down.
     const shown = messageWindow?.currentMessages?.join('\n').replace(/ +(?=\n|$)/g, '') ?? '';
-    // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
-    const copied = history.oldestAtNextWrite && msgs.length < game.iflags.msg_history;
+    // Partial rings identify the checkpoint copy directly. Own saves also
+    // retain the displaced native line (or null for the last empty slot).
+    const copied = history.oldestAtNextWrite
+        && (msgs.length < game.iflags.msg_history || checkpointDisplaced !== undefined);
     // As after ^P, the window is paint only. Restore the logical buffer
     // from HistoryState even when the same text happens to be visible.
     const lines = msgs.slice(copied ? 1 : 0);
+    if (checkpointDisplaced) lines.unshift(checkpointDisplaced);
     if (standing) lines.push(standing);
     // Use an unwrapped buffer only when exporting it reproduces the exact saved text.
     const unwrap = s => {
@@ -113,7 +123,7 @@ export function restoreMessageHistory(history, messageWindow) {
     Object.assign(game, {
         _ckptToplSlot: copied ? unwrap(msgs[0].text) : null,
         _ckptToplMove: copied ? nullableInt64.dec(msgs[0].move) : null,
-        _msg_history: lines.map(l => unwrap(l.text)),
+        _msg_history: lines.map(l => l === checkpointDisplaced ? l.text : unwrap(l.text)),
         _getlin_hist: new Set([...copied ? [msgs[0]] : [], ...lines].map(l => l.text).filter(t => t.length >= 80 && unwrap(t) === t)),
         _ckptToplHistoryLength: lines.length,
         _msg_moves: lines.map(l => nullableInt64.dec(l.move)),
