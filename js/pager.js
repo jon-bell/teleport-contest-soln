@@ -1191,7 +1191,8 @@ async function look_engrs(nearby) {
                 lookbuf = strsubst(lookbuf, '(engraving with ', '');
                 lookbuf = strsubst(lookbuf, '(engraving ', 'engraving ');
             }
-            let glyph = _glyph_at(x, y), untruncatedObscuringGlyph = '';
+            let glyph = _glyph_at(x, y);
+            let obscuringSuffix = '';
             /* C pager.c:2183-2184 also accepts the S_grave cmap glyph. */
             if (glyph && (glyph.cls === 'engr'
                           || (glyph.cls === GLYPHCLS_CMAP && glyph.cmap === S_grave))) {
@@ -1201,7 +1202,7 @@ async function look_engrs(nearby) {
                 /* engraving or grave covered by object(s); kept separate
                    from lookbuf so that truncating the engraving text can't
                    cut the encoded glyph in half */
-                untruncatedObscuringGlyph = `, obscured by ${_encglyph(glyph)}`;
+                obscuringSuffix = `, obscured by ${_encglyph(glyph)}`;
                 /* C pager.c:2191-2192: retain cmap identity so putmixed
                  * resolves the active symbol, independently of map paint. */
                 glyph = { cmap: is_headstone ? S_grave
@@ -1223,9 +1224,9 @@ async function look_engrs(nearby) {
                 // Reserve space for the coordinate and glyph prefix (outbuf)
                 // and the entire obscuring suffix. Only the engraving text
                 // in lookbuf may be truncated. C counts each glyph encoded.
-                const encodedObscuringGlyphLength = untruncatedObscuringGlyph ? untruncatedObscuringGlyph.length + ENCGLYPH_LEN - 1 : 0;
-                lookbuf = lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN - encodedObscuringGlyphLength);
-                lines.push(outbuf + pager_mixed_text(lookbuf + untruncatedObscuringGlyph));
+                const encodedSuffixLength = obscuringSuffix ? obscuringSuffix.length + ENCGLYPH_LEN - 1 : 0;
+                lookbuf = lookbuf.slice(0, BUFSZ - outbuf.length - ENCGLYPH_LEN - encodedSuffixLength);
+                lines.push(outbuf + pager_mixed_text(lookbuf + obscuringSuffix));
             }
         }
     }
@@ -1495,7 +1496,7 @@ export async function dowhatis() {
         /* C ref: pager.c:1897-1961 do_look()'s from_screen loop — extracted so
          * doquickwhatis() (';', C do_look(1,NULL)) runs the SAME body with
          * quick=TRUE instead of its own degenerate stand-in.  See below. */
-        keepTopline = !(await farlookFromScreen(false));
+        keepTopline = !(await _do_look_from_screen(false));
         break;
     }
     case 'i': {
@@ -1671,14 +1672,14 @@ const _LOOK_ALL_IDENTS = ['m', 'M', 'o', 'O', 't', 'T', 'e', 'E'];
 // RNG: do_look(1)/getpos consume no RNG and no turn (GENERALCMD, ECMD_OK).
 export async function doquickwhatis() {
     const g = game;
-    const esc = await farlookFromScreen(true);
+    const esc = await _do_look_from_screen(true);
     if (esc)
         g._pending_message = '';
     /* C pager.c:2331: returns do_look(1, NULL)'s result (ECMD_OK); rhack() maps it. */
     return ECMD_OK;
 }
 
-async function farlookFromScreen(quick) {
+async function _do_look_from_screen(quick) {
     const g = game, u = g.u || {};
     /* "something on the map": cursor selection via getpos (pager.c:1902-1913,
      * getpos.c:771-914).  do_look's do-while loop (from_screen=TRUE,
@@ -1761,12 +1762,11 @@ async function farlookFromScreen(quick) {
         const tipShown = await handle_tip(TIP_GETPOS);
 
         /* C ref: getpos.c:843-847 verbose instructions line. */
-        const _instr0 = g.flags.verbose ? `(For instructions type a '${visctrl(spkey_of(25))}')` : '';
-        const instrMsg = _instr0 && !msgtype_suppressed(_instr0) ? _instr0 : '';
+        const visibleMessage = text => msgtype_suppressed(text) ? '' : text;
+        const instrMsg = g.flags.verbose ? visibleMessage(`(For instructions type a '${visctrl(spkey_of(25))}')`) : '';
         /* C ref: getpos.c:838-839,860-864 — show_goal_msg only if the tip
          * was shown just now. */
-        const _goal0 = tipShown ? 'Move cursor to a monster, object or location:' : '';
-        const goalMsg = _goal0 && !msgtype_suppressed(_goal0) ? _goal0 : '';
+        const goalMsg = tipShown ? visibleMessage('Move cursor to a monster, object or location:') : '';
         if (instrMsg && goalMsg && g.iflags?.debug_fuzzer) {
             await pline(instrMsg);
             await pline(goalMsg);
@@ -2153,13 +2153,13 @@ async function farlookFromScreen(quick) {
                 const glyphPrefix = pager_glyph_prefix(target.glyphChar, target.glyphDec, cx, cy);
                 // pager.c do_screen_description only calls lookat for multiple
                 // descriptions (or a separately requested detailed lookup).
-                const farlookDescriptionPrefixLength = ENCGLYPH_LEN + 8 + target.classText.length;
+                const prefixLength = ENCGLYPH_LEN + 8 + target.classText.length;
                 // C pager.c:1617 reserves room for ')' in the complete description.
                 const detail = target.needsLook || target.classCount !== 1
                     ? ` (${target.lookedFirstmatch ?? target.firstmatch}`
-                        .slice(0, Math.max(0, BUFSZ - 2 - farlookDescriptionPrefixLength)) + ')' : '';
+                        .slice(0, Math.max(0, BUFSZ - 2 - prefixLength)) + ')' : '';
                 const seen = (target.seenVia ? ` [seen: ${target.seenVia}]` : '')
-                    .slice(0, Math.max(0, BUFSZ - 1 - farlookDescriptionPrefixLength - detail.length));
+                    .slice(0, Math.max(0, BUFSZ - 1 - prefixLength - detail.length));
                 /* pager.c:1922 putmixed(): decode_mixed (windows.c:1475-1510) swallows a backslash
                  * ahead of an ordinary character, e.g. engraving text "Elb\\rion"; the glyph prefix
                  * is already decoded and must not be scanned again. */
