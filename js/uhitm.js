@@ -1,6 +1,6 @@
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
-//   - `cleave_clockwise()` exposes Cleaver sweep direction for js/livesnap_fields.js
-//     `HISTORY.nextCleaverSweepDirection` (`held()`) and `stateRoot()`.
+//   - `cleave_clockwise()` exposes Cleaver sweep direction for js/livesnap_history.js
+//     `HISTORY.nextCleaverSweepDirection` (`moduleStatic()`) and `stateRoot()`.
 //   - `ext_attack_refused()` checks `attack_monster` / `hero_attack_monster`.
 import { object_material, ext_attack_refused } from './ext_host.js';
 import { Your, pline_The, verbalize, pline_mon, You } from './pline.js';
@@ -1091,9 +1091,9 @@ export function hmon_hitmon_knockback(mon) {
 /* hitum_cleave's `static boolean clockwise` (uhitm.c:660) — BSS, so FALSE
  * at every process start (each restored segment), never saved. */
 let _cleave_clockwise = false;
-stateRoot(() => _cleave_clockwise, saved => { _cleave_clockwise = saved; });
 /* The static above, for a Livesnap record; given a value, that becomes the static. */
 export const cleave_clockwise = (saved = _cleave_clockwise) => (_cleave_clockwise = saved);
+stateRoot(cleave_clockwise, cleave_clockwise);
 export function hitum_cleave_reset_process_state() {
     _cleave_clockwise = false;
 }

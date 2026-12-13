@@ -2,7 +2,7 @@ import { object_material, ext_attack_refused } from './ext_host.js';
 // mthrowu.js — C ref: mthrowu.c.
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
 //   - `mtoss_annoy_move()` exposes the returning-weapon message cooldown for
-//     js/livesnap_fields.js `HISTORY.returningWeaponMessageCooldownMove` (`held()`).
+//     js/livesnap_history.js `HISTORY.returningWeaponMessageCooldownMove` (`moduleStatic()`).
 //   - `ext_attack_refused()` checks `attack_monster` / `hero_attack_monster`.
 import { nh_delay_output } from './animframes.js';
 import { stateRoot } from './state.js';
@@ -503,9 +503,7 @@ import { BlindedTimeout as BlindedTimeout_mu, dobuzz, exclam as exclam_mu, hit a
 let _mtoss_do_not_annoy = 0;
 /* The static above, for a Livesnap record; given a value, that becomes the static. */
 export const mtoss_annoy_move = (saved = _mtoss_do_not_annoy) => (_mtoss_do_not_annoy = saved);
-/* Each recorded segment is a fresh C process (statics.js), so the static
- * starts again at its initialiser of 0. */
-stateRoot(() => _mtoss_do_not_annoy, saved => { _mtoss_do_not_annoy = saved; });
+stateRoot(mtoss_annoy_move, mtoss_annoy_move);
 
 /* je_Monnam (mcastu.js Monnam) and VENOM_CLASS_MU are ALREADY bound in this
  * file (:66 and :1369) — re-importing either is a duplicate-declaration
