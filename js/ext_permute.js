@@ -104,7 +104,9 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     fix_wall_spines(1, 0, COLNO - 1, ROWNO - 1);
     set_wall_state();
     vision_reset();
-    await docrt();
+    // The final cls() pages a pending message even without animation
+    // and erases any line left visible by Esc during the slide.
+    await docrt(true);
     return { ok: true };
 }
 
