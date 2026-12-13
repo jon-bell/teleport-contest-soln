@@ -46,6 +46,8 @@ export function inSavedOrder(rows, saved, key = v => v) {
 
 const AUTO_RULES = { same: k => k, snake: snakeCase, lower: k => k.toLowerCase() };
 const schemaProps = name => defs[name].properties ?? defs[name].oneOf?.[0]?.properties;
+// All schema references are local, beginning with #/$defs/.
+const definition = node => node?.$ref?.slice(8);
 const isCodec = v => v && typeof v === 'object' && 'enc' in v;
 
 /** An inline wire vocabulary in the schema, in its declared order. */
@@ -57,27 +59,27 @@ export const schemaChoice = (name, field, values) => {
 /** Derive a codec directly from a schema property node in defs[name]. */
 function schemaCodec(name, wire, node, booleans) {
     const union = node.anyOf ?? node.oneOf, nullable = !!union?.some(a => a.type === 'null');
-    const inner = nullable ? union.find(a => a.type !== 'null') : node, refId = inner?.$ref;
-    if (refId === '#/$defs/int64') return int64;
-    if (refId === '#/$defs/coord') return point;
-    if (refId === '#/$defs/entityRef') return crossPartEntityReference(inner['x-livesnap-targetKinds'][0].slice(0, -1));
-    if (refId === '#/$defs/id') {
+    const inner = nullable ? union.find(a => a.type !== 'null') : node, ref = definition(inner);
+    if (ref === 'int64') return int64;
+    if (ref === 'coord') return point;
+    if (ref === 'entityRef') return crossPartEntityReference(inner['x-livesnap-targetKinds'][0].slice(0, -1));
+    if (ref === 'id') {
         if (inner['x-livesnap-historicalKind']) return historic(inner['x-livesnap-historicalKind'].slice(0, -1));
         if (/(?:^l|L)evel$/.test(wire)) return levelId;
         if (/Room$/.test(wire)) return roomId();
     }
-    if (refId?.startsWith('#/$defs/enum_')) {
-        const e = refId.slice(13);
+    if (ref?.startsWith('enum_')) {
+        const e = ref.slice(5);
         return e === 'monster' ? (nullable ? species : monsterKey)
             : e === 'artifact' ? (nullable ? orNull(artifactKey) : artifactKey)
             : e === 'object' ? objectKey : enumOf(e);
     }
     if (inner?.enum) return schemaChoice(name, wire);
     if (inner?.type === 'array') {
-        const ir = inner.items?.$ref;
-        if (ir === '#/$defs/id' && /(?:Rooms|Shops)$/.test(wire)) return roomString;
-        return ir === '#/$defs/coord' ? listOf(point)
-            : ir?.startsWith('#/$defs/enum_') ? listOf(enumOf(ir.slice(13))) : same;
+        const item = definition(inner.items);
+        if (item === 'id' && /(?:Rooms|Shops)$/.test(wire)) return roomString;
+        return item === 'coord' ? listOf(point)
+            : item?.startsWith('enum_') ? listOf(enumOf(item.slice(5))) : same;
     }
     const codec = { integer: int, boolean: booleans, string: nullable ? orAbsent(text) : text }[inner?.type];
     if (!codec) throw new Error(`livesnap: ${name}.${wire} needs a codec`);
@@ -98,16 +100,17 @@ export function mapped(name, paths = {}, opts = flag) {
     const rule = typeof auto === 'string' ? AUTO_RULES[auto] : auto;
     const props = schemaProps(name), rows = [];
     const qualify = p => !p ? p : p[0] === '.' ? p.slice(1) : prefix + p;
-    const toCodec = (wire, spec, nestedOpts) => isCodec(spec) ? spec
-        : Array.isArray(spec) ? (props[wire].$ref?.startsWith('#/$defs/enum_')
-            ? enumOf(props[wire].$ref.slice(13), spec) : schemaChoice(name, wire, spec))
-        : record(mapped(props[wire].$ref.slice(8), spec, nestedOpts ?? booleans));
     const add = (wire, spec) => {
         if (spec === null) return;
-        if (typeof spec === 'object') {
-            const [path, codec, options] = Array.isArray(spec) ? spec : ['', spec];
-            rows.push([wire, qualify(path), toCodec(wire, codec, options)]);
-        } else rows.push([wire, qualify(spec), schemaCodec(name, wire, props[wire], booleans)]);
+        const [path, field, options] = typeof spec !== 'object' ? [spec, schemaCodec(name, wire, props[wire], booleans)]
+            : Array.isArray(spec) ? spec : ['', spec];
+        const ref = definition(props[wire]);
+        let codec = field;
+        if (Array.isArray(field))
+            codec = ref?.startsWith('enum_') ? enumOf(ref.slice(5), field) : schemaChoice(name, wire, field);
+        else if (!isCodec(field))
+            codec = record(mapped(ref, field, options ?? booleans));
+        rows.push([wire, qualify(path), codec]);
     };
     for (const [wire, spec] of Object.entries(paths)) add(wire, spec);
     if (rule) for (const [wire, node] of Object.entries(props)) {
