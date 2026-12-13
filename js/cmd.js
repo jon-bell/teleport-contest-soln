@@ -12760,7 +12760,7 @@ function _rhack_cmd_move(res) {
 // The shared rhack owns prefix/repeat control and the common ECMD tail.
 // Legacy callee adapters below still need paired return/state migrations.
 /* C insight.c:3145 doborn(): "died born" table of monster creation/death counts. */
-async function showWizbornDiedBornTotals() {
+async function doborn_cmd() {
     const g = game;
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
@@ -14025,7 +14025,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         return true;
     case "doborn": {
         /* C insight.c:3145 doborn() — #wizborn, an NHW_TEXT window, no turn. */
-        outcome.value = await showWizbornDiedBornTotals();
+        outcome.value = await doborn_cmd();
         g.context.move = 0;
     }
         return true;
@@ -20239,14 +20239,14 @@ async function handler_rebind_keys_add(keyfirst) {
             key = (await pgetchar()) & 0xff;
             if (!key || key === 27) return true;
         }
-        /* remember the command, not the binding; bind_key() either
-           overwrites the binding in place or frees it */
-        const previousKeyBinding = cmdbind_get(key);
-        const previousCommandBeforeRebinding = previousKeyBinding?.cmd;
+        /* Save the old command before bind_key overwrites or frees
+           the binding returned by cmdbind_get. */
+        const prevcmd = cmdbind_get(key);
+        const savedCommand = prevcmd?.cmd;
         if (bind_key(key, cmdstr, true)) {
-            if (previousKeyBinding && previousCommandBeforeRebinding !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${previousCommandBeforeRebinding.name}" to "${cmdstr}".`);
-            else if (!previousKeyBinding)
+            if (prevcmd && savedCommand !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${savedCommand.name}" to "${cmdstr}".`);
+            else if (!prevcmd)
                 flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');
