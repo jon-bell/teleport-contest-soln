@@ -309,7 +309,10 @@ const OPERATIONS = {
     rn2: (_, n) => rn2(n),
     displayRn2: (_, n) => rn2_on_display_rng(n),
     pline: (_, text) => pline('%s', native_text(text)),
-    yn: (_, q) => yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES),
+    yn: (_, q) => {
+        restore_command_topline();
+        return yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES);
+    },
     hero: (_, oid) => {
         const { u } = game;
         const view = {
