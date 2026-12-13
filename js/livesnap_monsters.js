@@ -124,7 +124,7 @@ export const appearance = {
 };
 
 /** `parentMonster` is the enclosing monster; parentmid is rebuilt from it. */
-const parentMonster = { enc: (extra, ctx) => ctx.monsterId, dec: (w, ctx, extra) => { extra.parentmid = Number(w.slice(8)); } };
+const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.monsterId, dec: C.prefixed('monster').dec }];
 const PET = C.mapped('petExtra', {
     parentMonster, lastDropMove: 'droptime', lastDropDistance: 'dropdist', lastWhistleMove: 'whistletime',
     hungryAtMove: 'hungrytime', previousGoal: 'ogoal', maximumHpPenalty: 'mhpmax_penalty', heroTriedToKill: 'killed_by_u',
@@ -163,14 +163,13 @@ const VAULT_GUARD = C.mapped('vaultGuardExtra', {
     warningCount: 'warncnt', dropGoldDemandCount: 'dropgoldcnt', released: 'gddone', witnessFlags: 'witness',
     fakeCorridor: C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }),
 });
-const optional = table => ({ enc: (e, ctx) => e ? C.encode(table, e, ctx) : null, dec: (w, ctx) => w ? C.decode(table, {}, w, ctx) : undefined });
 // Fill each optional extra from its enclosing monster. Stale parentmid
 // cookies cannot select another owner.
 const EXTRA = [
     ['givenName', 'mextra.mgivenname', C.orAbsent(C.nativeText)],
     ...[['vaultGuard', 'egd', VAULT_GUARD], ['priest', 'epri', PRIEST], ['shopkeeper', 'eshk', SHOPKEEPER],
         ['minion', 'emin', MINION], ['pet', 'edog', PET], ['bones', 'ebones', BONES]]
-        .map(([wire, field, table]) => [wire, `mextra.${field}`, optional(table)]),
+        .map(([wire, field, table]) => [wire, `mextra.${field}`, C.orAbsent(C.record(table, Object))]),
 ];
 const TRANSIT_BITS = 0x1f0;
 
@@ -181,7 +180,7 @@ export const MONSTER = C.mapped('monster', {
     id: ['m_id', C.prefixed('monster')], species: 'mnum', originalShapechangerSpecies: 'cham',
     // placement first: on import it decides how the fields after it are read
     placement: { enc: placementOf, dec: (w, ctx, mon) => { mon.mstate = PLACEMENT_BITS[w]; if (w === 'following') ctx.following.add(mon); } },
-    transitState: { enc: mon => transit.enc(mon.mstate), dec: (w, ctx, mon) => { mon.mstate |= transit.dec(w); } },
+    transitState: ['mstate', transit],
     unmodeledState: {
         enc: (mon, ctx) => {
             const typed = PLACEMENT_BITS[placementOf(mon, ctx)] | (mon.mstate & TRANSIT_BITS);
@@ -203,7 +202,7 @@ export const MONSTER = C.mapped('monster', {
     alignmentValue: 'malign', movement: 'movement', speed: ['mspeed', [1, 0, 2]], intrinsicSpeed: ['permspeed', [1, 0, 2]],
     lastMove: 'mlstmv', specialCooldown: 'mspec_used', eatingTurns: 'meating', tameness: 'mtame',
     fleeTurns: 'mfleetim', blindTurns: 'mblinded', frozenTurns: 'mfrozen',
-    strategy: ['mstrategy', { enc: v => String(v < 0 ? v >>> 0 : v ?? 0), dec: w => Number(w) }],
+    strategy: ['mstrategy', { enc: v => String(v < 0 ? v >>> 0 : v ?? 0), dec: Number }],
     // Unlike strategy, all trap bits set is the signed long -1.
     trapKnowledge: ['mtrapseen', C.int64],
     intrinsicResistances: 'mintrinsics', extrinsicResistances: 'mextrinsics',
@@ -215,7 +214,7 @@ export const MONSTER = C.mapped('monster', {
         temporarilyLit: 'mtemplit', currentlySpotted: 'mspotted', wandExperienced: 'mwandexp', generatedWithLevel: 'mgenmklev',
     }, { auto: wire => `m${wire.toLowerCase()}` }],
     appearance, inventory: ['minvent', C.objChain], wielded: 'mw',
-    wornMask: ['misc_worn_check', { enc: mask => C.int64.enc(mask & ~I_SPECIAL), dec: w => Number(w) }],
+    wornMask: ['misc_worn_check', { enc: mask => C.int64.enc(mask & ~I_SPECIAL), dec: Number }],
     gearRecheckPending: ['misc_worn_check', C.maskBit(I_SPECIAL)],
     weaponPreference: 'weapon_check',
     wormState: ['wormno', {
@@ -223,7 +222,10 @@ export const MONSTER = C.mapped('monster', {
             : inTransit(mon) ? { kind: 'detached segments', segmentCount: wormno } : { kind: 'level worm', wormId: `worm:${wormno}` },
         dec: w => w.segmentCount ?? Number(w.wormId?.slice(5) ?? 0),
     }],
-    extra: { enc: (mon, ctx) => C.encode(EXTRA, mon, { ...ctx, monsterId: `monster:${mon.m_id}` }), dec: (w, ctx, mon) => C.decode(EXTRA, mon, w, ctx) },
+    extra: {
+        enc: (mon, ctx) => C.encode(EXTRA, mon, { ...ctx, monsterId: `monster:${mon.m_id}` }),
+        dec: C.record(EXTRA).dec,
+    },
 });
 
 export { arrival, savedTerrain };

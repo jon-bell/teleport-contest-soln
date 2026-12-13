@@ -209,10 +209,10 @@ export const maskBit = (bit, whenSet = true) => ({
     enc: mask => !!(mask & bit) === whenSet,
     dec: (w, ctx, owner, mask) => mask | (!!w === whenSet ? bit : 0),
 });
-/** Named booleans packed into one bitmask integer. */
+/** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
 export const bitFlags = pairs => ({
     enc: mask => mapEntries(pairs, ([k, b]) => [k, !!(mask & b)]),
-    dec: w => pairs.reduce((m, [k, b]) => m | (w[k] && b), 0),
+    dec: (w, ctx, owner, mask = 0) => pairs.reduce((m, [k, b]) => m | (w[k] && b), mask),
 });
 /** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
 export const countedList = (list, count, item, { setCount = false, pad = 0, empty = null } = {}) => ({
