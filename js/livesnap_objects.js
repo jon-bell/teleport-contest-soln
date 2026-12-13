@@ -98,7 +98,7 @@ const STATE_KINDS = {
         enc: (mid, ctx) => mid > 0 ? C.monsterRef.enc(ctx.monsterById(mid), ctx) : null,
         dec: w => w ? Number(w.$ref.slice(w.$ref.lastIndexOf(':') + 1)) : 0,
     }]],
-    'potion origin': [['fromSink', 'corpsenm', { enc: v => v === 1, dec: w => Number(w) }]],
+    'potion origin': [['fromSink', 'corpsenm', { enc: v => v === 1, dec: Number }]],
     'spellbook study': [['studyCount', 'usecount', C.int]],
     'novel': [['novelIndex', 'corpsenm', C.int], ['studyCount', 'usecount', C.int]],
     'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: w => w ? 0 : 1 }),
@@ -148,7 +148,7 @@ function unmodeledState(obj, typed, ctx) {
 const gatedCond = (pred, codec) => ({ enc: (v, ctx, obj) => !!v && pred(objectType(obj).conditionSemantics), dec: codec.dec });
 const OBJECT_CONDITION = C.mapped('objectCondition', {
     primaryDamage: 'oeroded', secondaryDamage: 'oeroded2', damageProof: 'oerodeproof', rechargeCount: 'recharged',
-    onIce: { enc: obj => objectType(obj).conditionSemantics.recharge === 'on ice' && !!obj.recharged, dec: () => {} },
+    onIce: C.derived(obj => objectType(obj).conditionSemantics.recharge === 'on ice' && !!obj.recharged),
     locked: ['olocked', gatedCond(m => m.broken === 'broken lock', C.bool)],
     broken: ['obroken', gatedCond(m => m.broken !== 'none', C.flag)],
     hazardActive: ['otrapped', gatedCond(m => m.hazard !== 'none', C.flag)],
@@ -192,7 +192,7 @@ const OBJECT = C.mapped('object', {
     knownContents: 'cknown', knownLock: 'lknown', knownTrap: 'tknown', unpaid: 'unpaid', noCharge: 'no_charge',
     lit: 'lamplit', greased: 'greased', globby: 'globby', pickedUpPreviously: 'pickup_prev', ghostly: 'ghostly',
     lossReason: ['how_lost', Object.values(OBJECT_LOSS_REASONS)],
-    nameSource: { enc: obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player', dec: () => {} },
+    nameSource: C.derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player'),
     contents: ['cobj', C.objChain],
 });
 const SADDLE_HISTORY = 'org.nethack.saddle-carrier-history';

@@ -221,13 +221,14 @@ export const HERO_TRACK = C.mapped('heroTrack', {
 });
 
 // ── 11.1 DungeonState ──────────────────────────────────────────────────────
+const dungeonFlags = { booleans: C.bool, auto: wire => `flags.${C.snakeCase(wire)}` };
 const dungeonKey = { enc: C.dungeonName, dec: (w, ctx) => ctx.game.dungeons.findIndex((_, dnum) => C.dungeonName(dnum) === w) };
 export const DUNGEON = C.mapped('dungeonRecord', {
-    displayName: { enc: (dungeon, ctx) => C.dungeonName(ctx.game.dungeons.indexOf(dungeon)), dec: () => {} },
+    displayName: C.derived((dungeon, ctx) => C.dungeonName(ctx.game.dungeons.indexOf(dungeon))),
     prototype: 'proto', bonesKey: ['boneid', C.charCode], fillLevel: 'fill_lvl', themedRooms: 'themerms',
     themedRoomsAlignmentOrder: null, entryLevelNumber: 'entry_lev', reachedLevelNumber: 'dunlev_ureached',
     levelCount: 'num_dunlevs', ledgerStart: 'ledger_start', depthStart: 'depth_start', alignment: ['flags.align', C.alignMask],
-}, { booleans: C.bool, auto: wire => `flags.${C.snakeCase(wire)}` });
+}, dungeonFlags);
 /** A branch end that was never attached to a level has dlevel 0. */
 const endpoint = {
     enc: lev => lev.dlevel ? { kind: 'level', level: C.levelId.enc(lev), position: null } : { kind: 'unplaced' },
@@ -250,7 +251,7 @@ export const BRANCH = C.mapped('branchRecord', {
 });
 export const SPECIAL_LEVEL = C.mapped('specialLevelAssignment', {
     key: 'proto', level: 'dlevel', bonesKey: ['boneid', C.charCode], variantCount: 'rndlevs',
-    alignment: ['flags.align', C.alignMask], flags: ['', {}, { booleans: C.bool, auto: wire => `flags.${C.snakeCase(wire)}` }],
+    alignment: ['flags.align', C.alignMask], flags: ['', {}, dungeonFlags],
 });
 /** The C variables that name special levels, by their levelAnchors field. */
 const ANCHOR_NAMES = {

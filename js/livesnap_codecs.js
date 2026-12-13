@@ -90,13 +90,14 @@ function schemaCodec(name, wire, node, booleans) {
  * bare codec (path `''`) | bare nestedSpec (path `''`) | `null` (skip under `opts.auto`).
  * `opts` may be a boolean codec (`flag`/`bool`), an auto rule (`'same'|'snake'|'lower'`),
  * or `{ booleans, auto, prefix }`.
+ * A leading dot starts at the owner, even when this table has a prefix.
  */
 export function mapped(name, paths = {}, opts = flag) {
     const { booleans = flag, auto = null, prefix = '' } = isCodec(opts) ? { booleans: opts }
         : typeof opts === 'string' ? { auto: opts } : opts;
     const rule = typeof auto === 'string' ? AUTO_RULES[auto] : auto;
     const props = schemaProps(name), rows = [];
-    const qualify = p => !p || !prefix ? p : p[0] === '.' ? p.slice(1) : prefix + p;
+    const qualify = p => !p ? p : p[0] === '.' ? p.slice(1) : prefix + p;
     const toCodec = (wire, spec, nestedOpts) => isCodec(spec) ? spec
         : Array.isArray(spec) ? (props[wire].$ref?.startsWith('#/$defs/enum_')
             ? enumOf(props[wire].$ref.slice(13), spec) : schemaChoice(name, wire, spec))
@@ -164,7 +165,7 @@ export function decode(table, owner, wire, ctx) {
 // ── scalars ──────────────────────────────────────────────────────────────
 export const int = { enc: v => Number(v ?? 0), dec: v => v };
 /** A C bitfield or boolean the port keeps as 0 or 1 (its code compares them with numbers). */
-export const flag = { enc: v => !!v, dec: w => Number(w) };
+export const flag = { enc: v => !!v, dec: Number };
 /** An option or flag the port keeps as true or false. */
 export const bool = { enc: v => !!v, dec: w => w };
 export const text = { enc: v => v ?? '', dec: v => v };
@@ -174,7 +175,9 @@ export const charCode = { enc: v => v ? String.fromCharCode(v) : '', dec: w => w
 export const int64 = { enc: v => String(BigInt(Math.trunc(Number(v ?? 0)))), dec: v => Number(v ?? 0) };
 /** A value the port keeps as-is and the wire keeps as-is. */
 export const same = { enc: v => v, dec: v => v };
-export const constant = value => ({ enc: () => value, dec: () => undefined });
+/** Derived wire fields have no independent value to restore. */
+export const derived = enc => ({ enc, dec: () => {} });
+export const constant = value => derived(() => value);
 /** `codec`, with the port's `none` value written as null. */
 const nullable = (codec, none) => ({
     enc: (v, ...args) => v == null || v === none ? null : codec.enc(v, ...args),
@@ -294,7 +297,7 @@ export const dungeonName = dnum => ext.branch() && dnum === game.sokoban_dnum ? 
 /** A numeric id formatted as "<prefix>:<n>". */
 export const prefixed = p => ({ enc: v => `${p}:${v}`, dec: w => Number(w.slice(p.length + 1)) });
 /** A coordinate-derived id "<prefix>:<x>:<y>" (discarded on decode; position holds x/y). */
-export const coordId = (p, x, y) => ({ enc: o => `${p}:${o[x]}:${o[y]}`, dec: () => {} });
+export const coordId = (p, x, y) => derived(o => `${p}:${o[x]}:${o[y]}`);
 /** A d_level; a level that was never set (dlevel 0) is null. */
 export const levelId = {
     enc: v => v?.dlevel ? `level:${ledger_no(v)}` : null,

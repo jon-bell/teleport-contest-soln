@@ -27,7 +27,7 @@ export const IDENTITY = C.mapped('identityState', {
 });
 export const TIME = C.mapped('timeState', {
     // The host's turn sequence is not the authoritative NetHack move counter.
-    moves: 'moves', turnSequence: ['moves', { enc: C.int64.enc, dec: () => undefined }], elapsedSimulationSeconds: C.constant('0'),
+    moves: 'moves', turnSequence: ['moves', C.derived(C.int64.enc)], elapsedSimulationSeconds: C.constant('0'),
     birthDatetime: ['u.ubirthday', { enc: s => new Date(s * 1000).toISOString().replace('.000', ''), dec: w => Date.parse(w) / 1000 }],
     realTimeSeconds: 'urealtime.realtime',
 });
@@ -46,10 +46,7 @@ export const PLAYER = C.mapped('playerIdentity', {
 const optionRows = new Map(DOSET_BOOLS.map(row => [row.name, row]));
 const option = (name, codec = C.bool) => {
     const { box, fld, init } = optionRows.get(name);
-    return {
-        enc: g => codec.enc(g[box]?.[fld] ?? init),
-        dec: (w, ctx, g) => { (g[box] ??= {})[fld] = codec.dec(w); },
-    };
+    return [`.${box}.${fld}`, C.withDefault(codec, init)];
 };
 /** Match a schema boolean wire name to a DOSET_BOOLS option via snake_case, lowercase, or common prefix/suffix rules. */
 const autoOption = (wire, node) => {

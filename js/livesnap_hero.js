@@ -81,6 +81,8 @@ const achievements = {
     dec: w => w.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
 
+// HP and energy use the same current, maximum and peak fields.
+const pool = field => ['.u', { current: field, maximum: field + 'max', peakMaximum: field + 'peak' }];
 const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 
 // The owner is game. Plain paths start at u and a leading dot selects
@@ -99,10 +101,9 @@ export const HERO = C.mapped('hero', {
         currentLevel: 'ulevel', highestRecoverableLevel: 'ulevelmax', highestLevelEver: 'ulevelpeak',
         experiencePoints: 'uexp', scoreExperience: 'urexp',
         // Keep all MAXULEV slots (30), including the unused zero entries.
-        levelHpGains: ['uhpinc', C.same], levelEnergyGains: ['ueninc', C.same],
+        levelHpGains: 'uhpinc', levelEnergyGains: 'ueninc',
     }],
-    health: ['.u', { current: 'uhp', maximum: 'uhpmax', peakMaximum: 'uhppeak' }],
-    energy: ['.u', { current: 'uen', maximum: 'uenmax', peakMaximum: 'uenpeak' }],
+    health: pool('uhp'), energy: pool('uen'),
     polymorph: ['', {
         baseSpecies: 'umonster', currentSpecies: 'umonnum', chameleonBaseSpecies: '.youmonst.cham',
         currentHp: 'mh', maximumHp: 'mhmax', remainingTurns: 'mtimedone',
@@ -136,12 +137,12 @@ export const HERO = C.mapped('hero', {
         // for both an unset descriptor and the native NO_GLYPH (-1).
         ballUnderlyingGlyph: ['bglyph', glyph], chainUnderlyingGlyph: ['cglyph', glyph],
     }, { prefix: 'u.' }],
-    equipment: ['.u', {
+    equipment: ['', {
         primaryWeapon: 'uwep', secondaryWeapon: 'uswapwep', quiver: 'uquiver', armor: 'uarm', cloak: 'uarmc',
         helmet: 'uarmh', shield: 'uarms', gloves: 'uarmg', boots: 'uarmf', shirt: 'uarmu', amulet: 'uamul',
         leftRing: 'uleft', rightRing: 'uright', facewear: 'ublindf', skin: 'uskin',
-        showBashingReminder: { enc: (u, ctx) => !!ctx.game.unweapon, dec: (w, ctx) => { ctx.game.unweapon = w; } },
-    }],
+        showBashingReminder: ['.unweapon', C.bool],
+    }, { prefix: 'u.' }],
     inventory: ['.invent', C.objChain],
     skills: ['.u', {
         slots: 'weapon_slots', advances: 'skills_advanced',

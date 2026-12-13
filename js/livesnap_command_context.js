@@ -157,8 +157,8 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
     },
     lastShopkeeperPickComplaintMove: '._pickmovetime', deferredDecorPending: '.gd.decor_fumble_override',
     // makemon.c align_shift()'s cache is read only on the move it was made: on any other it is written neutral
-    monsterAlignmentCacheMove: { enc: g => C.int64.enc(alignmentCache(g)[0]), dec: () => {} },
-    monsterAlignmentCacheSpecialLevel: { enc: g => C.levelId.enc(alignmentCache(g)[1]?.dlevel), dec: () => {} },
+    monsterAlignmentCacheMove: C.derived(g => C.int64.enc(alignmentCache(g)[0])),
+    monsterAlignmentCacheSpecialLevel: C.derived(g => C.levelId.enc(alignmentCache(g)[1]?.dlevel)),
     lastReportedBurden: '.u._oldcap', inventoryLetterCursor: '._lastinvnr',
     rememberedTravelTarget: ['.iflags.travelcc', { enc: cc => cc && cc.x > 0 ? C.point.enc(cc) : null, dec: w => w ? C.point.dec(w) : { x: 0, y: 0 } }],
     unsafeWaitWarningCount: '.gd.did_nothing_flag', unsafeSearchWarningCount: '.ga.already_found_flag',
