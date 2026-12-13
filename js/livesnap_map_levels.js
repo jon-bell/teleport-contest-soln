@@ -1,7 +1,7 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import * as C from './livesnap_codecs.js';
 import { objectType } from './livesnap_objects.js';
-import { remembered_glyph_cell, GLYPH_OBJ_OFF, displayed_glyph_descriptor } from './display.js';
+import { remembered_glyph_cell, GLYPH_OBJ_OFF } from './display.js';
 import { savedTerrain } from './livesnap_monsters.js';
 import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
@@ -71,7 +71,6 @@ export const mapCell = {
             room, roomEdge: !!loc.edge,
         };
     },
-    terrainKey: C.terrain.enc, terrainCode: C.terrain.dec,
     dec: (w, ctx, loc) => Object.assign(loc, {
         typ: C.terrain.dec(w.terrain), flags: terrainFlags.dec(w),
         horizontal: w.orientation === 'horizontal' || !!w.fountainBlessed || !!w.graveDisturbed,
@@ -81,8 +80,6 @@ export const mapCell = {
         edge: !!w.roomEdge,
     }),
 };
-/** MapColumns defaults, for cells and for leaving out constant columns. */
-export const MAP_DEFAULTS = C.mapEntries(Object.entries(C.defs.mapColumns.properties), ([f, col]) => [f, col['x-livesnap-columnDefault']]);
 
 // ── remembered and drawn glyphs ────────────────────────────────────────────
 // The port keeps a glyph as a descriptor {cls, cmap | otyp, corpsenm, female,
@@ -170,7 +167,6 @@ export const drawnDescriptor = (desc, ctx) => {
     return desc?.cls === 'swallow'
         ? { kind: 'swallow', species: C.monsterKey.enc(desc.pm), symbol: C.mapSymbol.enc(desc.swallowSymbol) } : glyph.enc(desc, ctx);
 };
-export const drawnGlyph = (loc, ctx) => drawnDescriptor(displayed_glyph_descriptor(loc), ctx);
 
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
 // Stored levels keep `stasis_until` relative to `omoves` (save.c:570): `exportLevelEntitiesAndOrdering()` adds `view.omoves`,

@@ -112,7 +112,7 @@ import { oracle_keys } from './rumors.js';
 import * as Lua from './nhlua.js';
 import {
     encode, decode, members, linkList, defs, enums, registry, int64, nativeText, orAbsent, ledgerLevel, dungeonName, point,
-    chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, enumOf, mapEntries,
+    chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
 import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
@@ -202,6 +202,10 @@ function forEachCell(grid, firstX, visit, afterRow) {
     }
 }
 
+const columnDefault = (field, group = 'mapColumns') => defs[group].properties[field]['x-livesnap-columnDefault'];
+const sameRecord = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const bufferedGlyph = ctx => F.drawnDescriptor(Display.displayed_glyph_descriptor(ctx.loc), ctx);
+
 // A column covers the entire map (80 × 21 cells), one value per y * width + x.
 // Compress whole columns only. Default cells inside a present column stay.
 // Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
@@ -210,7 +214,7 @@ function forEachCell(grid, firstX, visit, afterRow) {
 function compressMapColumns(level, ctx) {
     const mapColumn = value => Array(NH.COLNO * NH.ROWNO).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
-    const initial = f => f in F.MAP_DEFAULTS ? F.MAP_DEFAULTS[f] : false;
+    const initial = f => f in defs.mapColumns.properties ? columnDefault(f) : false;
     forEachCell(level.locations, 0, (loc, at) => {
         const cell = F.mapCell.enc(loc);
         // Insertion order is the first row-major occurrence of each field.
@@ -221,7 +225,7 @@ function compressMapColumns(level, ctx) {
         glyphCtx.loc = loc;
         if (game._epyxPhys && loc.remembered_glyph?.mod_id) ctx.moduleMemory.push([ctx.part, at, loc.remembered_glyph.mod_id]);
         rememberedGlyph.push(F.glyph.enc(loc.remembered_glyph, glyphCtx));
-        lastSeenTerrain.push(F.mapCell.terrainKey(loc.lastseentyp));
+        lastSeenTerrain.push(terrain.enc(loc.lastseentyp));
     });
     const varies = (f, col) => { const def = initial(f); return col.some(v => v !== def); };
     const columns = Object.fromEntries(Object.entries(allColumns).filter(([f, col]) => varies(f, col)));
@@ -232,7 +236,7 @@ function compressMapColumns(level, ctx) {
         width: NH.COLNO, height: NH.ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
             ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
-                f => [f, mapColumn(defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
+                f => [f, mapColumn(columnDefault(f, 'cellMemoryColumns'))]),
             ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
@@ -598,17 +602,17 @@ function presentationDocument(level, topline, history, ctx) {
         // An overlay can hide historical paint which neither glyph nor visible tty paint records.
         if (loc.disp_capture_cache?.backdrop) backdrops.push([at, loc.disp_capture_cache.backdrop]);
         // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
-        const buffered = F.drawnGlyph(loc, cell);
+        const buffered = bufferedGlyph(cell);
         const drawn = held ? F.drawnDescriptor(held.glyph, cell)
             : (!painted || loc.disp_ch === ' ') ? buffered : { kind: 'unexplored' };
         // Retain raw buffer paint even without a redraw cache; a remembered ghost can have no character.
-        if (JSON.stringify(buffered) !== JSON.stringify(drawn)) buffer.push({
+        if (!sameRecord(buffered, drawn)) buffer.push({
             x, y, glyph: buffered,
             paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr],
             ...loc.disp_cls === 'mon' && loc.disp_mon_pm == null
                 && { monster: [loc.disp_mon_kind, loc.disp_mon_female] },
         });
-        if (JSON.stringify(drawn) !== JSON.stringify(F.glyph.enc(loc.remembered_glyph, cell)))
+        if (!sameRecord(drawn, F.glyph.enc(loc.remembered_glyph, cell)))
             drawnGlyphs.push({ x, y, glyph: drawn });
     });
     return {
@@ -1315,7 +1319,7 @@ export async function importPortableSave(record) {
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, x0 = 1) {
     if (x0 === 0) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
         ([group, values, def]) => [group, Object.keys(values).filter(f => f !== 'lastSeenTerrain'
-            && values[f].every(v => JSON.stringify(v) === JSON.stringify(defs[def].properties[f]['x-livesnap-columnDefault'])))]);
+            && values[f].every(v => sameRecord(v, columnDefault(f, def))))]);
     const colEntries = Object.entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * NH.COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
@@ -1324,7 +1328,7 @@ function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs,
         F.mapCell.dec(cell, ctx, loc);
         const rem = memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' };
         loc.remembered_glyph = F.glyph.dec(rem, ctx);
-        loc.lastseentyp = F.mapCell.terrainCode(memory.lastSeenTerrain?.[at] ?? 'stone');
+        loc.lastseentyp = terrain.dec(memory.lastSeenTerrain?.[at] ?? 'stone');
         if (drawn) drawGlyph(x, y, loc, drawn.get(at) ?? rem, ctx);
     });
 }
@@ -1336,7 +1340,7 @@ function showGlyph(x, y, desc) {
 }
 /** Draw one drawnGlyphs entry, unless the redraw has drawn just that already. */
 function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
-    if (JSON.stringify(wire) === JSON.stringify(F.drawnGlyph(loc, { ...ctx, loc }))) return;
+    if (sameRecord(wire, bufferedGlyph({ ...ctx, loc }))) return;
     const mndx = wire.species && monsterKey.dec(wire.species);
     if (wire.kind === 'swallow') Display._show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
     // a module species has no glyph of its own: the redraw drew it as its module declares
