@@ -10,7 +10,7 @@ import { rn1 } from './rng.js';
 import { rn2 } from './rnd.js';
 import { MAXLEVEL, MAXDUNGEON } from './const.js';
 import { DUNGEON_LUA_TABLE as baseDungeons } from './dungeon_data.js';
-import { ext_dungeon_table, branch } from './ext_host.js';
+import { ext_dungeon_table, branch } from './ext.js';
 export { insertBranch }; // relocate-fns
 export function dungeonWizardLike() {
     return !!(game.flags && game.flags.debug);

@@ -5,7 +5,7 @@
 //     while allowing that box to be placed inside other containers; tip_target_candidate()
 //     skips `holds === false` boxes as `#tip` targets.
 //   - Box/container checks use Is_box / Is_container (js/ext_host.js).
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { set_cursor } from './read.js';
 import { body_part } from './polyself.js';

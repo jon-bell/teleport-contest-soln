@@ -9,7 +9,7 @@
 // leaves Undo and Livesnap with an ordinary, fully relocated level.
 
 import { game, listNodes as chain } from './gstate.js';
-import { intRange, exactKeys } from './ext_host.js';
+import { intRange, exactKeys } from './ext.js';
 import * as NH from './const.js';
 import { worm_tail_cells, shift_worm_segs } from './worm.js';
 import * as Display from './display.js';

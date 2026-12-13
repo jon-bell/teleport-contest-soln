@@ -1,4 +1,4 @@
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';

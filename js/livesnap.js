@@ -123,7 +123,7 @@ import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import * as Worm from './worm.js';
 import * as Region from './region.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';

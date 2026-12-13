@@ -1,5 +1,5 @@
 import { message_started, pline_started, flush_pending_messages } from './display.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 // apply.js — C ref: apply.c.
 import { BOULDER } from './dig.js';
 import { boulder_hits_pool } from './do.js';

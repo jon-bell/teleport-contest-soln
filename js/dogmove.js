@@ -1,4 +1,4 @@
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { xname } from './do_wear.js'; // re-export of objnam.js
 import { Monnam, mon_nam } from './do_name.js';
 import { You_feel, You, pline_mon } from './pline.js';

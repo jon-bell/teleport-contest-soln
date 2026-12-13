@@ -5,7 +5,7 @@
 import * as C from './livesnap_codecs.js';
 import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
 import * as NH from './const.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { permonstTemplate } from './makemon.js';
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',

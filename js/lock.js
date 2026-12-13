@@ -27,7 +27,7 @@ import { hliquid } from './do_name.js';
 import { touch_artifact } from './artifact.js';
 import { untrap_at, cmdq_add_ec, cmdq_add_dir, ysimple_name } from './cmd.js';
 import { set_msg_xy } from './pline.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { could_untrap } from './trap.js';
 import { yname } from './objnam.js';
 import { t_at } from './trap.js';

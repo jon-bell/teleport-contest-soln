@@ -1,4 +1,4 @@
-import * as ext from './ext.js';
+import ext from './ext.js';
 // @ts-nocheck
 // mkobj.js — Container-fill helpers that mirror nethack-c/src/mklev.c and
 // nethack-c/src/mkobj.c logic that mklev.js cannot carry without merge conflicts.

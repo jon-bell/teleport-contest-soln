@@ -39,7 +39,7 @@ import {
 // command-read boundary (cmd.js rhack).  This preserves both the RNG order (the
 // prompt draws nothing) and the message order (the fatal hit is the last message-
 // keystrokes be consumed by the prompt instead of leaking to rhack.
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { contained_gold } from './shk.js';
 import { upstart } from './hacklib.js';
 import { game, wizard, discover } from './gstate.js';

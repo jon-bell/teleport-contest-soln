@@ -528,3 +528,9 @@ export function restore(moduleState) {
     game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));
 }
+
+// Gameplay qualifies these names with the ext namespace.
+export {
+    ext_types as types, ext_obj as obj, ext_mon as mon, ext_hook as hook,
+    Is_box as isBox, Is_container as isContainer, ext_loaded as loaded,
+};

@@ -33,7 +33,7 @@ import { optfn_suppress_alert_set } from './feature_alert.js';
 import { optfn_number_pad_set, set_misc_menu_command } from './cmd_config.js';
 import { parseautocomplete } from './cmd.js';
 import { config_error_add } from './cfgfiles.js';
-import { ext_mods_option, ext_listing, ext_enabled } from './ext_host.js';
+import { ext_mods_option, ext_listing, ext_enabled } from './ext.js';
 import { nh_basename } from './files.js';
 import { gr as roleGlobals } from './roles.js';
 import { str2role, str2race, str2gend, str2align, setrolefilter, rolefilterstring } from './role.js';

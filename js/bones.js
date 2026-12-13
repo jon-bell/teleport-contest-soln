@@ -77,7 +77,7 @@ import { yyyymmddhhmmss } from './calendar.js';
 import { age_is_relative } from './timeout.js';
 import { permonstTemplate } from './makemon.js';
 import { safe_oname } from './do_name.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 
 /* monflag.h G_UNIQ — the geno bit unique_corpstat() tests (see resetobjs). */
 const G_UNIQ = 0x1000;

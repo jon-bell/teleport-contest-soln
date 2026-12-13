@@ -1,6 +1,6 @@
 import { live_on_map } from './const.js';
 import { message_started } from './display.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
 // Phase II Livesnap & undo hook (FIELDS.md 12.2):

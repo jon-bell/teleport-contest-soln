@@ -1,4 +1,4 @@
-import { material, attack_refused, Is_container } from './ext_host.js';
+import { material, attack_refused, Is_container } from './ext.js';
 // @ts-nocheck
 // muse.js — monsters using objects: the OFFENSIVE half of muse.c.
 // C ref: nethack-c-v5/upstream/src/muse.c

@@ -1,7 +1,7 @@
 import { ansiColor, menu_entry_page, pline_started, pline_more, msgtype_suppressed } from './display.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { obj_extract_self_general } from './cmd.js';
 import { inv_cnt } from './hack.js';
 import { FUMBLING, MENU_TRADITIONAL, ONAME, ONAME_SKIP_INVUPD, SHRINK_GLOB, Upolyd, W_QUIVER, W_SWAPWEP, W_WEP, has_oname } from './const.js';

@@ -8,7 +8,7 @@ import { remember_stopped_toplines, checkpoint_topline, topline_started } from '
 //     and flushes the screen (`flush_screen(1)`) only when at least one listener is registered.
 import { reroll_menu } from './invent.js';
 import { tty_cliparound } from './display.js';
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { historyRequested } from './undo.js';
 import { u_init_inventory_attrs } from './u_init.js';
 import { nhlib_com_pager_rng } from './nhlib.js';

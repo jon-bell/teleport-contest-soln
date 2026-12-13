@@ -1,4 +1,4 @@
-import { material, ext_obj, Is_container } from './ext_host.js';
+import { material, ext_obj, Is_container } from './ext.js';
 // @ts-nocheck
 // shk.js — Shopkeeper AI and commerce.
 // C ref: nethack-c/src/shk.c

@@ -8,7 +8,7 @@
 //     (Other ext.float_at() sites: js/dothrow.js hurtle_step, js/do.js transfer_landing,
 //      and js/ext_api.js map.setStructure & teleport.)
 //   - Branch name text: passwall refusal in a replacement branch uses ext.branch_name(true).
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot } from './state.js';
 import './allmain.js';

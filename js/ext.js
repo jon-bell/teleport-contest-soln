@@ -1,9 +1,4 @@
-// Gameplay uses the Extension host as a namespace. Forward the original
-// bindings so host sessions, hooks and type registries stay shared.
+// Gameplay can import the whole host as ext or individual bindings.
+// Both forms refer to the same module, including its live type tables.
+export * as default from './ext_host.js';
 export * from './ext_host.js';
-
-// Shorter names for calls already qualified by the ext namespace.
-export {
-    ext_types as types, ext_obj as obj, ext_mon as mon, ext_hook as hook,
-    Is_box as isBox, Is_container as isContainer, ext_loaded as loaded,
-} from './ext_host.js';

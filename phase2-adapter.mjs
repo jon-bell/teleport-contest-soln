@@ -23,7 +23,7 @@ import { DEC_TO_UNICODE } from './js/terminal.js';
 // Ordinary play does not need the portable-save schema and codecs.
 let livesnap;
 const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
-import { ext_configure, ExtensionError } from './js/ext_host.js';
+import { ext_configure, ExtensionError } from './js/ext.js';
 import { captureState, applyState, resetState, stateRoot } from './js/state.js';
 import { UndoHistory, historyRequested, clearHistoryRequest } from './js/undo.js';
 

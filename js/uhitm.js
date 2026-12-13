@@ -2,7 +2,7 @@
 //   - `cleave_clockwise()` exposes Cleaver sweep direction for js/livesnap_history.js
 //     `HISTORY.nextCleaverSweepDirection` (`moduleStatic()`) and `stateRoot()`.
 //   - `ext.attack_refused()` checks `attack_monster` / `hero_attack_monster`.
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { Your, pline_The, verbalize, pline_mon, You } from './pline.js';
 import { stateRoot } from './state.js';
 import { nh_delay_output } from './animframes.js';

@@ -9,7 +9,7 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import * as ext from './ext.js';
+import ext from './ext.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
 import { stateOperations } from './ext_state.js';
