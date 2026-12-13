@@ -3,13 +3,13 @@
 // for control-A. Repeat input survives import. Undo and redo points do not.
 // Plain paths below are relative to game.context. A leading dot selects
 // another path on game, such as the lock attempt or repeat queue.
-import { align_shift_cache, permonstTemplate } from './makemon.js';
+import * as Makemon from './makemon.js';
 import * as C from './livesnap_codecs.js';
 import { migrationTraits } from './livesnap_objects.js';
 import { HUNGER } from './livesnap_hero.js';
 
 function alignmentCache(g) {
-    const cached = align_shift_cache();
+    const cached = Makemon.align_shift_cache();
     return cached[0] === g.moves ? cached : [0, null];
 }
 // Prize fields share a prefix for the identity, native type and optional module id.
@@ -130,7 +130,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
         objectTraits: warningTraits('obj'), polymorphedTraits: warningTraits('polyd'),
         species: {
             enc: w => w.species ? C.monsterKey.enc(w.speciesidx) : null,
-            dec: (w, ctx, warn) => { warn.speciesidx = C.species.dec(w); warn.species = w ? permonstTemplate(warn.speciesidx) : null; },
+            dec: (w, ctx, warn) => { warn.speciesidx = C.species.dec(w); warn.species = w ? Makemon.permonstTemplate(warn.speciesidx) : null; },
         },
     }],
     polearm: ['.svc.context.polearm', { lastTarget: 'hitmon' }],

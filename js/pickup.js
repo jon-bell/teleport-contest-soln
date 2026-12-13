@@ -89,7 +89,7 @@ import { hliquid, x_monnam } from './do_name.js';
  * bodies from their owning files, imported read-only. */
 import { is_pool } from './dbridge.js';
 import { will_feel_cockatrice, look_here } from './invent.js';
-import { mark_corpse_pairs, doname_for_list, show_obj_syms } from './invent.js';
+import * as Invent from './invent.js';
 import { t_at } from './trap.js';
 import { extract_from_minvent } from './worn.js';
 import { can_reach_floor } from './engrave.js';
@@ -1111,7 +1111,7 @@ async function _select_menu_run(items, how, paint = null) {
                     rowItems.push(null);
                 }
                 lastHeading = it.heading;
-                const showGlyph = it.glyph && show_obj_syms();
+                const showGlyph = it.glyph && Invent.show_obj_syms();
                 const styled = menucolor_text(it.text);
                 all.push(`${it.sel} ${menu_item_marker(it, page, showGlyph, styled)} ${styled}`); /* windows.c:1803 add_menu() */
                 rowItems.push(it);
@@ -1395,7 +1395,7 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
     if (n === 1 && (qflags & AUTOSELECT_SINGLE))
         return [{ obj: last, count: last.quan }];
 
-    mark_corpse_pairs(objchain);
+    Invent.mark_corpse_pairs(objchain);
 
     // C sortloot calls allow again, retaining petrifying corpses even when
     // the filter rejects them (invent.c:619-624 SORTLOOT_PETRIFY).
@@ -1428,7 +1428,7 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
                 sel: (qflags & USE_INVLET) ? obj.invlet
                     : first && obj.oclass === _COIN_CLASS ? '$' : null,
                 gsel: def_oc_syms_chars[MKOBJ_OC_CLASS[obj.otyp]],
-                text: await doname_for_list(obj, true) });
+                text: await Invent.doname_for_list(obj, true) });
             first = false;
         }
     }
@@ -3081,7 +3081,7 @@ async function _tip_target_destination(box) {
     let floorSelected = true;
     const on_the_surface = `on the ${surface(game.u.ux, game.u.uy)}`;
     const floorRow = () => `- ${floorSelected ? '*' : '-'} ${menucolor_text(on_the_surface)}`;
-    const showGlyph = show_obj_syms();
+    const showGlyph = Invent.show_obj_syms();
     const lines = [title, '', floorRow(), ''];
     let handsAvailable = null;
     for (let obj = game.invent; obj; obj = obj.nobj) {

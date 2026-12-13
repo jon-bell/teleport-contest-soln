@@ -94,7 +94,7 @@ import { A_DEX, FROMFORM, FROMOUTSIDE, NO_KILLER_PREFIX, W_ARTI } from './const.
 import { Boots_off, LEVITATION_BOOTS_OTYP_DW, RIN_LEVITATION_OTYP, Ring_off, off_msg, stop_donning } from './do_wear.js'; // relocate-fns
 import { is_weptool } from './mhitm.js'; // relocate-fns
 import { doname } from './objnam.js'; // relocate-fns
-import { mark_corpse_pairs, doname_for_list, show_obj_syms } from './invent.js';
+import * as Invent from './invent.js';
 import { rn1 } from './rng.js'; // relocate-fns
 import { selftouch } from './trap.js'; // relocate-fns
 import { _fumble_hallucinating, stop_occupation } from './allmain.js'; // relocate-fns
@@ -2031,8 +2031,8 @@ async function _pickup_menu(atTile, count = 0) {
     /* The name is computed ONCE per entry (add_menu stores the string); a
      * repaint must not re-run doname, whose currency() draws rn2 while
      * Hallucination (invent.c:1550). */
-    mark_corpse_pairs(atTile[0]); /* pickup.c:1082 */
-    const _pickup_nameOf = async (it) => it.nameStr ??= await doname_for_list(it.obj, true);
+    Invent.mark_corpse_pairs(atTile[0]); /* pickup.c:1082 */
+    const _pickup_nameOf = async (it) => it.nameStr ??= await Invent.doname_for_list(it.obj, true);
     /* C wintty.c:1466-1470 — a page-entry paint marks a selected count==-1
      * entry '*', while set_item_state's in-place rewrite (wintty.c:1175)
      * marks it '+'; '#' is a typed count, '-' unselected.  This renderer
@@ -2045,7 +2045,7 @@ async function _pickup_menu(atTile, count = 0) {
      * symbols in conditional mode, headings or not.  An unselected entry's
      * freshly painted marker is the object's class symbol instead of '-'; an
      * in-place set_item_state rewrite stays '-'. */
-    const _showObjSyms = show_obj_syms();
+    const _showObjSyms = Invent.show_obj_syms();
     const _indFresh = (e) => (e.indStyled = false, e.selected ? ((e.count | 0) > 0 ? '#' : '*')
         : (_showObjSyms && e.glyph) ? _menu_item_marker({ selected: false, count: -1, glyph: e.glyph }, 0, true) : '-');
     /* Render helper: the menu window lines with current selection state. */

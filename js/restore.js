@@ -25,7 +25,7 @@ import { setuwep } from './wield.js';
 import { rnd } from './rnd.js';
 import { clear_no_charge_outside_shop } from './mkobj.js';
 import { _gm_migrating } from './mklev.js';
-import { level_status_init, engr_reset_text_pointers } from './mklev.js';
+import * as Level from './mklev.js';
 import { rest_engravings } from './engrave.js';
 import { In_hell, Is_branchlev, on_level, assign_level, ledger_no } from './dungeon.js';
 import { deltrap } from './trap.js';
@@ -212,7 +212,7 @@ export async function getlev(lev, restoreFloor = null) {
     }
     // C restore.c:1064,1305: suppress vision and map updates throughout the read.
     (g.program_state ||= {}).in_getlev = 1;
-    level_status_init({ loading: 1 });
+    Level.level_status_init({ loading: 1 });
 
     /* restore.c:1073 rest_levl + 1076-1080 lastseentyp + 1088 rest_stairs +
      * 1090-1091 updest/dndest + 1092 level flags + 1100-1109 doors +
@@ -792,7 +792,7 @@ export async function dorecover(save) {
     // getlev() reloads the map but leaves this fresh allocator in place.
     init_rect();
     g.program_state.in_getlev = 1;
-    level_status_init({ loading: 1 });
+    Level.level_status_init({ loading: 1 });
     rest_rooms(g.level);
     restdamage_reverse(g.level);
     // Inactive level records are read/written in ledger order; C then rereads
@@ -899,7 +899,7 @@ export async function dorecover(save) {
     checkpoint_topline(); // C dorecover: save_currentstate also copies the standing topline.
     /* C dorecover: save_currentstate(), the restored session's first
      * checkpoint; its savelev(WRITING) rewinds the engraving texts. */
-    if (g.flags.ins_chkpt ?? true) engr_reset_text_pointers();
+    if (g.flags.ins_chkpt ?? true) Level.engr_reset_text_pointers();
     // C restore.c:933-939: preserve startup diagnostics until the player
     // acknowledges the pending raw output, before docrt clears the screen.
     if (g.early_raw_messages && !g.program_state.beyond_savefile_load) {

@@ -15,18 +15,18 @@ import { game } from './gstate.js';
 import { stateOperations } from './ext_state.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
-import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
+import * as Makemon from './makemon.js';
 import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';
 import { mongone, minliquid } from './mon.js';
-import { yn_function, dbase_display_window } from './cmd.js';
+import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';
 import { place_monster } from './steed.js';
 import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
-import { obj_extract_self, place_object, mksobj, weight, bless, curse, unbless, uncurse, add_to_migration, add_to_container } from './mkobj.js';
-import { hold_another_object, useup, useupf, update_inventory, freeinv } from './invent.js';
+import * as Obj from './mkobj.js';
+import * as Invent from './invent.js';
 import { christen_monst, oname } from './do_name.js';
 import { discover_artifact, exist_artifact } from './artifact.js';
 import { _artiexist, The, aobjnam } from './objnam.js';
@@ -36,7 +36,7 @@ import { pooleffects } from './hack.js';
 import { place_lregion, set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
-import { tamedog, migrate_to_level } from './dog.js';
+import * as Dog from './dog.js';
 import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
 import { canspotmon, Hallucination, newsym, native_newsym, show_reflection, display_glyph_number, restore_command_topline } from './display.js';
 import { LOADSYMS } from './symbols.js';
@@ -71,7 +71,7 @@ function object_view(obj) {
 }
 
 function monster_view(mon) {
-    const mndx = mon.mnum ?? mon.mndx, name = monPmname(mndx, 0);
+    const mndx = mon.mnum ?? mon.mndx, name = Makemon.monPmname(mndx, 0);
     return { mid: mon.m_id, name, type: ext.mon(mndx)?.id ?? name, called: frameTextUtf8(mon.mextra?.mgivenname) ?? null,
         x: mon.mx, y: mon.my, peaceful: !!mon.mpeaceful, tame: !!mon.mtame };
 }
@@ -140,11 +140,11 @@ function find_nested(first, oid, within = []) {
 // floor, buried, or with a monster.
 const level_object = (oid) => [game.invent, game.fobj, game.level.buriedobjlist,
     ...live_monsters().map((m) => m.minvent)].reduce((hit, first) => hit ?? find_nested(first, oid), undefined);
-const reweigh_containers = (within) => { for (let i = within.length - 1; i >= 0; i--) within[i].owt = weight(within[i]); };
+const reweigh_containers = (within) => { for (let i = within.length - 1; i >= 0; i--) within[i].owt = Obj.weight(within[i]); };
 // Take a located object out of whatever holds it; recompute enclosing
 // containers' weights innermost-first so outer containers see updated `owt`.
 function extract_object({ obj, within }) {
-    if (obj.where === NH.OBJ_INVENT) freeinv(obj); else obj_extract_self(obj);
+    if (obj.where === NH.OBJ_INVENT) Invent.freeinv(obj); else Obj.obj_extract_self(obj);
     reweigh_containers(within);
 }
 
@@ -164,7 +164,7 @@ const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number
 // NetHack object name): mksobj(otyp, FALSE, FALSE) skips random BUC/enchant/
 // box-init rolls, while `game.ext.making` tells mkobj.js to stamp `obj.mod_id`
 // onto the new instance before quantity, spe, and BUC overrides are applied.
-const BUC = { blessed: bless, cursed: curse, uncursed: async (obj) => { await unbless(obj); await uncurse(obj); } };
+const BUC = { blessed: Obj.bless, cursed: Obj.curse, uncursed: async (obj) => { await Obj.unbless(obj); await Obj.uncurse(obj); } };
 const with_making = (type, fn) => {
     game.ext.making = type?.id;
     return fn().finally(() => { delete game.ext.making; });
@@ -176,11 +176,11 @@ function object_otyp({ id, buc }) {
 }
 async function make_object(spec) {
     const { quantity, spe, buc } = spec, [otyp, type] = object_otyp(spec);
-    const obj = await with_making(type, () => mksobj(otyp, false, false));
+    const obj = await with_making(type, () => Obj.mksobj(otyp, false, false));
     if (quantity !== undefined) obj.quan = quantity;
     if (spe !== undefined) obj.spe = spe;
     if (buc) await BUC[buc](obj);
-    obj.owt = weight(obj);
+    obj.owt = Obj.weight(obj);
     return obj;
 }
 
@@ -310,7 +310,7 @@ const OPERATIONS = {
     pline: (_, text) => pline('%s', native_text(text)),
     yn: (_, q) => {
         restore_command_topline();
-        return yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES);
+        return Cmd.yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES);
     },
     hero: (_, oid) => {
         const { u } = game;
@@ -372,8 +372,8 @@ const OPERATIONS = {
         if (!obj || obj.where !== NH.OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
             || !map_pair([x, y]) || !NH.ACCESSIBLE(game.level.at(x, y).typ)) return false;
         const old = [obj.ox, obj.oy];
-        obj_extract_self(obj);
-        place_object(obj, x, y);
+        Obj.obj_extract_self(obj);
+        Obj.place_object(obj, x, y);
         newsym(...old);
         newsym(x, y);
         return true;
@@ -413,7 +413,7 @@ const OPERATIONS = {
         check(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
         // A command's result is still on the tty when end_turn opens a window.
         restore_command_topline();
-        return dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
+        return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
     },
 
     createObject: async (_, spec, x, y) => {
@@ -436,11 +436,11 @@ const OPERATIONS = {
             discover_artifact(artifact.index);
         }
         if (x !== undefined) {
-            place_object(obj, x, y);
+            Obj.place_object(obj, x, y);
             newsym(x, y);
             return object_view(obj);
         }
-        obj = await hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
+        obj = await Invent.hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
         return obj?.where === NH.OBJ_INVENT ? object_view(obj) : null;
     },
     // Use up one of an object the hero carries unworn (wielded/quivered items
@@ -451,14 +451,14 @@ const OPERATIONS = {
         if (!found) return false;
         const { obj, within } = found, artifact = ext.artifact(obj);
         if (within.length) {
-            if (obj.quan > 1) obj.owt = weight(Object.assign(obj, { quan: obj.quan - 1 }));
-            else obj_extract_self(obj);
+            if (obj.quan > 1) obj.owt = Obj.weight(Object.assign(obj, { quan: obj.quan - 1 }));
+            else Obj.obj_extract_self(obj);
             reweigh_containers(within);
             if (obj.where === NH.OBJ_FREE) await obfree(obj, null);
-            if (held) update_inventory();
-        } else if (!held) await useupf(obj, 1);
+            if (held) Invent.update_inventory();
+        } else if (!held) await Invent.useupf(obj, 1);
         else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
-        else await useup(obj);
+        else await Invent.useup(obj);
         if (artifact) Object.assign(_artiexist()[artifact.index], CONSUMED_ARTIFACT_ORIGIN_BITS);
         return true;
     },
@@ -467,7 +467,7 @@ const OPERATIONS = {
         const obj = level_object(oid)?.obj, type = ext.obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
         Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
-        if (obj.where === NH.OBJ_INVENT) update_inventory();
+        if (obj.where === NH.OBJ_INVENT) Invent.update_inventory();
         else if (obj.where === NH.OBJ_FLOOR) newsym(obj.ox, obj.oy);
         return true;
     },
@@ -486,7 +486,7 @@ const OPERATIONS = {
         if (!found || on_level(level, game.u.uz)) return false;
         const { ox, oy } = found.within[0] ?? found.obj;
         extract_object(found);
-        add_to_migration(found.obj);
+        Obj.add_to_migration(found.obj);
         Object.assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: NH.MIGR_RANDOM | NH.MIGR_NOBREAK });
         newsym(ox, oy);
         return true;
@@ -500,15 +500,15 @@ const OPERATIONS = {
         on_map(x, y);
         check(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) object_otyp(spec);
-        if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
+        if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             NH.GP_AVOID_MONPOS)) return null;
-        const mon = await makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
+        const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
-            if (!await tamedog(mon, null, false)) { await mongone(mon); return null; }
+            if (!await Dog.tamedog(mon, null, false)) { await mongone(mon); return null; }
         } else if (peaceful === true) {
             mon.mpeaceful = 1;
-            set_malign(mon);
+            Makemon.set_malign(mon);
         }
         for (const spec of inventory) await mpickobj(mon, await make_object(spec));
         return monster_view(mon);
@@ -529,9 +529,9 @@ const OPERATIONS = {
         const obj = pack.find((o) => o.o_id === oid), box = pack.find((o) => o.o_id === containerOid);
         if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
             || ext.obj(box)?.holds === false) return false;
-        obj_extract_self(obj);
-        await add_to_container(box, obj);
-        box.owt = weight(box);
+        Obj.obj_extract_self(obj);
+        await Obj.add_to_container(box, obj);
+        box.owt = Obj.weight(box);
         newsym(mon.mx, mon.my);
         return true;
     }),
@@ -542,7 +542,7 @@ const OPERATIONS = {
         const level = level_named(mod, levelId), mon = owned_monster(mod, mid);
         const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && ext.mon(m.mnum)?.mods.has(mod.id));
         if (!map_pair([x, y]) || !(mon ?? migrating)) return false;
-        if (mon) await migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
+        if (mon) await Dog.migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else Object.assign(migrating, { mux: level.dnum, muy: level.dlevel,
             mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
         return true;
@@ -557,7 +557,7 @@ const OPERATIONS = {
     'monster.anger': with_owned_monster((mon) => {
         if (!mon.mpeaceful || mon.mtame) return false;
         mon.mpeaceful = 0;
-        set_malign(mon);
+        Makemon.set_malign(mon);
         return true;
     }),
     'monster.flee': with_owned_monster(async (mon, turns) => {

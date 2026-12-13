@@ -85,7 +85,7 @@ import { MKOBJ_OC_COLOR } from './mkobj_data.js'; // relocate-fns
 import { MKOBJ_OC_MAGIC, MKOBJ_OC_MATERIAL, MKOBJ_OC_SKILL } from './mkobj_erosion_meta.js'; // relocate-fns
 import { mkundead } from './mkroom.js'; // relocate-fns
 import { killed, see_monster_closeup, set_ustuck, wake_nearto, wakeup } from './mon.js';
-import { see_nearby_monsters, run_pending_terrain_effects } from './mon.js'; // relocate-fns
+import * as Mon from './mon.js'; // relocate-fns
 import { can_blow as can_blow_real, can_blnd, poly_when_stoned } from './mondata.js'; // relocate-fns
 import { accessible, closed_door, monflee } from './monmove.js'; // relocate-fns
 import { observe_object } from './o_init.js'; // relocate-fns
@@ -3177,7 +3177,7 @@ export async function doapply() {
                  * runs after the dig below.  Running the full block here made
                  * the dig turn a second world block. */
                 u.umovement = ((u.umovement || 0) - 12) | 0;
-                await run_pending_terrain_effects(); /* C allmain.c:208-211 */
+                await Mon.run_pending_terrain_effects(); /* C allmain.c:208-211 */
                 await ff_movemon_phase();
                 g.hero_seq = (g.hero_seq | 0) + 1; // C allmain.c:397, even without a new turn.
             } else {
@@ -3301,7 +3301,7 @@ export async function doapply() {
                 under_water(0);
             else if (u.uburied)
                 under_ground(0);
-            see_nearby_monsters(); /* C allmain.c:436, also on the folded wield turn */
+            Mon.see_nearby_monsters(); /* C allmain.c:436, also on the folded wield turn */
             clear_splitobjs(); // C allmain.c:444, before the canned command.
             const _cannedSurvived = !!cmdq_peek(CQ_CANNED);
             cmdq_clear(CQ_CANNED);
