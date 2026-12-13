@@ -3,7 +3,7 @@
 // migrating objects use the same native bits for arrival. Decode type
 // fields before raw overrides so unusual native values survive a reload.
 import * as C from './livesnap_codecs.js';
-import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
+import { levelAt, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
 import * as NH from './const.js';
 import ext from './ext.js';
 import { permonstTemplate } from './makemon.js';
@@ -12,6 +12,10 @@ const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monste
     'buried', 'shop-bill', 'free', 'deleted'];
 const migrationFlags = C.bitFlags(Object.keys(C.defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, NH.MIGR_NOBREAK << i]));
 const migrationTraits = C.bitNames('migrationTrait');
+const migrationLevels = [
+    ['destination', '', levelAt('ox', 'oy')],
+    ['migrationOrigin', '', levelAt('omigr_from_dnum', 'omigr_from_dlevel')],
+];
 /** Where an object is: obj.where plus whichever owner pointer goes with it. */
 const placement = {
     enc: (obj, ctx) => {
@@ -26,8 +30,7 @@ const placement = {
             // The native mask holds arrival flags here. The wire wornMask is zero.
             return {
                 kind,
-                destination: levelAddress.enc({ dnum: obj.ox, dlevel: obj.oy }, ctx),
-                migrationOrigin: levelAddress.enc({ dnum: obj.omigr_from_dnum, dlevel: obj.omigr_from_dlevel }, ctx),
+                ...C.encode(migrationLevels, obj, ctx),
                 arrival: arrival.enc(obj.owornmask & (NH.MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
                 migrationTraits: obj.owornmask & NH.MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
             };
@@ -39,8 +42,7 @@ const placement = {
         if (w.container) obj.ocontainer = C.objectRef.dec(w.container, ctx);
         if (w.monster) obj.ocarry = C.monsterRef.dec(w.monster, ctx);
         if (w.kind !== 'migrating') return;
-        ({ dnum: obj.ox, dlevel: obj.oy } = levelAddress.dec(w.destination));
-        ({ dnum: obj.omigr_from_dnum, dlevel: obj.omigr_from_dlevel } = levelAddress.dec(w.migrationOrigin));
+        C.decode(migrationLevels, obj, w, ctx);
         obj.owornmask = arrival.dec(w.arrival) | migrationFlags.dec(w);
         if (w.toSpecies) obj.corpsenm = migrationTraits.dec(w.migrationTraits);
     },

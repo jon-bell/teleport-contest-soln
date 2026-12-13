@@ -15,6 +15,13 @@ export const levelAddress = {
     dec: w => C.levelId.dec(w?.levelId ?? null),
 };
 
+// Migration stores a dungeon number and level in pairs of native fields.
+// Decode into the existing object or track slot to retain its identity.
+export const levelAt = (dungeon, level, codec = levelAddress) => ({
+    enc: at => codec.enc({ dnum: at[dungeon], dlevel: at[level] }),
+    dec: (w, ctx, owner, at) => { ({ dnum: at[dungeon], dlevel: at[level] } = codec.dec(w)); },
+});
+
 // ── 6 Monster ──────────────────────────────────────────────────────────────
 const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
 const transit = C.bitFlags(Object.keys(C.defs.monsterTransitState.properties).map((k, i) => [k, 0x10 << i]));
@@ -45,16 +52,10 @@ const migrationField = (path, codec) => [path, {
     dec: (w, ctx, mon, at) => w !== undefined && inTransit(mon) ? codec.dec(w, ctx, mon, at) : undefined,
 }];
 const MIGRATION = {
-    destinationLevel: migrationField('', {
-        enc: m => C.levelId.enc({ dnum: m.mux, dlevel: m.muy }),
-        dec: (w, ctx, m) => { ({ dnum: m.mux, dlevel: m.muy } = C.levelId.dec(w)); },
-    }),
+    destinationLevel: migrationField('', levelAt('mux', 'muy', C.levelId)),
     arrivalMode: migrationField('mtrack.0.x', arrival),
     preferredPosition: migrationField('mtrack.1', C.point),
-    originLevel: migrationField('mtrack.2', {
-        enc: pos => levelAddress.enc({ dnum: pos.x, dlevel: pos.y }),
-        dec: (w, ctx, mon, pos) => { ({ dnum: pos.x, dlevel: pos.y } = levelAddress.dec(w)); },
-    }),
+    originLevel: migrationField('mtrack.2', levelAt('x', 'y')),
     arrivingFromDeeperLevel: migrationField('mtrack.0.y', C.maskBit(1)),
     originWasWizardTower: migrationField('mtrack.0.y', C.maskBit(2)),
 };
