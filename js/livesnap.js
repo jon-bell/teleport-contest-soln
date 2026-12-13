@@ -87,7 +87,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
     decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
     game.flags.initalign = enums.alignment.findIndex(e => e.key === player.alignment);
     game.tutorial_set_in_config = true;
-    game.ext.enabled = (record.config.jsModules ?? []).map(m => m.id);
+    game.ext.enabled = ids(record.config.jsModules ?? []);
 }
 
 import { game } from './gstate.js';
@@ -112,7 +112,7 @@ import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import * as Lua from './nhlua.js';
 import {
-    encode, decode, members, linkList, defs, enums, registry, int64, nativeText, ledgerLevel, dungeonName, point,
+    encode, decode, members, linkList, defs, enums, registry, int64, nativeText, orAbsent, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
@@ -333,6 +333,7 @@ function modulesExtension() {
 
 // ── 11 dungeon, knowledge, progress, overlays ──────────────────────────────
 /** The port keeps a level's #annotate text in game._level_custom["dnum:dlevel"] (dungeon.js). */
+const annotation = orAbsent(nativeText);
 const annotationKey = ledger => Object.values(ledgerLevel(ledger)).join(':');
 const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' };
 // Export counterpart of `restoreDungeonMetadata()` (and `knowledgeState()`, which merges `_mapseen_entries`,
@@ -370,7 +371,7 @@ function generatedDungeonState(views, ctx) {
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
             visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: views.has(ledger),
-            annotation: game._level_custom?.[annotationKey(ledger)] != null ? nativeText.enc(game._level_custom[annotationKey(ledger)]) : null,
+            annotation: annotation.enc(game._level_custom?.[annotationKey(ledger)]),
         }]),
         ...encode(F.DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(F.LEVEL_ANCHORS, game, ctx),
         planeBubbleTraversal: bubbles_up() ? 'forward' : 'reverse',
@@ -853,7 +854,7 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     }
     const modExt = global.extensions?.[MODULES];
     if (modExt) {
-        const modIds = new Set((modExt.modules ?? []).map(m => m.id));
+        const modIds = new Set(ids(modExt.modules ?? []));
         if (!modIds.size) refuse('modules extension cannot be empty');
         for (const id of Object.keys(modExt.moduleState ?? {})) if (!modIds.has(id)) refuse(`moduleState names unlisted module ${id}`);
     }
@@ -872,7 +873,7 @@ function createEntityShellRegistry() {
     const made = new Map();
     return {
         game, following: new Set(), partOfEntity: new Map(), made,
-        resolveEntity: function resolveEntityShell(kind, id) {
+        resolveEntity(kind, id) {
             return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...F.MONSTER_SHELL }).get(id);
         },
         command: name => EXTCMDLIST.find(e => e.name === name),
@@ -880,9 +881,20 @@ function createEntityShellRegistry() {
 }
 
 function restoreDungeonMetadata(dungeon, knowledge, ctx) {
-    const records = game.dungeons.map((rec, dnum) => decode(F.DUNGEON, rec, dungeon.dungeons[dungeonName(dnum)], ctx) && dungeon.dungeons[dungeonName(dnum)]);
-    const themed = records.find(r => r.themedRoomsAlignmentOrder)?.themedRoomsAlignmentOrder;
-    game._luathemes_loaded = Object.fromEntries(records.flatMap((r, dnum) => r.themedRoomsAlignmentOrder ? [[dnum, true]] : []));
+    // Each dungeon tracks whether its themes are loaded. The first
+    // loaded dungeon supplies the alignment order shared by all of them.
+    const loaded = {};
+    let themed;
+    game.dungeons.forEach((rec, dnum) => {
+        const saved = dungeon.dungeons[dungeonName(dnum)];
+        decode(F.DUNGEON, rec, saved, ctx);
+        const order = saved.themedRoomsAlignmentOrder;
+        if (order) {
+            loaded[dnum] = true;
+            themed ??= order;
+        }
+    });
+    game._luathemes_loaded = loaded;
     if (themed) game._themedAlign = themed.map(n => Object.keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === n));
     game._dungeon_branches = dungeon.branchOrder.map(id => decode(F.BRANCH, {}, dungeon.branches[id], ctx));
     game._livesnapBranchKeys = Object.keys(dungeon.branches);
@@ -902,10 +914,8 @@ function restoreDungeonMetadata(dungeon, knowledge, ctx) {
         const seen = decode(F.LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(b => b.id === seen.br.id);
         const key = `${seen.lev.dnum}:${seen.lev.dlevel}`;
-        game._mapseen_features[key] = {
-            ...seen.feat, oracle: seen.flags.oracle,
-            castle: seen.flags.castle, castletune: seen.flags.castletune, ludios: seen.flags.ludios,
-        };
+        const { oracle, castle, castletune, ludios } = seen.flags;
+        game._mapseen_features[key] = { ...seen.feat, oracle, castle, castletune, ludios };
         game._level_msrooms[key] = seen.msrooms;
         for (const [fl, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`][key] = seen.flags[fl];
         return Object.assign(seen, seen.lev);
@@ -966,10 +976,13 @@ function restoreLevelView(part, base) {
     decode(F.LEVEL_FLAGS, level.flags, part.flags, ctx);
     for (const { at: [x, y], objects } of ordering.piles) level.levelObjects[x][y] = pileChain.dec(objects, ctx);
     level.buriedobjlist = objChain.dec(ordering.buriedObjects, ctx);
-    const traps = ordering.traps.map(id => decode(F.TRAP, F.TRAP_SHELL(), entities.traps[id], ctx));
+    // Entity dictionaries have no traversal semantics. Rebuild each
+    // chain in the sequence given by its corresponding ordering array.
+    const ordered = (name, read) => ordering[name].map(id => read(entities[name][id]));
+    const traps = ordered('traps', row => decode(F.TRAP, F.TRAP_SHELL(), row, ctx));
     const ftrap = linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
-    const stairs = linkList(ordering.stairs.map(id => decode(F.STAIRWAY, { tolev: {} }, entities.stairs[id], ctx)));
+    const stairs = linkList(ordered('stairs', row => decode(F.STAIRWAY, { tolev: {} }, row, ctx)));
     const fmon = monChain.dec(ordering.monsters, ctx), grid = new Map();
     for (const mon of members(fmon, 'nmon')) {
         if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) { mon._mapRemoved = true; continue; }
@@ -979,11 +992,11 @@ function restoreLevelView(part, base) {
         else grid.set(at, mon);
     }
     const omoves = Number(part.lastActiveMove);
-    const regionList = ordering.regions.map(id => F.region.dec(entities.regions[id], { ...ctx, lastActive: omoves }));
+    const regionList = ordered('regions', row => F.region.dec(row, { ...ctx, lastActive: omoves }));
     return {
         level, omoves, stairs, fmon, fobj: objChain.dec(ordering.floorObjects, ctx), ftrap,
         exclusion_zones: part.exclusions.map(z => decode(F.EXCLUSION_ZONE, {}, z, ctx)),
-        engravings: new Map(ordering.engravings.map(id => decode(F.ENGRAVING, { off: 0, remembered_off: 0 }, entities.engravings[id], ctx))
+        engravings: new Map(ordered('engravings', row => decode(F.ENGRAVING, { off: 0, remembered_off: 0 }, row, ctx))
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
         worms: importWorms(part), bubbles: part.waterLevel ? F.waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
