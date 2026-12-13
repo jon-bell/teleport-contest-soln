@@ -44,9 +44,12 @@ export const PLAYER = C.mapped('playerIdentity', {
 // ── 4.6 GameplayFlags ──────────────────────────────────────────────────────
 /** A boolean option, read from where the options table says it is stored. */
 const optionRows = new Map(DOSET_BOOLS.map(row => [row.name, row]));
-const option = name => {
+const option = (name, codec = C.bool) => {
     const { box, fld, init } = optionRows.get(name);
-    return { enc: g => !!(g[box]?.[fld] ?? init), dec: (w, ctx, g) => { (g[box] ??= {})[fld] = w; } };
+    return {
+        enc: g => codec.enc(g[box]?.[fld] ?? init),
+        dec: (w, ctx, g) => { (g[box] ??= {})[fld] = codec.dec(w); },
+    };
 };
 /** Match a schema boolean wire name to a DOSET_BOOLS option via snake_case, lowercase, or common prefix/suffix rules. */
 const autoOption = (wire, node) => {
@@ -95,25 +98,28 @@ const directionKeyLayout = {
 const PARANOID_DEFAULT = 0xc20;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
-const AUTOPICKUP_EXCEPTION = C.mapped('autopickupException', {
-    pattern: {
-        enc: ape => C.nativeText.enc(ape.pattern),
-        dec: (w, ctx, ape) => { ape.pattern = C.nativeText.dec(w); ape.regex = compilePortableGnuErePattern(ape.pattern, ctx); },
+const pattern = {
+    enc: rule => C.nativeText.enc(rule.pattern),
+    dec: (w, ctx, rule) => {
+        rule.pattern = C.nativeText.dec(w);
+        rule.regex = compilePortableGnuErePattern(rule.pattern, ctx);
     },
+};
+const AUTOPICKUP_EXCEPTION = C.mapped('autopickupException', {
+    pattern,
     action: ['grab', [true, false]],
 }, 'same');
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
-const MESSAGE_ACTIONS = C.schemaChoice('messageRule', 'action', ['show', 'hide', 'stop', 'norep']);
 // Supplied Linux records can use GNU ERE syntax. importPortableSave
 // selects this mode when the private tty extension is absent.
 const compilePortableGnuErePattern = (p, ctx) => {
     try { return regcomp(p, ctx.referenceGnuErePatterns || p === ''); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
-const messageRule = {
-    enc: rule => ({ pattern: C.nativeText.enc(rule.pattern), action: MESSAGE_ACTIONS.enc(rule.type) }),
-    dec: (w, ctx) => { const p = C.nativeText.dec(w.pattern); return { type: MESSAGE_ACTIONS.dec(w.action), regex: compilePortableGnuErePattern(p, ctx), pattern: p }; },
-};
+// Reserve the native type and regex slots in their original order.
+const messageRule = C.record(C.mapped('messageRule', {
+    pattern, action: ['type', ['show', 'hide', 'stop', 'norep']],
+}), () => ({ type: null, regex: null }));
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
     enc: g => {
@@ -166,7 +172,7 @@ const commandAutocompletions = {
 //   - `directionKeyLayout`: `KEY_LAYOUTS` index `num_pad ? 2 + num_pad_mode : num_pad_mode`
 //     (decode sets `iflags.num_pad = at >= 2`, `iflags.num_pad_mode = at >= 2 ? at - 2 : at`).
 //   - `autopickupExceptions` (`emptyAsNull` + `AUTOPICKUP_EXCEPTION`: `pattern`, `grab` <-> never/always pick up);
-//     `messageRules` (`messageRule`: `MESSAGE_ACTIONS` show/hide/stop/norep + `compilePortableGnuErePattern(p, ctx)` ->
+//     `messageRules` (`messageRule`: show/hide/stop/norep + `compilePortableGnuErePattern(p, ctx)` ->
 //     `regcomp(p, ctx.referenceGnuErePatterns)` for GNU ERE support on reference saves).
 //   - `commandBindings`: exports non-default `Cmd.cmdbinds` userbinds (incl. `flags & 0x4000` params), unbound
 //     `EXTCMDLIST` defaults as `'nothing'`, and changed `spkeys_binds` in supplied order, then byte order;
@@ -175,7 +181,7 @@ const commandAutocompletions = {
 export const GAMEPLAY_FLAGS = C.mapped('gameplayFlags', {
     ...RENAMED_OPTIONS,
     beginner: 'beginner', debugMode: 'debug', exploreMode: 'explore', timedDelay: 'nap',
-    pickupDropped: { enc: g => !option('dropped_nopick').enc(g), dec: (w, ctx, g) => option('dropped_nopick').dec(!w, ctx, g) },
+    pickupDropped: option('dropped_nopick', { enc: v => !v, dec: w => !w }),
     showOwnScores: 'end_own', showScore: 'showscore', fruitCreated: 'made_fruit', popupDialogs: '.iflags.wc_popup_dialog',
     paranoidConfirmations: ['paranoia_bits', C.withDefault(C.int64, PARANOID_DEFAULT)],
     versionComponents: ['versinfo', C.withDefault(C.int64, 1)],
@@ -193,8 +199,7 @@ export const GAMEPLAY_FLAGS = C.mapped('gameplayFlags', {
         dec: w => w.map(k => def_oc_syms_chars[objectClass.dec(k)]).join(''),
     }],
     menuStyle: 'menu_style',
-    lootLetterStyle: { enc: g => option('lootabc').enc(g) ? 'a/b/c' : 'object/inventory/both',
-        dec: (w, ctx, g) => option('lootabc').dec(w === 'a/b/c', ctx, g) },
+    lootLetterStyle: option('lootabc', { enc: v => v ? 'a/b/c' : 'object/inventory/both', dec: w => w === 'a/b/c' }),
     runDisplayMode: 'runmode', disclosurePolicy: ['end_disclose', disclosurePolicy],
     directionKeyLayout: ['.iflags', directionKeyLayout], menuInvertBehavior: '.iflags.menuinvertmode',
     previousMessageDisplay: ['.iflags.prevmsg_window', [...'scfr']],
