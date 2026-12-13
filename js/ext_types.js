@@ -49,7 +49,7 @@ import { MKOBJ_OC_CLASS } from './mkobj_data.js';
 import { colornames } from './coloratt.js';
 import { mstrength } from './mondata.js';
 import { NUMMONS, MONS, MON_HAS_WEAP_ATK, MONS_MSIZE, MONS_MR, MONS_MATTK, MONS_MSOUND, MONS_PMNAMES, MONS_MCONVEYS } from './makemon.js';
-import { ext_types, isString, intRange } from './ext_host.js';
+import { ext_types, emptyTypes, isString, intRange } from './ext_host.js';
 import { find_objtype } from './sp_lev.js';
 import { ARTILIST, ARTI_NOGEN } from './objnam.js';
 import './artifact.js';
@@ -130,6 +130,8 @@ const default_name = (id) => id.slice(id.indexOf(':') + 1).replaceAll('_', ' ');
 const color_of = (name) => colornames.find((entry) => entry.name === name && entry.color !== NO_COLOR)?.color
     ?? named({}, name, 'color');
 
+export const monster_named = id => Object.values(ext_types.monsters).find(type => type.id === id);
+
 function monster_type(spec) {
     // Only native species (< NUMMONS) qualify as `like` templates (API.md Section 2).
     const like = MONS_PMNAMES.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
@@ -207,7 +209,7 @@ export function ext_build_types(loaded) {
             }
         };
         addAll(objects, (id) => ext_types.objects[id], (s) => { ext_types.objects[s.id] = object_type(s); });
-        addAll(monsters, (id) => Object.values(ext_types.monsters).find((m) => m.id === id), (s) => {
+        addAll(monsters, monster_named, (s) => {
             const mndx = MONS.length, type = { ...monster_type(s), mndx };
             for (const [table, row] of MONSTER_COLUMNS) table[mndx] = row(type, type.like);
             // Recompute monster difficulty after all MONSTER_COLUMNS rows exist (API.md Section 2).
@@ -225,5 +227,5 @@ export function ext_build_types(loaded) {
 export function ext_forget_types() {
     for (const [table] of MONSTER_COLUMNS) table.length = NUMMONS;
     while (ARTILIST.length > NROFARTIFACTS) ARTI_NOGEN.delete(ARTILIST.length), ARTILIST.pop();
-    Object.assign(ext_types, { objects: {}, monsters: {}, artifacts: {}, artifactsByIndex: {} });
+    Object.assign(ext_types, emptyTypes());
 }

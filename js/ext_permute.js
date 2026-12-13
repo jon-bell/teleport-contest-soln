@@ -9,7 +9,7 @@
 // leaves Undo and Livesnap with an ordinary, fully relocated level.
 
 import { game } from './gstate.js';
-import { intRange } from './ext_host.js';
+import { intRange, exactKeys } from './ext_host.js';
 import * as NH from './const.js';
 import { worm_tail_cells, shift_worm_segs } from './worm.js';
 import * as Display from './display.js';
@@ -136,16 +136,15 @@ const box_cells = (lx, ly, hx, hy) => cells({ x: lx, y: ly, width: hx - lx + 1, 
 const add_xy = ([x, y], [dx, dy]) => [x + dx, y + dy];
 
 function check_arguments(rectangles, order, options) {
-    const exact = (record, keys) => Object.keys(record ?? {}).sort().join() === keys;
-    const valid = Array.isArray(rectangles) && rectangles.every((r) => exact(r, 'height,width,x,y')
+    const valid = Array.isArray(rectangles) && rectangles.every((r) => exactKeys(r, 'height,width,x,y')
             && intRange(r.width, 1, NH.COLNO) && intRange(r.height, 1, NH.ROWNO) && NH.isok(r.x, r.y)
             && NH.isok(r.x + r.width - 1, r.y + r.height - 1)
             && r.width === rectangles[0].width && r.height === rectangles[0].height)
         && new Set(rectangles.flatMap((r) => cells(r).map(String))).size === rectangles.length * cells(rectangles[0]).length
         && Array.isArray(order) && order.slice().sort((a, b) => a - b).every((slot, at) => slot === at + 1)
         && order.length === rectangles.length
-        && (exact(options, 'animationStep') ? intRange(options.animationStep, 1, 79)
-            : exact(options, 'animationWeights') && Array.isArray(options.animationWeights)
+        && (exactKeys(options, 'animationStep') ? intRange(options.animationStep, 1, 79)
+            : exactKeys(options, 'animationWeights') && Array.isArray(options.animationWeights)
                 && intRange(options.animationWeights.length, 1, 80)
                 && Array.from(options.animationWeights).every((weight) => intRange(weight, 1, 79)));
     if (!valid) throw new TypeError('api.map.permuteRectangles: bad rectangles, order or options');

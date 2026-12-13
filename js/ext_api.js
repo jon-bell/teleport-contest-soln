@@ -58,7 +58,7 @@ import { LuaTable } from './lua/interp.js';
 import { check_mapchr } from './nhlua.js';
 import { OC_NAME } from './oc_name_data.js';
 import { def_oc_syms_chars } from './drawing.js';
-import { MATERIAL_NAMES } from './ext_types.js';
+import { MATERIAL_NAMES, monster_named } from './ext_types.js';
 import { permute_rectangles, chain } from './ext_permute.js';
 
 // ── Views: what a module sees of an object or a monster ───────────────────
@@ -88,8 +88,7 @@ const native_text = (text, limit = Infinity) => Array.from(
     byte => String.fromCharCode(byte)
 ).join('');
 const obj_chain = (first) => chain(first, 'nobj');
-const mon_chain = (first) => chain(first, 'nmon');
-const live_monsters = () => mon_chain(game.fmon).filter((m) => m.mhp > 0);
+const live_monsters = () => chain(game.fmon, 'nmon').filter((m) => m.mhp > 0);
 const live_monster = (mid) => live_monsters().find((m) => m.m_id === mid);
 // A live monster of one of the calling module's own species.
 const owned_monster = (mod, mid) => {
@@ -114,6 +113,8 @@ const TERRAIN_FLAGS = {
     [NH.FOUNTAIN]: { looted: 1, warned: 2 }, [NH.SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
 };
 
+// Terrain edits accept these tiles. Structures may also replace doors and bars.
+const EDITABLE_TERRAIN = [NH.STONE, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT, NH.VWALL, NH.HWALL];
 // api.map.setStructure's kinds: the terrain type and door state of each.
 const STRUCTURES = { 'vertical wall': [NH.VWALL, 0], 'horizontal wall': [NH.HWALL, 0], 'iron bars': [NH.IRONBARS, 0],
     'secret door': [NH.SDOOR, 0], 'closed door': [NH.DOOR, NH.D_CLOSED], 'locked door': [NH.DOOR, NH.D_LOCKED],
@@ -265,9 +266,7 @@ async function design_call(name, ...args) {
     }
 }
 
-// The module species with the id `id`; and a spec that names a module type,
-// as sp_lev knows that type.
-const monster_named = (id) => Object.values(ext_types.monsters).find((type) => type.id === id);
+// Pass the native prototype name to sp_lev for a module type.
 const native_spec = (spec, name) => (name === undefined ? spec : { ...spec, id: name });
 
 const DES_PLAIN = 'door engraving exclusion feature ladder level_flags level_init levregion map non_diggable non_passwall region stair teleport_region terrain'.split(' ');
@@ -535,7 +534,7 @@ const OPERATIONS = {
     // slot (mtrack[0].x = MIGR_EXACT_XY, mtrack[1] = { x, y }) in place.
     'monster.transfer': async (mod, mid, levelId, x, y) => {
         const level = level_named(mod, levelId), mon = owned_monster(mod, mid);
-        const migrating = mon_chain(game.migrating_mons).find((m) => m.m_id === mid && ext_mon(m.mnum)?.mods.has(mod.id));
+        const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && ext_mon(m.mnum)?.mods.has(mod.id));
         if (!map_pair([x, y]) || !(mon ?? migrating)) return false;
         if (mon) await migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else Object.assign(migrating, { mux: level.dnum, muy: level.dlevel,
@@ -605,7 +604,7 @@ const OPERATIONS = {
         check(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
         const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
         const here = x === u.ux && y === u.uy, water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
-        if (![NH.STONE, NH.VWALL, NH.HWALL, NH.SDOOR, NH.DOOR, NH.IRONBARS, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT].includes(loc.typ)
+        if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
             || (water && (here || occupied || ext_float_at(x, y)))
             || (loc.typ === typ && (loc.flags | 0) === doormask)
             || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
@@ -630,7 +629,7 @@ const OPERATIONS = {
     'map.setTerrain': async (_, x, y, kind) => {
         const loc = on_map(x, y), typ = typeof kind === 'string' ? { floor: NH.ROOM, pool: NH.POOL, moat: NH.MOAT }[kind] : undefined;
         check(Number.isInteger(typ), `bad kind "${kind}"`);
-        if (![NH.STONE, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT, NH.VWALL, NH.HWALL].includes(loc.typ) || loc.typ === typ) return false;
+        if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
         if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
