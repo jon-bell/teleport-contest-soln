@@ -1,6 +1,10 @@
 // Hero attributes, properties, polymorph, equipment and conduct.
 import * as C from './livesnap_codecs.js';
-import { DEAF, TIMEOUT } from './const.js';
+import { appearance } from './livesnap_monsters.js';
+import {
+    DEAF, TIMEOUT, UTOTYPE_ATSTAIRS, UTOTYPE_FALLING, UTOTYPE_PORTAL,
+    UTOTYPE_RMPORTAL, UTOTYPE_DEFERRED,
+} from './const.js';
 import { MAXSPELL } from './spell.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
@@ -37,7 +41,6 @@ const properties = {
 };
 
 // ── 5 Hero ─────────────────────────────────────────────────────────────────
-const UTOTYPE_ATSTAIRS = 1, UTOTYPE_FALLING = 2, UTOTYPE_PORTAL = 4, UTOTYPE_RMPORTAL = 0x10, UTOTYPE_DEFERRED = 0x20;
 const MECHANISMS = [['stairs', UTOTYPE_ATSTAIRS], ['falling', UTOTYPE_FALLING], ['portal', UTOTYPE_PORTAL]];
 const levelTransition = {
     enc: utotype => ({
@@ -77,11 +80,7 @@ const achievements = {
     dec: w => w.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
 
-// Forward refs via `C.lazy`: `HERO.polymorph` -> `C.lazy.appearance`, `underGlyph` (`HERO.punishment`) -> `C.lazy.glyph`,
-// and `VAULT_GUARD` (`savedTerrain` for `fakeCorridor`) -> `C.lazy.terrainFlags`.
 const NO_GLYPH = -1, BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
-const sicknessMask = C.bitNames('sicknessKind');
-const sicknessKinds = C.orderedSet(sicknessMask, '_livesnapSicknessOrder');
 /** u.bglyph and u.cglyph: what lay under the ball and the chain when last felt. */
 const underGlyph = {
     enc: (desc, ctx) => desc === undefined || desc === NO_GLYPH ? { kind: 'unexplored' } : C.lazy.glyph.enc(desc, ctx),
@@ -113,7 +112,7 @@ export const HERO = C.mapped('hero', {
         currentHp: 'mh', maximumHp: 'mhmax', remainingTurns: 'mtimedone',
         savedHumanCurrentAttributes: ['macurr', attributeSet], savedHumanMaximumAttributes: ['mamax', attributeSet],
         savedHumanGender: 'mfemale',
-        appearance: ['.youmonst', { enc: (m, ctx) => C.lazy.appearance.enc(m, ctx), dec: (w, ctx, g) => C.lazy.appearance.dec(w, ctx, g.youmonst) }],
+        appearance: ['.youmonst', appearance],
     }, { prefix: 'u.' }],
     attributes: ['.u', attributes], properties: ['.u', properties],
     visionRanges: ['.u', { night: 'nv_range', xray: 'xray_range', unblindTelepathy: 'unblind_telepat_range' }],
@@ -167,7 +166,8 @@ export const HERO = C.mapped('hero', {
     achievements: ['uachieved', achievements],
     graveAriseSpecies: 'ugrave_arise', moneyAtStart: 'umoney0', vaultTurns: 'uinvault',
     sleepStartMove: 'usleep', lycanthropeSpecies: 'ulycn',
-    sicknessKinds: ['usick_type', sicknessKinds], confuseMonsterCharges: 'umconf',
+    sicknessKinds: ['usick_type', C.orderedSet(C.bitNames('sicknessKind'), '_livesnapSicknessOrder')],
+    confuseMonsterCharges: 'umconf',
     creamBlindnessTurns: 'ucreamed', canSenseUnsafeFood: 'uedibility', lastCleansedMove: 'ucleansed',
     handedness: ['uhandedness', [1, 0]],
 }, { prefix: 'u.', auto: wire => `u${wire.toLowerCase()}` });

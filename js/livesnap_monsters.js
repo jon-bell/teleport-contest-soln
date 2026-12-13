@@ -1,5 +1,9 @@
 // Monster identity, placement, migration, disguise and extra records.
 import * as C from './livesnap_codecs.js';
+import {
+    MON_DETACH, MON_MIGRATING, MON_LIMBO, M_AP_TYPMASK, M_AP_F_DKNOWN,
+    FCSIZ, I_SPECIAL, MIGR_LEFTOVERS, MTSZ,
+} from './const.js';
 import { depth, ledger_no } from './dungeon.js';
 import { game } from './gstate.js';
 import { stateRoot } from './state.js';
@@ -12,7 +16,6 @@ export const levelAddress = {
 };
 
 // ── 6 Monster ──────────────────────────────────────────────────────────────
-const MON_DETACH = 0x02, MON_MIGRATING = 0x04, MON_LIMBO = 0x08;
 const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
 const transit = C.bitFlags(Object.keys(C.defs.monsterTransitState.properties).map((k, i) => [k, 0x10 << i]));
 const placementOf = (mon, ctx) => mon.mstate & MON_LIMBO ? 'limbo'
@@ -43,7 +46,6 @@ const MIGRATION = C.mapEntries(Object.entries({
     arrivingFromDeeperLevel: transitBit(1), originWasWizardTower: transitBit(2),
 }), ([k, codec]) => [k, whenInTransit(codec)]);
 
-const M_AP_TYPMASK = 7, M_AP_F_DKNOWN = 8;
 const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
 const APPEARANCE_VALUES = [C.constant(null), C.mapSymbol, C.objectKey, C.monsterKey];
 const SPECIES_OBJECTS = ['corpse', 'statue', 'figurine', 'egg', 'tin'];
@@ -73,7 +75,7 @@ stateRoot(() => {
     return entries;
 }, (entries = []) => entries.forEach(bindModuleAppearance));
 /** m_ap_type, mappearance and the mextra.mcorpsenm detail that goes with them. */
-const appearance = {
+export const appearance = {
     enc: mon => {
         const kind = mon.m_ap_type & M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
         const value = (kind === 2 && moduleAppearances().find(e => e.mon === mon)?.key)
@@ -86,7 +88,8 @@ const appearance = {
             ...SPECIES_OBJECTS.includes(detailType) && { objectSpecies: C.species.enc(detail) },
         };
     },
-    dec: (w, ctx, mon) => {
+    // The row targets the monster itself, including game.youmonst for a polymorphed hero.
+    dec: (w, ctx, owner, mon) => {
         const kind = APPEARANCE_KINDS.indexOf(w.kind);
         mon.m_ap_type = kind | (w.descriptionKnown && M_AP_F_DKNOWN);
         const type = kind === 2 && C.moduleObjectTypeByKey(w.value);
@@ -106,7 +109,6 @@ const appearance = {
         if (detail !== null) (mon.mextra ??= {}).mcorpsenm = detail;
     },
 };
-C.lazy.appearance = appearance;
 
 /** `parentMonster` is the enclosing monster; parentmid is rebuilt from it. */
 const parentMonster = { enc: (extra, ctx) => ctx.monsterId, dec: (w, ctx, extra) => { extra.parentmid = Number(w.slice(8)); } };
@@ -142,8 +144,6 @@ function savedTerrain(typ, flags) {
 }
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
 const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp', 'flags')]], Object);
-/** mextra.h FCSIZ: ROWNO + COLNO fake-corridor slots. */
-const FCSIZ = 101;
 const VAULT_GUARD = C.mapped('vaultGuardExtra', {
     parentMonster, restoreCursor: 'fcbeg', constructedLength: 'fcend', vaultRoom: ['vroom', C.roomId(0)],
     goal: C.coord('gdx', 'gdy'), previousPosition: C.coord('ogx', 'ogy'), homeLevel: 'gdlevel',
@@ -159,7 +159,7 @@ const EXTRA = [
         ['minion', 'emin', MINION], ['pet', 'edog', PET], ['bones', 'ebones', BONES]]
         .map(([wire, field, table]) => [wire, `mextra.${field}`, optional(table)]),
 ];
-const I_SPECIAL = 0x20000000, MIGR_LEFTOVERS = 8192, TRANSIT_BITS = 0x1f0, MTSZ = 4;
+const TRANSIT_BITS = 0x1f0;
 
 // Placement and transit flags reconstruct the typed bits of mstate.
 // A saved raw word supersedes both before the remaining rows interpret
@@ -176,7 +176,8 @@ export const MONSTER = C.mapped('monster', {
         },
         dec: (w, ctx, mon) => { mon.mstate = w.mstate ?? mon.mstate; },
     },
-    track: whenInTransit({ enc: () => [], dec: (w, ctx, mon) => { mon.mtrack = [0, 1, 2, 3].map(() => ({ x: 0, y: 0 })); } },
+    track: whenInTransit(
+        { enc: () => [], dec: (w, ctx, mon) => { mon.mtrack = Array.from({ length: MTSZ }, () => ({ x: 0, y: 0 })); } },
         // C retains four slots, including unused zero coordinates after a short port track.
         { enc: mon => track.enc(Array.from({ length: MTSZ }, (_, i) => mon.mtrack?.[i])), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } }),
     position: { enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null, dec: (w, ctx, mon) => { [mon.mx, mon.my] = w ?? [0, 0]; } },

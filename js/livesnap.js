@@ -868,7 +868,6 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
 // Allocate once on first mention, then fill that same object when its part
 // arrives. All paths to a given id must still alias after import.
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
-const MON_DETACH = 0x02, MON_LIMBO = 0x08;
 function createEntityShellRegistry() {
     const made = new Map();
     return {
@@ -973,7 +972,7 @@ function restoreLevelView(part, base) {
     const stairs = linkList(ordering.stairs.map(id => decode(F.STAIRWAY, { tolev: {} }, entities.stairs[id], ctx)));
     const fmon = monChain.dec(ordering.monsters, ctx), grid = new Map();
     for (const mon of members(fmon, 'nmon')) {
-        if (mon.mstate & (MON_LIMBO | MON_DETACH)) { mon._mapRemoved = true; continue; }
+        if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) { mon._mapRemoved = true; continue; }
         const at = (mon.mx | 0) * 256 + (mon.my | 0), prev = grid.get(at);
         if (prev) prev._mapRemoved = true;
         if (mon === game.u.usteed) { mon._mapRemoved = true; grid.delete(at); }
@@ -1110,7 +1109,7 @@ export async function importPortableSave(record) {
     Region.regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
     for (const mon of activeMons) if (mon.wormno) await Worm.place_wsegs(mon, null);
-    game.iflags.purge_monsters = activeMons.filter(m => (m.mstate & MON_DETACH) && m.mhp <= 0).length;
+    game.iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
     restoreTimerQueueAndLightSourceOrder(parts, game.levelStore, manifest.currentLevel, ctx);
     // derivations.json monster-template-from-species, for the hero's current form
