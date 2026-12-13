@@ -1,4 +1,4 @@
-import { Is_container, ext_own_object_hook } from './ext_host.js';
+import { Is_container, own_object_hook } from './ext_host.js';
 import { sortloot_objs, SORTLOOT_LOOT, SORTLOOT_INVLET, SORTLOOT_PACK } from './cmd.js';
 import { stateRoot } from './state.js';
 import { body_part } from './polyself.js';
@@ -1466,7 +1466,7 @@ async function _containerdone(box, used, cobjRef, inspected) {
     sellobj_state(SELL_NORMAL);
     if (cobjRef) cobjRef.obj = g.current_container || null;
     /* object_used "loot" (pickup.c:3240): a module's box, used or looked into */
-    if (g.current_container && (used || inspected)) await ext_own_object_hook('object_used', box, { how: 'loot' });
+    if (g.current_container && (used || inspected)) await own_object_hook('object_used', box, { how: 'loot' });
     if (g.current_container) {
         g.current_container = 0;
     } else {

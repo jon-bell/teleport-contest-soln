@@ -10,7 +10,7 @@
 //
 // Keep code, listeners and type tables for the session. Undo restores the
 // mutable game.ext data and each level's mapdesc with the game graph.
-// Livesnap starts a new session, runs install again, then ext_restore replaces
+// Livesnap starts a new session, runs install again, then restore replaces
 // installed state with the saved maps and rebuilds the active reflections.
 // Keys absent from the save stay absent even if install created them.
 
@@ -116,9 +116,9 @@ export const ext_types = emptyTypes();
 export const ext_obj = (obj) => obj?.mod_id ? ext_types.objects[obj.mod_id] : undefined;
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
 // The module artifact an object is, if it is one.
-export const ext_artifact = (obj) => obj?.oartifact ? ext_types.artifactsByIndex[obj.oartifact] : undefined;
+export const artifact = (obj) => obj?.oartifact ? ext_types.artifactsByIndex[obj.oartifact] : undefined;
 // A module type overrides its prototype's material for every native effect.
-export function object_material(obj) {
+export function material(obj) {
     return (ext_obj(obj)?.material ?? MKOBJ_OC_MATERIAL[obj.otyp | 0]) | 0;
 }
 // obj.h Is_box() and Is_container() for any object: a module type made like
@@ -360,7 +360,7 @@ function check_definition(mod) {
 export const ext_loaded = () => loaded;
 
 // The loaded module that replaces Sokoban, or undefined.
-export const ext_branch = () => branchMod;
+export const branch = () => branchMod;
 const branchLevels = () => branchMod?.definition.levels;
 
 // The module builder that makes the special level `file` in place of its
@@ -388,7 +388,7 @@ const branch_state = (key) => key && game.ext.state[branchMod.id][key];
 
 // Whether (x, y) is the square the current branch level's floatState names:
 // water there carries the hero (API.md, level.floatState).
-export function ext_float_at(x, y) {
+export function float_at(x, y) {
     const square = branch_state(here()?.floatState);
     return Array.isArray(square) && square.length === 2 && square[0] === x && square[1] === y;
 }
@@ -460,7 +460,7 @@ export const notices = () => loaded.flatMap((mod) => mod.notices ?? [])
 //   - pick_lock:           js/lock.js pick_lock() via ext.pick_lock()
 //   - door_message:        js/pline.js pline() via ext.door()/ext.door_message()
 //                          (wrapped in lock.js, dokick.js, dig.js, zap.js, monmove.js)
-//   - attack_monster / hero_attack_monster: ext_attack_refused(mon, kind, hero) calls
+//   - attack_monster / hero_attack_monster: attack_refused(mon, kind, hero) calls
 //                          own_monster_hook('attack_monster', ...) then (if hero)
 //                          monster_hook('hero_attack_monster', ...) from uhitm.js,
 //                          dothrow.js, mthrowu.js, zap.js, explode.js, muse.js,
@@ -478,17 +478,17 @@ export const ext_views = {};
 const view_hook = (kind) => (event, entity, extra) =>
     loaded.length ? ext_hook(event, { ...ext_views[kind](entity), ...extra }) : undefined;
 export const monster_hook = view_hook('monster');
-export const ext_object_hook = view_hook('object');
+export const object_hook = view_hook('object');
 
 // Only module-defined entities trigger these hooks. Dispatch still visits
 // the event's listeners across all loaded modules.
 export const own_monster_hook = (event, mon, extra) =>
     (ext_mon(mon.mnum) ? monster_hook(event, mon, extra) : undefined);
-export const ext_own_object_hook = (event, obj, extra) => (ext_obj(obj) ? ext_object_hook(event, obj, extra) : undefined);
+export const own_object_hook = (event, obj, extra) => (ext_obj(obj) ? object_hook(event, obj, extra) : undefined);
 
 // Whether an attack of `kind` on `mon` is refused by the module-monster
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
-export async function ext_attack_refused(mon, kind, heroAttack = true) {
+export async function attack_refused(mon, kind, heroAttack = true) {
     return await own_monster_hook('attack_monster', mon, { kind }) === false
         || (heroAttack && await monster_hook('hero_attack_monster', mon, { kind }) === false);
 }
@@ -502,7 +502,7 @@ export const pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_
 // The source square reflected onto (x, y), if any; and every overlay of the
 // current level as [[targetX, targetY], [sourceX, sourceY]].  Cleared on level
 // leave in js/do.js goto_level() right after `level_leave` hooks; rebuilt on
-// Livesnap import from `level.reflectionState` in ext_restore() below.
+// Livesnap import from `level.reflectionState` in restore() below.
 export const reflection = (x, y) => (loaded.length ? game.ext.reflect[`${x},${y}`] : undefined);
 export const reflections = () => (!loaded.length ? []
     : Object.entries(game.ext.reflect).map(([target, source]) => [target.split(',').map(Number), source]));
@@ -513,7 +513,7 @@ export const reflections = () => (!loaded.length ? []
 // install(api) wrote that are absent from `saved` do not survive; no default
 // merging), and the active level's transient reflection overlays are rebuilt
 // directly from its `reflectionState` ([sx, sy, tx, ty] -> "tx,ty": [sx, sy]).
-export function ext_restore(moduleState) {
+export function restore(moduleState) {
     replaceInstalledState(loaded, moduleState);
     const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = Object.fromEntries((Array.isArray(targets) ? targets : [])

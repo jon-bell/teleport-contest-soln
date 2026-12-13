@@ -13,7 +13,7 @@ import {
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
 //     for farlook, including unambiguous symbols, traps and engravings; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
 //     `ext_obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
-import { object_material, ext_hook, ext_obj, ext_object_hook, Is_box, Is_container } from './ext_host.js';
+import { material, ext_hook, ext_obj, object_hook, Is_box, Is_container } from './ext_host.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
 import { cancelExtcmd, parseSeekCount, requestSeek } from './undo.js';
@@ -7095,7 +7095,7 @@ function _st_Wounded_legs() {
  * (_oc_material, cmd.js:6167); objclass.h orders IRON(11) METAL(12) COPPER(13)
  * SILVER(14) GOLD(15) PLATINUM(16) MITHRIL(17), so ">= IRON" is ">= 11". */
 function is_metallic_st(obj) {
-    const m = object_material(obj);
+    const m = material(obj);
     return m >= _MAT_IRON && m <= 17; /* objclass.h:194 — ">= IRON && <= MITHRIL" */
 }
 /* C do_name.c:1152-1156: use the shared article and saddle-suppression wrapper. */
@@ -10496,7 +10496,7 @@ const _CB_TER_DETECT = 0x20; /* TER_DETECT, detect.c use_crystal_ball()/furnitur
  * (u.ulycn >= LOW_PM || hates_silver(youmonst.data)). */
 function _retouch_ag(obj) {
     const u = game.u || {};
-    return object_material(obj) === 14 /* SILVER */
+    return material(obj) === 14 /* SILVER */
         && (((u.ulycn | 0) >= LOW_PM && (u.ulycn | 0) !== 0)
             || hates_silver(game.youmonst?.data || {}));
 }
@@ -11936,7 +11936,7 @@ function _sortloot_classify_core(obj, discovered) {
         k = _sortloot_food_subclass(obj);
         break;
     case _SL_GEM_CLASS:
-        switch (object_material(obj)) {
+        switch (material(obj)) {
         case _SL_GEMSTONE: k = !seen ? 1 : !discovered ? 2 : 3; break;
         case _SL_GLASS:    k = !seen ? 1 : !discovered ? 2 : 4; break;
         default:           k = !seen ? 5 : (otyp !== _SL_ROCK) ? (!discovered ? 6 : 7) : 8; break;
@@ -12608,7 +12608,7 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                     }
                 }
             }
-            await ext_object_hook('pickup', _mergeStack || _addedInvNode, { quantity: _liftCount.v || (_mergeStack || _addedInvNode).quan });
+            await object_hook('pickup', _mergeStack || _addedInvNode, { quantity: _liftCount.v || (_mergeStack || _addedInvNode).quan });
             if (game._pending_message) _topl_stash_result();
             // C pickup.c:1884-1885: fix the surviving object's handedness after prinv.
             if ((_mergeStack || _addedInvNode).ghostly) {
@@ -18755,7 +18755,7 @@ const _FLIMSY_RUBBER_HOSE = 78; /* objects.h RUBBER_HOSE (JS otyp) */
 function is_flimsy(obj) {
     if (!obj) return false;
     const t = obj.otyp | 0;
-    return object_material(obj) <= _FLIMSY_LEATHER || t === _FLIMSY_RUBBER_HOSE;
+    return material(obj) <= _FLIMSY_LEATHER || t === _FLIMSY_RUBBER_HOSE;
 }
 
 
@@ -18816,7 +18816,7 @@ async function hit_bars_hero(obj, objx, objy, barsx, barsy, str, breakflags = 0x
         return true;
     }
     const flimsy = is_flimsy(obj), harmless = harmless_missile(obj);
-    const mat = object_material(obj);
+    const mat = material(obj);
     let noise = 0;
     const se = [se_zero_invalid, se_bars_whang, se_bars_whap, se_bars_flapp, se_bars_clink, se_bars_clonk];
     const barsounds = ['', 'Whang', 'Whap', 'Flapp', 'Clink', 'Clonk'];
@@ -19328,7 +19328,7 @@ function pooleffects_lava_flag_inventory() {
             if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
-        const organic = object_material(obj) <= 8;
+        const organic = material(obj) <= 8;
         const fireproof = (MKOBJ_OC_OPROP[obj.otyp | 0] | 0) === FIRE_RES;
         const potion = (obj.oclass | 0) === 8;
         if ((organic || potion) && !obj.oerodeproof && !fireproof
@@ -19427,7 +19427,7 @@ export async function pooleffects_lava_effects() {
     /* C trap.c:6858-6869 — boots burn first, so that water walking is gone
        before the sink test below. */
     if (u.uarmf && (u.uarmf.in_use
-                    || (object_material(u.uarmf) <= 8
+                    || (material(u.uarmf) <= 8
                         && !u.uarmf.oerodeproof))) {
         const boots = u.uarmf;
         await pline(`${Yobjnam2(boots, 'burst')} into flame!`);
