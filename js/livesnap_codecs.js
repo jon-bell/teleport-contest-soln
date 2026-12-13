@@ -14,7 +14,7 @@
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
-import { game, listNodes } from './gstate.js';
+import { game, listNodes as members } from './gstate.js';
 import { ledger_no } from './dungeon.js';
 import * as ext from './ext.js';
 
@@ -323,7 +323,7 @@ export const crossPartEntityReference = kind => ({
 });
 export const objectRef = crossPartEntityReference('object'), monsterRef = crossPartEntityReference('monster');
 export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
-export const members = (head, next = 'next') => listNodes(head, next);
+export { members };
 /** Link an array of nodes in place via `next` and return its head (or null if empty). */
 export function linkList(nodes, next = 'next') {
     nodes.forEach((n, i) => { n[next] = nodes[i + 1] ?? null; });
@@ -335,10 +335,10 @@ export const linked = (codec, next = 'next') => ({
     dec: (w, ctx) => linkList(w.map(v => codec.dec(v, ctx)), next),
 });
 /** A chain of entities (nobj, nmon, ...) as an array of ids, head first. */
-export const chain = (kind, next) => ({
-    enc: head => members(head, next).map(n => entityId(kind, n)),
-    dec: (w, ctx) => linkList(w.map(id => ctx.resolveEntity(kind, id)), next),
-});
+export const chain = (kind, next) => linked({
+    enc: entity => entityId(kind, entity),
+    dec: (id, ctx) => ctx.resolveEntity(kind, id),
+}, next);
 export const objChain = chain('object', 'nobj'), monChain = chain('monster', 'nmon');
 /** A room number biased by C's ROOMOFFSET, or an unbiased one. */
 export const roomId = (offset = 3) => ({ enc: v => `room:${v - offset}`, dec: w => Number(w.slice(5)) + offset });

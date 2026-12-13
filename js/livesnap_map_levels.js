@@ -208,10 +208,10 @@ export const ROOM = C.mapped('room', {
 }, 'same');
 // This chain can survive terrain replacement. Store only the local position
 // and the destination level, independent of the map's terrain and flags.
-export const STAIRWAY = C.mapped('stairway', {
+export const stairs = C.linked(C.record(C.mapped('stairway', {
     id: C.coordId('stair', 'sx', 'sy'), position: C.coord('sx', 'sy'),
     ladder: 'isladder', destinationLevel: 'tolev', traversedByHero: 'u_traversed',
-}, 'same');
+}, 'same'), () => ({ tolev: {} })));
 export const HERO_TRACK = C.mapped('heroTrack', {
     capacity: 'utrack.length', count: 'utcnt', nextIndex: 'utpnt', slots: 'utrack',
 });
@@ -319,9 +319,12 @@ export const MONSTER_VITALITY = C.mapped('monsterVitality', {
     genocided: ['mvflags', C.maskBit(G_GENOD)], extinct: ['mvflags', C.maskBit(G_EXTINCT)],
 }, 'snake');
 export const KILLER = C.mapped('immediateKiller', { format: 'format', name: ['name', C.nativeText] });
-export const DELAYED_KILLER = [['property', 'id', C.enumOf('property')], ...KILLER];
+export const delayedKillers = C.linked(C.record([['property', 'id', C.enumOf('property')], ...KILLER]));
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
+export const fruits = C.linked(C.record([
+    ['id', 'fid', C.prefixed('fruit')], ['name', 'fname', C.nativeText],
+]), 'nextf');
 const DIRECTIONS = C.enums.objectDirection.map(entry => entry.key);
 export const ZAP_DIRECTIONS = DIRECTIONS.slice(1, 5);
 /** oc_dir is a zap direction for wands/spellbooks, otherwise a strike mask. */

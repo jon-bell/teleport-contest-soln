@@ -257,7 +257,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     const rooms = [...level.rooms.slice(0, level.nroom), ...(level._subrooms ?? []).slice(0, level._nsubroom | 0)];
     ctx.roomIds = new Map(rooms.map((r, i) => [r, `room:${i < level.nroom ? i : NH.SUBROOM_BASE + i - level.nroom}`]));
     const roomRecords = rooms.map(r => ({ ...encode(F.ROOM, r, ctx), id: ctx.roomIds.get(r) }));
-    const stairs = members(view.stairs).map(s => encode(F.STAIRWAY, s, ctx));
+    const stairs = F.stairs.enc(view.stairs, ctx);
     const traps = members(view.ftrap, 'ntrap').map(t => encode(F.TRAP, t, ctx));
     // the port's engraving table is in creation order; C's chain has the newest first
     const engravings = [...view.engravings ?? []].reverse().map(([at, engr]) => {
@@ -470,7 +470,7 @@ function progressState(ctx) {
         artifactDiscoveryOrder: (game.artidisco ?? []).filter(Boolean).map(artifactKey.enc),
         monsterVitality: vitality.enc(game.mvitals, ctx), remainingOracles: oracle_keys(), castleTune: game._tune ?? '',
         immediateKiller: killer?.name ? encode(F.KILLER, killer, ctx) : null,
-        delayedKillers: members(killer?.next).map(d => encode(F.DELAYED_KILLER, d, ctx)),
+        delayedKillers: F.delayedKillers.enc(killer?.next, ctx),
     };
 }
 
@@ -494,7 +494,7 @@ function objectDefinition({ cIndex, class: oclass }) {
 // omitting `generationProbability` and `directionBehavior`.
 function staticOverlays() {
     return {
-        fruits: members(game.ffruit, 'nextf').map(f => ({ id: `fruit:${f.fid}`, name: nativeText.enc(f.fname) })),
+        fruits: F.fruits.enc(game.ffruit),
         objectDefinitions: Object.fromEntries([
             ...enums.object.map(e => [e.key, objectDefinition(e)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
@@ -986,11 +986,11 @@ function restoreLevelView(part, base) {
     level.buriedobjlist = objChain.dec(ordering.buriedObjects, ctx);
     // Entity dictionaries have no traversal semantics. Rebuild each
     // chain in the sequence given by its corresponding ordering array.
-    const ordered = (name, read) => ordering[name].map(id => read(entities[name][id]));
+    const ordered = (name, read = row => row) => ordering[name].map(id => read(entities[name][id]));
     const traps = ordered('traps', row => decode(F.TRAP, F.TRAP_SHELL(), row, ctx));
     const ftrap = linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
-    const stairs = linkList(ordered('stairs', row => decode(F.STAIRWAY, { tolev: {} }, row, ctx)));
+    const stairs = F.stairs.dec(ordered('stairs'), ctx);
     const fmon = monChain.dec(ordering.monsters, ctx), grid = new Map();
     for (const mon of members(fmon, 'nmon')) {
         if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) { mon._mapRemoved = true; continue; }
@@ -1145,7 +1145,7 @@ export async function importPortableSave(record) {
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
-    game.ffruit = linkList(global.staticOverlays.fruits.map(({ id, name }) => ({ fid: Number(id.slice(6)), fname: nativeText.dec(name) })), 'nextf');
+    game.ffruit = F.fruits.dec(global.staticOverlays.fruits);
     const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
     const statusLines = game.iflags.wc2_statuslines ?? 2;
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
@@ -1376,7 +1376,7 @@ function importKnowledge(global, ctx) {
     // end.c save_killers: immediate attribution and the ordered delayed chain are independent.
     (game.svk ??= {}).killer = {
         id: 0, format: 0, name: '', ...progress.immediateKiller && decode(F.KILLER, {}, progress.immediateKiller, ctx),
-        next: linkList(progress.delayedKillers.map(k => decode(F.DELAYED_KILLER, {}, k, ctx))),
+        next: F.delayedKillers.dec(progress.delayedKillers, ctx),
     };
     game.mvitals = vitality.dec(progress.monsterVitality ?? {}, ctx, knowledge.eggKnowledge);
     game._artiexist = artifacts.dec(progress.artifacts, ctx);

@@ -8,7 +8,7 @@ import { MAXNROFROOMS } from './const.js';
 export let game = {};
 
 /** Nodes of a linked list in head-first order. */
-export function listNodes(head, next) {
+export function listNodes(head, next = 'next') {
     const nodes = [];
     for (let n = head; n; n = n[next]) nodes.push(n);
     return nodes;
