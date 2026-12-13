@@ -56,7 +56,7 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
     const engravings = [..._engr_map.values()].map(e => [e, e.erevealed]);
     const { bc_felt } = game.u;
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
-    assign_graphics(Is_rogue_level(game.u.uz) ? 1 : 0);
+    assign_graphics(NH.Is_rogue_level(game.u.uz) ? 1 : 0);
     // Reapplying an unchanged set would erase its installed branch wall colors.
     if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
     if (colors !== (game.iflags.customcolors !== false)) reset_customcolors();
@@ -64,15 +64,15 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
         clear_all_glyphmap_colors();
         apply_customizations(colorSlot, 1);
     }
-    check_gold_symbol(); reglyph_darkroom(); vision_reset();
+    check_gold_symbol(); Display.reglyph_darkroom(); Vision.vision_reset();
     // Bubble movement can unblock a square still covered by a gas cloud.
     // Replay the incremental grid's exceptions before deriving visibility.
-    for (const [x, y, clear] of visionClear) (clear ? unblock_point : block_point)(x, y);
-    if (visionPointers) restoreVisionPointerState(visionPointers);
+    for (const [x, y, clear] of visionClear) (clear ? Vision.unblock_point : Vision.block_point)(x, y);
+    if (visionPointers) Vision.restoreVisionPointerState(visionPointers);
     // Polymorphed hero after human-form self-genocide has uhp == -1; let docrt paint live status.
     const polyDead = (game.u.uhp | 0) === -1 && (game.u.umonnum | 0) !== (game.u.umonster | 0);
     if (polyDead) game.u.uhp = 0;
-    await docrt();
+    await Display.docrt();
     if (polyDead) { await bot(); game.u.uhp = -1; }
     for (const [o, dknown] of discovery) o.dknown = dknown;
     for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
@@ -93,15 +93,15 @@ export function prepareSavedCharacterWithoutPrompts(record) {
 import { game } from './gstate.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import { Upolyd, COLNO, ROWNO, SUBROOM_BASE, MAX_NUM_WORMS, MAX_TYPE, CMD_PARAM, INTERNALCMD, VISITED, LFILE_EXISTS, MV_KNOWS_EGG, NHCORE_ENTER_TUTORIAL, W_WEP, W_SWAPWEP, W_QUIVER, In_mines, In_sokoban, Is_knox_level, Is_waterlevel, Is_airlevel, Is_rogue_level } from './const.js';
+import * as NH from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map, _gm_migrating } from './mklev.js';
-import { vision_reset, vision_debug_snapshot, does_block, block_point, unblock_point, restoreVisionPointerState, captureStaleVisionState, restoreStaleVisionState } from './vision.js';
-import { glyph_matches_hero_at, docrt, newclipping, _show_remembered_glyph, show_glyph_cell, show_detected_monster_glyph, show_warning_glyph, _show_swallow_sym, capture_painted_frame, reglyph_darkroom, invalidate_map_row } from './display.js';
+import * as Vision from './vision.js';
+import * as Display from './display.js';
 import { bot, timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
@@ -199,12 +199,12 @@ const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l
 // decomposed fields have no independent source. Empty object and
 // objectColor columns both use null, even for a colored remembered glyph.
 function compressMapColumns(level, ctx) {
-    const mapColumn = value => Array(COLNO * ROWNO).fill(value);
+    const mapColumn = value => Array(NH.COLNO * NH.ROWNO).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
     const initial = f => f in F.MAP_DEFAULTS ? F.MAP_DEFAULTS[f] : false;
-    for (let y = 0; y < ROWNO; y++) {
-        for (let x = 0; x < COLNO; x++) {
-            const at = y * COLNO + x, loc = level.locations[x][y], cell = F.mapCell.enc(loc);
+    for (let y = 0; y < NH.ROWNO; y++) {
+        for (let x = 0; x < NH.COLNO; x++) {
+            const at = y * NH.COLNO + x, loc = level.locations[x][y], cell = F.mapCell.enc(loc);
             // Insertion order is the first row-major occurrence of each field.
             for (const f of Object.keys(cell)) {
                 const col = allColumns[f] ??= mapColumn(initial(f));
@@ -222,7 +222,7 @@ function compressMapColumns(level, ctx) {
     const supplied = level._livesnapConstantColumns;
     for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(initial(f));
     return {
-        width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
+        width: NH.COLNO, height: NH.ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
             ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
                 f => [f, mapColumn(schema.$defs.cellMemoryColumns.properties[f]['x-livesnap-columnDefault'])]),
@@ -233,8 +233,8 @@ function compressMapColumns(level, ctx) {
 }
 
 /** The level's wall glyph family (display.c back_to_glyph). */
-const wallSet = uz => In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : Is_knox_level(uz) ? 'Fort Ludios'
-    : In_sokoban(uz) ? 'Sokoban' : 'main';
+const wallSet = uz => NH.In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : NH.Is_knox_level(uz) ? 'Fort Ludios'
+    : NH.In_sokoban(uz) ? 'Sokoban' : 'main';
 
 // For each chain keep the records keyed by id and the traversal order
 // separately. In particular piles and floorObjects link the same objects
@@ -248,7 +248,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     const ctx = { ...base, part, wallSet: wallSet(uz) };
     // The sentinel after the 40 main slots puts the first subroom at room:41.
     const rooms = [...level.rooms.slice(0, level.nroom), ...(level._subrooms ?? []).slice(0, level._nsubroom | 0)];
-    ctx.roomIds = new Map(rooms.map((r, i) => [r, `room:${i < level.nroom ? i : SUBROOM_BASE + i - level.nroom}`]));
+    ctx.roomIds = new Map(rooms.map((r, i) => [r, `room:${i < level.nroom ? i : NH.SUBROOM_BASE + i - level.nroom}`]));
     const roomRecords = rooms.map(r => ({ ...encode(F.ROOM, r, ctx), id: ctx.roomIds.get(r) }));
     const stairs = members(view.stairs).map(s => encode(F.STAIRWAY, s, ctx));
     const traps = members(view.ftrap, 'ntrap').map(t => encode(F.TRAP, t, ctx));
@@ -270,8 +270,8 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     // `ordering.piles` walks `levelObjects[x][y]` in row-major order via `pileChain` (`nexthere`),
     // independent of `ordering.floorObjects` (`objChain.enc(view.fobj)` along `nobj`).
     const piles = [];
-    for (let y = 0; y < ROWNO; y++)
-        for (let x = 0; x < COLNO; x++)
+    for (let y = 0; y < NH.ROWNO; y++)
+        for (let x = 0; x < NH.COLNO; x++)
             if (level.levelObjects[x][y]) piles.push({ at: [x, y], objects: pileChain.enc(level.levelObjects[x][y]) });
     return {
         format: 'nethack-livesnap-level-1', schemaVersion: 1, ruleset: RULESET, partId: part, levelId: part,
@@ -294,8 +294,8 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         },
         exclusions: (view.exclusion_zones ?? []).map(z => encode(F.EXCLUSION_ZONE, z, ctx)),
         heroTrack: encode(F.HERO_TRACK, view.track, ctx),
-        waterLevel: (Is_waterlevel(uz) || Is_airlevel(uz)) && (!view.stored || view.bubbles)
-            ? F.waterLevel.enc(Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
+        waterLevel: (NH.Is_waterlevel(uz) || NH.Is_airlevel(uz)) && (!view.stored || view.bubbles)
+            ? F.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
         specialState: { kind: 'none', data: {} },
         extensions: mapDescriptions(level),
     };
@@ -344,7 +344,7 @@ function generatedDungeonState(views, ctx) {
     const branchRecords = unchanged ? game._livesnapBranchKeys.map(id => branches.find(b => b.id === id)) : branches;
     const specials = game._sp_levchn.map((s, i) => [`special:${i + 1}`, encode(F.SPECIAL_LEVEL, s, ctx)]);
     const generated = new Set([...views.keys(),
-        ...Object.keys(game.level_info ?? {}).filter(l => game.level_info[l].flags & VISITED).map(Number),
+        ...Object.keys(game.level_info ?? {}).filter(l => game.level_info[l].flags & NH.VISITED).map(Number),
         ...(game._mapseen_entries ?? []).map(ledger_no)]);
     return {
         dungeons: mapEntries(game.dungeons, (d, dnum) => [dungeonName(dnum), {
@@ -359,7 +359,7 @@ function generatedDungeonState(views, ctx) {
         specialLevels: Object.fromEntries(specials), specialLevelOrder: specials.map(([id]) => id),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
-            visited: !!(game.level_info?.[ledger]?.flags & VISITED), partExists: views.has(ledger),
+            visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: views.has(ledger),
             annotation: game._level_custom?.[annotationKey(ledger)] != null ? nativeText.enc(game._level_custom[annotationKey(ledger)]) : null,
         }]),
         ...encode(F.DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(F.LEVEL_ANCHORS, game, ctx),
@@ -412,13 +412,13 @@ function discoveries(keys) {
 }
 // Used by both `knowledgeState()`/`progressState()`/`importKnowledge()` (`game.mvitals = restoreVitality(...)`)
 // and `tutorialSuspensionState()`/`restoreTutorialSuspension()` (`game.gg.gmst_mvitals`).  `monsterKey.all()` covers native + module species.
-const eggKnowledge = vitals => mapEntries(monsterKey.all().filter(([, mndx]) => vitals?.[mndx]?.mvflags & MV_KNOWS_EGG), ([k]) => [k, true]);
+const eggKnowledge = vitals => mapEntries(monsterKey.all().filter(([, mndx]) => vitals?.[mndx]?.mvflags & NH.MV_KNOWS_EGG), ([k]) => [k, true]);
 const vitalityState = (vitals, ctx) => mapEntries(monsterKey.all(), ([k, mndx]) => [k, encode(F.MONSTER_VITALITY, vitals?.[mndx] ?? {}, ctx)]);
 function restoreVitality(rows, eggs, ctx) {
     const vitals = {};
     for (const [key, mndx] of monsterKey.all()) {
         const vital = rows?.[key] ? decode(F.MONSTER_VITALITY, {}, rows[key], ctx) : {};
-        if (eggs?.[key]) vital.mvflags |= MV_KNOWS_EGG;
+        if (eggs?.[key]) vital.mvflags |= NH.MV_KNOWS_EGG;
         if (Object.values(vital).some(Boolean)) vitals[mndx] = vital;
     }
     return vitals;
@@ -508,7 +508,7 @@ const scriptState = () => ({
     kind: 'upstream-5.0.0',
     data: {
         callbacks: mapEntries(CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [registry.enums[`${name}Handler`][0].key] : []]),
-        tutorialTransitionAvailable: !!game.nhcore_call_available?.[NHCORE_ENTER_TUTORIAL],
+        tutorialTransitionAvailable: !!game.nhcore_call_available?.[NH.NHCORE_ENTER_TUTORIAL],
         questTextLoaded: quest_text_loaded(),
     },
 });
@@ -567,19 +567,19 @@ const r1WipeWire = (w, dec) => w && {
     ...mapEntries(['cell', 'over', 'overDel'].filter(k => w[k]), k => [k, dec ? new Map(w[k]) : [...w[k]]]),
 };
 function presentationDocument(level, topline, history, ctx) {
-    const vision = vision_debug_snapshot();
-    const staleVision = captureStaleVisionState();
+    const vision = Vision.vision_debug_snapshot();
+    const staleVision = Vision.captureStaleVisionState();
     const [alignmentMove, alignmentLevel] = align_shift_cache();
     const visionClear = [];
     for (const [y, row] of vision.clear.entries())
-        for (let x = 0; x < COLNO; x++)
-            if (Number(row[x]) !== Number(!does_block(x, y))) visionClear.push([x, y, Number(row[x])]);
-    const painted = (game._inMovemonMore ? game._paintedSnapshot : capture_painted_frame())?.cells;
+        for (let x = 0; x < NH.COLNO; x++)
+            if (Number(row[x]) !== Number(!Vision.does_block(x, y))) visionClear.push([x, y, Number(row[x])]);
+    const painted = (game._inMovemonMore ? game._paintedSnapshot : Display.capture_painted_frame())?.cells;
     const drawnGlyphs = [], buffer = [], backdrops = [];
     const standing = game._toplEmptyAfterSuppress ? null : game._msg_history?.at(-1);
-    for (let y = 0; y < ROWNO; y++) {
-        for (let x = 1; x < COLNO; x++) {
-            const at = y * COLNO + x, loc = level.locations[x][y], cell = { ...ctx, loc }, held = painted?.get(at);
+    for (let y = 0; y < NH.ROWNO; y++) {
+        for (let x = 1; x < NH.COLNO; x++) {
+            const at = y * NH.COLNO + x, loc = level.locations[x][y], cell = { ...ctx, loc }, held = painted?.get(at);
             // An overlay can hide historical paint which neither glyph nor visible tty paint records.
             if (loc.disp_capture_cache?.backdrop) backdrops.push([at, loc.disp_capture_cache.backdrop]);
             // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
@@ -599,7 +599,7 @@ function presentationDocument(level, topline, history, ctx) {
     }
     return {
         format: 'nethack-livesnap-presentation-1', schemaVersion: 1, partId: 'presentation',
-        terminal: { columns: COLNO, rows: ROWNO + 3 },
+        terminal: { columns: NH.COLNO, rows: NH.ROWNO + 3 },
         messageWindow: {
             currentMessages: topline ? [topline] : [],
             requiresAcknowledgement: !!topline && (topline === standing || topline === game._recalledTopline),
@@ -618,7 +618,7 @@ function presentationDocument(level, topline, history, ctx) {
             ...visionClear.length && { visionClear },
             ...staleVision && { staleVision },
             // Air's incremental boundary pointers need not equal a fresh rebuild.
-            ...Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
+            ...NH.Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
             screen: game._screen_output, unwrappedMessages: [...game._getlin_hist ?? []],
             ...game._topl_unfiled && { unfiled: true },
             ...ctx.checkpointDisplaced !== undefined && { checkpointDisplaced: ctx.checkpointDisplaced },
@@ -819,8 +819,8 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     for (const { command } of flags?.commandBindings ?? []) {
         if (command === 'nothing' || spkeys_binds.some(b => b.name === command)) continue;
         const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
-        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & INTERNALCMD));
-        if (!entry || !!(entry.flags & CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
+        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
+        if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
             refuse(`invalid command binding ${command}`);
     }
     const commands = new Set();
@@ -885,7 +885,7 @@ function restoreDungeonMetadata(dungeon, knowledge, ctx) {
     bubbles_up(dungeon.planeBubbleTraversal === 'forward');
     quest_text_loaded(ctx.global.scriptState.data.questTextLoaded);
     const genLevels = Object.values(dungeon.generatedLevels);
-    game.level_info = mapEntries(genLevels, l => [l.address.ledger, { flags: (l.visited && VISITED) | (l.partExists && LFILE_EXISTS) }]);
+    game.level_info = mapEntries(genLevels, l => [l.address.ledger, { flags: (l.visited && NH.VISITED) | (l.partExists && NH.LFILE_EXISTS) }]);
     game._mapseen_features = {};
     game._level_msrooms = {};
     for (const [, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`] = {};
@@ -919,7 +919,7 @@ function restoreEntityRecords(part, ctx) {
 // The invisible head helper is the last serialized segment. Reuse the
 // node in the tail chain so movement can extend it through either pointer.
 function importWorms(part) {
-    const slots = value => Array(MAX_NUM_WORMS).fill(value);
+    const slots = value => Array(NH.MAX_NUM_WORMS).fill(value);
     const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
     for (const { id, segments, nextGrowthMove } of Object.values(part.entities.worms)) {
         const n = Number(id.slice(5));
@@ -941,12 +941,12 @@ function restoreLevelView(part, base) {
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, 0);
     const rooms = part.roomOrder.map(id => Object.assign(decode(F.ROOM, ctx.room(id), part.rooms[id], ctx), { roomnoidx: Number(id.slice(5)) }));
-    const mainCount = rooms.findIndex(r => r.roomnoidx >= SUBROOM_BASE);
+    const mainCount = rooms.findIndex(r => r.roomnoidx >= NH.SUBROOM_BASE);
     level.nroom = mainCount < 0 ? rooms.length : mainCount;
     level.rooms = [...rooms.slice(0, level.nroom), { hx: -1 }];
     level._subrooms = [...rooms.slice(level.nroom), { hx: -1 }];
     level._nsubroom = rooms.length - level.nroom;
-    if (level._nsubroom) level._subrooms.forEach((r, i) => { level.rooms[SUBROOM_BASE + i] = r; });
+    if (level._nsubroom) level._subrooms.forEach((r, i) => { level.rooms[NH.SUBROOM_BASE + i] = r; });
     for (const r of rooms) r.nsubrooms = r.sbrooms.length;
     const described = part.extensions?.[MAP_DESCRIPTIONS]?.descriptions;
     if (described) level.mapdesc = mapEntries(described, ({ position, ...desc }) => [String(position), desc]);
@@ -1063,7 +1063,7 @@ export async function importPortableSave(record) {
     game.u.uprops[0] = { intrinsic: 0, extrinsic: 0, blocked: 0 };
     for (const [mask, slot] of worn) {
         const o = game.u[slot];
-        if (o && (mask & ~(W_SWAPWEP | W_QUIVER)) && !MKOBJ_OC_OPROP[o.otyp] && (mask !== W_WEP || o.oclass === 2 || is_weptool(o)))
+        if (o && (mask & ~(NH.W_SWAPWEP | NH.W_QUIVER)) && !MKOBJ_OC_OPROP[o.otyp] && (mask !== NH.W_WEP || o.oclass === 2 || is_weptool(o)))
             game.u.uprops[0].extrinsic |= mask;
     }
     // derivations.json rebuilds on import: `adj_erinys`, `align_shift_cache`, `tux_penalty` (Monk
@@ -1087,7 +1087,7 @@ export async function importPortableSave(record) {
     // the current level leaves the store and becomes the level in play
     const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
     game.levelStore.delete(current);
-    game.level_info[current].flags &= ~LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
+    game.level_info[current].flags &= ~NH.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
     for (const stored of game.levelStore.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
     Object.assign(game, mapEntries(LEVEL_PIECES, p => [p, view[p]]));
@@ -1106,7 +1106,7 @@ export async function importPortableSave(record) {
     // derivations.json monster-template-from-species, for the hero's current form
     Object.assign(game.youmonst, { mnum: game.u.umonnum, data_mndx: game.u.umonnum, data: permonstTemplate(game.u.umonnum) });
     // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
-    game.nhcore_call_available[NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
+    game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
     for (const [i, name] of CALLBACKS.entries()) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await nhl_callback(nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
@@ -1120,7 +1120,7 @@ export async function importPortableSave(record) {
     const statusLines = game.iflags.wc2_statuslines ?? 2;
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
-    if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) newclipping();
+    if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) Display.newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
     const ttyFields = savedTty?.fields;
     if (ttyFields) for (const k of ['_ttyClipY', '_ttyClipYmax']) if (k in ttyFields) game[k] = ttyFields[k];
@@ -1128,7 +1128,7 @@ export async function importPortableSave(record) {
     game.iflags.use_color = game.iflags.wc_color !== false;
     delete game._gm_use_color;
     delete game.iflags._blTerrain;
-    game.iflags.terrain_typ = MAX_TYPE;
+    game.iflags.terrain_typ = NH.MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
     await redrawWithoutLearning(global, ctx, activeMons, colors, symbols, savedTty);
@@ -1148,7 +1148,7 @@ export async function importPortableSave(record) {
     // Public object glyphs name the prototype; own saves retain module memory separately.
     for (const [part, at, id] of savedTty?.moduleMemory ?? []) {
         const level = part === manifest.currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
-        const loc = level?.locations[at % COLNO]?.[Math.floor(at / COLNO)];
+        const loc = level?.locations[at % NH.COLNO]?.[Math.floor(at / NH.COLNO)];
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
     }
     if (presentation?.statusTimeShown != null) await showStatusTime(Number(presentation.statusTimeShown));
@@ -1163,7 +1163,7 @@ export async function importPortableSave(record) {
     // could offer Look at map symbol too. No turn passed before this prompt.
     const { ux, uy, dx, dy } = game.u;
     if (commandContext.repeatCommand[0]?.command === 'clicklook'
-        && !Upolyd(game.u) && glyph_matches_hero_at(ux, uy))
+        && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
     const pendingToplineMove = commandContext.extensions?.[PENDING_TOPLINE_MOVE];
     // A standing message's move is not the resumable action's fallback clock.
@@ -1202,7 +1202,7 @@ export async function importPortableSave(record) {
             game._comboSkipped = tty.comboLength - historyLength;
             game._msg_ring_imported = false;
         }
-        restoreStaleVisionState(tty.staleVision);
+        Vision.restoreStaleVisionState(tty.staleVision);
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
         for (const [target, keys, src, rebase] of [
             [game, TTY_FIELDS, tty.fields, true],
@@ -1218,7 +1218,7 @@ export async function importPortableSave(record) {
         game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
         game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
         // Painted glyphs can differ from the buffer after a menu as well as a cached redraw.
-        const painted = capture_painted_frame()?.cells;
+        const painted = Display.capture_painted_frame()?.cells;
         const bufferedPaint = new Map();
         game.program_state.in_docrt = true;
         try { for (const { x, y, glyph: wire, paint, monster } of tty.buffer) {
@@ -1231,14 +1231,14 @@ export async function importPortableSave(record) {
                 loc.disp_mon_pm = null; [loc.disp_mon_kind, loc.disp_mon_female] = monster;
                 if (paint) loc.disp_glyphmap_color = paint[1];
             }
-            if (painted) bufferedPaint.set(y * COLNO + x, paint ?? [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
+            if (painted) bufferedPaint.set(y * NH.COLNO + x, paint ?? [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
         } }
         finally { game.program_state.in_docrt = false; }
         game._epyxPhys = tty.epyx && new Map(tty.epyx);
         const paint = new Map(tty.paint.map(([at, ...cell]) => [at, cell]));
-        for (let y = 0; y < ROWNO; y++) {
-            for (let x = 1; x < COLNO; x++) {
-                const at = y * COLNO + x, loc = game.level.locations[x][y];
+        for (let y = 0; y < NH.ROWNO; y++) {
+            for (let x = 1; x < NH.COLNO; x++) {
+                const at = y * NH.COLNO + x, loc = game.level.locations[x][y];
                 // Control glyphs keep their buffer identity and the physical paint beneath it.
                 if (loc.disp_ch !== '\x01')
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(at) ?? [' ', 8 /* NO_COLOR */, false, 0];
@@ -1266,12 +1266,12 @@ export async function importPortableSave(record) {
                     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
                 }
             }
-            invalidate_map_row(y);
+            Display.invalidate_map_row(y);
         }
         // Overlay removal needs the original physical cell, even when
         // neither the visible image nor the buffered glyph contains it.
         for (const [at, backdrop] of tty.backdrops ?? [])
-            game.level.locations[at % COLNO][Math.trunc(at / COLNO)].disp_capture_cache = { cell: null, backdrop };
+            game.level.locations[at % NH.COLNO][Math.trunc(at / NH.COLNO)].disp_capture_cache = { cell: null, backdrop };
         // Restoring map paint invalidates the redraw cache; reinstall its boundary value last.
         game._redrawClean = tty.fields._redrawClean ?? false;
         return (game._screen_output = tty.screen);
@@ -1288,12 +1288,12 @@ function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs,
     if (x0 === 0) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
         ([group, values, def]) => [group, Object.keys(values).filter(f => f !== 'lastSeenTerrain'
             && values[f].every(v => JSON.stringify(v) === JSON.stringify(schema.$defs[def].properties[f]['x-livesnap-columnDefault'])))]);
-    const colEntries = Object.entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * COLNO + e.x, e.glyph]));
+    const colEntries = Object.entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * NH.COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
-    for (let y = 0; y < ROWNO; y++) {
-        for (let x = x0; x < COLNO; x++) {
-            const at = y * COLNO + x, loc = level.locations[x][y];
+    for (let y = 0; y < NH.ROWNO; y++) {
+        for (let x = x0; x < NH.COLNO; x++) {
+            const at = y * NH.COLNO + x, loc = level.locations[x][y];
             for (const [k, vals] of colEntries) cell[k] = vals[at];
             F.mapCell.dec(cell, ctx, loc);
             const rem = memory.rememberedGlyph?.[at] ?? { kind: 'unexplored' };
@@ -1305,16 +1305,16 @@ function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs,
     }
 }
 function showGlyph(x, y, desc) {
-    if (desc?.cls === 'mon') show_detected_monster_glyph(x, y, desc.pm, { female: desc.female, mtame: desc.kind === 'pet' }, desc.kind === 'detected');
-    else if (desc?.cls === 'warning') show_warning_glyph(x, y, desc.level);
-    else if (desc) _show_remembered_glyph(x, y, desc);
-    else show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
+    if (desc?.cls === 'mon') Display.show_detected_monster_glyph(x, y, desc.pm, { female: desc.female, mtame: desc.kind === 'pet' }, desc.kind === 'detected');
+    else if (desc?.cls === 'warning') Display.show_warning_glyph(x, y, desc.level);
+    else if (desc) Display._show_remembered_glyph(x, y, desc);
+    else Display.show_glyph_cell(x, y, ' ', undefined, false, 0, 'unexplored');
 }
 /** Draw one drawnGlyphs entry, unless the redraw has drawn just that already. */
 function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
     if (JSON.stringify(wire) === JSON.stringify(F.drawnGlyph(loc, { ...ctx, loc }))) return;
     const mndx = wire.species && monsterKey.dec(wire.species);
-    if (wire.kind === 'swallow') _show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
+    if (wire.kind === 'swallow') Display._show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
     // a module species has no glyph of its own: the redraw drew it as its module declares
     else if (wire.kind === 'monster' && ext_mon(mndx) && !buffered) return;
     else {

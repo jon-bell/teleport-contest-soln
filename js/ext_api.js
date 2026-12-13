@@ -51,12 +51,7 @@ import { t_at } from './trap.js';
 import { premap_detect } from './detect.js';
 import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
-import { isok, IS_DOOR, IS_WALL, ACCESSIBLE, TEMP_LIT, In_endgame, In_sokoban, A_DEX, A_CHA, OBJ_FLOOR, OBJ_FREE,
-    STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, POOL, MOAT, IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER,
-    FOUNTAIN, THRONE, SINK, ALTAR, D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED,
-    COLNO, ROWNO, OBJ_INVENT, W_WEP, W_SWAPWEP, W_QUIVER,
-    MIGR_RANDOM, MIGR_NOBREAK, MIGR_EXACT_XY, LR_UPTELE, NO_MINVENT, MM_NOMSG, MM_ANGRY, GP_AVOID_MONPOS,
-    ACH_SOKO_PRIZE, SYM_PCHAR, ONAME_LEVEL_DEF, ONAME_KNOW_ARTI } from './const.js';
+import * as NH from './const.js';
 import * as SPLEV from './sp_lev.js';
 import { l_selection_fillrect } from './nhlsel.js';
 import { LuaTable } from './lua/interp.js';
@@ -110,19 +105,19 @@ const on_map = (x, y) => {
 // Invert the native special-level character lookup for getmap's supported glyphs.
 // Other terrain keeps the wall-or-unknown fallback of nhl_getmap.
 const MAPCHR = Object.fromEntries([...' |SHP}TLF+#{.'].map((ch) => [check_mapchr(ch), ch]));
-const mapchr = (typ) => MAPCHR[typ] ?? (typ >= HWALL && typ <= DBWALL ? '-' : 'x');
+const mapchr = (typ) => MAPCHR[typ] ?? (typ >= NH.HWALL && typ <= NH.DBWALL ? '-' : 'x');
 // The flags table of nhl_getmap, by terrain: each name with its bit of the
 // square's flags (stairs and ladders report their stairway instead).
 const TERRAIN_FLAGS = {
-    [DOOR]: { broken: D_BROKEN, isopen: D_ISOPEN, closed: D_CLOSED, locked: D_LOCKED, trapped: D_TRAPPED },
-    [ALTAR]: { shrine: 8 }, [THRONE]: { looted: 1 }, [TREE]: { looted: 1, swarm: 2 },
-    [FOUNTAIN]: { looted: 1, warned: 2 }, [SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
+    [NH.DOOR]: { broken: NH.D_BROKEN, isopen: NH.D_ISOPEN, closed: NH.D_CLOSED, locked: NH.D_LOCKED, trapped: NH.D_TRAPPED },
+    [NH.ALTAR]: { shrine: 8 }, [NH.THRONE]: { looted: 1 }, [NH.TREE]: { looted: 1, swarm: 2 },
+    [NH.FOUNTAIN]: { looted: 1, warned: 2 }, [NH.SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
 };
 
 // api.map.setStructure's kinds: the terrain type and door state of each.
-const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0], 'iron bars': [IRONBARS, 0],
-    'secret door': [SDOOR, 0], 'closed door': [DOOR, D_CLOSED], 'locked door': [DOOR, D_LOCKED],
-    'open door': [DOOR, D_ISOPEN] };
+const STRUCTURES = { 'vertical wall': [NH.VWALL, 0], 'horizontal wall': [NH.HWALL, 0], 'iron bars': [NH.IRONBARS, 0],
+    'secret door': [NH.SDOOR, 0], 'closed door': [NH.DOOR, NH.D_CLOSED], 'locked door': [NH.DOOR, NH.D_LOCKED],
+    'open door': [NH.DOOR, NH.D_ISOPEN] };
 
 // api.setLock's states.
 const LOCKS = { locked: { olocked: 1, obroken: 0 }, unlocked: { olocked: 0, obroken: 0 }, broken: { olocked: 0, obroken: 1 } };
@@ -130,9 +125,9 @@ const LOCKS = { locked: { olocked: 1, obroken: 0 }, unlocked: { olocked: 0, obro
 // The zone of api.hero(): the special part of the dungeon the hero is in.
 function hero_zone() {
     const { u } = game;
-    return In_endgame(u.uz) ? 'endgame' : on_level(u.uz, game.sanctum_level) ? 'sanctum'
+    return NH.In_endgame(u.uz) ? 'endgame' : on_level(u.uz, game.sanctum_level) ? 'sanctum'
         : In_W_tower(u.ux, u.uy, u.uz) ? 'wizard_tower'
-        : In_sokoban(u.uz) && !ext_branch() ? 'sokoban' : null;
+        : NH.In_sokoban(u.uz) && !ext_branch() ? 'sokoban' : null;
 }
 
 // Object `oid` in the chain `first` or inside a container of it: { obj,
@@ -152,7 +147,7 @@ const reweigh_containers = (within) => { for (let i = within.length - 1; i >= 0;
 // Take a located object out of whatever holds it; recompute enclosing
 // containers' weights innermost-first so outer containers see updated `owt`.
 function extract_object({ obj, within }) {
-    if (obj.where === OBJ_INVENT) freeinv(obj); else obj_extract_self(obj);
+    if (obj.where === NH.OBJ_INVENT) freeinv(obj); else obj_extract_self(obj);
     reweigh_containers(within);
 }
 
@@ -166,7 +161,7 @@ function level_named(mod, id, branchOnly) {
     check(level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level), `no level "${id}"`);
     return level;
 }
-const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && isok(...at);
+const map_pair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && NH.isok(...at);
 
 // A new object as a module names it (`id` is a loaded module's type or a
 // NetHack object name): mksobj(otyp, FALSE, FALSE) skips random BUC/enchant/
@@ -247,7 +242,7 @@ async function design_call(name, ...args) {
         SPLEV.create_des_coder();
         Object.assign(game.level.flags, flags);
         runtimeCoder = game.gc.coder;
-        setDesignOrigin([0, COLNO, 0, ROWNO]);
+        setDesignOrigin([0, NH.COLNO, 0, NH.ROWNO]);
     }
     try {
         const result = await SPLEV[`lspo_${name}`](...args.map(design_value));
@@ -281,7 +276,7 @@ const DES_PLAIN = 'door engraving exclusion feature ladder level_flags level_ini
 function ext_description(text, color, glyph) {
     check(isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
     check(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph)
-        || LOADSYMS.some((s) => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
+        || LOADSYMS.some((s) => s.range === NH.SYM_PCHAR && s.name === glyph))), 'bad glyph');
     check(color == null || (typeof color === 'string'
         && colornames.some((c) => c.name === color)), 'bad color');
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
@@ -316,7 +311,7 @@ const OPERATIONS = {
         const { u } = game;
         const view = {
             x: u.ux, y: u.uy, blind: Blind(), hallucinating: Hallucination(),
-            dex: acurr(u, A_DEX), cha: acurr(u, A_CHA), female: !!game.flags.female, role: game.urole.name.m,
+            dex: acurr(u, NH.A_DEX), cha: acurr(u, NH.A_CHA), female: !!game.flags.female, role: game.urole.name.m,
             inventory: obj_chain(game.invent).map(obj => ({ ...object_view(obj), lit: !!obj.lamplit })),
             amulet: !!u.uhave?.amulet, dungeon: game.dungeons[u.uz.dnum].dname, level: ext_level_id(),
             place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`, zone: hero_zone(),
@@ -326,7 +321,7 @@ const OPERATIONS = {
     },
     monsters: () => live_monsters().filter(canspotmon).map(monster_view),
     monsterAt: (_, x, y) => {
-        const mon = isok(x, y) && m_at(x, y);
+        const mon = NH.isok(x, y) && m_at(x, y);
         return mon ? monster_view(mon) : null;
     },
     objects_at: (_, x, y) => {
@@ -345,10 +340,10 @@ const OPERATIONS = {
         const mon = live_monster(mid);
         if (!can_move_mon(mon)) return false;
         let best = null, bestDist = dist2(mon.mx, mon.my, x, y);
-        const isDoor = (px, py) => IS_DOOR(game.level.at(px, py).typ);
+        const isDoor = (px, py) => NH.IS_DOOR(game.level.at(px, py).typ);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
             const nx = mon.mx + dx, ny = mon.my + dy;
-            if (!isok(nx, ny) || !goodpos(nx, ny, mon, 0)) continue;
+            if (!NH.isok(nx, ny) || !goodpos(nx, ny, mon, 0)) continue;
             if (dx && dy && (isDoor(mon.mx, mon.my) || isDoor(nx, ny))) continue;
             const d = dist2(nx, ny, x, y);
             if (d < bestDist) { best = [nx, ny]; bestDist = d; }
@@ -369,8 +364,8 @@ const OPERATIONS = {
     },
     moveObject: async (_, oid, x, y) => {
         const obj = obj_chain(game.fobj).find((o) => o.o_id === oid);
-        if (!obj || obj.where !== OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
-            || !map_pair([x, y]) || !ACCESSIBLE(game.level.at(x, y).typ)) return false;
+        if (!obj || obj.where !== NH.OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
+            || !map_pair([x, y]) || !NH.ACCESSIBLE(game.level.at(x, y).typ)) return false;
         const old = [obj.ox, obj.oy];
         obj_extract_self(obj);
         place_object(obj, x, y);
@@ -388,13 +383,13 @@ const OPERATIONS = {
         if (x === undefined && y === undefined) {
             const from = [u.ux, u.uy], r = game.updest ?? {};
             const placed = await place_lregion(r.lx | 0, r.ly | 0, r.hx | 0, r.hy | 0,
-                r.nlx | 0, r.nly | 0, r.nhx | 0, r.nhy | 0, LR_UPTELE, null);
+                r.nlx | 0, r.nly | 0, r.nhx | 0, r.nhy | 0, NH.LR_UPTELE, null);
             [x, y] = [u.ux, u.uy];
             [u.ux, u.uy] = from;
             if (!placed) return false;
         } else {
             const typ = on_map(x, y).typ;
-            if ((!ACCESSIBLE(typ) && !((typ === POOL || typ === MOAT) && ext_float_at(x, y))) || m_at(x, y)) return false;
+            if ((!NH.ACCESSIBLE(typ) && !((typ === NH.POOL || typ === NH.MOAT) && ext_float_at(x, y))) || m_at(x, y)) return false;
         }
         await teleds(x, y, 0);
         return true;
@@ -431,7 +426,7 @@ const OPERATIONS = {
             }
             // Clear a kept-artifact entry so oname() accepts and stamps ONAME_LEVEL_DEF.
             delete existence[artifact.index];
-            await oname(obj, artifact.name, ONAME_LEVEL_DEF | ONAME_KNOW_ARTI);
+            await oname(obj, artifact.name, NH.ONAME_LEVEL_DEF | NH.ONAME_KNOW_ARTI);
             obj.dknown = obj.known = obj.rknown = 1;
             discover_artifact(artifact.index);
         }
@@ -441,7 +436,7 @@ const OPERATIONS = {
             return object_view(obj);
         }
         obj = await hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
-        return obj?.where === OBJ_INVENT ? object_view(obj) : null;
+        return obj?.where === NH.OBJ_INVENT ? object_view(obj) : null;
     },
     // Use up one of an object the hero carries unworn (wielded/quivered items
     // are unwielded by useup()), or on this level's floor, or inside a container
@@ -454,10 +449,10 @@ const OPERATIONS = {
             if (obj.quan > 1) obj.owt = weight(Object.assign(obj, { quan: obj.quan - 1 }));
             else obj_extract_self(obj);
             reweigh_containers(within);
-            if (obj.where === OBJ_FREE) await obfree(obj, null);
+            if (obj.where === NH.OBJ_FREE) await obfree(obj, null);
             if (held) update_inventory();
         } else if (!held) await useupf(obj, 1);
-        else if (obj.owornmask & ~(W_WEP | W_SWAPWEP | W_QUIVER)) return false;
+        else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
         else await useup(obj);
         if (artifact) Object.assign(_artiexist()[artifact.index], CONSUMED_ARTIFACT_ORIGIN_BITS);
         return true;
@@ -467,14 +462,14 @@ const OPERATIONS = {
         const obj = level_object(oid)?.obj, type = ext_obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
         Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
-        if (obj.where === OBJ_INVENT) update_inventory();
-        else if (obj.where === OBJ_FLOOR) newsym(obj.ox, obj.oy);
+        if (obj.where === NH.OBJ_INVENT) update_inventory();
+        else if (obj.where === NH.OBJ_FLOOR) newsym(obj.ox, obj.oy);
         return true;
     },
     // The branch's prize, as Sokoban's bag or amulet is: one a game.
     markPrize: (mod, oid) => {
         const obj = level_object(oid)?.obj, prize = (game.context.achieveo ??= {});
-        if (!obj || ext_branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(ACH_SOKO_PRIZE)) return false;
+        if (!obj || ext_branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(NH.ACH_SOKO_PRIZE)) return false;
         Object.assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
         obj.nomerge = 1;
         return true;
@@ -487,7 +482,7 @@ const OPERATIONS = {
         const { ox, oy } = found.within[0] ?? found.obj;
         extract_object(found);
         add_to_migration(found.obj);
-        Object.assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: MIGR_RANDOM | MIGR_NOBREAK });
+        Object.assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: NH.MIGR_RANDOM | NH.MIGR_NOBREAK });
         newsym(ox, oy);
         return true;
     },
@@ -501,8 +496,8 @@ const OPERATIONS = {
         check(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) object_otyp(spec);
         if (!goodpos(x, y, { data: permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
-            GP_AVOID_MONPOS)) return null;
-        const mon = await makemon(mndx, x, y, NO_MINVENT | MM_NOMSG | (peaceful === false ? MM_ANGRY : 0));
+            NH.GP_AVOID_MONPOS)) return null;
+        const mon = await makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
             if (!await tamedog(mon, null, false)) { await mongone(mon); return null; }
@@ -521,7 +516,7 @@ const OPERATIONS = {
         const { ox, oy, where } = found.obj;
         extract_object(found);
         await mpickobj(mon, found.obj);
-        if (where === OBJ_FLOOR) newsym(ox, oy);
+        if (where === NH.OBJ_FLOOR) newsym(ox, oy);
         return true;
     }),
     'monster.stow': with_owned_monster(async (mon, oid, containerOid) => {
@@ -542,9 +537,9 @@ const OPERATIONS = {
         const level = level_named(mod, levelId), mon = owned_monster(mod, mid);
         const migrating = mon_chain(game.migrating_mons).find((m) => m.m_id === mid && ext_mon(m.mnum)?.mods.has(mod.id));
         if (!map_pair([x, y]) || !(mon ?? migrating)) return false;
-        if (mon) await migrate_to_level(mon, ledger_no(level), MIGR_EXACT_XY, { x, y });
+        if (mon) await migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else Object.assign(migrating, { mux: level.dnum, muy: level.dlevel,
-            mtrack: [{ x: MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
+            mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
         return true;
     },
     'monster.inventory': (mod, mid) => obj_chain(owned_monster(mod, mid)?.minvent).map(object_view),
@@ -574,8 +569,8 @@ const OPERATIONS = {
     'map.getmap': (_, x, y) => {
         const loc = on_map(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
         for (const [k, bit] of Object.entries(TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
-        if (typ === DOOR) flags.nodoor = bits === D_NODOOR;
-        const stair = (typ === STAIRS || typ === LADDER) && stairway_at(x, y);
+        if (typ === NH.DOOR) flags.nodoor = bits === NH.D_NODOOR;
+        const stair = (typ === NH.STAIRS || typ === NH.LADDER) && stairway_at(x, y);
         if (stair) flags.up = !!stair.up;
         return {
             glyph: display_glyph_number(loc.remembered_glyph ?? { cls: 'unexplored' }, loc),
@@ -584,7 +579,7 @@ const OPERATIONS = {
             edge: !!loc.edge, candig: !!loc.candig, has_trap: !!t_at(x, y), flags,
         };
     },
-    'map.isLit': (_, x, y) => !!on_map(x, y).lit || !!(game.viz_array[y][x] & TEMP_LIT),
+    'map.isLit': (_, x, y) => !!on_map(x, y).lit || !!(game.viz_array[y][x] & NH.TEMP_LIT),
     // Set, replace, or clear (text === null) the farlook/landmark map_description
     // at absolute (x, y) in `game.level.mapdesc["x,y"]`, then redraw via newsym (0 RNG).
     // Consumers: js/display.js show_glyph_cell()/map_landmark() (glyph/color override),
@@ -609,14 +604,14 @@ const OPERATIONS = {
         const loc = on_map(x, y), { u } = game;
         check(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
         const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
-        const here = x === u.ux && y === u.uy, water = loc.typ === POOL || loc.typ === MOAT;
-        if (![STONE, VWALL, HWALL, SDOOR, DOOR, IRONBARS, ROOM, CORR, POOL, MOAT].includes(loc.typ)
+        const here = x === u.ux && y === u.uy, water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
+        if (![NH.STONE, NH.VWALL, NH.HWALL, NH.SDOOR, NH.DOOR, NH.IRONBARS, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT].includes(loc.typ)
             || (water && (here || occupied || ext_float_at(x, y)))
             || (loc.typ === typ && (loc.flags | 0) === doormask)
             || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
-        const wall = (dx, dy) => isok(x + dx, y + dy) && IS_WALL(game.level.at(x + dx, y + dy).typ);
-        set_square(x, y, typ, doormask, typ === HWALL
-            || ((typ === DOOR || typ === SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
+        const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
+        set_square(x, y, typ, doormask, typ === NH.HWALL
+            || ((typ === NH.DOOR || typ === NH.SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
         vision_recalc(0);
         newsym(x, y);
         return true;
@@ -633,12 +628,12 @@ const OPERATIONS = {
     // Turn rock, floor, a wall or water into floor or water, with NetHack's
     // own consequences for whoever and whatever is there.
     'map.setTerrain': async (_, x, y, kind) => {
-        const loc = on_map(x, y), typ = typeof kind === 'string' ? { floor: ROOM, pool: POOL, moat: MOAT }[kind] : undefined;
+        const loc = on_map(x, y), typ = typeof kind === 'string' ? { floor: NH.ROOM, pool: NH.POOL, moat: NH.MOAT }[kind] : undefined;
         check(Number.isInteger(typ), `bad kind "${kind}"`);
-        if (![STONE, ROOM, CORR, POOL, MOAT, VWALL, HWALL].includes(loc.typ) || loc.typ === typ) return false;
+        if (![NH.STONE, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT, NH.VWALL, NH.HWALL].includes(loc.typ) || loc.typ === typ) return false;
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
-        if (typ !== ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
+        if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
         else if (x === game.u.ux && y === game.u.uy) await pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
         vision_recalc(0);
@@ -677,7 +672,7 @@ const OPERATIONS = {
         // Selection arguments are evaluated before the runtime des scope begins.
         if (runtime) {
             game.gc.coder = null;
-            setDesignOrigin([0, COLNO, 0, ROWNO]);
+            setDesignOrigin([0, NH.COLNO, 0, NH.ROWNO]);
         }
         try {
             const selection = l_selection_fillrect(...corners);

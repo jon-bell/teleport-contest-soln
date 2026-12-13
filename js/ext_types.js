@@ -42,7 +42,7 @@
 //     importPortableSave() decodes monster/artifact keys (livesnap_codecs.js).
 import monAcPack from './makemon_ac.json' with { type: 'json' };
 import corpsePack from './eat_corpse_data.json' with { type: 'json' };
-import { NATTK, SPBOOK_CLASS, COIN_CLASS } from './const.js';
+import * as NH from './const.js';
 import { NO_COLOR } from './terminal.js';
 import { OC_NAME } from './oc_name_data.js';
 import { MKOBJ_OC_CLASS } from './mkobj_data.js';
@@ -84,7 +84,7 @@ function object_type(spec) {
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id) };
     // Disallow spellbooks other than "novel", plus coins, ball, chain, and venom;
     // only "large box" / "chest" get box=true (gating Is_box/Is_container/holds).
-    if ((oclass === SPBOOK_CLASS && spec.like !== 'novel') || [COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
+    if ((oclass === NH.SPBOOK_CLASS && spec.like !== 'novel') || [NH.COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
         throw new Error(`${spec.id} may not be like ${spec.like}`);
     type.box = ['large box', 'chest'].includes(spec.like);
     if (!within(spec.weight, 0, 30000) || !within(spec.cost, 0, 30000) || !isPlain(type.name)
@@ -157,9 +157,9 @@ function monster_type(spec) {
     if (spec.sound !== undefined) type.sound = named(SOUND, spec.sound, 'sound');
     if (spec.color !== undefined) type.mcolor = color_of(spec.color);
     const none = { aatyp: 0, adtyp: 0, damn: 0, damd: 0 };
-    if (spec.attacks !== undefined && (!Array.isArray(spec.attacks) || spec.attacks.length > NATTK))
+    if (spec.attacks !== undefined && (!Array.isArray(spec.attacks) || spec.attacks.length > NH.NATTK))
         throw new Error(`${spec.id} has too many attacks`);
-    type.mattk = !spec.attacks ? MONS_MATTK[like] : Array.from({ length: NATTK }, (unused, slot) => {
+    type.mattk = !spec.attacks ? MONS_MATTK[like] : Array.from({ length: NH.NATTK }, (unused, slot) => {
         const attack = spec.attacks[slot];
         if (attack && (!intRange(attack.dice, 0, 100) || !intRange(attack.sides, 0, 100)))
             throw new Error(`${spec.id} has an attack out of range`);
