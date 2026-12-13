@@ -142,10 +142,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
         minesPrizeType: prizeType('mines_prize'),
         sokobanPrizeType: prizeType('soko_prize'),
         castlePrizeType: prizeType('castle_prize', 'castle_prize_old'),
-        minetownReached: {
-            enc: (a, ctx) => !!(a?.minetn_reached || ctx.game.svc?.context?.achieveo?.minetn_reached),
-            dec: (w, ctx, a) => { a.minetn_reached = (((ctx.game.svc ??= {}).context ??= {}).achieveo ??= {}).minetn_reached = !!w; },
-        },
+        minetownReached: C.dualSync('minetn_reached', 'svc.context.achieveo.minetn_reached', { enc: Boolean, dec: Boolean }),
     }],
     lifeLists: ['lifelist', { seenUpClose: 'total_seen_upclose', photographed: 'total_photographed' }],
     repeatCommand: ['.gc.command_queue.1', C.linked(repeatEntry)],

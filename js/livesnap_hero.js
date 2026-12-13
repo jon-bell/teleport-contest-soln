@@ -92,7 +92,7 @@ export const HERO = C.mapped('hero', {
     direction: ['.u', {}, 'same'],
     travelTarget: { enc: g => g.context.travel ? [g.u.tx | 0, g.u.ty | 0] : null, dec: (w, ctx, g) => { if (w) [g.u.tx, g.u.ty] = w; } },
     level: 'uz', previousLevel: 'uz0',
-    destinationLevel: { enc: g => g.u.utotype ? C.levelId.enc(g.u.utolev) : null, dec: (w, ctx, g) => { g.u.utolev = C.levelId.dec(w); } },
+    destinationLevel: ['utolev', { enc: (level, ctx, g) => g.u.utotype ? C.levelId.enc(level) : null, dec: C.levelId.dec }],
     destinationType: ['utotype', levelTransition], cameFromLevel: 'ucamefrom',
     corridorTurnBias: 'last_str_turn', movementPoints: 'umovement',
     experience: ['.u', {

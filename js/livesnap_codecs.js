@@ -103,9 +103,10 @@ export function mapped(name, paths = {}, opts = flag) {
         : record(mapped(props[wire].$ref.slice(8), spec, nestedOpts ?? booleans));
     const add = (wire, spec) => {
         if (spec === null) return;
-        if (Array.isArray(spec)) rows.push([wire, qualify(spec[0]), toCodec(wire, spec[1], spec[2])]);
-        else if (spec && typeof spec === 'object') rows.push([wire, '', toCodec(wire, spec)]);
-        else rows.push([wire, qualify(spec), schemaCodec(name, wire, props[wire], booleans)]);
+        if (typeof spec === 'object') {
+            const [path, codec, options] = Array.isArray(spec) ? spec : ['', spec];
+            rows.push([wire, qualify(path), toCodec(wire, codec, options)]);
+        } else rows.push([wire, qualify(spec), schemaCodec(name, wire, props[wire], booleans)]);
     };
     for (const [wire, spec] of Object.entries(paths)) add(wire, spec);
     if (rule) for (const [wire, node] of Object.entries(props)) {
@@ -219,10 +220,10 @@ export const countedList = (list, count, item, { setCount = false, pad = 0, empt
         if (setCount) o[count] = items.length;
     },
 });
-/** A field mirrored across two port paths (e.g., `context.X` and `svc.context.X`). */
+/** A field on the row owner mirrored at a second path rooted at the game. */
 export const dualSync = (a, b, codec) => ({
-    enc: (o, ctx) => codec.enc(readPath(o, a) || readPath(o, b), ctx),
-    dec: (w, ctx, o) => { const v = codec.dec(w, ctx); writePath(o, a, v); writePath(o, b, v); },
+    enc: (o, ctx) => codec.enc(readPath(o, a) || readPath(ctx.game, b), ctx),
+    dec: (w, ctx, o) => { const v = codec.dec(w, ctx); writePath(o, a, v); writePath(ctx.game, b, v); },
 });
 
 // ── registry vocabularies ────────────────────────────────────────────────
