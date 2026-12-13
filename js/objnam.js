@@ -2254,9 +2254,11 @@ function readobjnam_postparse3(d) {
         return (d.typ = found.like ?? found);
     };
     if (named(d.actualn) !== STRANGE_OBJECT
-        || (d.dn !== d.actualn && named(d.dn) !== STRANGE_OBJECT)
+        || (d.dn !== d.actualn
+            && named(d.dn) !== STRANGE_OBJECT)
         || named(d.un) !== STRANGE_OBJECT
-        || (d.origbp !== d.actualn && named(d.origbp) !== STRANGE_OBJECT))
+        || (d.origbp !== d.actualn
+            && named(d.origbp) !== STRANGE_OBJECT))
         return 2;
     d.typ = 0;
     if (d.actualn) {
