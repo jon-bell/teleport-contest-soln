@@ -78,8 +78,11 @@ const placement = {
 // Type-conditioned state: the registry's stateKind names the rows that read
 // spe, corpsenm and usecount for that object type.
 const CORPSTAT_GENDER = 3, CORPSTAT_HISTORIC = 4, SPINACH = 1;
-const speBits = (codec, mask) => ({ enc: spe => codec.enc(spe & mask), dec: (w, ctx, obj) => { obj.spe = (obj.spe | 0) | codec.dec(w); } });
-const corpseGender = ['gender', 'spe', speBits(C.choice(['unspecified', 'female', 'male', 'neuter']), CORPSTAT_GENDER)];
+const gender = C.choice(['unspecified', 'female', 'male', 'neuter']);
+const corpseGender = ['gender', 'spe', {
+    enc: spe => gender.enc(spe & CORPSTAT_GENDER),
+    dec: (w, ctx, obj, spe) => spe | gender.dec(w),
+}];
 const SPECIES_GENDER = [['species', 'corpsenm', C.monsterKey], corpseGender];
 const speIs = value => ({ enc: spe => spe === value, dec: (w, ctx, obj) => w ? value : obj.spe | 0 });
 const spe1 = speIs(1);
@@ -109,7 +112,7 @@ const speEnum = wire => speRow(wire, speSchemaEnum(wire));
 const STATE_KINDS = {
     'none': [], 'tin': [], 'enchantment': speRow('enchantment'), 'charges': speRow('charges'),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
-    'statue': [...SPECIES_GENDER, ['historic', 'spe', speBits({ enc: v => !!v, dec: w => w ? CORPSTAT_HISTORIC : 0 }, CORPSTAT_HISTORIC)]],
+    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC)]],
     'egg': [['species', 'corpsenm', C.species], ['laidByHero', 'spe', spe1], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', C.historic('fruit')),
     'candy wrapper': speRow('wrapper', speChoice(C.enumOf('candyWrapper'), 'Apollo')),

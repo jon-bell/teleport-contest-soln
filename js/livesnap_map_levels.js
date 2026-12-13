@@ -314,9 +314,8 @@ export const QUEST = C.mapped('questState', {
 }, { booleans: C.bool, auto: 'snake' });
 export const ARTIFACT = C.mapped('artifactState', { viaDip: 'viadip', levelDefined: 'lvldef', randomlyGenerated: 'rndm' }, 'same');
 const G_EXTINCT = 1, G_GENOD = 2;
-const vitalityBit = bit => ({ enc: v => !!(v & bit), dec: (w, ctx, vital) => (vital.mvflags | 0) | (w && bit) });
 export const MONSTER_VITALITY = C.mapped('monsterVitality', {
-    genocided: ['mvflags', vitalityBit(G_GENOD)], extinct: ['mvflags', vitalityBit(G_EXTINCT)],
+    genocided: ['mvflags', C.maskBit(G_GENOD)], extinct: ['mvflags', C.maskBit(G_EXTINCT)],
 }, 'snake');
 export const KILLER = C.mapped('immediateKiller', { format: 'format', name: ['name', C.nativeText] });
 export const DELAYED_KILLER = [['property', 'id', C.enumOf('property')], ...KILLER];
@@ -464,8 +463,8 @@ const REGION = C.mapped('region', {
         enc: (ttl, ctx) => ttl === -1 ? null : C.int64.enc(ctx.lastActive + ttl),
         dec: (w, ctx) => w === null ? -1 : Number(w) - ctx.lastActive,
     }],
-    heroInside: { enc: r => !!(r.player_flags & REG_HERO_INSIDE), dec: (w, ctx, r) => { r.player_flags |= w && REG_HERO_INSIDE; } },
-    blamedOnHero: { enc: r => !(r.player_flags & REG_NOT_HEROS), dec: (w, ctx, r) => { r.player_flags |= !w && REG_NOT_HEROS; } },
+    heroInside: ['player_flags', C.maskBit(REG_HERO_INSIDE)],
+    blamedOnHero: ['player_flags', C.maskBit(REG_NOT_HEROS, false)],
     // This roster can outlive its members. Only attachment uses a live reference.
     monstersInside: C.countedList('monsters', 'n_monst', C.prefixed('monster'), { setCount: true }),
     visible: 'visible',

@@ -201,6 +201,12 @@ export const coord = (x = 'x', y = 'y') => ({
 });
 /** A {x, y} object of its own. */
 export const point = { enc: v => [v?.x | 0, v?.y | 0], dec: w => ({ x: w[0], y: w[1] }) };
+/** One boolean in a shared mask. Decode accumulates bits over preceding
+ * rows (or the shell's initial value). Some native bits mean the inverse. */
+export const maskBit = (bit, whenSet = true) => ({
+    enc: mask => !!(mask & bit) === whenSet,
+    dec: (w, ctx, owner, mask) => mask | (!!w === whenSet ? bit : 0),
+});
 /** Named booleans packed into one bitmask integer. */
 export const bitFlags = pairs => ({
     enc: mask => mapEntries(pairs, ([k, b]) => [k, !!(mask & b)]),

@@ -200,8 +200,8 @@ export const MONSTER = C.mapped('monster', {
         temporarilyLit: 'mtemplit', currentlySpotted: 'mspotted', wandExperienced: 'mwandexp', generatedWithLevel: 'mgenmklev',
     }, { auto: wire => `m${wire.toLowerCase()}` }],
     appearance, inventory: ['minvent', C.objChain], wielded: 'mw',
-    wornMask: { enc: mon => C.int64.enc(mon.misc_worn_check & ~I_SPECIAL), dec: (w, ctx, mon) => { mon.misc_worn_check = Number(w); } },
-    gearRecheckPending: { enc: mon => !!(mon.misc_worn_check & I_SPECIAL), dec: (w, ctx, mon) => { mon.misc_worn_check |= w && I_SPECIAL; } },
+    wornMask: ['misc_worn_check', { enc: mask => C.int64.enc(mask & ~I_SPECIAL), dec: w => Number(w) }],
+    gearRecheckPending: ['misc_worn_check', C.maskBit(I_SPECIAL)],
     weaponPreference: 'weapon_check',
     wormState: ['wormno', {
         enc: (wormno, ctx, mon) => !wormno ? { kind: 'none' }
