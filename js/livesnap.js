@@ -286,7 +286,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
         // save.c:570: a stored level keeps stasis_until relative to the move it was left on
         flags: encode(F.LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0) }, ctx),
-        arrival: { upDestination: F.arrivalDestination.enc(view.updest, ctx), downDestination: F.arrivalDestination.enc(view.dndest, ctx) },
+        arrival: F.arrivalAreas.enc(view, ctx),
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, doorindex).map(point.enc),
         rooms: keyed(roomRecords), roomOrder: ids(roomRecords),
         entities: {
@@ -299,7 +299,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
             buriedObjects: objChain.enc(level.buriedobjlist), piles,
             ...mapEntries(chains, ([name, rows]) => [name, ids(rows)]),
         },
-        exclusions: (view.exclusion_zones ?? []).map(z => encode(F.EXCLUSION_ZONE, z, ctx)),
+        exclusions: F.exclusions.enc(view.exclusion_zones, ctx),
         heroTrack: encode(F.HERO_TRACK, view.track, ctx),
         waterLevel: (NH.Is_waterlevel(uz) || NH.Is_airlevel(uz)) && (!view.stored || view.bubbles)
             ? F.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
@@ -1003,15 +1003,14 @@ function restoreLevelView(part, base) {
     const regionList = ordered('regions', row => F.region.dec(row, { ...ctx, lastActive: omoves }));
     return {
         level, omoves, stairs, fmon, fobj: objChain.dec(ordering.floorObjects, ctx), ftrap,
-        exclusion_zones: part.exclusions.map(z => decode(F.EXCLUSION_ZONE, {}, z, ctx)),
+        exclusion_zones: F.exclusions.dec(part.exclusions, ctx),
         engravings: new Map(ordered('engravings', row => decode(F.ENGRAVING, { off: 0, remembered_off: 0 }, row, ctx))
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
         worms: importWorms(part), bubbles: part.waterLevel ? F.waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
         // the bill objects whose shopkeeper lives here, in the global order (10.2)
         billobjs: objChain.dec(ctx.billObjects.filter(id => ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(`${part.partId}#`)), ctx),
-        updest: F.arrivalDestination.dec(part.arrival.upDestination, ctx, {}),
-        dndest: F.arrivalDestination.dec(part.arrival.downDestination, ctx, {}),
+        ...F.arrivalAreas.dec(part.arrival, ctx),
         track: decode(F.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
 }

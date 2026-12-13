@@ -193,10 +193,14 @@ const rect = rectangle();
 const arrivalRectangles = C.record([['area', '', rect], ['exclusionArea', '', rectangle('n')]]);
 // FIELDS 3.5: null means no arrival restriction. Keep an empty runtime area
 // (coordinate tests remain false) distinct from an explicit all-zero rectangle.
-export const arrivalDestination = {
+const arrivalDestination = {
     enc: (v, ctx) => v && v.lx === undefined ? null : arrivalRectangles.enc(v, ctx),
     dec: (w, ctx) => w === null ? {} : arrivalRectangles.dec(w, ctx),
 };
+export const arrivalAreas = C.record([
+    ['upDestination', 'updest', arrivalDestination],
+    ['downDestination', 'dndest', arrivalDestination],
+]);
 export const ROOM = C.mapped('room', {
     id: null, bounds: rect, type: 'rtype', originalType: 'orig_rtype', lit: 'rlit',
     // mkroom.h needfill: FILL_NONE 0, FILL_NORMAL 1, FILL_LVFLAGS 2
@@ -493,4 +497,5 @@ export const region = {
 
 // Keep each exclusion as one record. The level's chain already carries
 // the partition and order produced by construction or permutation.
-export const EXCLUSION_ZONE = C.mapped('exclusionZone', { type: 'zonetype', rectangle: rect });
+const exclusion = C.mapped('exclusionZone', { type: 'zonetype', rectangle: rect });
+export const exclusions = C.listOf(C.record(exclusion));
