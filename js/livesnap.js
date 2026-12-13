@@ -662,31 +662,25 @@ function exportContext(config, current) {
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
     const views = ctx.views = collectActiveAndStoredLevels();
-    function ownObjects(part, head) {
-        for (const obj of members(head, 'nobj')) {
-            owners.set(obj, part);
-            ownObjects(part, obj.cobj);
-        }
-    }
-    function ownMonsters(part, head) {
-        for (const mon of members(head, 'nmon')) {
-            owners.set(mon, part);
-            ownObjects(part, mon.minvent);
+    // Both chains own objects. Recurse through contents or a monster's
+    // inventory immediately so the registry retains depth-first order.
+    function own(part, head, next = 'nobj') {
+        for (const entity of members(head, next)) {
+            owners.set(entity, part);
+            own(part, next === 'nmon' ? entity.minvent : entity.cobj);
         }
     }
 
     // During the tutorial gmst_invent orders the suspended real hero's free objects.
-    ownObjects('global', game.invent);
-    ownObjects('global', game.gg.gmst_invent);
-    ownObjects('global', game.migrating_objs);
-    for (const head of [game.migrating_mons, game.mydogs]) ownMonsters('global', head);
+    for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) own('global', head);
+    for (const head of [game.migrating_mons, game.mydogs]) own('global', head, 'nmon');
     ctx.following = new Set(members(game.mydogs, 'nmon'));
     for (const [ledger, view] of views) {
         const part = `level:${ledger}`;
-        ownMonsters(part, view.fmon);
-        ownObjects(part, view.fobj);
-        ownObjects(part, view.level.buriedobjlist);
-        ownObjects('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
+        own(part, view.fmon, 'nmon');
+        own(part, view.fobj);
+        own(part, view.level.buriedobjlist);
+        own('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])

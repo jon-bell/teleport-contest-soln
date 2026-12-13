@@ -8,7 +8,7 @@
 // This keeps overlapping paths independent of the final occupancy and
 // leaves Undo and Livesnap with an ordinary, fully relocated level.
 
-import { game } from './gstate.js';
+import { game, listNodes as chain } from './gstate.js';
 import { intRange, exactKeys } from './ext_host.js';
 import * as NH from './const.js';
 import { worm_tail_cells, shift_worm_segs } from './worm.js';
@@ -17,6 +17,8 @@ import { vision_recalc, vision_reset } from './vision.js';
 import { fix_wall_spines } from './mkmaze.js';
 import { nh_delay_output } from './animframes.js';
 import { _engr_map, refile_engr_at } from './mklev.js';
+
+export { chain };
 
 export async function permute_rectangles(rectangles, order, options = {}) {
     if (!Object.keys(options).length) options = { animationStep: 1 };
@@ -126,11 +128,6 @@ function animationOffsets(moves, { animationStep, animationWeights }) {
 }
 
 const OPEN_GROUND = [Display.S_STONE_C, Display.S_ROOM_C, Display.S_DARKROOM_C, Display.S_CORR_C, Display.S_LITCORR_C];
-export const chain = (first, next) => {
-    const all = [];
-    for (let node = first; node; node = node[next]) all.push(node);
-    return all;
-};
 const cells = ({ x, y, width, height }) =>
     Array.from({ length: width * height }, (_, at) => [x + (at % width), y + Math.trunc(at / width)]);
 function box_cells(bounds, prefix = '') {

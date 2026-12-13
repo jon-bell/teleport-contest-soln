@@ -14,7 +14,7 @@
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
-import { game } from './gstate.js';
+import { game, listNodes } from './gstate.js';
 import { ledger_no } from './dungeon.js';
 import { ext_types, ext_branch } from './ext_host.js';
 
@@ -327,12 +327,7 @@ export const crossPartEntityReference = kind => ({
 });
 export const objectRef = crossPartEntityReference('object'), monsterRef = crossPartEntityReference('monster');
 export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
-/** Nodes of a linked list in head-first order. */
-export function members(head, next = 'next') {
-    const nodes = [];
-    for (let n = head; n; n = n[next]) nodes.push(n);
-    return nodes;
-}
+export const members = (head, next = 'next') => listNodes(head, next);
 /** Link an array of nodes in place via `next` and return its head (or null if empty). */
 export function linkList(nodes, next = 'next') {
     nodes.forEach((n, i) => { n[next] = nodes[i + 1] ?? null; });
