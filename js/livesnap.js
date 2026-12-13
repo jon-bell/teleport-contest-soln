@@ -1167,7 +1167,6 @@ export async function importPortableSave(record) {
             _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
-        if (pending?.move != null && game._msg_history.at(-1) === nativeText.dec(pending.text).replace(/\n/g, ' ')) game._msg_moves[len - 1] = Number(pending.move);
         restorePrngStreams(global.rng);
         if (savedTty) return restorePrivateTty(structuredClone(savedTty), len);
 
