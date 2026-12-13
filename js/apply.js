@@ -12,7 +12,7 @@ import { clear_splitobjs } from './mkobj.js';
 import { sobj_at } from './invent.js';
 import { change_luck } from './attrib.js'; // relocate-fns
 import { BUFSZ, ECMD_TIME, HALLUC, HALLUC_RES, M_AP_TYPMASK, NO_TRAP_FLAGS, PLNMSG_MON_TAKES_OFF_ITEM, RLOC_MSG, RLOC_NONE } from './const.js'; // relocate-fns
-import { SUPPRESS_MAPPEARANCE, mon_offmap } from './const.js';
+import * as NH from './const.js';
 import { Deaf, canspotmon, newsym, remember_stopped_toplines } from './display.js'; // relocate-fns
 import { upstart } from './hacklib.js'; // relocate-fns
 import { tele_to_rnd_pet } from './teleport.js'; // relocate-fns
@@ -328,7 +328,7 @@ export function unleash_all() {
 export async function next_to_u() {
     for (let mtmp = game.fmon, next; mtmp; mtmp = next) {
         next = mtmp.nmon; /* C mon.c:4550: mnexto can migrate this monster. */
-        if (mtmp.mhp <= 0 || mon_offmap(mtmp))
+        if (mtmp.mhp <= 0 || NH.mon_offmap(mtmp))
             continue;
         if (!mtmp.mleashed)
             continue;
@@ -665,7 +665,7 @@ async function use_stethoscope(obj) {
         const mnm = x_monnam(mtmp, _ARTICLE_A_STETH, null,
             /* stethoscope reveals true form; seemimic below will clear
                mtmp->mappearance */
-            _SUPPRESS_IT | _SUPPRESS_INVISIBLE | SUPPRESS_MAPPEARANCE, false);
+            _SUPPRESS_IT | _SUPPRESS_INVISIBLE | NH.SUPPRESS_MAPPEARANCE, false);
         /* C apply.c:396-397 — gb.bhitpos is what mstatusline() reads to pick the
          * right segment of a long worm; gn.notonhead likewise. */
         g.bhitpos = (g.gb ||= {}).bhitpos = { x: rx, y: ry };

@@ -81,7 +81,7 @@ import { getpos } from './getpos.js';
 import { um_dist } from './apply.js';
 import { carrying, count_unpaid, currency, merge_choice } from './invent.js';
 import { getobj, show_obj_syms } from './invent.js';
-import { GETOBJ_EXCLUDE, GETOBJ_NOFLAGS, GETOBJ_SUGGEST, live_on_map } from './const.js';
+import * as NH from './const.js';
 import { record_achievement } from './insight.js';
 import { dropy, obj_no_longer_held } from './do.js';
 import { dbase_display_window as dbase_display_window_cmd } from './cmd.js';
@@ -1156,7 +1156,7 @@ async function buy_container(shkp, indx, ibillct, ibill) {
 /* C shk.c:1772 ia_buy() — the item action's "buy this item" (internal command
  * "altbuy"); consumes the action's selection before any billing prompts. */
 export async function ia_buy() {
-    const obj = await getobj('buy', o => o?.unpaid ? GETOBJ_SUGGEST : GETOBJ_EXCLUDE, GETOBJ_NOFLAGS);
+    const obj = await getobj('buy', o => o?.unpaid ? NH.GETOBJ_SUGGEST : NH.GETOBJ_EXCLUDE, NH.GETOBJ_NOFLAGS);
     return obj?.unpaid ? await dopay(obj) : ECMD_CANCEL;
 }
 
@@ -5397,7 +5397,7 @@ export async function make_happy_shoppers(silentkops) {
     /* C mon.c:5758 pacify_guards(): is_watch() monsters become peaceful. */
     for (let mon = game.fmon; mon; mon = mon.nmon) {
         const pm = mon.mndx ?? mon.data?.pmidx ?? mon.data?.mndx;
-        if (live_on_map(mon)
+        if (NH.live_on_map(mon)
             && (pm === PM_WATCHMAN || pm === PM_WATCH_CAPTAIN))
             mon.mpeaceful = 1;
     }
