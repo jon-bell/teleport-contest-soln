@@ -10371,8 +10371,6 @@ function _buildScreenOutput() {
         && (!_promptStatusRows || _promptStatusRows.every((r) => r === ''))
         && !_tutorialStatusOverride && _blankStatus
         && _status_blank_after_docrt() && !_map_row20_clipped();
-    let _hl1 = null, _hl2 = null, _hl3 = null;
-    const _r1Direct = !_r1MapPrint && !_row1Live && !_tutRow1Tail;
     output += (_r1MapPrint ? render_map_row(ROWNO - 1)
                : _row1Live && _r1Physical !== undefined ? _r1Physical
                : _row1Live && game._r1MoreFrozen !== undefined ? game._r1MoreFrozen
@@ -10380,7 +10378,10 @@ function _buildScreenOutput() {
                : _row1Live ? _status_row1_whole_with_tail(_status1)
                : _tutRow1Tail ? _status_row1_whole_with_tail(_status1)
                : _statusOut(_status1)) + '\n';
-    if (_r1Direct && !_promptStatusRows) _hl1 = _lastStatusHl;
+    // Keep each direct paint's highlights for the browser grid. Evaluating a
+    // rule again can restart its timer. Only row one can bypass _statusOut
+    // on a grid update. Held prompts skip all three grid rows below.
+    const row1Highlights = _r1MapPrint || _row1Live || _tutRow1Tail ? null : _lastStatusHl;
     /* wintty.c:5260 finalx[row][BEFORE] is only advanced by render_status,
      * i.e. by a bot() paint; a flush that ran no bot() leaves it alone. */
     if (_row1Live && game._status1FinalXSeq !== (game._botlPaintSeq | 0)) {
@@ -10388,11 +10389,9 @@ function _buildScreenOutput() {
         game._status1FinalXSeq = game._botlPaintSeq | 0;
     }
     output += _statusOut(_status2);
-    if (!_promptStatusRows) _hl2 = _lastStatusHl;
-    if (_rows3) {
-        output += '\n' + _statusOut(_status3);
-        if (!_promptStatusRows) _hl3 = _lastStatusHl;
-    }
+    const row2Highlights = _lastStatusHl;
+    if (_rows3) output += '\n' + _statusOut(_status3);
+    const row3Highlights = _lastStatusHl;
     game._screen_output = _docrt_text_frame(game._statusCornerClips
         ? output.split('\n').map((line, row) => docorner_status_row(row, line)).join('\n')
         : output);
@@ -10412,10 +10411,10 @@ function _buildScreenOutput() {
             const s1 = _status1.replace(/\x1b\[[0-9;]*[A-Za-z]/g,
                 m => m.match(/\x1b\[\d+C/) ? ' '.repeat(Math.max(0, parseInt(m.slice(2)))) : '');
             _paint_grid_row(display, r0, _rows3 ? _live_grid_map_row(ROWNO - 1) : null,
-                s1, _hl1 ?? _status_condition_hilites(s1));
-            _paint_grid_row(display, r0 + 1, null, _status2, _hl2 ?? _status_condition_hilites(_status2));
+                s1, row1Highlights ?? _status_condition_hilites(s1));
+            _paint_grid_row(display, r0 + 1, null, _status2, row2Highlights);
             if (_rows3)
-                _paint_grid_row(display, 23, null, _status3, _hl3 ?? _status_condition_hilites(_status3));
+                _paint_grid_row(display, 23, null, _status3, row3Highlights);
         }
         for (let r = 24; r < display.rows; r++) display.clearRow(r);
         if (game.u?.ux > 0)
@@ -10457,8 +10456,14 @@ function _status_changed_end(prevRows, last) {
         e++;
     return e;
 }
+function set_status_cursor(column) {
+    ttyCursor.status = [column, 23, 1];
+    ttyCursor.afterPline = false;
+    return ttyCursor.status;
+}
+
 export function status_cursor_after_time(old) {
-    const rows = _threeStatusLines() && _statusRows3().map(row => _status_sgr(row));
+    const rows = _threeStatusLines() && _statusRows3().map(_status_sgr);
     if (rows && status_cursor_after_bot(String(game._screen_output).split('\n'), rows, false)?.[0])
         return;
     const row = rows ? rows.at(-1) : _statusLine2();
@@ -10466,9 +10471,8 @@ export function status_cursor_after_time(old) {
     const match = /\bT:\d+/.exec(text);
     if (match) {
         // C check_fields: a wider clock also moves and redraws fields to its right.
-        ttyCursor.status = [!_painted_version_text() && String(old).length === match[0].length - 2
-            ? match.index + match[0].length : _status_plain_len(row), 23, 1];
-        ttyCursor.afterPline = false;
+        set_status_cursor(!_painted_version_text() && String(old).length === match[0].length - 2
+            ? match.index + match[0].length : _status_plain_len(row));
     }
 }
 /** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
@@ -10482,9 +10486,7 @@ export function status_cursor_after_bot(prevRows, statusRows, reset) {
         const parts = statusRows.length === 3 ? _statusLine2Parts() : null;
         const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
             > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
-        ttyCursor.status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
-        ttyCursor.afterPline = false;
-        return ttyCursor.status;
+        return set_status_cursor(Math.max(0, indented ? _status_plain_len(last) : col));
     }
 }
 function _status_plain_len(status1) {
