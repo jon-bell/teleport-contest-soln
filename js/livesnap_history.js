@@ -97,7 +97,8 @@ export function restoreMessageHistory(history, messageWindow) {
     const decodeLine = line => ({ ...line, text: nativeText.dec(line.text) });
     const msgs = history.messages.map(decodeLine);
     const standing = history.pendingMessage && decodeLine(history.pendingMessage);
-    const shown = messageWindow?.currentMessages?.join('\n') ?? '';
+    // Trim before tty hard wrapping so padding cannot push the next row down.
+    const shown = messageWindow?.currentMessages?.join('\n').replace(/ +(?=\n|$)/g, '') ?? '';
     // a ring that is not full yet has an oldest-at-next-write entry only as a checkpoint's copy of the standing line
     const copied = history.oldestAtNextWrite && msgs.length < game.iflags.msg_history;
     // As after ^P, the window is paint only. Restore the logical buffer
