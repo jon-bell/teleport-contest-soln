@@ -1,5 +1,5 @@
 import { message_started, pline_started, flush_pending_messages } from './display.js';
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_obj } from './ext_host.js';
 // apply.js — C ref: apply.c.
 import { BOULDER } from './dig.js';
 import { boulder_hits_pool } from './do.js';
@@ -7,7 +7,6 @@ import { game } from './gstate.js';
 import { is_pool_or_lava } from './dbridge.js';
 import { update_inventory } from './invent.js';
 import { ext_object_used } from './invent.js';
-import { ext_obj } from './ext_host.js';
 import { obj_extract_self } from './mkobj.js';
 import { clear_splitobjs } from './mkobj.js';
 import { sobj_at } from './invent.js';

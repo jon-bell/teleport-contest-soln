@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 import { spoteffects } from './hack.js';
 import { gulp_blnd_check } from './mhitu.js';
 import { is_pool } from './look.js';

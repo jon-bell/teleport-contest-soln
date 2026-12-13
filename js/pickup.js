@@ -5,8 +5,9 @@
 //     while allowing that box to be placed inside other containers; tip_target_candidate()
 //     skips `holds === false` boxes as `#tip` targets.
 //   - Box/container checks use Is_box / Is_container (js/ext_host.js).
-import { object_material } from './mkobj_erosion_meta.js';
-import { ext_obj, ext_object_hook, ext_own_object_hook, Is_box, Is_container as isContainer } from './ext_host.js';
+import {
+    object_material, ext_obj, ext_object_hook, ext_own_object_hook, Is_box, Is_container as isContainer
+} from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { set_cursor } from './read.js';
 import { body_part } from './polyself.js';

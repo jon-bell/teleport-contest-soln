@@ -17,10 +17,9 @@
 //     and displayed_glyph_descriptor(loc) feed presentationDocument() in js/livesnap.js;
 //     painted_blank() marks colored/inverse blanks; topline_started() files message metadata.
 //   - Undo perf: cached paint cells carry `IMMUTABLE` (js/state.js) for reference sharing.
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_mon, ext_reflection, ext_reflections, ext_water_name } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot, IMMUTABLE } from './state.js';
-import { ext_mon, ext_reflection, ext_reflections, ext_water_name } from './ext_host.js';
 import { SYM_PCHAR, PARKEDMONSTER, COPYRIGHT_BANNER_C } from './const.js';
 import { hcolor } from './do_name.js';
 import { decode_mixed } from './windows.js';

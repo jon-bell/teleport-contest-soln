@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 // @ts-nocheck
 import { There, pline_The } from './pline.js';
 // polyself.c — hero polymorph (poly_self / polyself / polymon / newman / set_uasmon).

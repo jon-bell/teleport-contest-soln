@@ -18,6 +18,7 @@ import { game } from './gstate.js';
 import { cloneData, replaceInstalledState } from './ext_state.js';
 export { cloneData, ext_storable } from './ext_state.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
+import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 
 const MODULE_PATH = /^(?!\/)(?!.*(^|\/)\.\.(\/|$))[A-Za-z0-9._\/-]+\.mjs$/;
 export const isString = (pattern) => (value) => typeof value === 'string' && pattern.test(value);
@@ -114,6 +115,10 @@ export const ext_obj = (obj) => obj?.mod_id ? ext_types.objects[obj.mod_id] : un
 export const ext_mon = (mndx) => ext_types.monsters[mndx];
 // The module artifact an object is, if it is one.
 export const ext_artifact = (obj) => obj?.oartifact ? ext_types.artifactsByIndex[obj.oartifact] : undefined;
+// A module type overrides its prototype's material for every native effect.
+export function object_material(obj) {
+    return (ext_obj(obj)?.material ?? MKOBJ_OC_MATERIAL[obj.otyp | 0]) | 0;
+}
 // obj.h Is_box() and Is_container() for any object: a module type made like
 // "large box" or "chest" has box=true; one made like "sack" (e.g. Quendor's
 // folded raft) has box=false so it is NOT treated as a container despite

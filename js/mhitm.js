@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 // @ts-nocheck
 /* js/mhitm.js — passive() hero-side passive counterattack dispatcher.
  * C ref: nethack-c/src/uhitm.c:5866-6121 passive()

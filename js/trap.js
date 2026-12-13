@@ -1,5 +1,6 @@
-import { object_material } from './mkobj_erosion_meta.js';
-import { ext_branch_name, ext_monster_hook, Is_container as _wd_Is_container, Is_box as _wd_Is_box } from './ext_host.js';
+import {
+    object_material, ext_branch_name, ext_monster_hook, Is_container as _wd_Is_container, Is_box as _wd_Is_box
+} from './ext_host.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';

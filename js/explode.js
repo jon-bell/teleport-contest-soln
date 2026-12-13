@@ -1,7 +1,6 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_attack_refused } from './ext_host.js';
 // explode.js — C ref: explode.c.
 import { nh_delay_output } from './animframes.js';
-import { ext_attack_refused } from './ext_host.js';
 import { exercise } from './attrib.js';
 import { ACID_RES, A_STR, BURNING_OIL, COLD_RES, DISINT_RES, EXPL_DARK, EXPL_FIERY, EXPL_FROSTY, EXPL_MAGICAL, EXPL_NOXIOUS, FEMALE, FIRE_RES, INVULNERABLE, KILLED_BY, KILLED_BY_AN, LOST_EXPLODING, MALE, MAXEXPCHARS, MON_EXPLODE, M_AP_TYPE, PLNMSG_CAUGHT_IN_EXPLOSION, PLNMSG_TOWER_OF_FLAME, POISON_RES, SHOCK_RES, TRAP_EXPLODE, Upolyd, engulfing_u, isok, u_at } from './const.js';
 import { DISP_BEAM, DISP_CHANGE, DISP_END, _more_never_dismissed, _topline_more_pending, canspotmon, explode_shield_effect, flush_pending_messages, flush_screen, map_invisible, tmp_at, unmap_invisible } from './display.js';

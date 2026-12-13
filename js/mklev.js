@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot } from './state.js';
 import { xname } from './do_wear.js';

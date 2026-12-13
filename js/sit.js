@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 // @ts-nocheck
 /* js/sit.js — Throne sit effects.
  * C ref: nethack-c/src/sit.c:38  throne_sit_effect()

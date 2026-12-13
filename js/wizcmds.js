@@ -1,5 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
-import { ext_level_name } from './ext_host.js';
+import { object_material, ext_level_name } from './ext_host.js';
 import { menuitem_invert_test } from './windows.js';
 import { MENU_ITEMFLAGS_SKIPINVERT } from './const.js';
 import { TERRAIN_FALLOUT_MASK } from './const.js';

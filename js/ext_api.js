@@ -9,16 +9,15 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import { object_material } from './mkobj_erosion_meta.js';
+import {
+    object_material, isString, intRange, ext_listen, ext_types, ext_obj, ext_mon,
+    ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError,
+} from './ext_host.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
 import { stateOperations } from './ext_state.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
-import {
-    isString, intRange, ext_listen, ext_types, ext_obj, ext_mon,
-    ext_level_id, ext_branch, ext_views, ext_float_at, ext_artifact, Is_container, ExtensionError,
-} from './ext_host.js';
 import { set_malign, makemon, permonstTemplate, monPmname } from './makemon.js';
 import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';

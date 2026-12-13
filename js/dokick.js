@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_hook, ext_level_id, ext_door } from './ext_host.js';
 import { free_oname } from './do_name.js';
 import { nh_delay_output } from './animframes.js';
 import { disturb_grave, u_wipe_engr } from './engrave.js';
@@ -181,7 +181,6 @@ import { find_trap } from './detect.js';
 import { hero_breaks } from './dothrow.js';
 import { breakchestlock } from './lock.js';
 import { b_trapped } from './trap.js';
-import { ext_hook, ext_level_id, ext_door } from './ext_host.js';
 import { FOOT, AIR, CLOUD, IS_POOL } from './const.js';
 import { find_objowner, costly_adjacent } from './shk.js';
 import { doname, singular } from './objnam.js';

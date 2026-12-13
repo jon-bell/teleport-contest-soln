@@ -1,9 +1,8 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_obj, Is_container } from './ext_host.js';
 // @ts-nocheck
 // shk.js — Shopkeeper AI and commerce.
 // C ref: nethack-c/src/shk.c
 
-import { ext_obj, Is_container } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { nh_delay_output } from './animframes.js';
 import { verbalize } from './pline.js';

@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_door } from './ext_host.js';
 import { in_rooms } from './hack.js';
 import { cmd_from_dir, movecmd, dxdy_moveok, revive_nasty } from './cmd.js';
 import { obj_to_any } from './hack.js';
@@ -37,7 +37,6 @@ import { unblock_point, does_block, Blind, vision_recalc } from './vision.js';
 import { scatter } from './explode.js';
 import { MAY_HIT, Is_stronghold, MM_NOMSG } from './const.js';
 import { b_trapped } from './trap.js';
-import { ext_door } from './ext_host.js';
 import { NO_PART } from './const.js';
 import { acurr, exercise, adjalign } from './attrib.js';
 import { acurrstr } from './dokick.js';

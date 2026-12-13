@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 // @ts-nocheck
 // C ref: nethack-c-v5/upstream/src/worn.c — shared worn-gear bookkeeping.
 import { game } from './gstate.js';

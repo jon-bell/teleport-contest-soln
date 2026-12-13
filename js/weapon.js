@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material } from './ext_host.js';
 // weapon.js — C ref: weapon.c.
 import { Monnam, mon_nam } from './do_name.js';
 import { stateRoot } from './state.js';

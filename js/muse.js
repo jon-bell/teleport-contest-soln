@@ -1,4 +1,4 @@
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_attack_refused, Is_container } from './ext_host.js';
 // @ts-nocheck
 // muse.js — monsters using objects: the OFFENSIVE half of muse.c.
 // C ref: nethack-c-v5/upstream/src/muse.c
@@ -14,7 +14,6 @@ import { object_material } from './mkobj_erosion_meta.js';
 // file:line and the missing dependency.  They are NOT thrown: the replay runner
 // of correctly-matched leaves elsewhere.
 
-import { ext_attack_refused, Is_container } from './ext_host.js';
 import { game } from './gstate.js';
 import { dist2, sgn, strsubst } from './hacklib.js';
 import { rn1 } from './rng.js';

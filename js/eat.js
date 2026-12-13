@@ -1,7 +1,6 @@
 import { CQ_REPEAT, mon_offmap } from './const.js';
 import { message_started } from './display.js';
-import { object_material } from './mkobj_erosion_meta.js';
-import { ext_obj } from './ext_host.js';
+import { object_material, ext_obj } from './ext_host.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
 // Phase II Livesnap & undo hook (FIELDS.md 12.2):

@@ -1,7 +1,6 @@
 import { pline_more, msgtype_is_stop } from './display.js';
-import { object_material } from './mkobj_erosion_meta.js';
+import { object_material, ext_float_at, ext_obj, ext_attack_refused } from './ext_host.js';
 // dothrow.js — C ref: dothrow.c.
-import { ext_float_at, ext_obj, ext_attack_refused } from './ext_host.js';
 import { nh_qsort } from './nhsort.js';
 import { stop_occupation } from './allmain.js';
 import { nomul } from './hack.js';
