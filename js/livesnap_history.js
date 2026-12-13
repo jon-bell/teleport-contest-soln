@@ -4,9 +4,7 @@
 // The deferred callback in livesnap.js restores the recall cursor after
 // that first input wait, when the final history length is known.
 import { game } from './gstate.js';
-import {
-    encode, decode, mapped, int64, nativeText, orNull, listOf, schemaChoice, bool, bitNames,
-} from './livesnap_codecs.js';
+import * as C from './livesnap_codecs.js';
 import { topline_started } from './display.js';
 import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
@@ -15,25 +13,25 @@ import { wish_history_list } from './zap.js';
 import { lua_version_known, get_lua_version } from './nhlua.js';
 import { msgmv, set_msgmv } from './mon.js';
 
-const nullableInt64 = orNull(int64, null);
+const nullableInt64 = C.orNull(C.int64, null);
 
 /** A C function-static the port keeps in a module, through that module's accessor. */
 const moduleStatic = (accessor, codec) => ({ enc: (g, ctx) => codec.enc(accessor(), ctx), dec: (w, ctx) => { accessor(codec.dec(w, ctx)); } });
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
-const HISTORY = mapped('historyState', {
+const HISTORY = C.mapped('historyState', {
     lastMessageKind: 'iflags.last_msg', lastHidingMonster: 'l.last_hider', whatDoesIntroShown: '_whatdoes_once',
     versionInformationInitialized: { enc: lua_version_known, dec: w => { if (w) get_lua_version(); } },
     simpleOptionsHelpEnabled: 'simple_options_help', warningArtifactVisibleMonsterCount: 'warn_obj_cnt',
     autoSelectHintWithoutConfirmationCount: 'ga.A_first_hint', autoSelectHintWithConfirmationCount: 'ga.A_second_hint',
-    returningWeaponMessageCooldownMove: moduleStatic(mtoss_annoy_move, int64),
-    elementalSiegeMessageCooldownMove: { enc: () => int64.enc(msgmv), dec: w => set_msgmv(Number(w)) },
-    nextCleaverSweepDirection: moduleStatic(cleave_clockwise, schemaChoice('historyState', 'nextCleaverSweepDirection', [true, false])),
+    returningWeaponMessageCooldownMove: moduleStatic(mtoss_annoy_move, C.int64),
+    elementalSiegeMessageCooldownMove: { enc: () => C.int64.enc(msgmv), dec: w => set_msgmv(Number(w)) },
+    nextCleaverSweepDirection: moduleStatic(cleave_clockwise, C.schemaChoice('historyState', 'nextCleaverSweepDirection', [true, false])),
     pendingDelayedShapeChange: 'mvl_change',
-    lastCannibalismCheckMove: moduleStatic(cannibal_check_move, int64),
-    lastMentionedDecor: 'iflags.prev_decor', wishHistory: moduleStatic(wish_history_list, listOf(nativeText)),
-}, bool);
-const GAME_LOG_ENTRY = mapped('gameLogEntry', {
-    move: 'turn', text: ['text', nativeText], attributes: ['flags', bitNames('gameLogAttribute')],
+    lastCannibalismCheckMove: moduleStatic(cannibal_check_move, C.int64),
+    lastMentionedDecor: 'iflags.prev_decor', wishHistory: moduleStatic(wish_history_list, C.listOf(C.nativeText)),
+}, C.bool);
+const GAME_LOG_ENTRY = C.mapped('gameLogEntry', {
+    move: 'turn', text: ['text', C.nativeText], attributes: ['flags', C.bitNames('gameLogAttribute')],
 });
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */
@@ -52,7 +50,7 @@ function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(te
         }
         wire = [...rows, wire].join('\n');
     }
-    wire = nativeText.enc(wire);
+    wire = C.nativeText.enc(wire);
     return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
 }
 // A suppressed line may still be waiting to enter history. Put it last
@@ -79,7 +77,7 @@ export function exportMessageHistory(ctx) {
         // A full wire ring cannot distinguish that copy from an ordinary entry.
         if (messages.length >= capacity - 1)
             ctx.checkpointDisplaced = messages.length === capacity
-                ? { text: nativeText.dec(messages[0].text), move: messages[0].move } : null;
+                ? { text: C.nativeText.dec(messages[0].text), move: messages[0].move } : null;
         messages.splice(0, messages.length === capacity ? 1 : 0, {
             text: recallText(game._ckptToplSlot),
             move: nullableInt64.enc(game._ckptToplMove),
@@ -92,16 +90,16 @@ export function exportMessageHistory(ctx) {
     return {
         messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),
         messages, pendingMessage: standing, oldestAtNextWrite: copied || messages.length === capacity,
-        repeatSuppressionMessage: nativeText.enc(game._prevmsg),
-        gameLog: (game.gamelog ?? []).map(e => encode(GAME_LOG_ENTRY, e, ctx)),
-        ...encode(HISTORY, game, ctx),
+        repeatSuppressionMessage: C.nativeText.enc(game._prevmsg),
+        gameLog: (game.gamelog ?? []).map(e => C.encode(GAME_LOG_ENTRY, e, ctx)),
+        ...C.encode(HISTORY, game, ctx),
     };
 }
 
 export function restoreMessageHistory(history, messageWindow, checkpointDisplaced) {
     game._msg_semantics = {};
     game._messageStarts = []; // bootstrap messages have no part in the restored tty stream.
-    const decodeLine = line => ({ ...line, text: nativeText.dec(line.text) });
+    const decodeLine = line => ({ ...line, text: C.nativeText.dec(line.text) });
     const msgs = history.messages.map(decodeLine);
     const standing = history.pendingMessage && decodeLine(history.pendingMessage);
     // Trim before tty hard wrapping so padding cannot push the next row down.
@@ -118,7 +116,7 @@ export function restoreMessageHistory(history, messageWindow, checkpointDisplace
     // Use an unwrapped buffer only when exporting it reproduces the exact saved text.
     const unwrap = s => {
         const flat = s.replace(/\n/g, ' ');
-        return String(recallText(flat, flat, false)) === String(nativeText.enc(s)) ? flat : s;
+        return String(recallText(flat, flat, false)) === String(C.nativeText.enc(s)) ? flat : s;
     };
     Object.assign(game, {
         _ckptToplSlot: copied ? unwrap(msgs[0].text) : null,
@@ -132,8 +130,8 @@ export function restoreMessageHistory(history, messageWindow, checkpointDisplace
         _topl_suppress_once: !!shown && !standing,
         _topl_history_recall: shown && standing ? shown : null,
         _msg_ring_imported: msgs.length >= Math.max(game.iflags.msg_history | 0, 20),
-        _prevmsg: nativeText.dec(history.repeatSuppressionMessage),
-        gamelog: history.gameLog.map(e => decode(GAME_LOG_ENTRY, {}, e, {})),
+        _prevmsg: C.nativeText.dec(history.repeatSuppressionMessage),
+        gamelog: history.gameLog.map(e => C.decode(GAME_LOG_ENTRY, {}, e, {})),
     });
-    decode(HISTORY, game, history, {});
+    C.decode(HISTORY, game, history, {});
 }

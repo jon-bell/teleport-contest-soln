@@ -9767,19 +9767,18 @@ const unpainted_topline = () => String(game._pending_message
     || (typeof game._resultMessage === 'string' ? game._resultMessage : '')
     || (game.occupation && game._occ_committed_topl?.text)
     || game._topl_sticky || '');
-/* Whether the tty cursor still stands where the last pline left it: no flush
- * since has printed on the map or parked the cursor on the hero. */
-let _cursor_after_pline = false;
-// A direct status paint can leave the animation cursor away from both map and topline.
-let _cursor_after_status;
-/* Whether the top line held a message when a flush last moved the cursor. */
-let _topline_up_at_map_cursor = false;
+// A pline, a direct status paint and a map flush can each leave the tty
+// cursor somewhere different. Keep their animation state together in Undo.
+const ttyCursor = {
+    afterPline: false,  // no map or status write since the last pline
+    status: undefined,  // position left by a direct status paint
+    hadTopline: false,  // message present when a flush last moved the cursor
+};
+stateRoot(() => ttyCursor);
 export function note_pline_cursor(on = true) {
-    _cursor_after_pline = on;
-    _cursor_after_status = undefined;
+    ttyCursor.afterPline = on;
+    ttyCursor.status = undefined;
 }
-stateRoot(() => [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status],
-    saved => { [_cursor_after_pline, _topline_up_at_map_cursor, _cursor_after_status] = saved; });
 
 export function anim_frame_info() {
     const screen = game._screen_output;
@@ -9795,10 +9794,10 @@ export function anim_frame_info() {
     let text = unpainted_topline();
     /* Clearing a message off the top line homes the cursor
      * (wintty.c tty_clear_nhwindow), where it stands likewise. */
-    if (!text && !_cursor_after_status && (_cursor_after_pline || _topline_up_at_map_cursor) && screen.startsWith('\n'))
+    if (!text && !ttyCursor.status && (ttyCursor.afterPline || ttyCursor.hadTopline) && screen.startsWith('\n'))
         return { screen, owed: 0, cursor: [0, 0, 1] };
     if (!text || text.endsWith('--More--'))
-        return { screen, owed: 0, cursor: _cursor_after_status };
+        return { screen, owed: 0, cursor: ttyCursor.status };
     const rows = screen.split('\n');
     if (rows.length < 2)
         return { screen, owed: 0 };
@@ -9897,8 +9896,8 @@ export function anim_frame_info() {
     /* A pline since the last print on the map left the tty cursor at the end
      * of its text (topl.c redotoplin); flush_screen(0) with nothing to print
      * does not move it (display.c:2343). */
-    const cursor = _cursor_after_pline && _topl_visualLen(text) < TOPL_CO
-        ? [_topl_visualLen(text), 0, 1] : _cursor_after_status;
+    const cursor = ttyCursor.afterPline && _topl_visualLen(text) < TOPL_CO
+        ? [_topl_visualLen(text), 0, 1] : ttyCursor.status;
     return { screen: withTopl(text), owed, escScreens, cursor };
 }
 /* The cells a one-row --More-- page left on row 0 when it was dismissed by
@@ -10467,9 +10466,9 @@ export function status_cursor_after_time(old) {
     const match = /\bT:\d+/.exec(text);
     if (match) {
         // C check_fields: a wider clock also moves and redraws fields to its right.
-        _cursor_after_status = [!_painted_version_text() && String(old).length === match[0].length - 2
+        ttyCursor.status = [!_painted_version_text() && String(old).length === match[0].length - 2
             ? match.index + match[0].length : _status_plain_len(row), 23, 1];
-        _cursor_after_pline = false;
+        ttyCursor.afterPline = false;
     }
 }
 /** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
@@ -10483,9 +10482,9 @@ export function status_cursor_after_bot(prevRows, statusRows, reset) {
         const parts = statusRows.length === 3 ? _statusLine2Parts() : null;
         const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
             > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
-        _cursor_after_status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
-        _cursor_after_pline = false;
-        return _cursor_after_status;
+        ttyCursor.status = [Math.max(0, indented ? _status_plain_len(last) : col), 23, 1];
+        ttyCursor.afterPline = false;
+        return ttyCursor.status;
     }
 }
 function _status_plain_len(status1) {
@@ -14685,8 +14684,8 @@ function _flush_screen_repaint(mode) {
         _buildScreenOutput();
         _flush_ran_bot = _last_flush_forced_cursor = false;
         _last_flush_status_end = null;
-        _cursor_after_pline = _topline_up_at_map_cursor = false;
-        _cursor_after_status = undefined;
+        note_pline_cursor(false);
+        ttyCursor.hadTopline = false;
         return;
     }
     /* C display.c:2220-2221 returns before bot(), the gnew walk and curs()
@@ -14859,9 +14858,8 @@ function _flush_screen_repaint(mode) {
         }
     }
     if (_forcedCurs || _last_flush_status_end || mode) {
-        _cursor_after_status = undefined;
-        _cursor_after_pline = false;
-        _topline_up_at_map_cursor = !String(game._screen_output).startsWith('\n');
+        note_pline_cursor(false);
+        ttyCursor.hadTopline = !String(game._screen_output).startsWith('\n');
     }
 }
 /* C ref: display.c:2074-2087 clear_glyph_buffer() — "force gbuf[][].glyph to
@@ -17938,7 +17936,8 @@ export function redraw_map(cursor_on_u) {
                  * gbuf's monster identity (pet/detected/ridden glyph range,
                  * species, gender) survives the repaint. */
                 const monPm = loc.disp_mon_pm, monFemale = loc.disp_mon_female,
-                    monKind = loc.disp_mon_kind, objFemale = loc.disp_obj_female, objModId = loc.disp_obj_mod_id;
+                    monKind = loc.disp_mon_kind, objFemale = loc.disp_obj_female;
+                const objModId = loc.disp_obj_mod_id;
                 if (loc.disp_cls === GLYPHCLS_MON && Number.isInteger(monPm) && monPm >= 0)
                     _pendingMonGlyph = _monster_glyph_id(monPm, !!monFemale, monKind || 'normal');
                 if (loc.disp_cls === GLYPHCLS_OBJ && loc.disp_obj_otyp === STATUE)

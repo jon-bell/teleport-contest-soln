@@ -1,8 +1,5 @@
 // Display options, symbol sets, menu colors, status and map windows.
-import {
-    load_symset, clear_symsetentry, init_rogue_symbols, init_primary_symbols, SYM_OFFSETS, LOADSYMS,
-    init_ov_primary_symbols, init_ov_rogue_symbols,
-} from './symbols.js';
+import * as Symbols from './symbols.js';
 import { SYM_BOULDER } from './const.js';
 import * as C from './livesnap_codecs.js';
 import { attr2attrname, clr2colorname, color_attr_parse_str } from './coloratt.js';
@@ -15,8 +12,8 @@ const portableSymbolSet = slot => ({
     enc: g => g.gs.symset[slot].name ?? null,
     dec: (name, ctx, g) => {
         if ((g.gs.symset[slot].name ?? null) !== name) {
-            if (name) load_symset(name, slot);
-            else { clear_symsetentry(slot, true); (slot ? init_rogue_symbols : init_primary_symbols)(); }
+            if (name) Symbols.load_symset(name, slot);
+            else { Symbols.clear_symsetentry(slot, true); (slot ? Symbols.init_rogue_symbols : Symbols.init_primary_symbols)(); }
         }
         if (!slot) g._symsetLoaded = name;
     },
@@ -33,9 +30,9 @@ const customGlyphOverrides = field => ({
         } else delete g[field];
     },
 });
-const BOULDER_IDX = SYM_OFFSETS.X + SYM_BOULDER, BOULDER_DEFAULT = 96;
+const BOULDER_IDX = Symbols.SYM_OFFSETS.X + SYM_BOULDER, BOULDER_DEFAULT = 96;
 const boulderCodePoint = g => g._livesnapBoulderCodePoint ?? (g.go?.ov_primary_syms?.[BOULDER_IDX] || BOULDER_DEFAULT);
-const symbols = LOADSYMS.filter(sp => sp.range !== 1);
+const symbols = Symbols.LOADSYMS.filter(sp => sp.range !== 1);
 const SYM_BY_IDX = new Map(symbols.map(sp => [sp.idx, sp.name]));
 const SYM_BY_NAME = new Map(symbols.map(sp => [sp.name, sp.idx]));
 const symbolOverrides = (fieldName, init) => ({
@@ -43,10 +40,15 @@ const symbolOverrides = (fieldName, init) => ({
         const ov = g.go?.[fieldName] ?? [], b = boulderCodePoint(g), out = [];
         const supplied = g._livesnapSymbolOverrideOrder?.[fieldName] ?? [];
         for (const [idx, symbol] of SYM_BY_IDX) {
-            if (supplied.includes(symbol) && SYM_BY_NAME.get(symbol) === idx) out.push({ symbol, codePoint: ov[idx] });
-            else if (idx === BOULDER_IDX) {
-                if (fieldName === 'ov_rogue_syms' && (ov[idx] || BOULDER_DEFAULT) !== (b || BOULDER_DEFAULT)) out.push({ symbol, codePoint: ov[idx] || BOULDER_DEFAULT });
-            } else if (ov[idx]) out.push({ symbol, codePoint: ov[idx] });
+            let codePoint = ov[idx];
+            // Keep even an explicit zero from a supplied override.
+            if (!(supplied.includes(symbol) && SYM_BY_NAME.get(symbol) === idx)) {
+                if (idx === BOULDER_IDX) {
+                    codePoint ||= BOULDER_DEFAULT;
+                    if (fieldName !== 'ov_rogue_syms' || codePoint === (b || BOULDER_DEFAULT)) continue;
+                } else if (!codePoint) continue;
+            }
+            out.push({ symbol, codePoint });
         }
         // The wire arrays retain their order even though the native tables are indexed.
         return C.inSavedOrder(out, supplied, r => r.symbol);
@@ -78,12 +80,12 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
         enc: boulderCodePoint,
         dec: (w, ctx, g) => {
             g._livesnapBoulderCodePoint = w;
-            init_ov_primary_symbols(); init_ov_rogue_symbols();
+            Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
             if (w !== BOULDER_DEFAULT) g.go.ov_primary_syms[BOULDER_IDX] = g.go.ov_rogue_syms[BOULDER_IDX] = w;
         },
     },
-    primarySymbolOverrides: symbolOverrides('ov_primary_syms', init_ov_primary_symbols),
-    rogueSymbolOverrides: symbolOverrides('ov_rogue_syms', init_ov_rogue_symbols),
+    primarySymbolOverrides: symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols),
+    rogueSymbolOverrides: symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols),
     warningCodePoints: { enc: g => (g.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (w, ctx, g) => { (g.gw ??= {}).warnsyms = w.slice(); } },
     persistentInventoryMode: ['iflags.perminv_mode', [0, 1, 2, 5, 6, 8]],
     menuHeadingColor: ['iflags.menu_headings.color', [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]],
