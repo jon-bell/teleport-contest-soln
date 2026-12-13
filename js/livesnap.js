@@ -566,7 +566,7 @@ const r1WipeWire = (w, dec) => w && {
     ...w, lvl: dec ? game.level : undefined,
     ...mapEntries(['cell', 'over', 'overDel'].filter(k => w[k]), k => [k, dec ? new Map(w[k]) : [...w[k]]]),
 };
-function presentationDocument(level, topline, ctx) {
+function presentationDocument(level, topline, pending, ctx) {
     const vision = vision_debug_snapshot();
     const staleVision = captureStaleVisionState();
     const [alignmentMove, alignmentLevel] = align_shift_cache();
@@ -603,7 +603,7 @@ function presentationDocument(level, topline, ctx) {
         messageWindow: {
             currentMessages: topline ? [topline] : [],
             requiresAcknowledgement: !!topline && topline === standing,
-            stagedMessages: standing ? [standing] : [],
+            stagedMessages: pending ? [String(pending.text)] : [],
         },
         mapWindow: encode(F.MAP_WINDOW, game, ctx), displayOptions: encode(F.DISPLAY_OPTIONS, game, ctx), drawnGlyphs,
         statusTimeShown: game.flags.time && game._botlPaintedMoves != null && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
@@ -711,7 +711,7 @@ export function exportPortableSave(config, topline) {
     // FIELDS.md 2.1: manifest.levels MUST be sorted lexicographically by levelId
     // ("level:10" before "level:2"), distinct from the numeric batch order above.
     levels.sort((a, b) => a.levelId < b.levelId ? -1 : 1);
-    parts.presentation = presentationDocument(game.level, topline, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
+    parts.presentation = presentationDocument(game.level, topline, parts.global.history.pendingMessage, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
     const moves = int64.enc(game.moves);
     const manifest = {
         format: 'nethack-livesnap-manifest-1', schemaVersion: 1, profile: 'continuous', ruleset: RULESET,
