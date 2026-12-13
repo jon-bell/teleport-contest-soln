@@ -16,7 +16,7 @@ import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game, listNodes } from './gstate.js';
 import { ledger_no } from './dungeon.js';
-import { ext_types, ext_branch } from './ext_host.js';
+import * as ext from './ext.js';
 
 export { registry, schema };
 export const defs = schema.$defs, enums = registry.enums;
@@ -33,7 +33,7 @@ export const nativeText = {
 // The mutually dependent field tables install these codecs during
 // module initialization. Read them only when encoding or decoding a save.
 export const lazy = {};
-export const moduleObjectTypeByKey = key => Object.values(ext_types.objects).find(type => moduleKey(type) === key);
+export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
 
 export const snakeCase = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 export const mapEntries = (items, fn) => Object.fromEntries(items.map(fn));
@@ -269,9 +269,9 @@ function extended(base, added) {
     };
 }
 export const moduleKey = type => type && `mod:${type.id}`;
-/** A module species has the index ext_types gave it, after NetHack's own. */
-export const monsterKey = extended(enumOf('monster'), () => Object.entries(ext_types.monsters).map(([m, t]) => [Number(m), t]));
-export const artifactKey = extended(enumOf('artifact'), () => Object.values(ext_types.artifacts).map(t => [t.index, t]));
+/** A module species has the index ext.types gave it, after NetHack's own. */
+export const monsterKey = extended(enumOf('monster'), () => Object.entries(ext.types.monsters).map(([m, t]) => [Number(m), t]));
+export const artifactKey = extended(enumOf('artifact'), () => Object.values(ext.types.artifacts).map(t => [t.index, t]));
 export const species = orNull(monsterKey, -1);
 export const terrain = enumOf('terrain');
 export const mapSymbol = enumOf('mapSymbol');
@@ -294,7 +294,7 @@ export const bitNames = name => {
 
 // ── identities ───────────────────────────────────────────────────────────
 /** A dungeon's name in a record: a branch a module replaces keeps Sokoban's (FIELDS.md 4.1.1). */
-export const dungeonName = dnum => ext_branch() && dnum === game.sokoban_dnum ? 'Sokoban' : game.dungeons[dnum].dname;
+export const dungeonName = dnum => ext.branch() && dnum === game.sokoban_dnum ? 'Sokoban' : game.dungeons[dnum].dname;
 /** A numeric id formatted as "<prefix>:<n>". */
 export const prefixed = p => ({ enc: v => `${p}:${v}`, dec: w => Number(w.slice(p.length + 1)) });
 /** A coordinate-derived id "<prefix>:<x>:<y>" (discarded on decode; position holds x/y). */

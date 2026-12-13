@@ -5,7 +5,7 @@
 import * as C from './livesnap_codecs.js';
 import { levelAddress, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
 import * as NH from './const.js';
-import { ext_obj } from './ext_host.js';
+import * as ext from './ext.js';
 import { permonstTemplate } from './makemon.js';
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
@@ -107,7 +107,7 @@ const STATE_KINDS = {
 const objectType = obj => C.enums.object.find(entry => entry.cIndex === obj.otyp);
 /** An object's type: its otyp, or the module type it names in mod_id (4.1.1). */
 const savedObjectType = {
-    enc: obj => C.moduleKey(ext_obj(obj)) ?? C.objectKey.enc(obj.otyp),
+    enc: obj => C.moduleKey(ext.obj(obj)) ?? C.objectKey.enc(obj.otyp),
     dec: (w, ctx, obj) => {
         const type = C.moduleObjectTypeByKey(w);
         obj.otyp = type ? type.like : C.objectKey.dec(w);

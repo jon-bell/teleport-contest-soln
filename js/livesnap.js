@@ -30,7 +30,7 @@
 function portableLaunchConfig(config) {
     return {
         tzOffset: 0, ...mapEntries(CONFIG_KEYS.filter(k => config[k] !== undefined), k => [k, config[k]]),
-        ...ext_loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
+        ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
     };
 }
 
@@ -124,7 +124,7 @@ import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import * as Worm from './worm.js';
 import * as Region from './region.js';
-import { ext_types, ext_loaded, ext_restore, ext_mon } from './ext_host.js';
+import * as ext from './ext.js';
 import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, omitSchemaDefaults, restoreSchemaDefaults } from './livesnap_defaults.js';
@@ -320,14 +320,14 @@ function mapDescriptions(level) {
 }
 
 // Kit module state belongs to global, independent of the private tty extension.
-// Bootstrap registers types in module order before ext_restore installs state.
+// Bootstrap registers types in module order before ext.restore installs state.
 function modulesExtension() {
     const typeList = (types, like) => Object.values(types).map(t => ({ key: moduleKey(t), ...like && { like: like.enc(t.like) } }));
-    return ext_loaded().length ? { [MODULES]: {
-        modules: ext_loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null })),
+    return ext.loaded().length ? { [MODULES]: {
+        modules: ext.loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null })),
         moduleState: structuredClone(game.ext.state),
-        objectTypes: typeList(ext_types.objects, objectKey), monsterTypes: typeList(ext_types.monsters, monsterKey),
-        artifactTypes: typeList(ext_types.artifacts),
+        objectTypes: typeList(ext.types.objects, objectKey), monsterTypes: typeList(ext.types.monsters, monsterKey),
+        artifactTypes: typeList(ext.types.artifacts),
     } } : {};
 }
 
@@ -396,7 +396,7 @@ function overviewMemory(seen, level) {
 // Export counterpart of `importKnowledge()` (`objectDiscoveries`: `discoveryOrder()` flattens `_disco`
 // in ascending numeric `oclass` order -> `discoveries()` regroups by `MKOBJ_OC_CLASS[otyp]`;
 // `objectTypeKnowledge`: `objectRow(cIndex)` is a `new Proxy(game, { get: (g, col) => g[col]?.[cIndex] })`
-// reading per-type columns + `{ encountered: true, nameKnown: true }` for `ext_types.objects`;
+// reading per-type columns + `{ encountered: true, nameKnown: true }` for `ext.types.objects`;
 // `eggKnowledge`) and `restoreDungeonMetadata()` (`levelOverview` via `overviewMemory()`).
 function knowledgeState(ctx) {
     return {
@@ -404,7 +404,7 @@ function knowledgeState(ctx) {
         objectDiscoveries: discoveryOrder(game._disco),
         objectTypeKnowledge: Object.fromEntries([
             ...enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
-            ...Object.values(ext_types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
+            ...Object.values(ext.types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
         ]),
         levelOverview: mapEntries(game._mapseen_entries ?? [], seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, ledger = ledger_no(lev);
@@ -496,7 +496,7 @@ function staticOverlays() {
         objectDefinitions: Object.fromEntries([
             ...enums.object.map(e => [e.key, objectDefinition(e)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
-            ...Object.values(ext_types.objects).map(type => {
+            ...Object.values(ext.types.objects).map(type => {
                 const like = enums.object.find(e => e.cIndex === type.like);
                 return [moduleKey(type), {
                     ...objectDefinition(like), unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,
@@ -1044,7 +1044,7 @@ export async function importPortableSave(record) {
         referenceGnuErePatterns: !savedTty,
     });
     const modules = global.extensions?.[MODULES];
-    const savedModules = modules?.modules ?? [], loadedModules = ext_loaded();
+    const savedModules = modules?.modules ?? [], loadedModules = ext.loaded();
     if (savedModules.length !== loadedModules.length || savedModules.some(({ id, version, namespace }, i) => {
         const loaded = loadedModules[i];
         return id !== loaded.id || version !== loaded.version || namespace !== (loaded.content?.namespace ?? null);
@@ -1127,7 +1127,7 @@ export async function importPortableSave(record) {
         const enabled = !!global.scriptState.data.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], TUTORIAL_FUNCTIONS[i], !enabled);
     }
-    if (modules) ext_restore(modules.moduleState);
+    if (modules) ext.restore(modules.moduleState);
     game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
@@ -1325,7 +1325,7 @@ function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
     const mndx = wire.species && monsterKey.dec(wire.species);
     if (wire.kind === 'swallow') Display._show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
     // a module species has no glyph of its own: the redraw drew it as its module declares
-    else if (wire.kind === 'monster' && ext_mon(mndx) && !buffered) return;
+    else if (wire.kind === 'monster' && ext.mon(mndx) && !buffered) return;
     else {
         showGlyph(x, y, F.glyph.dec(wire, ctx));
         if (wire.kind === 'monster') {
