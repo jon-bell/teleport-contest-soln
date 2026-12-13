@@ -200,7 +200,7 @@ export const GAMEPLAY_FLAGS = C.mapped('gameplayFlags', {
     runDisplayMode: 'runmode', disclosurePolicy: ['end_disclose', disclosurePolicy],
     directionKeyLayout: ['.iflags', directionKeyLayout], menuInvertBehavior: '.iflags.menuinvertmode',
     previousMessageDisplay: ['.iflags.prevmsg_window', [...'scfr']],
-    autopickupExceptions: ['.apelist', emptyAsNull(C.listOf(C.record(AUTOPICKUP_EXCEPTION, Object)))],
+    autopickupExceptions: ['.apelist', emptyAsNull(C.listOf(C.record(AUTOPICKUP_EXCEPTION)))],
     messageRules: ['.msgtypes', C.listOf(messageRule)], commandBindings, commandAutocompletions,
 }, { booleans: C.bool, prefix: 'flags.', auto: autoOption });
 

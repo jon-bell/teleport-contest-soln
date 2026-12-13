@@ -177,9 +177,9 @@ export const LEVEL_FLAGS = C.mapped('levelFlags', {
     maze: 'is_maze_lev', cavernous: 'is_cavernous_lev', corridorMaze: 'corrmaze',
     randomMonsterGeneration: 'rndmongen', deathDrops: 'deathdrops', noAutoSearch: 'noautosearch',
 }, { booleans: C.bool, auto: 'snake' });
-const rectangle = (prefix = '', make = null) => C.record(C.mapped('rectangle', {
+const rectangle = (prefix = '') => C.record(C.mapped('rectangle', {
     lowX: 'lx', highX: 'hx', lowY: 'ly', highY: 'hy',
-}, { prefix }), make);
+}, { prefix }));
 const rect = rectangle();
 /** dest_area: where arrivals land (lx..hy) and the area they avoid (nlx..nhy). */
 const arrivalRectangles = C.record([['area', '', rect], ['exclusionArea', '', rectangle('n')]]);
@@ -268,10 +268,10 @@ export const LEVEL_MEMORY_FLAGS = C.mapped('levelMemoryFlags', {
 /** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
 export const cemetery = C.linked(C.record(C.mapped('cemeteryEntry', {
     who: ['who', C.nativeText], deathReason: ['how', C.nativeText], deathDatetime: 'when', position: C.coord('frpx', 'frpy'), known: 'bonesknown',
-}, C.bool), Object));
+}, C.bool)));
 export const shopDamage = C.linked(C.record(C.mapped('shopDamage', {
     createdMove: 'when', repairCost: 'cost', position: 'place', originalTerrain: savedTerrain('typ', 'flags'),
-}), Object));
+})));
 export const LEVEL_MEMORY = C.mapped('levelMemory', {
     level: 'lev',
     features: ['feat', {
@@ -444,10 +444,9 @@ export const wormSegments = C.linked({
 
 /** 9.7 — a gas cloud; C's remaining ttl is written as the move it expires on. */
 const REG_HERO_INSIDE = 1, REG_NOT_HEROS = 2;
-const rectObj = rectangle('', Object);
 const REGION = C.mapped('region', {
     id: null, kind: C.constant('gas cloud'),
-    rectangles: ['rects', C.listOf(rectObj)],
+    rectangles: ['rects', C.listOf(rect)],
     attachment: {
         enc: (r, ctx) => r.attach_2_u ? { kind: 'hero' }
             : r.attach_2_m ? { kind: 'monster', monster: C.monsterRef.enc(ctx.monsters.get(r.attach_2_m), ctx) } : { kind: 'none' },

@@ -140,7 +140,7 @@ const BILL_ENTRY = C.mapped('billEntry', { objectId: ['bo_id', C.historic('objec
 const BILL_RECHECK = -1000;
 const SHOPKEEPER = C.mapped('shopkeeperExtra', {
     parentMonster, shopType: 'shoptype', shopRoom: 'shoproom', homePosition: 'shk', doorPosition: 'shd', shopLevel: 'shoplevel',
-    bill: C.countedList('bill', 'billct', C.record(BILL_ENTRY, Object), { setCount: true }),
+    bill: C.countedList('bill', 'billct', C.record(BILL_ENTRY), { setCount: true }),
     occupancyRecheckPending: ['bill_p', { enc: v => v === BILL_RECHECK, dec: (w, ctx, eshk) => w ? BILL_RECHECK : eshk.bill }],
     breakSequence: 'break_seq', sequenceWasPeaceful: ['seq_peaceful', C.flag],
     visitCount: 'visitct', customerName: ['customer', C.nativeText], shopkeeperName: ['shknam', C.nativeText],
@@ -157,7 +157,7 @@ function savedTerrain(typ, flags) {
     };
 }
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
-const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp', 'flags')]], Object);
+const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp', 'flags')]]);
 const VAULT_GUARD = C.mapped('vaultGuardExtra', {
     parentMonster, restoreCursor: 'fcbeg', constructedLength: 'fcend', vaultRoom: ['vroom', C.roomId(0)],
     goal: C.coord('gdx', 'gdy'), previousPosition: C.coord('ogx', 'ogy'), homeLevel: 'gdlevel',
