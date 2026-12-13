@@ -1,5 +1,4 @@
-import { ansiColor } from './display.js';
-import { pline_started, pline_more, msgtype_suppressed } from './display.js';
+import { ansiColor, pline_started, pline_more, msgtype_suppressed } from './display.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
 import { ext_object_hook } from './ext_host.js';
