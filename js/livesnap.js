@@ -134,6 +134,7 @@ import { regcomp } from './posixregex.js';
 import { spkeys_binds } from './cmd.js';
 
 const RULESET = registry.ruleset;
+const SESSION_FORMAT = 'mazes-phase2-session-3';
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
 const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
@@ -141,6 +142,8 @@ const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');
 const keyed = records => mapEntries(records, r => [r.id, r]), ids = records => records.map(r => r.id);
+// All five documents use the same format version. Only some carry a ruleset.
+const header = kind => ({ format: `nethack-livesnap-${kind}-1`, schemaVersion: 1 });
 const partRef = part => ({ partId: part.partId, format: part.format });
 const GLOBAL_TABLES = [
     ['identity', F.IDENTITY], ['time', F.TIME], ['player', F.PLAYER],
@@ -274,7 +277,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         for (let x = 0; x < NH.COLNO; x++)
             if (level.levelObjects[x][y]) piles.push({ at: [x, y], objects: pileChain.enc(level.levelObjects[x][y]) });
     return {
-        format: 'nethack-livesnap-level-1', schemaVersion: 1, ruleset: RULESET, partId: part, levelId: part,
+        ...header('level'), ruleset: RULESET, partId: part, levelId: part,
         identity: F.levelAddress.enc(uz, ctx), lastActiveMove: int64.enc(view.omoves),
         regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
         // save.c:570: a stored level keeps stasis_until relative to the move it was left on
@@ -519,7 +522,7 @@ const scriptState = () => ({
 function globalDocument(ctx) {
     const tables = mapEntries(GLOBAL_TABLES, ([k, tbl]) => [k, encode(tbl, game, ctx)]);
     return {
-        format: 'nethack-livesnap-global-1', schemaVersion: 1, ruleset: RULESET, partId: 'global',
+        ...header('global'), ruleset: RULESET, partId: 'global',
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: exportPortablePrngStreams(),
         tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx.views, ctx), knowledge: knowledgeState(ctx),
@@ -598,7 +601,7 @@ function presentationDocument(level, topline, history, ctx) {
         }
     }
     return {
-        format: 'nethack-livesnap-presentation-1', schemaVersion: 1, partId: 'presentation',
+        ...header('presentation'), partId: 'presentation',
         terminal: { columns: NH.COLNO, rows: NH.ROWNO + 3 },
         messageWindow: {
             currentMessages: topline ? [topline] : [],
@@ -719,7 +722,7 @@ export function exportPortableSave(config, topline) {
     parts.presentation = presentationDocument(game.level, topline, parts.global.history, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
     const moves = int64.enc(game.moves);
     const manifest = {
-        format: 'nethack-livesnap-manifest-1', schemaVersion: 1, profile: 'continuous', ruleset: RULESET,
+        ...header('manifest'), profile: 'continuous', ruleset: RULESET,
         gameId: ctx.gameId, generation: moves,
         checkpoint: { kind: 'top-level-command-boundary', moves, inputSequence: moves, turnSequence: moves },
         currentLevel, global: partRef(parts.global), presentation: partRef(parts.presentation), levels,
@@ -729,10 +732,10 @@ export function exportPortableSave(config, topline) {
         ].sort(),
     };
     const record = {
-        format: 'mazes-phase2-session-3',
+        format: SESSION_FORMAT,
         config: portableLaunchConfig(config),
         settings: { historyEnabled: game.iflags.undo !== false },
-        game: { format: 'nethack-livesnap-bundle-1', schemaVersion: 1, manifest, parts },
+        game: { ...header('bundle'), manifest, parts },
     };
     // Native text codecs temporarily box strings so the tty sidecar can retain exact
     // pre-decoding bytes by bundle path; portable fields themselves remain Unicode.
@@ -763,6 +766,7 @@ export function exportPortableSave(config, topline) {
 /** FIELDS.md 1984-1997: equipment references and worn masks have one authority. */
 function validatePortableWornMasks(parts, refuse) {
     const rules = registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));
+    const bits = names => names.reduce((m, name) => m | flags.get(name), 0n);
     const mask = object => BigInt(object?.wornMask ?? 0);
     const objectAt = (ref, part) => {
         const [owner, path] = ref?.$ref?.split('#') ?? [];
@@ -770,7 +774,7 @@ function validatePortableWornMasks(parts, refuse) {
     };
     const checkSlots = (slots, definitions, inventory, part) => {
         for (const [slot, names] of Object.entries(definitions)) {
-            const required = names.reduce((m, name) => m | flags.get(name), 0n), object = objectAt(slots?.[slot], part);
+            const required = bits(names), object = objectAt(slots?.[slot], part);
             if (slots?.[slot] && (!object || (mask(object) & required) !== required)) refuse(`invalid worn slot ${slot}`);
             for (const other of inventory) {
                 if (slot === 'armor' && (mask(other) & flags.get('embedded skin'))) continue;
@@ -785,7 +789,7 @@ function validatePortableWornMasks(parts, refuse) {
         checkSlots(hero.equipment, rules.heroEquipmentSlots, inventory, 'global');
         checkSlots(hero.punishment, rules.punishmentSlots, inventory, 'global');
     }
-    const aggregateMask = rules.monsterAggregateFlags.reduce((m, name) => m | flags.get(name), 0n);
+    const aggregateMask = bits(rules.monsterAggregateFlags);
     for (const [part, body] of Object.entries(parts)) {
         for (const object of Object.values(body.entities?.objects ?? {}))
             if (mask(object) & ~BigInt(rules.objectWornMask.allowedMask)) refuse('unknown worn bit');
@@ -803,15 +807,15 @@ function validatePortableWornMasks(parts, refuse) {
 // The loaded modules' versions and namespaces are checked after bootstrap.
 export function validatePortableSaveBeforeSessionClose(record, config) {
     const refuse = why => { throw new Error(`livesnap: ${why}`); };
-    if (record?.format !== 'mazes-phase2-session-3') refuse('not a mazes-phase2-session-3 record');
-    const global = record.game?.parts?.global;
+    if (record?.format !== SESSION_FORMAT) refuse(`not a ${SESSION_FORMAT} record`);
+    const { global, presentation } = record.game?.parts ?? {};
     const ruleset = record.game?.manifest?.ruleset;
     if (!global || ruleset?.name !== RULESET.name || ruleset.variant !== RULESET.variant
         || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
     validatePortableWornMasks(record.game.parts, refuse);
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
-    const { presentation } = record.game.parts, flags = global.gameplayFlags;
+    const flags = global.gameplayFlags;
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
         for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern), !presentation?.extensions?.[TTY_EXTENSION] || pattern === '');
@@ -830,14 +834,15 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     }
     const norm = c => ({ ...c, tzOffset: c?.tzOffset ?? 0 }), launch = norm(config), saved = norm(record.config);
     for (const k of CONFIG_KEYS) if (saved[k] !== launch[k]) refuse(`launch setting ${k} differs from the record`);
-    if (Array.isArray(record.config?.jsModules) && !record.config.jsModules.length) refuse('empty jsModules must be omitted');
+    const modules = record.config?.jsModules;
+    if (Array.isArray(modules) && !modules.length) refuse('empty jsModules must be omitted');
     // Export includes only enabled modules. Match them as an ordered
     // subsequence of the launch listing, allowing extra disabled modules.
     // Sort file entries within a module, preserving the source text exactly.
     const bytes = ({ id, entry, files }) => JSON.stringify([id, entry, Object.entries(files ?? {}).sort()]);
     const configured = (config?.jsModules ?? []).map(bytes);
     let searchFrom = 0;
-    for (const mod of record.config?.jsModules ?? []) {
+    for (const mod of modules ?? []) {
         searchFrom = configured.indexOf(bytes(mod), searchFrom) + 1;
         if (!searchFrom) refuse(`module ${mod.id} is not configured as the record has it`);
     }
