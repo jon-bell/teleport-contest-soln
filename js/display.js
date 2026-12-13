@@ -10263,7 +10263,7 @@ function _buildScreenOutput() {
          * topl.c:331-332 wraps only BEFORE writing the next character. */
         if (promptLine.includes('\n') || _topl_visualLen(promptLine) > TOPL_CO - 1) {
             _buildScreenOutputWithMoreRows(_topl_hardwrap(promptLine));
-            if (game._importedMessageWindow)
+            if (game._importedPresentation?.messageWindow)
                 display.setCursor(game.u.ux - 1, map_curs_row(game.u.uy));
             return;
         }

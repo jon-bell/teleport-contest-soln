@@ -286,13 +286,13 @@ class Session {
         // Re-entry can repaint the map and status. Keep the supplied presentation
         // for an immediate re-export, with the pending message as displayed.
         // The first key sent to the engine releases these overrides.
-        const { presentation } = this.record.game.parts;
-        game._importedPresentation = structuredClone(presentation);
+        const presentation = structuredClone(this.record.game.parts.presentation);
+        game._importedPresentation = presentation;
         // Restored message rows are already displayed. They owe no new more().
-        const messageWindow = presentation?.messageWindow;
-        game._importedMessageWindow = game._pending_message ? { ...messageWindow,
-            currentMessages: [game._pending_message] } : messageWindow;
         game._topl_show_only = game._pending_message;
+        // restoreMessageHistory derives a nonempty line only from currentMessages.
+        if (game._pending_message)
+            presentation.messageWindow.currentMessages = [game._pending_message];
         this.nhGame._beforeChargen = this.record = null;
         this.onFirstPrompt = () => {
             game._prevLevelFlushFrame = null;
@@ -390,9 +390,8 @@ class Session {
         } else {
             if (!history.live) await this.restoreCheckpoint();
             // The first key delivered to the game ends immediate re-export.
+            if (game._importedPresentation?.messageWindow) game._topl_show_only = null;
             game._importedPresentation = null;
-            if (game._importedMessageWindow)
-                game._importedMessageWindow = game._topl_show_only = null;
             history.beforeGameKey();
             // NetHack's tty reads Enter as LF.
             await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
@@ -412,8 +411,6 @@ class Session {
         const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
         if (game._importedPresentation)
             record.game.parts.presentation = structuredClone(game._importedPresentation);
-        if (game._importedMessageWindow)
-            record.game.parts.presentation.messageWindow = structuredClone(game._importedMessageWindow);
         return record;
     }
 
