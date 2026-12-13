@@ -6701,11 +6701,6 @@ function _statusLine1Raw() {
      * so the physical status rows stay blank for the whole game. */
     if (!u || game.iflags?.status_updates === false)
         return '';
-    /* C botl.c:260 — bot() paints only when iflags.status_updates; with
-     * OPTIONS=!status_updates nothing ever reaches the tty status window,
-     * so both rows stay blank for the whole game. */
-    if (game.iflags?.status_updates === false)
-        return '';
     // C ref: botl.c:58-60 — capitalize first letter of plname
     const rawName = game.plname || 'Hero';
     const name = (rawName.length > 0 && rawName[0] >= 'a' && rawName[0] <= 'z')
@@ -6801,11 +6796,6 @@ function _statusLine2Parts() {
     /* C botl.c:259-260 bot(): nothing is painted while !iflags.status_updates,
      * so the physical status rows stay blank for the whole game. */
     if (!u || game.iflags?.status_updates === false)
-        return null;
-    /* C botl.c:260 — bot() paints only when iflags.status_updates; with
-     * OPTIONS=!status_updates nothing ever reaches the tty status window,
-     * so both rows stay blank for the whole game. */
-    if (game.iflags?.status_updates === false)
         return null;
     // C ref: botl.c:bot2() — gold via money_cnt(gi.invent); Xp: always shows level;
     //   /exp shown only when showexp set; T: (turn count) shown only when time set.
