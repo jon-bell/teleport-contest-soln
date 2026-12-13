@@ -97,6 +97,8 @@ export function door(x, y, action, command, print, ...args) {
     if (!print) return;
     return (async () => { try { return await print(...args); } finally { pendingDoorMessage = null; } })();
 }
+// Bind only the command and square. Arm the hook when its message is due.
+export const doorAt = (x, y, command) => (action, ...args) => door(x, y, action, command, ...args);
 export const door_pending = () => pendingDoorMessage !== null;
 export function door_message(message) {
     const event = { ...pendingDoorMessage, message };
