@@ -63,7 +63,7 @@ const HOOK_STOP_RULES = {
     ...hookGroup('hero_bump pickup monster_killed level_leave level_travel end_turn'),
 };
 
-export function ext_listen(mod, event, listener) {
+export function listen(mod, event, listener) {
     if (!HOOK_STOP_RULES[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
     (mod.listeners[event] ??= []).push(listener);
     delete listenersByEvent[event];
@@ -94,7 +94,7 @@ export function ext_hook(event, payload) {
 // `x === undefined` (e.g., a box lock or non-door dig line) disarms the hook.
 let pendingDoorMessage = null;
 export function door(x, y, action, command, print, ...args) {
-    pendingDoorMessage = loaded.length && x !== undefined ? { x, y, level: ext_level_id(), action, command } : null;
+    pendingDoorMessage = loaded.length && x !== undefined ? { x, y, level: level_id(), action, command } : null;
     if (!print) return;
     return (async () => { try { return await print(...args); } finally { pendingDoorMessage = null; } })();
 }
@@ -381,14 +381,14 @@ export function ext_builder(file) {
 // The id of the branch level the hero is on, or null outside the branch.
 // Sokoban climbs upward from its entry level (levels[0] at dlevel = n) to its
 // top level (levels[n-1] at dlevel = 1), hence `levels[levels.length - dlevel]`.
-export function ext_level_id() {
+export function level_id() {
     const levels = branchLevels(), { dnum, dlevel } = game.u.uz;
     return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
 }
 
 // The definition of the branch level the hero is on, and what the branch's
 // module has stored under `key`.
-const here = () => branchLevels()?.find((level) => level.id === ext_level_id());
+const here = () => branchLevels()?.find((level) => level.id === level_id());
 const branch_state = (key) => key && game.ext.state[branchMod.id][key];
 
 // Whether (x, y) is the square the current branch level's floatState names:
@@ -477,11 +477,15 @@ export const notices = () => loaded.flatMap((mod) => mod.notices ?? [])
 //   - pickup:              js/cmd.js _pickup_lift_list(); chat: js/sounds.js
 //   - level_leave/travel:  js/do.js goto_level(); end_turn: js/allmain.js end_turn_callbacks()
 
+// Kicks, bumps and admitted steps all describe the attempted move.
+// The caller may keep the origin to detect relocation by a listener.
+export const hero_target = (event, from, x, y) => ext_hook(event, { from, to: { x, y }, level: level_id() });
+
 // How a module sees a monster or an object (ext_api.js supplies these when a
 // module is loaded), and the hooks whose payload is such a view.
-export const ext_views = {};
+export const views = {};
 const view_hook = (kind) => (event, entity, extra) =>
-    loaded.length ? ext_hook(event, { ...ext_views[kind](entity), ...extra }) : undefined;
+    loaded.length ? ext_hook(event, { ...views[kind](entity), ...extra }) : undefined;
 export const monster_hook = view_hook('monster');
 export const object_hook = view_hook('object');
 
@@ -501,7 +505,7 @@ export async function attack_refused(mon, kind, heroAttack = true) {
 // pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
 // or on `box` there.
 export const pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_hook('pick_lock', {
-    tool: tool && ext_views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: ext_views.object(box) }) }));
+    tool: tool && views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: views.object(box) }) }));
 
 // ── Reflection overlays (API.md Section 5, api.map.reflect) ───────────────
 // The source square reflected onto (x, y), if any; and every overlay of the

@@ -4372,7 +4372,7 @@ async function domove_core(dx, dy) {
     /* hack.c:2843: test_move(DO_MOVE) refused the step, and has said so; the
      * extension modules' hero_bump listeners hear of it. */
     const bumped = async () => {
-        await ext.hook('hero_bump', { from: { x: u.ux, y: u.uy }, to: { x: newx, y: newy }, level: ext.level_id() });
+        await ext.hero_target('hero_bump', { x: u.ux, y: u.uy }, newx, newy);
         if (u.utotype) game.context.move = 1; /* a listener's level change spends the turn */
     };
     game.context.door_opened = false;
@@ -4698,7 +4698,7 @@ async function domove_core(dx, dy) {
      * listener may still refuse it (no time passes), or move the hero itself
      * (the turn counts and this step ends here). */
     const from = { x: u.ux, y: u.uy };
-    if (await ext.hook('hero_step', { from, to: { x: newx, y: newy }, level: ext.level_id() }) === false) {
+    if (await ext.hero_target('hero_step', from, newx, newy) === false) {
         game.context.move = 0;
         nomul(0);
         return;

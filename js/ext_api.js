@@ -9,7 +9,6 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import { ext_listen, ext_views } from './ext_host.js';
 import * as ext from './ext.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
@@ -203,7 +202,7 @@ function passage_lines(line) {
     return [...lines, line];
 }
 
-Object.assign(ext_views, { monster: monster_view, object: object_view });
+Object.assign(ext.views, { monster: monster_view, object: object_view });
 
 // ── Level construction (api.des.*, api.selection.*) ───────────────────────
 // A module's JavaScript arguments as the special-level functions take them
@@ -303,7 +302,7 @@ const set_square = (x, y, typ, flags, horizontal) => {
 // replies in the command queue. Modules ask again on each repeat.
 const QUEUE_REPEAT_REPLIES = false;
 const OPERATIONS = {
-    on: ext_listen,
+    on: ext.listen,
     ...stateOperations,
     moves: () => game.moves,
     rn2: (_, n) => rn2(n),

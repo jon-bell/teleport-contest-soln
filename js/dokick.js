@@ -1848,7 +1848,7 @@ export async function dokick_resolve() {
     /* C dokick.c:1393 / API.md Section 3: hero_kick runs after direction,
      * wake_nearby(), and u_wipe_engr(2) and before target tests; a false
      * return replaces native resolution while keeping the 1-turn cost. */
-    if (await ext.hook('hero_kick', { from: { x: u.ux, y: u.uy }, to: { x, y }, level: ext.level_id() }) === false)
+    if (await ext.hero_target('hero_kick', { x: u.ux, y: u.uy }, x, y) === false)
         return ECMD_TIME;
     /* C dokick.c:1404-1442 -- the first of the five ordered tests: monsters. */
     if (mtmp) {

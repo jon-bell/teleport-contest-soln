@@ -5,5 +5,5 @@ export * from './ext_host.js';
 // Shorter names for calls already qualified by the ext namespace.
 export {
     ext_types as types, ext_obj as obj, ext_mon as mon, ext_hook as hook,
-    Is_box as isBox, Is_container as isContainer, ext_loaded as loaded, ext_level_id as level_id,
+    Is_box as isBox, Is_container as isContainer, ext_loaded as loaded,
 } from './ext_host.js';
