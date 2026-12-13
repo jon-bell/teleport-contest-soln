@@ -51,7 +51,8 @@ import monPmnamesPack from './makemon_pmnames.json' with { type: 'json' }; // re
 import { is_youmonst } from './mhitm.js';
 import { coyotename, distant_monnam, hliquid, y_monnam } from './do_name.js'; // relocate-fns
 import { mkobj as _fl_mkobj, dealloc_obj, mksobj } from './mkobj.js';
-import { engr_at, truncateEngravingDescriptionPreservingGlyph } from './engrave.js'; // relocate-fns
+import { engr_at } from './engrave.js'; // relocate-fns
+import { truncateEngravingDescriptionPreservingGlyph } from './engrave.js';
 import { is_treefruit } from './mkobj.js'; // relocate-fns
 import { MKOBJ_OC_CLASS } from './mkobj_data.js'; // relocate-fns
 import { closed_door } from './monmove.js'; // relocate-fns

@@ -8008,8 +8008,6 @@ function _status_temp_hilites(row, cells) {
         ..._STATUS_BOT_FIELDS,
         ...extraEntries,
     ];
-    const tm = /\sT:(\d+)/.exec(row);
-    const rowMoves = tm ? +tm[1] : (game.moves | 0);
     for (const [fname, re, span, valOf, preMatched] of fields) {
         const m = preMatched ?? re.exec(row);
         if (!m) continue;
@@ -8081,6 +8079,8 @@ function _status_temp_hilites(row, cells) {
         /* A frozen row (a --More-- frame holding the pline-time paint, its T:
          * behind svm.moves) predates the bot() eval that already saw the newer
          * value; repainting it is not a change. */
+        const tm = /\sT:(\d+)/.exec(row);
+        const rowMoves = tm ? +tm[1] : (game.moves | 0);
         const frozen = botField && rowMoves < (game.moves | 0);
         let chg = frozen ? 0
             : fname === 'experience' && h.percentSlots ? 0
