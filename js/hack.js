@@ -94,7 +94,7 @@ import { A_DEX, FROMFORM, FROMOUTSIDE, NO_KILLER_PREFIX, W_ARTI } from './const.
 import { Boots_off, LEVITATION_BOOTS_OTYP_DW, RIN_LEVITATION_OTYP, Ring_off, off_msg, stop_donning } from './do_wear.js'; // relocate-fns
 import { is_weptool } from './mhitm.js'; // relocate-fns
 import { doname } from './objnam.js'; // relocate-fns
-import { check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
+import { mark_corpse_pairs, doname_for_list, show_obj_syms } from './invent.js';
 import { rn1 } from './rng.js'; // relocate-fns
 import { selftouch } from './trap.js'; // relocate-fns
 import { _fumble_hallucinating, stop_occupation } from './allmain.js'; // relocate-fns
@@ -171,7 +171,6 @@ import { random_teleport_level, rloco } from './teleport.js'; // relocate-fns
 import { peek_timer, spot_stop_timers, start_timer, stop_timer } from './timeout.js'; // relocate-fns
 import { blow_up_landmine, climb_pit, deltrap, feeltrap, fill_pit, float_up, immune_to_trap, into_vs_onto, launch_obj, mintrap, reset_utrap, seetrap, sokoban_guilt, uteetering_at_seen_pit } from './trap.js'; // relocate-fns
 import { menu_heading_text } from './tty_menu.js';
-import { show_obj_syms } from './tty_menu.js'; // relocate-fns
 import { DEADMONSTER, do_attack, mon_nam, more_experienced, stumble_onto_mimic } from './uhitm.js'; // relocate-fns
 import { Blind as _vision_Blind, cansee, couldsee, vision_recalc } from './vision.js'; // relocate-fns
 import { use_skill, uwep_skill_type, weapon_descr } from './weapon.js'; // relocate-fns
@@ -2032,7 +2031,7 @@ async function _pickup_menu(atTile, count = 0) {
     /* The name is computed ONCE per entry (add_menu stores the string); a
      * repaint must not re-run doname, whose currency() draws rn2 while
      * Hallucination (invent.c:1550). */
-    check_for_puzzling_nonmerge(atTile[0]); /* pickup.c:1082 */
+    mark_corpse_pairs(atTile[0]); /* pickup.c:1082 */
     const _pickup_nameOf = async (it) => it.nameStr ??= await doname_for_list(it.obj, true);
     /* C wintty.c:1466-1470 — a page-entry paint marks a selected count==-1
      * entry '*', while set_item_state's in-place rewrite (wintty.c:1175)

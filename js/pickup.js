@@ -36,7 +36,6 @@ import { pline, Norep, You_see, You, Your, You_cant } from './pline.js';
 import { pline_with_more, build_window_screen, tty_window_offx, menu_search_case, menu_fullscreen_frame } from './com_pager.js';
 import { money_cnt } from './hack.js';
 import { menu_heading_text } from './tty_menu.js';
-import { show_obj_syms } from './tty_menu.js';
 import { menucolor_text } from './coloratt.js';
 import { autokey, pick_lock, u_have_forceable_weapon } from './lock.js';
 import { getdir } from './cmd.js';
@@ -90,7 +89,7 @@ import { hliquid, x_monnam } from './do_name.js';
  * bodies from their owning files, imported read-only. */
 import { is_pool } from './dbridge.js';
 import { will_feel_cockatrice, look_here } from './invent.js';
-import { check_for_puzzling_nonmerge, doname_for_list } from './invent.js';
+import { mark_corpse_pairs, doname_for_list, show_obj_syms } from './invent.js';
 import { t_at } from './trap.js';
 import { extract_from_minvent } from './worn.js';
 import { can_reach_floor } from './engrave.js';
@@ -1396,7 +1395,7 @@ async function query_objlist(qstr, objchain, qflags, how, allow) {
     if (n === 1 && (qflags & AUTOSELECT_SINGLE))
         return [{ obj: last, count: last.quan }];
 
-    check_for_puzzling_nonmerge(objchain);
+    mark_corpse_pairs(objchain);
 
     // C sortloot calls allow again, retaining petrifying corpses even when
     // the filter rejects them (invent.c:619-624 SORTLOOT_PETRIFY).

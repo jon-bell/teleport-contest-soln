@@ -622,11 +622,11 @@ export function menu_symbol(symbol, color) {
 }
 
 // List builders use the same naming rules after checking the object chain.
-export { doname_for_list };
+export { doname_for_list, menu_heading_text, show_obj_syms };
 
 /* C invent.c:2701 check_for_puzzling_nonmerge() — mark the puzzling items:
  * inventory letters whose corpses share a species but not a gender. */
-export function check_for_puzzling_nonmerge(objchn) {
+export function mark_corpse_pairs(objchn) {
     const mnums = new Array(invlet_basic + 1).fill(0), gndr = mnums.slice(), ilets = mnums.slice();
     let cnt = 0, any = false;
     for (let o = objchn; o; o = o.nobj) {
@@ -854,7 +854,7 @@ async function _identify_objlist_menu_body(promptText) {
      * type names), not the appearance-only partial namer, so the menu width
      * and hence offx match C.  Names are built once in class order; a toggle
      * cannot change them. */
-    check_for_puzzling_nonmerge(game.invent);
+    mark_corpse_pairs(game.invent);
     for (const oc of classOrder)
         for (const e of entries)
             if ((e.obj.oclass | 0) === oc)
@@ -1164,7 +1164,7 @@ export async function look_here(obj_cnt = 0, lookhere_flags = LOOKHERE_NOFLAGS) 
     }
 
     let otmp = g.level?.levelObjects?.[x]?.[y] ?? null;
-    check_for_puzzling_nonmerge(otmp);
+    mark_corpse_pairs(otmp);
     const df = _dfeature_at(x, y);
     let dfeature = df ? df.text : null;
     /* C invent.c:4180-4181 — Underwater suppresses "pool of water". */

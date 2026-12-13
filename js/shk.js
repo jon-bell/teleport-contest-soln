@@ -57,7 +57,6 @@ import { weight } from './weight.js';
 import { OC_WEIGHT } from './oc_weight.generated.js';
 import { trapname } from './trap.js';
 import { menu_heading_text } from './tty_menu.js';
-import { show_obj_syms } from './tty_menu.js'; // wintty.c:2688
 /* C ref: hack.c:4478 money_cnt — the single ported implementation lives in
  * js/com_pager.js; re-used here rather than the `return 0` stub this file
  * used to carry, which made every affordability test read as "hero is broke". */
@@ -81,7 +80,7 @@ import { inv_cnt, check_special_room } from './hack.js';
 import { getpos } from './getpos.js';
 import { um_dist } from './apply.js';
 import { carrying, count_unpaid, currency, merge_choice } from './invent.js';
-import { getobj } from './invent.js';
+import { getobj, show_obj_syms } from './invent.js';
 import { GETOBJ_EXCLUDE, GETOBJ_NOFLAGS, GETOBJ_SUGGEST, live_on_map } from './const.js';
 import { record_achievement } from './insight.js';
 import { dropy, obj_no_longer_held } from './do.js';

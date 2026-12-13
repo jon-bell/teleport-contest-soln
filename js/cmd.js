@@ -26,7 +26,7 @@ import { DEFAULT_MENU_CMDS, glyph_matches_monster_at, glyph_matches_hero_at, men
 import { glow_color, glow_verb } from './artifact.js';
 import { pline_The, There as There_real, You_cant as You_cant_real, Your as Your_real, verbalize as verbalize_real, pline_The as pline_The_real, You_cant, Your, verbalize } from './pline.js';
 import { delobj, assigninvlet } from './invent.js';
-import { o_on, check_for_puzzling_nonmerge, doname_for_list, menu_symbol } from './invent.js';
+import { o_on, mark_corpse_pairs, doname_for_list, menu_symbol } from './invent.js';
 import { cvt_sdoor_to_door } from './detect.js';
 import { unpunish as unpunish_invent } from './read.js';
 import { noveltitle, bogusmon, Mgender, Monnam } from './do_name.js';
@@ -5370,7 +5370,7 @@ async function _pickinv_item_text(obj, hand, with_price, glyphInfo) {
     // C invent.c:3320-3330: format in the shared obuf, then release it after
     // add_menu copies the text.  Retained bytes matter to later object names.
     /* C invent.c:3260,3366; pickup.c:1082,1143 */
-    check_for_puzzling_nonmerge(game.invent);
+    mark_corpse_pairs(game.invent);
     const formatted = await doname_for_list(obj, with_price);
     const body = formatted.slice(0, 78 - 4);
     maybereleaseobuf(formatted);
@@ -11501,7 +11501,7 @@ async function _look_here_pile(objCnt = null, pickedSome = false, skipDfeature =
      * supplies every decoration, including wizard weight, exactly once. */
     const objLines = [];
     let feltCockatrice = null;
-    check_for_puzzling_nonmerge(head); /* invent.c:4228 */
+    mark_corpse_pairs(head); /* invent.c:4228 */
     for (let o = head; o; o = o.nexthere) {
         if ((o.otyp | 0) === 265 /* CORPSE */ && will_feel_cockatrice(o, false)) {
             feltCockatrice = o;
