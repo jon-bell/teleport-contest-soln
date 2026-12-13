@@ -26,29 +26,30 @@ export async function permute_rectangles(rectangles, order, options = {}) {
         rectangles[order[i] - 1].x - r.x,
         rectangles[order[i] - 1].y - r.y,
     ]);
-    const index = new Map(rectangles.flatMap((r, i) => cells(r).map((sq) => [String(sq), i])));
-    const shift = (sq) => add_xy(sq, moves[index.get(String(sq))] ?? [0, 0]);
-    // Compare destinations relative to the first square. Two different
-    // rectangles may carry parts of one structure by the same displacement.
+    const index = new Map(rectangles.flatMap((r, i) => cells(r).map(sq => [String(sq), moves[i]])));
+    const shift = sq => add_xy(sq, index.get(String(sq)) ?? [0, 0]);
+    // Different rectangles can carry parts of one structure by the same displacement.
     for (const [reason, squares] of structures()) {
+        if (!squares.length) continue;
         const [x0, y0] = squares[0], [toX, toY] = shift(squares[0]);
-        const area = LISTED.includes(reason) ? squares : box_cells(x0, y0, squares[1][0], squares[1][1]);
-        if (area.some((sq) => String(shift(sq)) !== String([sq[0] + toX - x0, sq[1] + toY - y0])))
+        if (squares.some((sq) => String(shift(sq)) !== String([sq[0] + toX - x0, sq[1] + toY - y0])))
             return { ok: false, reason };
     }
     await animateRectangles(rectangles, moves, animationOffsets(moves, options));
     vision_recalc(2);
     // Read the entire source grid first. Writing one square at a time
     // would overwrite a later source in the same cycle.
-    const moved = [...index.keys()].map((key) => key.split(',').map(Number));
-    const lift = (grid) => moved.map(([x, y]) => grid[x]?.[y]);
+    const parseSquare = key => key.split(',').map(Number);
+    const moved = [...index.keys()].map(parseSquare);
     // Remembered `lastseentyp` belongs to the map coordinate, not the sliding cell.
     const lastSeen = moved.map(([x, y]) => level.locations[x][y].lastseentyp);
-    const land = (grid, lifted) => moved.forEach((sq, k) => {
-        const [x, y] = shift(sq);
-        (grid[x] ??= [])[y] = lifted[k];
-    });
-    for (const grid of [level.locations, level.levelObjects]) land(grid, lift(grid));
+    for (const grid of [level.locations, level.levelObjects]) {
+        const lifted = moved.map(([x, y]) => grid[x]?.[y]);
+        moved.forEach((sq, k) => {
+            const [x, y] = shift(sq);
+            (grid[x] ??= [])[y] = lifted[k];
+        });
+    }
     moved.forEach(([x, y], k) => { level.locations[x][y].lastseentyp = lastSeen[k]; });
     const relocate = (things, xKey, yKey) => {
         for (const thing of things) [thing[xKey], thing[yKey]] = shift([thing[xKey], thing[yKey]]);
@@ -87,15 +88,15 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     // or overwriting another engraving while swapping its square.
     const engravings = [..._engr_map];
     _engr_map.clear();
-    for (const [at, e] of engravings) refile_engr_at(e, ...shift(at.split(',').map(Number)));
+    for (const [at, e] of engravings) refile_engr_at(e, ...shift(parseSquare(at)));
     if (level.mapdesc)
         level.mapdesc = Object.fromEntries(Object.entries(level.mapdesc)
-            .map(([k, d]) => [String(shift(k.split(',').map(Number))), d]));
+            .map(([k, d]) => [String(shift(parseSquare(k))), d]));
     // Only a successful permutation repacks exclusions. A zone can split,
     // so build row runs per original zone, keeping overlaps and zone order.
     // Creation and save/load must preserve the supplied rectangles intact.
     game.exclusion_zones = (game.exclusion_zones ?? []).flatMap((z) =>
-        row_runs(box_cells(z.lx, z.ly, z.hx, z.hy).map(shift)).map((run) => ({ ...z, ...run })));
+        row_runs(box_cells(z).map(shift)).map((run) => ({ ...z, ...run })));
     fix_wall_spines(1, 0, NH.COLNO - 1, NH.ROWNO - 1);
     Display.set_wall_state();
     vision_reset();
@@ -132,7 +133,10 @@ export const chain = (first, next) => {
 };
 const cells = ({ x, y, width, height }) =>
     Array.from({ length: width * height }, (_, at) => [x + (at % width), y + Math.trunc(at / width)]);
-const box_cells = (lx, ly, hx, hy) => cells({ x: lx, y: ly, width: hx - lx + 1, height: hy - ly + 1 });
+function box_cells(bounds, prefix = '') {
+    const x = bounds[prefix + 'lx'], y = bounds[prefix + 'ly'];
+    return cells({ x, y, width: bounds[prefix + 'hx'] - x + 1, height: bounds[prefix + 'hy'] - y + 1 });
+}
 const add_xy = ([x, y], [dx, dy]) => [x + dx, y + dy];
 
 function check_arguments(rectangles, order, options) {
@@ -153,17 +157,15 @@ function check_arguments(rectangles, order, options) {
 const trapEndpoints = t => [t.launch, t.launch2, t.teledest].filter(end => end?.x > 0);
 
 // The structures that must move as one: each as the list of its squares.
-// Yields [reason, squares] for all 6 indivisible checks (atomic refusal before animation/mutation):
-//   rectangle bounds (`LISTED` excludes these): 'split_room' (level.rooms), 'split_arrival' (updest/dndest)
-//   explicit square lists (`LISTED`): 'split_trap' (trap + launch/launch2/teledest), 'split_pit' (conjoined pits),
-//   'split_worm' (head + worm_tail_cells), 'split_drawbridge' (drawbridge + PORTCULLIS square).
+// Expand bounds here so the same split check covers boxes and linked entities.
 function* structures() {
     const { level } = game;
     for (const room of level.rooms ?? [])
-        if (room?.hx >= 0) yield ['split_room', [[room.lx, room.ly], [room.hx, room.hy]]];
-    for (const region of [game.updest, game.dndest])
-        for (const p of ['', 'n'])
-            if (region?.[p + 'lx']) yield ['split_arrival', [[region[p + 'lx'], region[p + 'ly']], [region[p + 'hx'], region[p + 'hy']]]];
+        if (room?.hx >= 0) yield ['split_room', box_cells(room)];
+    for (const region of [game.updest, game.dndest]) {
+        if (region?.lx) yield ['split_arrival', box_cells(region)];
+        if (region?.nlx) yield ['split_arrival', box_cells(region, 'n')];
+    }
     for (const trap of level.traps ?? []) {
         const ends = trapEndpoints(trap);
         if (ends.length) yield ['split_trap', [[trap.tx, trap.ty], ...ends.map((end) => [end.x, end.y])]];
@@ -180,9 +182,6 @@ function* structures() {
 }
 // Where a drawbridge's portcullis stands, by the bridge's direction (DB_NORTH, DB_SOUTH, DB_EAST, DB_WEST).
 const PORTCULLIS = [[0, -1], [0, 1], [1, 0], [-1, 0]];
-// A structure given as a list of squares; the others as the corners of a rectangle.
-const LISTED = ['split_trap', 'split_pit', 'split_worm', 'split_drawbridge'];
-
 // The displayed cell of a square, as show_glyph_cell() takes it back.
 const displayed = ([x, y]) => {
     const loc = game.level.at(x, y);
