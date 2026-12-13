@@ -1,9 +1,9 @@
 import { menu_entry_page, message_started, msgtype_is_stop } from './display.js';
 // pager.js — C ref: pager.c.
 // Phase II extension UI hooks (API.md Section 2):
-//   - License `notices`: '?' help menu inserts `ext_notices()` (js/ext_host.js) right after
+//   - License `notices`: '?' help menu inserts `ext.notices()` (js/ext_host.js) right after
 //     "The NetHack license." and before "Support information." in load order.
-//   - `level.waterNames`: waterbody_name(x, y) returns `ext_water_name(x, y)` for deep water
+//   - `level.waterNames`: waterbody_name(x, y) returns `ext.water_name(x, y)` for deep water
 //     squares inside an extension branch (overriding "moat" in farlook).
 import { tty_cliparound, map_curs_row } from './display.js';
 import { checkfile_keys, dbase_scan } from './data_base.js';
@@ -26,7 +26,7 @@ import { BEAR_TRAP, BOLT_LIM, BUFSZ, CMDQ_KEY, COLNO, CORR, CQ_CANNED, DEBUGHELP
 import { checkfile_entries, checkfile_lookup, dbase_entry_lines } from './data_base.js'; // relocate-fns
 import { is_lava, is_pool } from './dbridge.js'; // relocate-fns
 import { DEFSYM_EXPLANATION } from './defsym_data.js'; // relocate-fns
-import { ext_notices, ext_water_name } from './ext_host.js';
+import * as ext from './ext.js';
 import { HELP, HISTORY, KEYHELP, LICENSE, OPTIONFILE, OPTMENUHELP, SHELP, USAGEHELP, dlb_file_lines } from './dispfile.js'; // relocate-fns
 import { GLYPHCLS_CMAP, _threeStatusLines, _topline_more_pending, await_menu_key, await_topl_more_dismiss, canspotself, collectScreenDescriptionClasses, dec_mode, docorner_blank_utf8_captures, docrt, flush_screen, force_more, glyph_is_warning_at, msgtype_suppressed, pager_boulder_symbol, pager_glyph_prefix, pager_mixed_text, pager_showsyms, pager_text_glyph, use_last_flush_snapshot } from './display.js'; // relocate-fns
 import { sticks } from './dog.js'; // relocate-fns
@@ -342,7 +342,7 @@ export async function dohelp() {
     /* The enabled extension modules' license notices follow NetHack's own
      * license, and are shown as it is (phase2/extensions/API.md, "notices"). */
     const license = HELP_MENU_ITEMS.findIndex((item) => item.f === 'dispfile_license') + 1;
-    const items = [...HELP_MENU_ITEMS.slice(0, license), ...ext_notices(), ...HELP_MENU_ITEMS.slice(license)];
+    const items = [...HELP_MENU_ITEMS.slice(0, license), ...ext.notices(), ...HELP_MENU_ITEMS.slice(license)];
     for (const item of items) {
         if (!wiz && item.f === 'dispfile_debughelp')
             continue;
@@ -2345,7 +2345,7 @@ export function waterbody_name(x, y) {
     if (ltyp === POOL)
         return `pool of ${hliquid("water")}`;
     if (ltyp === MOAT) {
-        const named = ext_water_name(x, y);
+        const named = ext.water_name(x, y);
         if (named) return hallucinate ? "deep water" : named;
         /* a bit of extra flavor over general moat */
         if (hallucinate)
