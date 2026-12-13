@@ -29,22 +29,35 @@ const inTransit = mon => !!(mon.mstate & MON_MIGRATING);
  *   - Migrating (`inTransit`): `believedHeroPosition` emits `[0, 0]`, `track` emits `[]` (initing 4 `{x:0,y:0}` slots on decode),
  *     while `MIGRATION` uses `mux`/`muy` for `destinationLevel` and `mtrack[0..2]` for `arrivalMode`, flags, `preferredPosition`, `originLevel`.
  */
-const whenInTransit = (codec, elseCodec = null) => ({
-    enc: (mon, ctx) => inTransit(mon) ? codec.enc(mon, ctx) : elseCodec?.enc(mon, ctx),
-    dec: (w, ctx, mon) => w === undefined ? undefined : (inTransit(mon) ? codec : elseCodec)?.dec(w, ctx, mon, mon),
-});
-const arrival = C.enumOf('migrationArrival'), track = C.listOf(C.point);
-const transitBit = bit => ({ enc: m => !!(m.mtrack[0].y & bit), dec: (w, ctx, m) => { m.mtrack[0].y |= w && bit; } });
-const MIGRATION = C.mapEntries(Object.entries({
-    destinationLevel: { enc: m => C.levelId.enc({ dnum: m.mux, dlevel: m.muy }), dec: (w, ctx, m) => { ({ dnum: m.mux, dlevel: m.muy } = C.levelId.dec(w)); } },
-    arrivalMode: C.field('mtrack.0.x', arrival),
-    preferredPosition: C.field('mtrack.1', C.point),
-    originLevel: {
-        enc: (m, ctx) => levelAddress.enc({ dnum: m.mtrack[2].x, dlevel: m.mtrack[2].y }, ctx),
-        dec: (w, ctx, m) => { ({ dnum: m.mtrack[2].x, dlevel: m.mtrack[2].y } = levelAddress.dec(w)); },
+const arrival = C.enumOf('migrationArrival');
+const trackSlots = fill => Array.from({ length: MTSZ }, fill);
+// The native track has four slots even when only a shorter trail was recorded.
+const track = {
+    enc: (trail, ctx, mon) => inTransit(mon) ? [] : trackSlots((_, i) => C.point.enc(trail?.[i])),
+    dec: (w, ctx, mon) => {
+        if (w !== undefined) return inTransit(mon) ? trackSlots(() => ({ x: 0, y: 0 })) : w.map(C.point.dec);
     },
-    arrivingFromDeeperLevel: transitBit(1), originWasWizardTower: transitBit(2),
-}), ([k, codec]) => [k, whenInTransit(codec)]);
+};
+// Use the ordinary field path for each slot. Restore only route fields
+// present on a migrating monster, after the empty track has been allocated.
+const migrationField = (path, codec) => [path, {
+    enc: (v, ctx, mon) => inTransit(mon) ? codec.enc(v, ctx) : undefined,
+    dec: (w, ctx, mon, at) => w !== undefined && inTransit(mon) ? codec.dec(w, ctx, mon, at) : undefined,
+}];
+const MIGRATION = {
+    destinationLevel: migrationField('', {
+        enc: m => C.levelId.enc({ dnum: m.mux, dlevel: m.muy }),
+        dec: (w, ctx, m) => { ({ dnum: m.mux, dlevel: m.muy } = C.levelId.dec(w)); },
+    }),
+    arrivalMode: migrationField('mtrack.0.x', arrival),
+    preferredPosition: migrationField('mtrack.1', C.point),
+    originLevel: migrationField('mtrack.2', {
+        enc: pos => levelAddress.enc({ dnum: pos.x, dlevel: pos.y }),
+        dec: (w, ctx, mon, pos) => { ({ dnum: pos.x, dlevel: pos.y } = levelAddress.dec(w)); },
+    }),
+    arrivingFromDeeperLevel: migrationField('mtrack.0.y', C.maskBit(1)),
+    originWasWizardTower: migrationField('mtrack.0.y', C.maskBit(2)),
+};
 
 const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
 const APPEARANCE_VALUES = [C.constant(null), C.mapSymbol, C.objectKey, C.monsterKey];
@@ -176,12 +189,14 @@ export const MONSTER = C.mapped('monster', {
         },
         dec: (w, ctx, mon) => { mon.mstate = w.mstate ?? mon.mstate; },
     },
-    track: whenInTransit(
-        { enc: () => [], dec: (w, ctx, mon) => { mon.mtrack = Array.from({ length: MTSZ }, () => ({ x: 0, y: 0 })); } },
-        // C retains four slots, including unused zero coordinates after a short port track.
-        { enc: mon => track.enc(Array.from({ length: MTSZ }, (_, i) => mon.mtrack?.[i])), dec: (w, ctx, mon) => { mon.mtrack = track.dec(w); } }),
+    track: ['mtrack', track],
     position: { enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null, dec: (w, ctx, mon) => { [mon.mx, mon.my] = w ?? [0, 0]; } },
-    believedHeroPosition: whenInTransit({ enc: () => [0, 0], dec: () => {} }, C.coord('mux', 'muy')),
+    believedHeroPosition: {
+        enc: mon => inTransit(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0],
+        dec: (w, ctx, mon) => {
+            if (w !== undefined && !inTransit(mon)) [mon.mux, mon.muy] = w;
+        },
+    },
     ...MIGRATION,
     speciesLeftovers: ['migflags', { enc: v => !!(v & MIGR_LEFTOVERS), dec: w => w ? MIGR_LEFTOVERS : 0 }],
     goal: 'mgoal', hitPoints: 'mhp', maximumHitPoints: 'mhpmax', level: 'm_lev',

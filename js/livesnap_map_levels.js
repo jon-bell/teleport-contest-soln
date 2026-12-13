@@ -329,10 +329,10 @@ export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] 
 
 // Trap fields depend on type. Only emit the matching fields and leave
 // the shell's initial values in place when a field is absent.
-const typed = (types, codec) => ({
-    enc: (trap, ctx) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(trap, ctx) : undefined,
-    dec: (w, ctx, trap) => w === undefined ? undefined : codec.dec(w, ctx, trap, trap),
-});
+const typed = (types, path, codec) => [path, {
+    enc: (value, ctx, trap) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(value, ctx) : undefined,
+    dec: (w, ctx, trap) => w === undefined ? undefined : codec.dec(w, ctx, trap),
+}];
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
 export const TRAP = C.mapped('trapRecord', {
     id: C.coordId('trap', 'tx', 'ty'), type: ['ttyp', trapKey], position: C.coord('tx', 'ty'),
@@ -343,14 +343,14 @@ export const TRAP = C.mapped('trapRecord', {
     seen: 'tseen', triggeredOnce: 'once', madeByHero: 'madeby_u',
     // Teleport traps use two native names for the same destination.
     // Preserve that alias so permutation shifts the endpoint only once.
-    destinationPosition: typed(['teleportation trap'], {
+    destinationPosition: typed(['teleportation trap'], '', {
         enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? C.point.enc(d) : undefined; },
         dec: (w, ctx, trap) => { trap.launch = trap.teledest = C.point.dec(w); },
     }),
-    launchPosition: typed(['rolling boulder trap'], C.field('launch', C.point)),
-    secondaryLaunchPosition: typed(['rolling boulder trap'], C.field('launch2', C.point)),
-    adjacentPitMask: typed(PITS, C.field('conjoined', C.int)),
-    noteIndex: typed(['squeaky board'], C.field('tnote', C.int)),
+    launchPosition: typed(['rolling boulder trap'], 'launch', C.point),
+    secondaryLaunchPosition: typed(['rolling boulder trap'], 'launch2', C.point),
+    adjacentPitMask: typed(PITS, 'conjoined', C.int),
+    noteIndex: typed(['squeaky board'], 'tnote', C.int),
 });
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });
