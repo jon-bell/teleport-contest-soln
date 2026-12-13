@@ -12957,6 +12957,15 @@ export async function dolookaround_cmd() {
     return ECMD_OK;
 }
 
+// tty_doprev_message reads gt.toplines and tty_display_file clears the
+// row without discarding its text. Finish any earlier overflow first.
+async function retain_topline(g) {
+    if (_topline_more_pending()) await flush_screen(1, false);
+    const line = g._pending_message;
+    if (line && line !== g._topl_history_recall)
+        (g._msg_history ||= []).push(line);
+}
+
 async function dispatch_command(command, outcome = {}, queued = false) {
     if (command.func !== 'doredraw') game._redrawClean = false;
     const control = COMMAND_CONTROL_FUNCTIONS[command.func];
@@ -13477,6 +13486,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     }
         return true;
     case "doprev_message": {
+        await retain_topline(g);
         // C ref: cmd.c:2476 — C('p') (charCode 16, Ctrl+P) → doprev_message()
         // (cmd.c:829).  Recalls the message-history ring in a window; no turn, no RNG.
         /* cmd.c parse() clear_nhwindow(WIN_MESSAGE) blanked row 0 (wintty.c
@@ -13996,6 +14006,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
     case "dohistory": {
         /* C pager.c:2961 dohistory() — display_file(HISTORY, TRUE); ECMD_OK. */
         const lines_hist = dlb_file_lines(HISTORY);
+        await retain_topline(g);
         g._pending_message = '';
         if (lines_hist) await display_text_window(lines_hist);
         await flush_screen(1);
