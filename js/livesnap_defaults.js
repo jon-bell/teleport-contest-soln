@@ -5,14 +5,10 @@
 import { defs } from './livesnap_codecs.js';
 export const MODULES = 'ai.mazesofmenace.phase2.modules.v1';
 
-// Schema nodes are immutable; reuse their resolved shape across cells and saves.
-const resolved = new WeakMap();
-const resolveRef = node => {
-    if (!node?.$ref) return node;
-    if (!resolved.has(node))
-        resolved.set(node, { ...resolveRef(defs[node.$ref.slice(8)]), ...node, $ref: undefined });
-    return resolved.get(node);
-};
+// In this schema every reference goes straight to a local definition.
+// Sibling annotations describe defaults and target kinds, never the shape.
+// fieldsOf reads defaults from the original property before this lookup.
+const resolveRef = node => node?.$ref ? defs[node.$ref.slice(8)] : node;
 const jsonValueType = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 const noFields = {}, propertyRows = new WeakMap();
 function fieldsOf(props) {
@@ -65,8 +61,8 @@ export function portableSaveDefaults(value, node, restore) {
             if (!restore && defaultJSON !== null && JSON.stringify(member) === defaultJSON) continue;
             out[k] = member;
         } else if (restore && defaultJSON !== null) {
-            const initial = prop.default;
-            out[k] = initial && typeof initial === 'object' ? structuredClone(initial) : initial;
+            // Reuse the comparison text to give each restored array or object its own copy.
+            out[k] = JSON.parse(defaultJSON);
         }
     }
     // Preserve dictionary entries and extension payloads. This walk
