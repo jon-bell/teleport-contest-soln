@@ -51,24 +51,25 @@ export const schemaChoice = (name, field, values) => {
 };
 
 /** Derive a codec directly from a schema property node in defs[name]. */
-function schemaCodec(name, wire, node, booleans) {
+function schemaCodec(name, wire, node, booleans, values) {
     const union = node.anyOf ?? node.oneOf, nullable = !!union?.some(a => a.type === 'null');
     const inner = nullable ? union.find(a => a.type !== 'null') : node, ref = definition(inner);
     if (ref === 'int64') return int64;
     if (ref === 'coord') return point;
     if (ref === 'entityRef') return entityRef(inner['x-livesnap-targetKinds'][0].slice(0, -1));
     if (ref === 'id') {
-        if (inner['x-livesnap-historicalKind']) return historic(inner['x-livesnap-historicalKind'].slice(0, -1));
+        const kind = inner['x-livesnap-historicalKind'];
+        if (kind) return historic(kind.slice(0, -1));
         if (/(?:^l|L)evel$/.test(wire)) return levelId;
         if (/Room$/.test(wire)) return roomId();
     }
     if (ref?.startsWith('enum_')) {
         const e = ref.slice(5);
-        return e === 'monster' ? (nullable ? species : monsterKey)
-            : e === 'artifact' ? (nullable ? orNull(artifactKey) : artifactKey)
-            : e === 'object' ? objectKey : enumOf(e);
+        return !values && e === 'monster' ? (nullable ? species : monsterKey)
+            : !values && e === 'artifact' ? (nullable ? orNull(artifactKey) : artifactKey)
+            : enumOf(e, values);
     }
-    if (inner?.enum) return schemaChoice(name, wire);
+    if (inner?.enum) return schemaChoice(name, wire, values);
     if (inner?.type === 'array') {
         const item = definition(inner.items);
         if (item === 'id' && /(?:Rooms|Shops)$/.test(wire)) return roomString;
@@ -89,21 +90,19 @@ function schemaCodec(name, wire, node, booleans) {
  * A leading dot starts at the owner, even when this table has a prefix.
  */
 export function mapped(name, paths = {}, opts = flag) {
-    const { booleans = flag, auto = null, prefix = '' } = isCodec(opts) ? { booleans: opts }
-        : typeof opts === 'string' ? { auto: opts } : opts;
+    if (typeof opts === 'string') opts = { auto: opts };
+    const { booleans = isCodec(opts) ? opts : flag, auto, prefix = '' } = opts;
     const rule = typeof auto === 'string' ? AUTO_RULES[auto] : auto;
     const props = schemaProps(name), rows = [];
     const qualify = p => !p ? p : p[0] === '.' ? p.slice(1) : prefix + p;
     const add = (wire, spec) => {
         if (spec === null) return;
-        const [path, field, options] = typeof spec !== 'object' ? [spec, schemaCodec(name, wire, props[wire], booleans)]
-            : Array.isArray(spec) ? spec : ['', spec];
-        const ref = definition(props[wire]);
-        let codec = field;
-        if (Array.isArray(field))
-            codec = ref?.startsWith('enum_') ? enumOf(ref.slice(5), field) : schemaChoice(name, wire, field);
-        else if (!isCodec(field))
-            codec = record(mapped(ref, field, options ?? booleans));
+        const [path, field, options] = Array.isArray(spec) ? spec : typeof spec === 'string' ? [spec] : ['', spec];
+        // A value list overrides the native codes of a schema enum.
+        const node = props[wire];
+        const codec = isCodec(field) ? field
+            : field === undefined || Array.isArray(field) ? schemaCodec(name, wire, node, booleans, field)
+            : record(mapped(definition(node), field, options ?? booleans));
         rows.push([wire, qualify(path), codec]);
     };
     for (const [wire, spec] of Object.entries(paths)) add(wire, spec);
