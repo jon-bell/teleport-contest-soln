@@ -44,12 +44,12 @@ export const PLAYER = C.mapped('playerIdentity', {
 // ── 4.6 GameplayFlags ──────────────────────────────────────────────────────
 /** A boolean option, read from where the options table says it is stored. */
 const optionRows = new Map(DOSET_BOOLS.map(row => [row.name, row]));
-const option = (name, codec = C.bool) => {
+export const option = (name, codec = C.bool) => {
     const { box, fld, init } = optionRows.get(name);
     return [`.${box}.${fld}`, C.withDefault(codec, init)];
 };
 /** Match a schema boolean wire name to a DOSET_BOOLS option via snake_case, lowercase, or common prefix/suffix rules. */
-const autoOption = (wire, node) => {
+export const autoOption = (wire, node) => {
     if (node.type !== 'boolean') return null;
     const match = [C.snakeCase(wire), wire.toLowerCase(),
         wire.replace(/(?:Command)?Enabled$/, '').toLowerCase(), wire.replace(/^use|^show/, '').toLowerCase()]
@@ -99,7 +99,7 @@ const pattern = {
     enc: rule => C.nativeText.enc(rule.pattern),
     dec: (w, ctx, rule) => {
         rule.pattern = C.nativeText.dec(w);
-        rule.regex = compilePortableGnuErePattern(rule.pattern, ctx);
+        rule.regex = compileRulePattern(rule.pattern, ctx);
     },
 };
 const AUTOPICKUP_EXCEPTION = C.mapped('autopickupException', {
@@ -109,7 +109,7 @@ const AUTOPICKUP_EXCEPTION = C.mapped('autopickupException', {
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 // Supplied Linux records can use GNU ERE syntax. importPortableSave
 // selects this mode when the private tty extension is absent.
-const compilePortableGnuErePattern = (p, ctx) => {
+export const compileRulePattern = (p, ctx) => {
     try { return regcomp(p, ctx.referenceGnuErePatterns || p === ''); }
     catch { try { return new RegExp(p.replace(/^([+*?])/, '\\$1')); } catch { return { test: () => false }; } }
 };
@@ -147,17 +147,13 @@ const commandBindings = {
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
 const AUTOCOMPLETE = 0x0002, AUTOCOMP_ADJ = 0x2000;
-const commandAutocompletions = {
-    enc: g => {
-        const rows = EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
-            .map(command => ({ command: command.name, enabled: !!(command.flags & AUTOCOMPLETE) }));
-        return C.inSavedOrder(rows, g._livesnapAutocompleteOrder, r => r.command);
-    },
-    dec: (w, ctx, g) => {
+const commandAutocompletions = C.orderedSet({
+    enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
+        .map(command => ({ command: command.name, enabled: !!(command.flags & AUTOCOMPLETE) })),
+    dec: w => {
         for (const { command, enabled } of w) Commands.parseautocomplete(command, enabled);
-        g._livesnapAutocompleteOrder = w.map(r => r.command);
     },
-};
+}, '_livesnapAutocompleteOrder', row => row.command);
 
 // 4.6 GameplayFlags — helper codecs defined above:
 //   - `option(name)` (`autoOption` + `RENAMED_OPTIONS`): looks up `{ box, fld, init }` in `optionRows`
@@ -169,7 +165,7 @@ const commandAutocompletions = {
 //   - `directionKeyLayout`: `KEY_LAYOUTS` index `num_pad ? 2 + num_pad_mode : num_pad_mode`
 //     (decode sets `iflags.num_pad = at >= 2`, `iflags.num_pad_mode = at >= 2 ? at - 2 : at`).
 //   - `autopickupExceptions` (`emptyAsNull` + `AUTOPICKUP_EXCEPTION`: `pattern`, `grab` <-> never/always pick up);
-//     `messageRules` (`messageRule`: show/hide/stop/norep + `compilePortableGnuErePattern(p, ctx)` ->
+//     `messageRules` (`messageRule`: show/hide/stop/norep + `compileRulePattern(p, ctx)` ->
 //     `regcomp(p, ctx.referenceGnuErePatterns)` for GNU ERE support on reference saves).
 //   - `commandBindings`: exports non-default `Cmd.cmdbinds` userbinds (incl. `flags & 0x4000` params), unbound
 //     `EXTCMDLIST` defaults as `'nothing'`, and changed `spkeys_binds` in supplied order, then byte order;
@@ -203,5 +199,3 @@ export const GAMEPLAY_FLAGS = C.mapped('gameplayFlags', {
     autopickupExceptions: ['.apelist', emptyAsNull(C.listOf(C.record(AUTOPICKUP_EXCEPTION)))],
     messageRules: ['.msgtypes', C.listOf(messageRule)], commandBindings, commandAutocompletions,
 }, { booleans: C.bool, prefix: 'flags.', auto: autoOption });
-
-export { compilePortableGnuErePattern, option, autoOption };

@@ -39,10 +39,6 @@ export const snakeCase = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 export const mapEntries = (items, fn) => Object.fromEntries(items.map(fn));
 // Restore the supplied order of an ordered set after reading native flags.
 // New entries follow in their native traversal order. Only sort fresh rows.
-export function inSavedOrder(rows, saved, key = v => v) {
-    const order = [...saved ?? [], ...rows.map(key)];
-    return rows.sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)));
-}
 
 const AUTO_RULES = { same: k => k, snake: snakeCase, lower: k => k.toLowerCase() };
 const schemaProps = name => defs[name].properties ?? defs[name].oneOf?.[0]?.properties;
@@ -128,12 +124,19 @@ function writePath(owner, path, value) {
     keys.reduce((at, key) => at[key] ??= {}, owner)[last] = value;
 }
 
-/** A mask codec whose wire keys retain the order supplied on import. */
-export const orderedSet = (codec, path) => ({
-    enc: (v, ctx, owner) => inSavedOrder(codec.enc(v), readPath(owner, path)),
-    dec: (keys, ctx, owner) => {
-        writePath(owner, path, keys.slice());
-        return codec.dec(keys);
+/** Retain the supplied order of a set, including records keyed by one field.
+ * Symbol tables also use the saved keys to identify explicit zero overrides. */
+export const orderedSet = (codec, path, key = v => v) => ({
+    enc: (v, ctx, owner) => {
+        const saved = readPath(owner, path) ?? [];
+        const rows = codec.enc(v, saved);
+        const order = [...saved, ...rows.map(key)];
+        return rows.sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)));
+    },
+    dec: (rows, ctx, owner) => {
+        const value = codec.dec(rows, ctx, owner);
+        writePath(owner, path, rows.map(key));
+        return value;
     },
 });
 
