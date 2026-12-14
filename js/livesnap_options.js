@@ -31,12 +31,12 @@ export const TIME = C.mapped('timeState', {
     birthDatetime: ['u.ubirthday', { enc: s => new Date(s * 1000).toISOString().replace('.000', ''), dec: w => Date.parse(w) / 1000 }],
     realTimeSeconds: 'urealtime.realtime',
 });
-const PREFERRED_PET_LETTERS = C.choice([null, 'little dog', 'kitten', 'pony'], [undefined, 'd', 'c', 'h']);
+const preferredPet = C.choice([null, 'little dog', 'kitten', 'pony'], [undefined, 'd', 'c', 'h']);
 export const PLAYER = C.mapped('playerIdentity', {
     name: ['plname', C.nativeText], role: 'flags.initrole', race: 'flags.initrace',
     gender: 'flags.female', initialGender: 'flags.initgend', alignment: 'u.ualignbase.1',
     characterCode: 'pl_character',
-    preferredPet: ['preferred_pet', { enc: v => PREFERRED_PET_LETTERS.enc(v) ?? null, dec: PREFERRED_PET_LETTERS.dec }],
+    preferredPet: ['preferred_pet', C.withFallback(preferredPet, null)],
     dogName: ['flags.dogname', C.nativeText], catName: ['flags.catname', C.nativeText],
     horseName: ['flags.horsename', C.nativeText], fruitName: ['pl_fruit', C.nativeText], gameSeed: ['currentSeed', C.int64],
 });
@@ -84,7 +84,7 @@ const suppressAlert = {
 const KEY_LAYOUTS = C.defs.gameplayFlags.properties.directionKeyLayout.enum;
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
-    enc: iflags => KEY_LAYOUTS[iflags.num_pad ? 2 + (iflags.num_pad_mode | 0) : (iflags.num_pad_mode | 0)],
+    enc: iflags => KEY_LAYOUTS[(iflags.num_pad ? 2 : 0) + (iflags.num_pad_mode | 0)],
     dec: (w, ctx, g, iflags) => {
         const at = KEY_LAYOUTS.indexOf(w);
         iflags.num_pad = at >= 2;

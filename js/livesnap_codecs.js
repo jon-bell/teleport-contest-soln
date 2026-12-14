@@ -192,6 +192,8 @@ export const orNull = (codec, none = 0) => nullable(codec, none);
 export const orAbsent = codec => nullable(codec, undefined);
 /** `codec`, reading a field the port has not set yet as `initial`. */
 export const withDefault = (codec, initial) => ({ enc: (v, ...rest) => codec.enc(v ?? initial, ...rest), dec: codec.dec });
+/** Keep the regular decoder, but substitute a wire value for unknown native codes. */
+export const withFallback = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
 export const listOf = codec => ({
     enc: (v, ctx, owner) => [...v ?? []].map(item => codec.enc(item, ctx, owner)),
     dec: (w, ctx, owner) => w.map(item => codec.dec(item, ctx, owner)),

@@ -61,13 +61,7 @@ const speIs = value => ({ enc: spe => spe === value, dec: (w, ctx, obj) => w ? v
 const spe1 = speIs(1);
 // Use the range minimum for a typed field outside 0..7. The comparison
 // in unmodeledState keeps the original spe, e.g. after a wizard wish.
-const speRange = (min, max) => ({ enc: spe => spe >= min && spe <= max ? spe : min, dec: C.int.dec });
-const boundedSpe = speRange(0, 7);
-const speChoice = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
-const speSchemaEnum = field => {
-    const keys = C.defs.object.oneOf.find(arm => arm.properties[field]).properties[field].enum;
-    return speChoice(C.choice(keys), keys[0]);
-};
+const boundedSpe = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: C.int.dec };
 const tinPreparation = C.enumOf('tinPreparation');
 /** eat.c/objnam.c: spe 1 is spinach, a negative spe -(variety + 1), corpsenm the species. */
 const tin = {
@@ -85,14 +79,17 @@ const tin = {
     },
 };
 const speRow = (wire, codec = C.int) => [[wire, 'spe', codec]];
-const speEnum = wire => speRow(wire, speSchemaEnum(wire));
+const speEnum = wire => {
+    const keys = C.defs.object.oneOf.find(arm => arm.properties[wire]).properties[wire].enum;
+    return speRow(wire, C.withFallback(C.choice(keys), keys[0]));
+};
 const STATE_KINDS = {
     'none': [], 'tin': [], 'enchantment': speRow('enchantment'), 'charges': speRow('charges'),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
     'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC)]],
     'egg': [['species', 'corpsenm', C.species], ['laidByHero', 'spe', spe1], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', C.historic('fruit')),
-    'candy wrapper': speRow('wrapper', speChoice(C.enumOf('candyWrapper'), 'Apollo')),
+    'candy wrapper': speRow('wrapper', C.withFallback(C.enumOf('candyWrapper'), 'Apollo')),
     'towel': speRow('wetness', boundedSpe), 'candelabrum': speRow('attachedCandles', boundedSpe), 'stack variant': speRow('stackVariant', boundedSpe),
     'magic lamp': speRow('djinniPresent', spe1), 'venom': speRow('createdByHero', spe1),
     'special container': speEnum('specialContents'), 'scare monster scroll': speEnum('pickupState'), 'mail scroll': speEnum('provenance'),
