@@ -2841,8 +2841,7 @@ export async function end_turn_callbacks() {
     if (shown && game._topl_show_only === shown) game._topl_show_only = null;
     if (listening) {
         await flush_screen(1);
-        if (clean && !game._pending_message && !game._topl_sticky
-            && !game.disp?.botl && !game.disp?.botlx && !game.disp?.time_botl
+        if (clean && Display.text_is_clean()
             && (clean === true || game._screen_output === clean))
             game._redrawClean = clean;
     }

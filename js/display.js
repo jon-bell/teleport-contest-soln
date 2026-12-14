@@ -2496,6 +2496,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     const _mmOldCls = loc.disp_cls, _mmOldGnew = loc.disp_gnew_epoch === _flush_epoch;
     const _mmOldWarn = !!loc.disp_is_warning;
     const paintedBefore = _buffered_capture_cell(loc, x, y);
+    const isMonster = cls === GLYPHCLS_MON;
     /* C display.c:3079-3084 resolves color in glyphmap, and show_glyph stores
      * that glyphinfo in gbuf. Changing the option cannot recolor cells already
      * buffered: cls() may page a message before docrt paints the new glyphs. */
@@ -2725,7 +2726,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
             || ((objectType === CORPSE || objectType === STATUE)
                 && (loc.disp_obj_corpsenm !== objectCorpsenm
                     || (objectType === STATUE && !!loc.disp_obj_female !== !!objFemale)))))
-        || (cls === GLYPHCLS_MON && monGlyph >= 0
+        || (isMonster && monGlyph >= 0
             && _monster_glyph_id(loc.disp_mon_pm, loc.disp_mon_female, loc.disp_mon_kind) !== monGlyph)
         || (cls === GLYPHCLS_TRAP && loc.disp_trap_type !== trapType)
         || !!loc.disp_is_warning !== !!isWarning
@@ -2809,15 +2810,15 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     loc.disp_cmap = cls === GLYPHCLS_CMAP ? (cmapOverride ? cmapIndex : cmap)
         : cls === GLYPHCLS_ENGR ? (loc.typ === CORR ? 24 : 21) : null;
     loc.disp_mon_pm = cls === GLYPHCLS_SWALLOW ? monGlyph
-        : cls === GLYPHCLS_MON && monGlyph >= 0 ? glyph_to_mon(monGlyph) : null;
+        : isMonster && monGlyph >= 0 ? glyph_to_mon(monGlyph) : null;
     if (cls === GLYPHCLS_SWALLOW) loc.disp_swallow_sym = cmap; // C's gbuf names the species and stomach symbol.
     const monOffset = monGlyph - loc.disp_mon_pm;
     // display.h:554-565: normal, pet, detected and ridden glyphs have
     // distinct offsets even when their terminal symbol and color agree.
-    const monKind = cls !== GLYPHCLS_MON ? null : monOffset >= GLYPH_RIDDEN_MALE_OFF ? 'ridden'
+    const monKind = !isMonster ? null : monOffset >= GLYPH_RIDDEN_MALE_OFF ? 'ridden'
         : monOffset >= GLYPH_DETECT_MALE_OFF ? 'detected' : monOffset >= GLYPH_PET_MALE_OFF ? 'pet' : 'normal';
     // Species zero gives the base offset of the female glyphs for this kind.
-    loc.disp_mon_female = cls === GLYPHCLS_MON && monOffset === _monster_glyph_id(0, true, monKind);
+    loc.disp_mon_female = isMonster && monOffset === _monster_glyph_id(0, true, monKind);
     loc.disp_mon_kind = monKind;
     // C gbuf keeps the trap identity even when no ftrap node exists.
     loc.disp_trap_type = cls === GLYPHCLS_TRAP ? trapType : null;
@@ -4130,7 +4131,7 @@ export function mon_overrides_region(mon, mx, my) {
  * its source square (the hero, else a monster, else the top object), painted
  * over what the square shows and never remembered. */
 export function show_reflection(x, y, [sx, sy]) {
-    const { u } = game, isHero = sx === u.ux && sy === u.uy, fem = !!game.flags?.female;
+    const isHero = u_at(sx, sy), fem = !!game.flags?.female;
     const mon = !isHero && _m_at(sx, sy), obj = game.level.levelObjects[sx]?.[sy];
     /* a hallucinating hero sees a random monster for himself there too */
     let cell = null;
@@ -4139,7 +4140,7 @@ export function show_reflection(x, y, [sx, sy]) {
         cell = { ch: hg.ch, color: rogue_ibm_color() ? (fem ? NO_COLOR : CLR_YELLOW) : hg.color, decgfx: false,
             cls: GLYPHCLS_MON, attr: _wizmgender_attr(fem), glyph: _monster_glyph_id(hg.mndx, fem, 'normal') };
     } else if (isHero || mon) {
-        cell = mon_to_glyph(mon || { ...game.youmonst, female: fem }, x === u.ux && y === u.uy ? null : _m_at(x, y));
+        cell = mon_to_glyph(mon || { ...game.youmonst, female: fem }, u_at(x, y) ? null : _m_at(x, y));
     } else if (obj) cell = _obj_to_glyph(obj);
     if (cell) {
         // Carry the selected identity into gbuf without rerolling hallucinations.
@@ -14697,11 +14698,17 @@ async function _flush_screen_body(mode, repaint = true) {
     // unless its guarded bot()/timebot() called curs_on_u() first.
     if (repaint) _flush_screen_repaint(mode);
 }
+
+// A cached redraw also needs both the message line and status lines settled.
+export function text_is_clean() {
+    const { disp } = game;
+    return !game._pending_message && !game._topl_sticky && !disp?.botl && !disp?.botlx && !disp?.time_botl;
+}
+
 function _flush_screen_repaint(mode) {
     // A settled consecutive redraw has no new glyphs or status to deliver.
     if (mode === 1 && typeof game._redrawClean === 'string'
-        && !game._pending_message && !game._topl_sticky && !_forced_gnew
-        && !game.disp?.botl && !game.disp?.botlx && !game.disp?.time_botl) {
+        && !_forced_gnew && text_is_clean()) {
         _buildScreenOutput();
         _flush_ran_bot = _last_flush_forced_cursor = false;
         _last_flush_status_end = null;
