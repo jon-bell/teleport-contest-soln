@@ -3222,8 +3222,14 @@ export function bw_terrain_inverse_at(loc) {
         loc.disp_cmap ?? _default_cmap_at(loc, loc.disp_ch,
                                           loc.disp_glyph_color)) === 1;
 }
-const _mon_mlet = (mndx) => { const m = ext.mon(mndx)?.like ?? mndx; return (m >= 0 && m < MON_MLET.length) ? MON_MLET[m] : 53; };
-const _mon_mcolor = (mndx, fallback = 7) => { const t = ext.mon(mndx), m = t?.like ?? mndx; return t?.mcolor ?? ((m >= 0 && m < MON_MCOLOR.length) ? MON_MCOLOR[m] : fallback); };
+// Callers pass integer species indexes. Module species borrow a native
+// glyph and optionally override its color. Keep the human/gray defaults.
+const _mon_mlet = mndx => MON_MLET[ext.mon(mndx)?.like ?? mndx] ?? 53;
+function _mon_mcolor(mndx, fallback = 7) {
+    const type = ext.mon(mndx);
+    return type?.mcolor ?? MON_MCOLOR[type?.like ?? mndx] ?? fallback;
+}
+
 function _obj_to_glyph(obj, raw = false) {
     const otyp = (obj.otyp | 0);
     /* C display.c:2788-2821 — MG_OBJPILE, applied by the tty as ATR_INVERSE. */
@@ -3266,7 +3272,7 @@ function _obj_to_glyph(obj, raw = false) {
     const corpsenm = (obj.corpsenm | 0);
     const shufCol = obj.mod_id ? undefined : game._objColors?.[otyp];
     const ocol = isCorpse
-        ? _mon_mcolor(corpsenm, 7)
+        ? _mon_mcolor(corpsenm)
         : (shufCol !== undefined
             ? shufCol
             : ((otyp >= 0 && otyp < MKOBJ_OC_COLOR.length)
@@ -3805,10 +3811,11 @@ function _render_monster_glyph(x, y, mon, loc, tg, map_memory, worm_tail, detect
     const _hallu = _hallucinating_dsp();
     /* An extension module's species has no glyphs: it is drawn with the glyph
      * of the species it is like, in the colour it declares, if any. */
-    const modType = _hallu || worm_tail ? undefined : ext.mon((mon.mnum ?? mon.mndx) | 0);
-    const mndx = _hallu
+    let mndx = _hallu
         ? rn2_on_display_rng(MON_MCOLOR.length)
-        : (worm_tail ? PM_LONG_WORM_TAIL_DISP : modType ? modType.like : ((mon.mnum ?? mon.mndx) | 0));
+        : (worm_tail ? PM_LONG_WORM_TAIL_DISP : ((mon.mnum ?? mon.mndx) | 0));
+    const modType = _hallu || worm_tail ? undefined : ext.mon(mndx);
+    if (modType) mndx = modType.like;
     const mlet = (mndx >= 0 && mndx < MON_MLET.length) ? MON_MLET[mndx] : 53; // 53='@' human fallback
     const mch = monster_symbol(mlet);
     let mcol = (mndx >= 0 && mndx < MON_MCOLOR.length) ? MON_MCOLOR[mndx] : 7;
@@ -4009,7 +4016,7 @@ function _maybe_display_usteed() {
             ch: monster_symbol(mlet),
             /* C display.c:2986-3003: GLYPH_RIDDEN_*_OFF has NO_COLOR under has_rogue_color */
             color: rogue_ibm_color() ? NO_COLOR
-                                     : _mon_mcolor(mndx, 7),
+                                     : _mon_mcolor(mndx),
         };
     }
     return _hero_glyph();
@@ -6152,8 +6159,8 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
     const heroX = heroColor ? u?.ux | 0 : -1;
     const heroY = heroColor ? u?.uy | 0 : -1;
     const petAttrVal = (game.iflags?.wc_hilite_pet ? (game.iflags?.wc2_petattr ?? 7) : 0);
-    const live = !(game._inMovemonMore && game._paintedSnapshot)
-        && !game._levelgenPaintFreeze && !game._physBlankToDocrt && !game._epyxPhys && !game._map_blanked;
+    const live = !(game._inMovemonMore && game._paintedSnapshot) && !game._map_blanked
+        && !game._levelgenPaintFreeze && !game._physBlankToDocrt && !game._epyxPhys;
     const version = game.level ? _map_paint_cache(game.level).versions[y] : -1;
     const sameMode = cache.rogueMap === rogueMap && cache.rogueColor === rogueColor
         && cache.decAllowed === decAllowed && cache.heroColor === heroColor
