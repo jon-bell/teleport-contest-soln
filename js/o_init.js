@@ -3,9 +3,9 @@
 // Phase II Livesnap StaticOverlays hooks (FIELDS.md 11.4):
 //   - `isWanNothingNodir()` & `object_tough()` supply `staticOverlays.objectDefinitions`
 //     on export (js/livesnap.js staticOverlays()).
-//   - `object_runtime_rest_snapshot({ wandNothingDirection, probabilities, classTotals })`
-//     restores wand-of-nothing direction and object generation probabilities on import
-//     (js/livesnap.js importObjectTable()).
+//   - `restoreObjectDefinitionsAndAppearances()` writes the live tables from
+//     `object_runtime_save_snapshot()` and restores the wand of nothing's
+//     randomized direction via `setWandDirection()`.
 // @ts-nocheck — sibling imports from hand-maintained js/*.js (see zap.ts).
 // C ref: NetHack 3.7 o_init.c randomize_gem_colors(83-109), setgemprobs(54-81),
 //        oinit(369-372), init_objects preamble.
@@ -205,7 +205,8 @@ const NODIR = 1;
 const IMMEDIATE = 2;
 /** Runtime oc_dir value for WAN_NOTHING, set by init_objects(). */
 let _wan_nothing_oc_dir = IMMEDIATE; /* default IMMEDIATE until init */
-stateRoot(() => _wan_nothing_oc_dir, saved => { _wan_nothing_oc_dir = saved; });
+export const setWandDirection = saved => { _wan_nothing_oc_dir = saved; };
+stateRoot(() => _wan_nothing_oc_dir, setWandDirection);
 /** True when WAN_NOTHING was assigned NODIR by init_objects(). */
 export function isWanNothingNodir() {
     return _wan_nothing_oc_dir === NODIR;

@@ -117,8 +117,8 @@ import {
     encode, decode, members, linkList, defs, enums, registry, int64, nativeText, orAbsent, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectType, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
 } from './livesnap_codecs.js';
-import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
-import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
+import { MKOBJ_OC_CLASS, MKOBJ_OC_COLOR } from './mkobj_data.js';
+import { MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
 import { OC_DESCR } from './oc_descr_data.js';
 import { OC_DIR } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
@@ -486,6 +486,9 @@ function progressState(ctx) {
     };
 }
 
+// o_init keeps these three tables live across shuffles and restores.
+// Read the wand direction separately, since that scalar changes on each reset.
+const { materials, probabilities, classTotals } = Objects.object_runtime_save_snapshot();
 const WAN_NOTHING = objectKey.dec('wand of nothing'), ZAP_CLASSES = ['wand', 'spellbook'];
 /** The mutable part of one object-table slot (o_init.c shuffles and gem probabilities). */
 function objectDefinition({ cIndex, class: oclass }) {
@@ -493,15 +496,15 @@ function objectDefinition({ cIndex, class: oclass }) {
     return {
         unidentifiedDescription: OC_DESCR[shown] ?? null,
         color: enumOf('color').enc(game._objColors?.[cIndex] ?? MKOBJ_OC_COLOR[cIndex]),
-        material: enumOf('material').enc(MKOBJ_OC_MATERIAL[cIndex]),
-        tough: Objects.object_tough(cIndex), generationProbability: MKOBJ_OC_PROB[cIndex],
+        material: enumOf('material').enc(materials[cIndex]),
+        tough: Objects.object_tough(cIndex), generationProbability: probabilities[cIndex],
         directionBehavior: F.objectDirection.enc(cIndex === WAN_NOTHING && Objects.isWanNothingNodir() ? 1 : OC_DIR[cIndex], ZAP_CLASSES.includes(oclass)),
         descriptionSource: shown === cIndex ? null : objectSlot.enc(shown),
     };
 }
-// Export counterpart of `restoreObjectDefinitionsAndAppearances()` (which restores MKOBJ_OC_MATERIAL, MKOBJ_OC_PROB,
+// Export counterpart of `restoreObjectDefinitionsAndAppearances()` (which restores materials, probabilities,
 // `_objDescrIdx`/`_objDescriptions`/`_objColors`/`_objMaterials`/`_objTough`, recomputes
-// MKOBJ_OCLASS_PROB_TOTALS, and calls `object_runtime_rest_snapshot()` in js/o_init.js).
+// classTotals, and calls `setWandDirection()` in js/o_init.js).
 // `appearanceDefinitions` encodes `enums.objectAppearance` via `objectDefinition(e)`
 // omitting `generationProbability` and `directionBehavior`.
 function staticOverlays() {
@@ -1443,21 +1446,18 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
     for (const { key, cIndex } of [...enums.object, ...enums.objectAppearance]) {
         const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
         const shown = slot.descriptionSource ? objectSlot.dec(slot.descriptionSource) : cIndex;
-        MKOBJ_OC_MATERIAL[cIndex] = enumOf('material').dec(slot.material);
-        MKOBJ_OC_PROB[cIndex] = slot.generationProbability ?? 0;
+        materials[cIndex] = enumOf('material').dec(slot.material);
+        probabilities[cIndex] = slot.generationProbability ?? 0;
         // the port keeps appearance columns only for the ranges o_init.c shuffles
         if (cIndex in game._objDescrIdx) {
             game._objDescrIdx[cIndex] = shown;
             game._objDescriptions[cIndex] = OC_DESCR[shown];
             game._objColors[cIndex] = enumOf('color').dec(slot.color);
         }
-        if (cIndex in game._objMaterials) game._objMaterials[cIndex] = MKOBJ_OC_MATERIAL[cIndex];
+        if (cIndex in game._objMaterials) game._objMaterials[cIndex] = materials[cIndex];
         if (cIndex in game._objTough) game._objTough[cIndex] = slot.tough;
     }
-    MKOBJ_OCLASS_PROB_TOTALS.fill(0);
-    MKOBJ_OC_PROB.forEach((prob, otyp) => { MKOBJ_OCLASS_PROB_TOTALS[MKOBJ_OC_CLASS[otyp]] += prob; });
-    Objects.object_runtime_rest_snapshot({
-        wandNothingDirection: F.ZAP_DIRECTIONS.indexOf(objectDefinitions['wand of nothing'].directionBehavior),
-        probabilities: MKOBJ_OC_PROB, classTotals: MKOBJ_OCLASS_PROB_TOTALS,
-    });
+    classTotals.fill(0);
+    probabilities.forEach((prob, otyp) => { classTotals[MKOBJ_OC_CLASS[otyp]] += prob; });
+    Objects.setWandDirection(F.ZAP_DIRECTIONS.indexOf(objectDefinitions['wand of nothing'].directionBehavior));
 }
