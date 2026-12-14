@@ -31,14 +31,14 @@
 //     ids in `type.mods`; the same id with different text refuses the module.
 //
 // Lifecycle (0 RNG):
-//   - ext_build_types(loaded) is called once from ext_host.js ext_load(), after
+//   - ext_build_types(loaded) is called once from ext_host.js ext.load(), after
 //     every enabled module's install(api) has finished.  It first calls
 //     ext_forget_types() to truncate MONSTER_COLUMNS back to NUMMONS and pop
 //     custom ARTILIST/ARTI_NOGEN entries from any prior game in this process,
 //     then registers each module's objects -> monsters -> artifacts in
 //     config.jsModules order so indexes are deterministic across saves.
 //   - Undo / redo: types are static for the session and need no rebuild.
-//   - Livesnap import: ext_load() rebuilds the exact same indexes before
+//   - Livesnap import: ext.load() rebuilds the exact same indexes before
 //     importPortableSave() decodes monster/artifact keys (livesnap_codecs.js).
 import monAcPack from './makemon_ac.json' with { type: 'json' };
 import corpsePack from './eat_corpse_data.json' with { type: 'json' };

@@ -1,5 +1,5 @@
 // Extension lifetime (phase2/extensions/API.md). ext_configure reads the
-// launch listing. Selection resolves branch conflicts, then ext_load installs
+// launch listing. Selection resolves branch conflicts, then load installs
 // enabled modules in listing order. Each receives its own bound API from
 // ext_api.js. ext_types.js builds the shared type tables after installation.
 //
@@ -134,7 +134,7 @@ export const Is_container = (obj) => ext_obj(obj)?.box ?? (obj.otyp >= LARGE_BOX
 export const unit_weight = (obj) => ext_obj(obj)?.weight ?? (OC_WEIGHT[obj.otyp | 0] | 0);
 
 // Tracks whether a prior session in this process added types to static tables,
-// so a subsequent ordinary game still truncates them back to vanilla in ext_load().
+// so a subsequent ordinary game still truncates them back to vanilla in load().
 let typesBuilt = false;
 
 // A refusal of a module, at launch or when it is loaded; it names the module.
@@ -174,14 +174,14 @@ export function ext_configure(jsModules = []) {
 }
 
 // A new game starts with the modules that are enabled by default.
-export function ext_new_game() {
+export function new_game() {
     game.ext = { enabled: [], state: {}, reflect: {} };
     select(idsOf(listing.filter(m => m.defaultEnabled)));
 }
 
 // The configured modules, each with whether this game has it enabled.
-export const ext_listing = () => listing.map((m) => ({ ...m, enabled: game.ext.enabled.includes(m.id) }));
-export const ext_enabled = () => ext_listing().filter((m) => m.enabled);
+export const list = () => listing.map((m) => ({ ...m, enabled: game.ext.enabled.includes(m.id) }));
+export const enabled = () => list().filter((m) => m.enabled);
 
 // Enable `ids`, earlier ones first: a module that replaces the same branch as
 // one already chosen stays off and is reported.  `game.ext.enabled` is always
@@ -199,9 +199,9 @@ function select(ids, conflict = () => {}) {
 
 // OPTIONS=mods:<ids separated by spaces or '+'>.  The list is the whole
 // selection; an empty value gives the default and `none` alone gives none.
-export function ext_mods_option(value, config_error) {
+export function mods_option(value, config_error) {
     const names = value.split(/[ +]+/).filter(Boolean);
-    if (!names.length) return ext_new_game();
+    if (!names.length) return new_game();
     if (names.length === 1 && names[0].toLowerCase() === 'none') return select([]);
     const seen = new Set(), ids = [];
     for (const raw of names) {
@@ -216,7 +216,7 @@ export function ext_mods_option(value, config_error) {
 
 // The selector's answer: `ids` are the modules left selected.  One the player
 // has just turned on wins a branch from one that was on before.
-export function ext_selector_accept(ids) {
+export function selector_accept(ids) {
     const was = game.ext.enabled;
     select([...ids.filter((id) => !was.includes(id)), ...ids.filter((id) => was.includes(id))]);
 }
@@ -285,11 +285,11 @@ function check_api_uses(files, ext_provides) {
 // Import and install the enabled modules, in listing order, once the
 // selection is final.  Nothing here draws a random number.  A module that
 // cannot be loaded refuses the game.
-export async function ext_load() {
+export async function load() {
     resetModules();
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
-    for (const listed of ext_enabled()) {
+    for (const listed of enabled()) {
         try {
             const { ext_api, ext_provides } = await import('./ext_api.js');
             check_api_uses(listed.files, ext_provides);
@@ -370,7 +370,7 @@ const branchLevels = () => branchMod?.definition.levels;
 
 // The module builder that makes the special level `file` in place of its
 // .lua script (a branch level, or a module's replacement for a native level).
-export function ext_builder(file) {
+export function builder(file) {
     const id = file.replace(/\.lua$/, '');
     for (const mod of loaded) {
         const build = mod.definition?.levels.find((level) => level.id === id)?.build ?? mod.levels?.[id];
@@ -444,7 +444,7 @@ export const level_name = (id) =>
 // entry lists that branch's levels, entry level first, and nothing else
 // (API.md, "Replacing Sokoban during dungeon setup").  Omitting `nlevels`
 // drops native Sokoban's rnd(2) variant roll; omitting `bonetag` disables bones.
-export function ext_dungeon_table(table) {
+export function dungeon_table(table) {
     const levels = branchLevels();
     return !levels ? table : table.map((dungeon) => (dungeon.name !== 'Sokoban' ? dungeon : {
         name: 'Sokoban', base: levels.length, alignment: 'neutral', flags: ['mazelike'], entry: -1, branches: [],
@@ -517,7 +517,7 @@ export const reflections = () => (!loaded.length ? []
     : Object.entries(game.ext.reflect).map(([target, source]) => [target.split(',').map(Number), source]));
 
 // ── Restoring (API.md Section 1, "On import" / "Versioning", & reflectionState)
-// Put back the module state of a saved game whose modules ext_load() has just
+// Put back the module state of a saved game whose modules load() has just
 // loaded: each saved api.state map replaces the installed one wholesale (keys
 // install(api) wrote that are absent from `saved` do not survive; no default
 // merging), and the active level's transient reflection overlays are rebuilt
