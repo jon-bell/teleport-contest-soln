@@ -117,12 +117,13 @@ const sameFields = (value, keys, image) => keys.length === image.keys.length
 // Compare bytes to preserve signed zero and NaN payloads. Only captures
 // can reuse an old image. Restore needs writable storage and seeds the
 // next comparison with the image we just restored.
-// A sparse array distinguishes a hole from an explicit undefined.
-// Byte views are dense, so only their contents need comparison.
-function sameElements(a, b, sparse = false) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++)
-        if (!Object.is(a[i], b[i]) || (sparse && (i in a) !== (i in b))) return false;
+// Read the length once and keep byte loads separate from array loads.
+// Only sparse rows distinguish holes from explicit undefined.
+function sameElements(a, b, sparse) {
+    let i = a.length;
+    if (i !== b.length) return false;
+    while (i--)
+        if (sparse ? !Object.is(a[i], b[i]) || (i in a) !== (i in b) : a[i] !== b[i]) return false;
     return true;
 }
 const byteView = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
