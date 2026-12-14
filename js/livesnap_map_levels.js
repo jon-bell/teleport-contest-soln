@@ -441,12 +441,6 @@ export const lightSource = {
     },
 };
 
-/** 9.6 — a worm's segments from its tail to the helper segment under its head. */
-export const wormSegments = C.linked({
-    enc: seg => [seg.wx, seg.wy],
-    dec: ([wx, wy]) => ({ wx, wy, nseg: null }),
-}, 'nseg');
-
 /** 9.7 — a gas cloud; C's remaining ttl is written as the move it expires on. */
 const REG_HERO_INSIDE = 1, REG_NOT_HEROS = 2;
 const REGION = C.mapped('region', {

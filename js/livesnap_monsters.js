@@ -170,7 +170,7 @@ const TRANSIT_BITS = 0x1f0;
 export const MONSTER = C.mapped('monster', {
     id: ['m_id', C.prefixed('monster')], species: 'mnum', originalShapechangerSpecies: 'cham',
     // placement first: on import it decides how the fields after it are read
-    placement: { enc: placementOf, dec: (w, ctx, mon) => { mon.mstate = PLACEMENT_BITS[w]; if (w === 'following') ctx.following.add(mon); } },
+    placement: { enc: placementOf, dec: (w, ctx, mon) => { mon.mstate = PLACEMENT_BITS[w]; } },
     transitState: ['mstate', transit],
     unmodeledState: {
         enc: (mon, ctx) => {

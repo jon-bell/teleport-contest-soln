@@ -275,7 +275,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     });
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
         id: `worm:${n}`, monster: monsterRef.enc(members(view.fmon, 'nmon').find(m => m.wormno === n), ctx),
-        segments: F.wormSegments.enc(tail), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
+        segments: members(tail, 'nseg').map(seg => [seg.wx, seg.wy]), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
     }] : []);
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
     const regions = live.map((reg, i) => ({ id: `region:${i + 1}`,
@@ -895,7 +895,7 @@ function importContext(global, savedTty) {
     const made = new Map();
     return {
         game, global, referenceGnuErePatterns: !savedTty,
-        following: new Set(), owners: new Map(), made,
+        owners: new Map(), made,
         resolveEntity(kind, id) {
             return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...F.MONSTER_SHELL }).get(id);
         },
@@ -966,9 +966,9 @@ function importWorms(part) {
     const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
     for (const { id, segments, nextGrowthMove } of Object.values(part.entities.worms)) {
         const n = Number(id.slice(5));
-        let headHelper = wtails[n] = F.wormSegments.dec(segments);
-        while (headHelper?.nseg) headHelper = headHelper.nseg;
-        wheads[n] = headHelper;
+        const nodes = segments.map(([wx, wy]) => ({ wx, wy }));
+        wtails[n] = linkList(nodes, 'nseg');
+        wheads[n] = nodes.at(-1) ?? null;
         wgrowtime[n] = Number(nextGrowthMove);
     }
     return { wheads, wtails, wgrowtime };
@@ -1138,6 +1138,7 @@ export async function importPortableSave(record) {
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) restoreEntityRecords(part, ctx);
     game.migrating_mons = monChain.dec(ordering.migratingMonsters, ctx);
+    // The ordering array alone restores the follower chain. Placement marks followers on export.
     game.mydogs = monChain.dec(ordering.followersInTransit, ctx);
     _gm_migrating().migrating_objs = objChain.dec(ordering.migratingObjects, ctx);
     // The port reads punishment through both the global and hero worn-slot views.
