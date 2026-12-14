@@ -33,12 +33,12 @@ export const TIME = C.mapped('timeState', {
 });
 const preferredPet = C.choice([null, 'little dog', 'kitten', 'pony'], [undefined, 'd', 'c', 'h']);
 export const PLAYER = C.mapped('playerIdentity', {
-    name: ['plname', C.nativeText], role: 'flags.initrole', race: 'flags.initrace',
+    name: 'plname', role: 'flags.initrole', race: 'flags.initrace',
     gender: 'flags.female', initialGender: 'flags.initgend', alignment: 'u.ualignbase.1',
-    characterCode: 'pl_character',
+    characterCode: ['pl_character', C.text],
     preferredPet: ['preferred_pet', C.withFallback(preferredPet, null)],
-    dogName: ['flags.dogname', C.nativeText], catName: ['flags.catname', C.nativeText],
-    horseName: ['flags.horsename', C.nativeText], fruitName: ['pl_fruit', C.nativeText], gameSeed: ['currentSeed', C.int64],
+    dogName: 'flags.dogname', catName: 'flags.catname',
+    horseName: 'flags.horsename', fruitName: 'pl_fruit', gameSeed: ['currentSeed', C.int64],
 });
 
 // ── 4.6 GameplayFlags ──────────────────────────────────────────────────────

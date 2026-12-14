@@ -76,7 +76,9 @@ function schemaCodec(name, wire, node, booleans, values) {
         return item === 'coord' ? listOf(point)
             : item?.startsWith('enum_') ? listOf(enumOf(item.slice(5))) : same;
     }
-    const codec = { integer: int, boolean: booleans, string: nullable ? orAbsent(text) : text }[inner?.type];
+    // Default to native buffers for strings. Plain JS strings (such as
+    // dungeon keys) use text explicitly. Nullable buffers default to absent.
+    const codec = { integer: int, boolean: booleans, string: nullable ? orAbsent(nativeText) : nativeText }[inner?.type];
     if (!codec) throw new Error(`livesnap: ${name}.${wire} needs a codec`);
     return codec;
 }
@@ -172,6 +174,7 @@ export const int = { enc: v => Number(v ?? 0), dec: v => v };
 export const flag = { enc: v => !!v, dec: Number };
 /** An option or flag the port keeps as true or false. */
 export const bool = { enc: v => !!v, dec: w => w };
+/** A JS string, already in the form used on the wire. */
 export const text = { enc: v => v ?? '', dec: v => v };
 /** A single ASCII code (0 when absent) encoded as a 0-or-1-character string. */
 export const charCode = { enc: v => v ? String.fromCharCode(v) : '', dec: w => w.charCodeAt(0) || 0 };

@@ -221,7 +221,7 @@ const dungeonFlags = { booleans: C.bool, auto: wire => `flags.${C.snakeCase(wire
 const dungeonKey = { enc: C.dungeonName, dec: (w, ctx) => ctx.game.dungeons.findIndex((_, dnum) => C.dungeonName(dnum) === w) };
 export const DUNGEON = C.mapped('dungeonRecord', {
     displayName: C.derived((dungeon, ctx) => C.dungeonName(ctx.game.dungeons.indexOf(dungeon))),
-    prototype: 'proto', bonesKey: ['boneid', C.charCode], fillLevel: 'fill_lvl', themedRooms: 'themerms',
+    prototype: ['proto', C.text], bonesKey: ['boneid', C.charCode], fillLevel: ['fill_lvl', C.text], themedRooms: ['themerms', C.text],
     themedRoomsAlignmentOrder: null, entryLevelNumber: 'entry_lev', reachedLevelNumber: 'dunlev_ureached',
     levelCount: 'num_dunlevs', ledgerStart: 'ledger_start', depthStart: 'depth_start', alignment: ['flags.align', C.alignMask],
 }, dungeonFlags);
@@ -246,7 +246,7 @@ export const BRANCH = C.mapped('branchRecord', {
     type: 'type', endOrientation: ['end1_up', [1, 0]],
 });
 export const SPECIAL_LEVEL = C.mapped('specialLevelAssignment', {
-    key: 'proto', level: 'dlevel', bonesKey: ['boneid', C.charCode], variantCount: 'rndlevs',
+    key: ['proto', C.text], level: 'dlevel', bonesKey: ['boneid', C.charCode], variantCount: 'rndlevs',
     alignment: ['flags.align', C.alignMask], flags: ['', {}, dungeonFlags],
 });
 /** The C variables that name special levels, by their levelAnchors field. */
@@ -271,7 +271,7 @@ export const LEVEL_MEMORY_FLAGS = C.mapped('levelMemoryFlags', {
 }, 'lower');
 /** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
 export const cemetery = C.linked(C.record(C.mapped('cemeteryEntry', {
-    who: ['who', C.nativeText], deathReason: ['how', C.nativeText], deathDatetime: 'when', position: C.coord('frpx', 'frpy'), known: 'bonesknown',
+    who: 'who', deathReason: 'how', deathDatetime: ['when', C.text], position: C.coord('frpx', 'frpy'), known: 'bonesknown',
 }, C.bool)));
 export const shopDamage = C.linked(C.record(C.mapped('shopDamage', {
     createdMove: 'when', repairCost: 'cost', position: 'place', originalTerrain: savedTerrain('typ'),
@@ -285,7 +285,7 @@ export const LEVEL_MEMORY = C.mapped('levelMemory', {
         shopType: ['shoptype', C.orNull(shopType)],
     }, 'same'],
     flags: ['flags', C.record(LEVEL_MEMORY_FLAGS)],
-    customName: ['custom', C.orAbsent(C.nativeText)], knownBranch: ['br.id', C.orAbsent(C.prefixed('branch'))],
+    customName: 'custom', knownBranch: ['br.id', C.orAbsent(C.prefixed('branch'))],
     finalRestingPlaces: ['final_resting_place', cemetery],
     rooms: ['msrooms', {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
@@ -300,7 +300,7 @@ const priceBound = (side, end) => ['_oc_price_seen', {
     dec: (w, ctx, row, q) => (w === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: Number(w) }),
 }];
 export const OBJECT_KNOWLEDGE = C.mapped('objectTypeKnowledge', {
-    nameKnown: '_oc_name_known', encountered: '_oc_encountered', userName: ['_oc_uname', C.orAbsent(C.nativeText)],
+    nameKnown: '_oc_name_known', encountered: '_oc_encountered', userName: '_oc_uname',
     sellPriceMinimumSeen: priceBound('sell', 'min'), sellPriceMaximumSeen: priceBound('sell', 'max'),
     buyPriceMinimumSeen: priceBound('buy', 'min'), buyPriceMaximumSeen: priceBound('buy', 'max'),
 });
@@ -319,7 +319,7 @@ const G_EXTINCT = 1, G_GENOD = 2;
 export const MONSTER_VITALITY = C.mapped('monsterVitality', {
     genocided: ['mvflags', C.maskBit(G_GENOD)], extinct: ['mvflags', C.maskBit(G_EXTINCT)],
 }, 'snake');
-export const KILLER = C.mapped('immediateKiller', { format: 'format', name: ['name', C.nativeText] });
+export const KILLER = C.mapped('immediateKiller', { format: 'format', name: 'name' });
 export const delayedKillers = C.linked(C.record([['property', 'id', C.enumOf('property')], ...KILLER]));
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
@@ -372,7 +372,7 @@ const recoverableText = (visibleSuffix, hidden) => ({
 export const ENGRAVING = C.mapped('engraving', {
     id: C.coordId('engraving', 'engr_x', 'engr_y'), position: C.coord('engr_x', 'engr_y'),
     type: ['engr_type', C.schemaChoice('engravingContext', 'type')], completionMove: 'engr_time',
-    actualText: ['text', C.nativeText], rememberedText: ['remembered', C.nativeText], pristineText: ['pristine', C.nativeText],
+    actualText: 'text', rememberedText: 'remembered', pristineText: 'pristine',
     guardsObjects: 'guardobjects', wipeproof: 'nowipeout', read: 'eread', revealed: 'erevealed',
     // Wiping hides leading blanks until level save. An explicitly supplied
     // recoverable value must survive even when it equals the visible text.

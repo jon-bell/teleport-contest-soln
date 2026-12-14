@@ -18,12 +18,12 @@ const nullableInt64 = C.orNull(C.int64, null);
 /** A C function-static the port keeps in a module, through that module's accessor. */
 const moduleStatic = (accessor, codec) => ({ enc: (g, ctx) => codec.enc(accessor(), ctx), dec: (w, ctx) => { accessor(codec.dec(w, ctx)); } });
 const gameLog = C.listOf(C.record(C.mapped('gameLogEntry', {
-    move: 'turn', text: ['text', C.nativeText], attributes: ['flags', C.bitNames('gameLogAttribute')],
+    move: 'turn', text: 'text', attributes: ['flags', C.bitNames('gameLogAttribute')],
 })));
 
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
 const HISTORY = C.mapped('historyState', {
-    repeatSuppressionMessage: ['_prevmsg', C.nativeText], gameLog: ['gamelog', gameLog],
+    repeatSuppressionMessage: '_prevmsg', gameLog: ['gamelog', gameLog],
     lastMessageKind: 'iflags.last_msg', lastHidingMonster: 'l.last_hider', whatDoesIntroShown: '_whatdoes_once',
     versionInformationInitialized: { enc: Lua.lua_version_known, dec: w => { if (w) Lua.get_lua_version(); } },
     simpleOptionsHelpEnabled: 'simple_options_help', warningArtifactVisibleMonsterCount: 'warn_obj_cnt',

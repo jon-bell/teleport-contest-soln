@@ -141,7 +141,7 @@ const SHOPKEEPER = C.mapped('shopkeeperExtra', {
     bill: C.countedList('bill', 'billct', C.record(BILL_ENTRY), { setCount: true }),
     occupancyRecheckPending: ['bill_p', { enc: v => v === BILL_RECHECK, dec: (w, ctx, eshk) => w ? BILL_RECHECK : eshk.bill }],
     breakSequence: 'break_seq', sequenceWasPeaceful: ['seq_peaceful', C.flag],
-    visitCount: 'visitct', customerName: ['customer', C.nativeText], shopkeeperName: ['shknam', C.nativeText],
+    visitCount: 'visitct', customerName: 'customer', shopkeeperName: 'shknam',
 }, { booleans: C.bool, auto: 'snake' });
 const BONES = C.mapped('bonesExtra', {
     parentMonster, oldAlignment: ['oldalign', {}, 'same'], experienceLevelAtDeath: 'deathlevel', species: 'mnum',
@@ -195,7 +195,7 @@ export const MONSTER = C.mapped('monster', {
     fleeTurns: 'mfleetim', blindTurns: 'mblinded', frozenTurns: 'mfrozen',
     strategy: ['mstrategy', { enc: v => String(v < 0 ? v >>> 0 : v ?? 0), dec: Number }],
     // Unlike strategy, all trap bits set is the signed long -1.
-    trapKnowledge: ['mtrapseen', C.int64],
+    trapKnowledge: 'mtrapseen',
     intrinsicResistances: 'mintrinsics', extrinsicResistances: 'mextrinsics',
     observedHeroResistances: 'seen_resistance',
     statuses: ['', {
