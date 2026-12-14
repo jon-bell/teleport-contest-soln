@@ -185,7 +185,7 @@ export const GAMEPLAY_FLAGS = C.mapped('gameplayFlags', {
     vanquishedSort: 'vanq_sortmode', selectedPantheon: 'pantheon',
     suppressAlertsBefore: ['suppress_alert', suppressAlert],
     discoverySort: ['discosort', C.withDefault(C.enumOf('discoverySort', 'osca'), 'o')],
-    lootSort: ['sortloot', [...'nlf']], inventoryClassOrder: 'inv_order',
+    lootSort: ['sortloot', [...'nlf']], inventoryClassOrder: ['inv_order', C.listOf(objectClass)],
     // the port keeps pickup_types as the classes' symbols
     pickupClasses: ['pickup_types', {
         enc: syms => [...syms ?? ''].map(s => objectClass.enc(def_oc_syms_chars.indexOf(s))),

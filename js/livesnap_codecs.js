@@ -54,8 +54,9 @@ export const schemaChoice = (name, field, values) => {
 
 /** Derive a codec directly from a schema property node in defs[name]. */
 function schemaCodec(name, wire, node, booleans, values) {
-    const union = node.anyOf ?? node.oneOf, nullable = !!union?.some(a => a.type === 'null');
-    const inner = nullable ? union.find(a => a.type !== 'null') : node, ref = definition(inner);
+    // Auto-mapped unions in this kit are [value, null]. Other unions
+    // have an explicit codec in their field table.
+    const inner = node.anyOf?.[0] ?? node, nullable = inner !== node, ref = definition(inner);
     if (ref === 'int64') return int64;
     if (ref === 'coord') return point;
     if (ref === 'entityRef') return entityRef(inner['x-livesnap-targetKinds'][0].slice(0, -1));
@@ -65,19 +66,11 @@ function schemaCodec(name, wire, node, booleans, values) {
         if (/(?:^l|L)evel$/.test(wire)) return levelId;
         if (/Room$/.test(wire)) return roomId();
     }
-    if (ref?.startsWith('enum_')) {
-        const e = ref.slice(5);
-        return !values && e === 'monster' ? (nullable ? species : monsterKey)
-            : !values && e === 'artifact' ? (nullable ? orNull(artifactKey) : artifactKey)
-            : enumOf(e, values);
-    }
+    if (!values && ref === 'enum_monster') return nullable ? species : monsterKey;
+    if (ref?.startsWith('enum_')) return enumOf(ref.slice(5), values);
     if (inner?.enum) return schemaChoice(name, wire, values);
-    if (inner?.type === 'array') {
-        const item = definition(inner.items);
-        if (item === 'id' && /(?:Rooms|Shops)$/.test(wire)) return roomString;
-        return item === 'coord' ? listOf(point)
-            : item?.startsWith('enum_') ? listOf(enumOf(item.slice(5))) : same;
-    }
+    // Only room and shop membership use arrays of room ids.
+    if (definition(inner?.items) === 'id') return roomString;
     // Default to native buffers for strings. Plain JS strings (such as
     // dungeon keys) use text explicitly. Nullable buffers default to absent.
     const codec = { integer: int, boolean: booleans, string: nullable ? orAbsent(nativeText) : nativeText }[inner?.type];

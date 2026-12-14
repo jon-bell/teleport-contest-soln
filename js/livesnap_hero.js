@@ -103,7 +103,7 @@ export const HERO = C.mapped('hero', {
         currentLevel: 'ulevel', highestRecoverableLevel: 'ulevelmax', highestLevelEver: 'ulevelpeak',
         experiencePoints: 'uexp', scoreExperience: 'urexp',
         // Keep all MAXULEV slots (30), including the unused zero entries.
-        levelHpGains: 'uhpinc', levelEnergyGains: 'ueninc',
+        levelHpGains: ['uhpinc', C.same], levelEnergyGains: ['ueninc', C.same],
     }],
     health: pool('uhp'), energy: pool('uen'),
     polymorph: ['', {

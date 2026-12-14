@@ -213,7 +213,7 @@ export const stairs = C.linked(C.record(C.mapped('stairway', {
     ladder: 'isladder', destinationLevel: 'tolev', traversedByHero: 'u_traversed',
 }, C.direct), () => ({ tolev: {} })));
 export const HERO_TRACK = C.mapped('heroTrack', {
-    capacity: 'utrack.length', count: 'utcnt', nextIndex: 'utpnt', slots: 'utrack',
+    capacity: 'utrack.length', count: 'utcnt', nextIndex: 'utpnt', slots: ['utrack', C.listOf(C.point)],
 });
 
 // ── 11.1 DungeonState ──────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ const G_EXTINCT = 1, G_GENOD = 2;
 export const MONSTER_VITALITY = C.mapped('monsterVitality', {
     genocided: ['mvflags', C.maskBit(G_GENOD)], extinct: ['mvflags', C.maskBit(G_EXTINCT)],
 }, C.snake);
-export const KILLER = C.mapped('immediateKiller', { format: 'format', name: 'name' });
+export const KILLER = C.mapped('immediateKiller', {}, C.direct);
 export const delayedKillers = C.linked(C.record([['property', 'id', C.enumOf('property')], ...KILLER]));
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────

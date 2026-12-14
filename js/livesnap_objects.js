@@ -183,7 +183,7 @@ const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 const OBJECT = C.mapped('object', {
     id: ['o_id', C.prefixed('object')], type: savedObjectType, placement,
     position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (w, ctx, obj) => { if (w) [obj.ox, obj.oy] = w; } },
-    quantity: 'quan', weight: 'owt', inventoryLetter: ['invlet', C.charCode], artifact: 'oartifact', age: 'age',
+    quantity: 'quan', weight: 'owt', inventoryLetter: ['invlet', C.charCode], artifact: ['oartifact', C.orNull(C.artifactKey)], age: 'age',
     wornMask: { enc: obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask), dec: (w, ctx, obj) => { obj.owornmask ??= Number(w); } },
     propertiesMask: C.constant('0'), nutritionRemaining: 'oeaten', timersAttached: 'timed', condition: C.record(OBJECT_CONDITION),
     blessed: ['blessed', C.bool], cursed: ['cursed', C.bool],
