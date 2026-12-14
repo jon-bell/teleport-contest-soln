@@ -41,7 +41,6 @@ export class UndoHistory {
     points = [];
     cursor = -1;
     prefix = null; // null inside a command, '' at its boundary, digits or keypad n while counting
-    keySent = false; // whether the current command has received a key
     live = true; // false until the adapter reinstalls the selected frame
     frame = null;
     constructor(limit) {
@@ -62,27 +61,25 @@ export class UndoHistory {
     // Match the raw prefix starting at the boundary. Once a non-count
     // key (including Backspace) reaches the game, later keys
     // belong to that reader until it returns to a command boundary.
-    rawUndoMoves(code) {
+    beginKey(code) {
         const count = this.prefix;
-        this.prefix = null;
         if (count === null) return;
         const { undoKey, numberPad } = this.point;
         if (code === undoKey) {
             const digits = numberPad ? count.slice(1) : count;
-            if (!digits) return 1; // bare undo or keypad n
-            return Number(digits) || undefined; // zeros pass the key through
+            const moves = digits ? Number(digits) : 1; // bare undo or keypad n
+            if (moves) return moves; // zeros pass the key through
         }
+
+        // Only the first key sent to the game leaves the empty prefix.
+        // Conduct is tentative until settle commits the branch. A seek
+        // restores it even when the history cursor stays put.
+        if (count === '' && this.hasTail) game.u.uconduct.reserved1++;
+        this.prefix = null;
         const key = String.fromCharCode(code);
         if (numberPad && !count) {
             if (key === 'n') this.prefix = key;
         } else if (/\d/.test(key)) this.prefix = count + key;
-    }
-
-    // Tentative until the next boundary. A seek restores the saved
-    // conduct along with the rest of the hero, even on a zero seek.
-    beforeGameKey() {
-        if (!this.keySent && this.hasTail) game.u.uconduct.reserved1++;
-        this.keySent = true;
     }
 
     // Once readKey parks, pair that checkpoint with the visible screen.
@@ -116,7 +113,6 @@ export class UndoHistory {
             numberPad: game.Cmd.num_pad,
         };
         this.prefix = '';
-        this.keySent = false;
         return observation;
     }
 
@@ -125,9 +121,8 @@ export class UndoHistory {
         const next = Math.min(Math.max(this.cursor + moves, 0), last);
         // Even a clamped seek must discard count digits, the # prompt and
         // any tentative undo conduct already applied on the first key.
-        if (this.keySent || next !== this.cursor) this.live = false;
+        if (!this.atCommandBoundary || next !== this.cursor) this.live = false;
         this.prefix = '';
-        this.keySent = false;
         this.cursor = next;
         const { turn, screen } = this.point;
         return { phase: 'command', turn, screen, rng: [], animationFrames: [] };

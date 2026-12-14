@@ -381,7 +381,7 @@ class Session {
         const { history } = this;
         if (this.ended || String(key) === '') return this.observe();
         const code = String(key).charCodeAt(0) & 0xff;
-        const undoMoves = history.rawUndoMoves(code);
+        const undoMoves = history.beginKey(code);
         let observation;
         if (undoMoves) {
             observation = history.seek(-undoMoves);
@@ -389,7 +389,6 @@ class Session {
             // The first key delivered to the game ends immediate re-export.
             if (game._importedPresentation?.messageWindow) game._topl_show_only = null;
             game._importedPresentation = null;
-            history.beforeGameKey();
             await this.advance(code);
             observation = history.settle(this.observe(), this.storage);
         }
