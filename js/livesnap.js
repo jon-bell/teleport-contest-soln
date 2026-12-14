@@ -586,6 +586,10 @@ const TTY_OPTIONS = '_blTerrain sounds getloc_travelmode'.split(' ');
 // remembers. Presentation records what is visible as differences from that
 // memory. Our tty extension keeps the pending buffer where it differs from
 // the visible glyph, plus actual paint and any backdrop under an overlay.
+const bufferPaint = loc => [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr];
+function applyPaint(loc, paint) {
+    [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint;
+}
 const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
 const r1WipeWire = (w, dec) => w && {
     ...w, lvl: dec ? game.level : undefined,
@@ -613,7 +617,7 @@ function presentationDocument(level, topline, history, ctx) {
         // Retain raw buffer paint even without a redraw cache; a remembered ghost can have no character.
         if (!sameRecord(buffered, drawn)) buffer.push({
             x, y, glyph: buffered,
-            paint: [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr],
+            paint: bufferPaint(loc),
             ...loc.disp_cls === 'mon' && loc.disp_mon_pm == null
                 && { monster: [loc.disp_mon_kind, loc.disp_mon_female] },
         });
@@ -1288,12 +1292,12 @@ export async function importPortableSave(record) {
         }
         Vision.restoreStaleVisionState(tty.staleVision);
         game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
-        for (const [target, keys, src, rebase] of [
-            [game, TTY_FIELDS, tty.fields, true],
-            [game.iflags, TTY_OPTIONS, tty.options, false],
+        for (const [target, keys, src] of [
+            [game, TTY_FIELDS, tty.fields],
+            [game.iflags, TTY_OPTIONS, tty.options],
         ]) {
             for (const k of keys) {
-                if (k in src) target[k] = rebase ? ttyField(k, src[k], historyLength) : src[k];
+                if (k in src) target[k] = ttyField(k, src[k], historyLength);
                 else delete target[k];
             }
         }
@@ -1315,7 +1319,7 @@ export async function importPortableSave(record) {
                     loc.disp_mon_pm = null; [loc.disp_mon_kind, loc.disp_mon_female] = monster;
                     if (paint) loc.disp_glyphmap_color = paint[1];
                 }
-                if (painted) bufferedPaint.set(y * NH.COLNO + x, paint ?? [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr]);
+                if (painted) bufferedPaint.set(y * NH.COLNO + x, paint ?? bufferPaint(loc));
             }
         });
         game._epyxPhys = tty.epyx && new Map(tty.epyx);
@@ -1323,10 +1327,9 @@ export async function importPortableSave(record) {
         forEachCell(game.level.locations, 1, (loc, at) => {
             // Control glyphs keep their buffer identity and the physical paint beneath it.
             if (loc.disp_ch !== '\x01')
-                [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint.get(at) ?? [' ', 8 /* NO_COLOR */, false, 0];
+                applyPaint(loc, paint.get(at) ?? [' ', 8 /* NO_COLOR */, false, 0]);
             loc.disp_capture_cell = null;
-            const backdrop = loc.disp_capture_cache?.backdrop;
-            loc.disp_capture_cache = backdrop ? { cell: null, backdrop } : null;
+            Display._cache_paint(loc, null);
             const buffered = bufferedPaint.get(at);
             // Retain physical descriptors, including erased blanks and dormant Rogue colours.
             const physical = game._epyxPhys?.get(at), glyph = physical?.glyph;
@@ -1345,7 +1348,7 @@ export async function importPortableSave(record) {
                     && (!physical || (loc.disp_cls === 'mon' && glyph?.cls === 'mon')) ? null : physical ?? {
                     ...(painted.get(at) ?? { glyph: { cls: 'unexplored' } }),
                     ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
-                [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = buffered;
+                applyPaint(loc, buffered);
             }
         }, Display.invalidate_map_row);
         // Overlay removal needs the original physical cell, even when

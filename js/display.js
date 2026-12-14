@@ -5844,7 +5844,7 @@ export function displayed_glyph_descriptor(loc) {
 }
 // The cache normally holds just a cell. While covered, replace the visible
 // cell and retain the backdrop. Earlier Undo images may share the old pair.
-function _cache_paint(loc, cell, backdrop = loc.disp_capture_cache?.backdrop) {
+export function _cache_paint(loc, cell, backdrop = loc.disp_capture_cache?.backdrop) {
     loc.disp_capture_cache = backdrop ? { cell, backdrop } : cell;
     return cell;
 }
