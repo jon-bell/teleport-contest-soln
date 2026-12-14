@@ -20,10 +20,11 @@ const roots = [];
 const shared = new Set();
 // Capture-only leaf copies: no mutable children, cycles, or live restore targets.
 // Weak keys release entries with their live objects when a history is discarded.
+// One image per live leaf. Records include their key lists, while arrays
+// and views are compared directly with their previous contents.
 const leaves = new WeakMap();
 // Restoring an image seeds the live copy's next capture with this same metadata.
 const leafImages = new WeakMap();
-const viewImages = new WeakMap();
 let pristine = null;
 
 /** Declare module-level state.  A container that is never reassigned needs no
@@ -117,6 +118,14 @@ const sameFields = (value, keys, image) => keys.length === image.keys.length
 // Compare bytes to preserve signed zero and NaN payloads. Only captures
 // can reuse an old image. Restore needs writable storage and seeds the
 // next comparison with the image we just restored.
+// A sparse array distinguishes a hole from an explicit undefined.
+// Byte views are dense, so only their contents need comparison.
+function sameElements(a, b, sparse = false) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++)
+        if (!Object.is(a[i], b[i]) || (sparse && (i in a) !== (i in b))) return false;
+    return true;
+}
 const byteView = v => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
 // Copy an object graph iteratively (avoiding recursion depth limits on long
 // monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
@@ -143,16 +152,13 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = copies._live, els
         if (clone) return clone(value, copies, copyOf, detached);
         // Only containers need a second pass to reconnect their children.
         let src = false;
+        const previous = capture && leaves.get(value);
         const leaf = !capture && !detached && leafImages.get(value);
         if (leaf) {
             copy = Array.isArray(value) ? value.slice() : { ...value };
             leaves.set(copy, leaf);
         } else if (capture && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
-            const previous = leaves.get(value);
-            let same = previous?.length === value.length;
-            for (let i = 0; same && i < value.length; i++)
-                same = Object.is(value[i], previous[i]) && (i in value) === (i in previous);
-            if (same) copy = previous;
+            if (previous && sameElements(value, previous, true)) copy = previous;
             else {
                 copy = value.slice();
                 leafImages.set(copy, copy);
@@ -165,20 +171,19 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = copies._live, els
             const proto = Object.getPrototypeOf(value);
             if (proto === Object.prototype) {
                 // Compare before spreading the common unchanged plain record.
-                const previous = capture && leaves.get(value);
                 if (previous && !Object.getOwnPropertySymbols(value).length
                     && sameFields(value, Object.keys(value), previous)) {
-                    copies.set(value, previous.copy);
-                    return previous.copy;
-                }
-                copy = { ...value };
-                const keys = capture && Reflect.ownKeys(copy);
-                if (!keys || !keys.every(k => scalar(copy[k]))) src = copy;
-                else if (previous && sameFields(copy, keys, previous)) copy = previous.copy;
-                else {
-                    const image = { keys, copy };
-                    leaves.set(value, image);
-                    leafImages.set(copy, image);
+                    copy = previous.copy;
+                } else {
+                    copy = { ...value };
+                    const keys = capture && Reflect.ownKeys(copy);
+                    if (!keys || !keys.every(k => scalar(copy[k]))) src = copy;
+                    else if (previous && sameFields(copy, keys, previous)) copy = previous.copy;
+                    else {
+                        const image = { keys, copy };
+                        leaves.set(value, image);
+                        leafImages.set(copy, image);
+                    }
                 }
             }
             else if (value instanceof Map) { copy = new Map(); src = value; }
@@ -188,19 +193,14 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = copies._live, els
                 if (detached) copy = new value.constructor(copyOf(value.buffer), value.byteOffset,
                     value instanceof DataView ? value.byteLength : value.length);
                 else {
-                    const previous = capture && viewImages.get(value);
-                    let same = previous && value.byteLength === previous.byteLength;
-                    if (same) {
-                        const a = byteView(value), b = byteView(previous);
-                        for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
-                    }
-                    if (same) copy = previous;
+                    if (previous && value.byteLength === previous.byteLength
+                        && sameElements(byteView(value), byteView(previous))) copy = previous;
                     else {
                         copy = value instanceof DataView
                             ? new DataView(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength))
                             : value.slice();
-                        if (capture) viewImages.set(value, copy);
-                        else if (copies._live) viewImages.set(copy, value);
+                        if (capture) leaves.set(value, copy);
+                        else if (copies._live) leaves.set(copy, value);
                     }
                 }
             }
