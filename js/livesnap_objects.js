@@ -105,8 +105,6 @@ const STATE_KINDS = {
     'novel': [['novelIndex', 'corpsenm', C.int], ['studyCount', 'usecount', C.int]],
     'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: w => w ? 0 : 1 }),
 };
-/** The registry entry of an object's otyp (a module type's is its `like` type's). */
-const objectType = obj => C.enums.object.find(entry => entry.cIndex === obj.otyp);
 /** An object's type: its otyp, or the module type it names in mod_id (4.1.1). */
 const savedObjectType = {
     enc: obj => C.moduleKey(ext.obj(obj)) ?? C.objectKey.enc(obj.otyp),
@@ -118,7 +116,7 @@ const savedObjectType = {
 };
 const migratingToSpecies = obj => obj.where === NH.OBJ_MIGRATING && (obj.owornmask & NH.MIGR_TO_SPECIES);
 function decodeTypeFields(w, ctx, obj) {
-    const { stateKind, key } = objectType(obj);
+    const { stateKind, key } = C.objectType(obj.otyp);
     if (!migratingToSpecies(obj))
         obj.corpsenm = obj.globby ? C.monsterKey.dec(key.slice(8))
             : ['boulder', 'loadstone'].includes(key) ? 0 : -1;
@@ -147,10 +145,10 @@ function unmodeledState(obj, typed, condition, ctx) {
 }
 // Hazard, damage and lock bits belong to condition only when the type
 // gives them that meaning. Otherwise they survive in unmodeledState.
-const gatedCond = (pred, codec) => ({ enc: (v, ctx, obj) => !!v && pred(objectType(obj).conditionSemantics), dec: codec.dec });
+const gatedCond = (pred, codec) => ({ enc: (v, ctx, obj) => !!v && pred(C.objectType(obj.otyp).conditionSemantics), dec: codec.dec });
 const OBJECT_CONDITION = C.mapped('objectCondition', {
     primaryDamage: 'oeroded', secondaryDamage: 'oeroded2', damageProof: 'oerodeproof', rechargeCount: 'recharged',
-    onIce: C.derived(obj => objectType(obj).conditionSemantics.recharge === 'on ice' && !!obj.recharged),
+    onIce: C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged),
     locked: ['olocked', gatedCond(m => m.broken === 'broken lock', C.bool)],
     broken: ['obroken', gatedCond(m => m.broken !== 'none', C.flag)],
     hazardActive: ['otrapped', gatedCond(m => m.hazard !== 'none', C.flag)],
@@ -207,7 +205,7 @@ export const object = {
         record.extra = C.encode(OBJECT_EXTRA, obj, ctx);
         record.extensions = obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
             ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {};
-        const { stateKind } = objectType(obj);
+        const { stateKind } = C.objectType(obj.otyp);
         const typed = stateKind === 'tin' ? tin.enc(obj) : C.encode(STATE_KINDS[stateKind], obj, ctx);
         record.unmodeledState = unmodeledState(obj, typed, record.condition, ctx);
         return Object.assign(record, typed);
@@ -222,4 +220,4 @@ export const object = {
     },
 };
 
-export { objectType, migrationTraits };
+export { migrationTraits };

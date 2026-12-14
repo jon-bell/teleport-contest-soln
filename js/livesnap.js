@@ -114,7 +114,7 @@ import { oracle_keys } from './rumors.js';
 import * as Lua from './nhlua.js';
 import {
     encode, decode, members, linkList, defs, enums, registry, int64, nativeText, orAbsent, ledgerLevel, dungeonName, point,
-    chain, objChain, monChain, monsterRef, entityId, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
+    chain, objChain, monChain, monsterRef, entityId, objectType, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_PROB, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OCLASS_PROB_TOTALS } from './mkobj_data.js';
 import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
@@ -508,7 +508,7 @@ function staticOverlays() {
             ...enums.object.map(e => [e.key, objectDefinition(e)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
             ...Object.values(ext.types.objects).map(type => {
-                const like = enums.object.find(e => e.cIndex === type.like);
+                const like = objectType(type.like);
                 return [moduleKey(type), {
                     ...objectDefinition(like), unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,
                     ...like.class === 'wand' && { directionBehavior: 'non-directional' },

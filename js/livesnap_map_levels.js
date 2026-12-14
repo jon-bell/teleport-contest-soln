@@ -1,8 +1,6 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import * as C from './livesnap_codecs.js';
-import { objectType } from './livesnap_objects.js';
 import { remembered_glyph_cell, GLYPH_OBJ_OFF } from './display.js';
-import { savedTerrain } from './livesnap_monsters.js';
 import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
@@ -45,7 +43,14 @@ const terrainFlags = {
         return flags | (value === true ? bits : value & bits);
     }, w.terrainTransitionResidue ?? 0),
 };
-C.lazy.terrainFlags = terrainFlags;
+/** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
+export function savedTerrain(typ) {
+    return {
+        enc: owner => Object.fromEntries(Object.entries(terrainFlags.enc(owner[typ], owner.flags))
+            .filter(([, value]) => value !== null && value !== false)),
+        dec: (w, ctx, owner) => { owner[typ] = C.terrain.dec(w.terrain); owner.flags = terrainFlags.dec(w); },
+    };
+}
 // A set horizontal bit survives terrain replacement, even on a floor.
 // Only structural terrain interprets a clear bit as vertical. Fountains
 // and graves reuse the bit for unrelated flags.
@@ -98,7 +103,7 @@ const sex = female => female ? 'female' : 'male';
 // Both generic-object union arms are valid; preserve the imported arm for reload equality.
 const objectDetail = g => g.savedDetail ?? (g.otyp === STATUE && g.corpsenm != null ? { kind: 'statue', species: C.monsterKey.enc(g.corpsenm), gender: sex(g.female) }
     : g.otyp === CORPSE ? { kind: 'corpse', species: C.monsterKey.enc(g.corpsenm) }
-    : g.otyp > 0 && g.otyp < FIRST_OBJECT - 1 ? { kind: 'object class', objectClass: objectType(g).class }
+    : g.otyp > 0 && g.otyp < FIRST_OBJECT - 1 ? { kind: 'object class', objectClass: C.objectType(g.otyp).class }
     : C.objectKey.toKey.has(g.otyp) ? { kind: 'object', object: C.objectKey.enc(g.otyp) }
     : { kind: 'appearance', appearance: C.objectSlot.enc(g.otyp) });
 // Module objects use their prototype's glyph. Their entity records
@@ -270,7 +275,7 @@ export const cemetery = C.linked(C.record(C.mapped('cemeteryEntry', {
     who: ['who', C.nativeText], deathReason: ['how', C.nativeText], deathDatetime: 'when', position: C.coord('frpx', 'frpy'), known: 'bonesknown',
 }, C.bool)));
 export const shopDamage = C.linked(C.record(C.mapped('shopDamage', {
-    createdMove: 'when', repairCost: 'cost', position: 'place', originalTerrain: savedTerrain('typ', 'flags'),
+    createdMove: 'when', repairCost: 'cost', position: 'place', originalTerrain: savedTerrain('typ'),
 })));
 export const LEVEL_MEMORY = C.mapped('levelMemory', {
     level: 'lev',

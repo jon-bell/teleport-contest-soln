@@ -30,9 +30,9 @@ export const nativeText = {
     dec: w => w?.bytes ?? String.fromCharCode(...new TextEncoder().encode(w ?? '')),
 };
 
-// The mutually dependent field tables install these codecs during
-// module initialization. Read them only when encoding or decoding a save.
-export const lazy = {};
+/** Registry data for a native object type or a module's native template.
+ * Appearance-only slots leave gaps, so look up cIndex explicitly. */
+export const objectType = index => enums.object.find(entry => entry.cIndex === index);
 export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
 
 export const snakeCase = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);

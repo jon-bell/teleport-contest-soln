@@ -1,5 +1,6 @@
 // Monster identity, placement, migration, disguise and extra records.
 import * as C from './livesnap_codecs.js';
+import { savedTerrain } from './livesnap_map_levels.js';
 import {
     MON_DETACH, MON_MIGRATING, MON_LIMBO, M_AP_TYPMASK, M_AP_F_DKNOWN,
     FCSIZ, I_SPECIAL, MIGR_LEFTOVERS, MTSZ,
@@ -148,16 +149,8 @@ const SHOPKEEPER = C.mapped('shopkeeperExtra', {
 const BONES = C.mapped('bonesExtra', {
     parentMonster, oldAlignment: ['oldalign', {}, 'same'], experienceLevelAtDeath: 'deathlevel', species: 'mnum',
 }, 'same');
-/** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
-function savedTerrain(typ, flags) {
-    return {
-        enc: owner => Object.fromEntries(Object.entries(C.lazy.terrainFlags.enc(owner[typ], owner[flags]))
-            .filter(([, value]) => value !== null && value !== false)),
-        dec: (w, ctx, owner) => { owner[typ] = C.terrain.dec(w.terrain); owner[flags] = C.lazy.terrainFlags.dec(w); },
-    };
-}
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
-const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp', 'flags')]]);
+const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp')]]);
 const VAULT_GUARD = C.mapped('vaultGuardExtra', {
     parentMonster, restoreCursor: 'fcbeg', constructedLength: 'fcend', vaultRoom: ['vroom', C.roomId(0)],
     goal: C.coord('gdx', 'gdy'), previousPosition: C.coord('ogx', 'ogy'), homeLevel: 'gdlevel',
@@ -229,4 +222,4 @@ export const MONSTER = C.mapped('monster', {
     },
 });
 
-export { arrival, savedTerrain };
+export { arrival };
