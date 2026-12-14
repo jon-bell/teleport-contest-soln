@@ -1,4 +1,3 @@
-import { NH, ext } from './runtime.js';
 import { menuitem_invert_test } from './windows.js';
 import { MENU_ITEMFLAGS_SKIPINVERT } from './const.js';
 // @ts-nocheck
@@ -23,7 +22,7 @@ import { nhgetch } from './input.js';
 import { vision_recalc } from './vision.js';
 import { oc_merge } from './oc_merge.generated.js';
 import { canspotmon, unmap_invisible } from './display.js';
-import { pline_more } from './display.js';
+import { NH, ext, pline_more } from './play.js';
 import { flash_mon } from './mon.js';
 import { pline, There, gamelog_add, livelog_printf } from './pline.js';
 import { topl_park_cursor, TOPL_LIMIT, _topl_more_pages, use_last_flush_snapshot, restore_occupation_topline, restore_command_topline } from './display.js';

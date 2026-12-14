@@ -18,7 +18,6 @@ import { olfaction } from './mondata.js';
 //                         note above restore_saved_game() below.
 
 import { game } from './gstate.js';
-import { NH, copyGraph } from './runtime.js';
 import { init_rect } from './rect.js';
 import { align_str } from './insight.js';
 import { setuwep } from './wield.js';
@@ -41,7 +40,7 @@ import {
 } from './save.js';
 import { vfsReadFile, vfsDeleteFile, vfsWriteFile } from './storage.js';
 import { docrt, cls, clear_glyph_buffer, see_monsters, _topline_more_pending, flush_screen, reglyph_darkroom, reset_glyphmap } from './display.js';
-import { checkpoint_topline } from './display.js';
+import { NH, copyGraph, checkpoint_topline } from './play.js';
 import { max_rank_sz } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { pline, You } from './pline.js';

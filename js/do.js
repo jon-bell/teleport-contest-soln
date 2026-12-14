@@ -1,4 +1,4 @@
-import { pline_started, pline_more, checkpoint_topline } from './display.js';
+import { pline_started, pline_more, checkpoint_topline, NH, ext, immutableCopy } from './play.js';
 // Phase II level-transition & extension hooks (API.md Section 2, 3, 5):
 //   - `level.stashState` endgame retention: in goto_level() / cant_go_back (`newdungeon && In_endgame`),
 //     detaches each ext.stashes() container, recursively stops timers, resets lock-picking context,
@@ -12,7 +12,6 @@ import { pline_started, pline_more, checkpoint_topline } from './display.js';
 //   - `hero_climb` hook: doup() ('<') calls ext.hook('hero_climb', ...) before "You can't go up here.".
 import { add_to_migration, extract_nobj } from './mkobj.js';
 import { Soundeffect } from './mon.js';
-import { NH, ext, immutableCopy } from './runtime.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106

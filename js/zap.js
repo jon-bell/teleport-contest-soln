@@ -1,8 +1,7 @@
 // Phase II Livesnap & Extension hooks (FIELDS.md 12.2, API.md Section 3):
 //   - `wish_history_list()` exposes wish history for js/livesnap_fields.js `HISTORY.wishHistory` (`held()`).
 //   - `ext.attack_refused()` checks `attack_monster`/`hero_attack_monster`; `ext.door()` wraps door lines.
-import { pline_started } from './display.js';
-import { NH, ext, stateRoot } from './runtime.js';
+import { pline_started, NH, ext, stateRoot } from './play.js';
 import { msgtype_type } from './options.js';
 import { nh_delay_output } from './animframes.js';
 import { fixup_oil, get_mtraits, free_omid, free_omonst, recreate_pile_at, replace_object, stone_object_type, stone_furniture_type, corpse_revive_type } from './mkobj.js';

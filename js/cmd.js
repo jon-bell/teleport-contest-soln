@@ -1,4 +1,7 @@
-import * as Display from './display.js';
+import {
+    Display, material, ext_hook, ext_obj, object_hook,
+    Is_box, Is_container, stateRoot, stateShared,
+} from './play.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
 //   - Observation phase 'command': parse() sets `game.program_state.command_boundary = starts_command`;
 //     readchar_core() clears `command_boundary = false` on the first key read.
@@ -10,7 +13,6 @@ import * as Display from './display.js';
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
 //     for farlook, including unambiguous symbols, traps and engravings; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
 //     `ext_obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
-import { material, ext_hook, ext_obj, object_hook, Is_box, Is_container, stateRoot, stateShared } from './runtime.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import * as Undo from './undo.js';
 import { encumber_msg } from './pickup.js';

@@ -1,5 +1,4 @@
-import { message_started } from './display.js';
-import { NH, ext, stateValue } from './runtime.js';
+import { message_started, NH, ext, stateValue } from './play.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
 // Phase II Livesnap & undo hook (FIELDS.md 12.2):
