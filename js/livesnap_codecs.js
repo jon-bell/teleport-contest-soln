@@ -37,8 +37,6 @@ export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).fin
 
 export const snakeCase = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 export const mapEntries = (items, fn) => Object.fromEntries(items.map(fn));
-// Restore the supplied order of an ordered set after reading native flags.
-// New entries follow in their native traversal order. Only sort fresh rows.
 
 const AUTO_RULES = { same: k => k, snake: snakeCase, lower: k => k.toLowerCase() };
 const schemaProps = name => defs[name].properties ?? defs[name].oneOf?.[0]?.properties;
@@ -58,7 +56,7 @@ function schemaCodec(name, wire, node, booleans) {
     const inner = nullable ? union.find(a => a.type !== 'null') : node, ref = definition(inner);
     if (ref === 'int64') return int64;
     if (ref === 'coord') return point;
-    if (ref === 'entityRef') return crossPartEntityReference(inner['x-livesnap-targetKinds'][0].slice(0, -1));
+    if (ref === 'entityRef') return entityRef(inner['x-livesnap-targetKinds'][0].slice(0, -1));
     if (ref === 'id') {
         if (inner['x-livesnap-historicalKind']) return historic(inner['x-livesnap-historicalKind'].slice(0, -1));
         if (/(?:^l|L)evel$/.test(wire)) return levelId;
@@ -124,8 +122,9 @@ function writePath(owner, path, value) {
     keys.reduce((at, key) => at[key] ??= {}, owner)[last] = value;
 }
 
-/** Retain the supplied order of a set, including records keyed by one field.
- * Symbol tables also use the saved keys to identify explicit zero overrides. */
+// Restore the supplied order of an ordered set after reading native flags.
+// New entries follow in their native traversal order. Only sort fresh rows.
+// Symbol tables also use the saved keys to identify explicit zero overrides.
 export const orderedSet = (codec, path, key = v => v) => ({
     enc: (v, ctx, owner) => {
         const saved = readPath(owner, path) ?? [];
@@ -269,7 +268,10 @@ export function choice(keys, values = keys.map((_, i) => i), initial = values[0]
  * A ruleset enum that the game's modules extend (FIELDS.md 4.1.1): an added
  * type is written "mod:<its content id>".  `added()` lists [port value, type].
  */
-function extended(base, added) {
+function extended(kind, index) {
+    const base = enumOf(kind);
+    // The host replaces its tables on load, so look up the live one each time.
+    const added = () => Object.values(ext.types[kind + 's']).map(type => [type[index], type]);
     return {
         ...base,
         enc: v => base.toKey.get(v) ?? moduleKey(added().find(([val]) => val === v)?.[1]),
@@ -279,20 +281,20 @@ function extended(base, added) {
     };
 }
 export const moduleKey = type => type && `mod:${type.id}`;
-/** A module species has the index ext.types gave it, after NetHack's own. */
-export const monsterKey = extended(enumOf('monster'), () => Object.entries(ext.types.monsters).map(([m, t]) => [Number(m), t]));
-export const artifactKey = extended(enumOf('artifact'), () => Object.values(ext.types.artifacts).map(t => [t.index, t]));
+export const monsterKey = extended('monster', 'mndx');
+export const artifactKey = extended('artifact', 'index');
 export const species = orNull(monsterKey, -1);
 export const terrain = enumOf('terrain');
 export const mapSymbol = enumOf('mapSymbol');
 /** C's AM_* mask (align.h Amask2align). */
 export const alignMask = enumOf('alignment', [4, 2, 1, 0]);
 /** Every slot of the object table: object types and appearance-only slots. */
-export const objectSlot = (() => {
-    const types = enumOf('object'), looks = enumOf('objectAppearance');
-    return { enc: v => types.toKey.get(v) ?? looks.toKey.get(v), dec: w => types.toValue.get(w) ?? looks.toValue.get(w), types, looks };
-})();
-export const objectKey = objectSlot.types;
+export const objectKey = enumOf('object');
+const looks = enumOf('objectAppearance');
+export const objectSlot = {
+    enc: v => objectKey.toKey.get(v) ?? looks.toKey.get(v),
+    dec: w => objectKey.toValue.get(w) ?? looks.toValue.get(w),
+};
 /** The keys of the set bits of a mask, in registry order. */
 export const bitNames = name => {
     const entries = enums[name].map((e, i) => [e.key, e.cValue ?? (1 << i)]);
@@ -327,7 +329,7 @@ export const historic = kind => orNull(prefixed(kind), 0);
  * Import calls `ctx.resolveEntity(kind, id)` which lazily creates a shared shell on first
  * mention so forward references and cycles share the same object.
  */
-export const crossPartEntityReference = kind => ({
+const entityRef = kind => ({
     enc: (v, ctx) => {
         if (!v) return null;
         const part = ctx.owners.get(v);
@@ -335,7 +337,7 @@ export const crossPartEntityReference = kind => ({
     },
     dec: (w, ctx) => w === null ? null : ctx.resolveEntity(kind, w.$ref.slice(w.$ref.lastIndexOf('/') + 1)),
 });
-export const objectRef = crossPartEntityReference('object'), monsterRef = crossPartEntityReference('monster');
+export const objectRef = entityRef('object'), monsterRef = entityRef('monster');
 export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
 export { members };
 /** Link an array of nodes in place via `next` and return its head (or null if empty). */
