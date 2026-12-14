@@ -84,7 +84,9 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
 /** Make newgame() build the record's character without asking anything. */
 export function prepareSavedCharacterWithoutPrompts(record) {
     const { player } = record.game.parts.global;
-    decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender', 'name'].includes(name)), game, player, { game });
+    decode(F.PLAYER.filter(([name]) => ['role', 'race', 'initialGender'].includes(name)), game, player, { game });
+    // Keep matching launch bytes in case the 31-byte limit split a UTF-8 character.
+    if (String(nativeText.enc(game.plname)) !== player.name) game.plname = nativeText.dec(player.name);
     game.flags.initalign = enums.alignment.findIndex(e => e.key === player.alignment);
     game.tutorial_set_in_config = true;
     game.ext.enabled = ids(record.config.jsModules ?? []);
@@ -1045,6 +1047,19 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
     lights_rest_snapshot({ global: active.light_sources.reverse(), local: [] });   // it prepends each in turn
 }
 
+function restoreSplitText({ player, history }) {
+    const { enc, dec } = nativeText, { name } = player, launch = enc(game.plname);
+    if (name.endsWith('\uFFFD') && String(launch) === name && dec(name).length > game.plname.length) {
+        // Only the entry log and greeting identify copies of the launch name.
+        player.name = launch;
+        const { messages, pendingMessage, gameLog: [entry] } = history;
+        const repair = line => { line.text = enc(dec(line.text).replace(dec(name), () => game.plname)); };
+        if (entry?.text.startsWith(name + ' the ')) repair(entry);
+        for (const line of [...messages, pendingMessage])
+            if (line?.move != null && line.text.includes(name + ', welcome ')) repair(line);
+    }
+}
+
 // Decode over the bootstrap game. Resolve references across all parts
 // before making the current level live. Restore display options before
 // redraw, and saved memory afterwards because redraw observes the world.
@@ -1054,6 +1069,7 @@ export async function importPortableSave(record) {
     const { global, presentation } = parts;
     const savedTty = presentation?.extensions?.[TTY_EXTENSION];
     // Restore byte strings before the field codecs see their Unicode values.
+    if (!savedTty) restoreSplitText(global);
     for (const [path, bytes] of savedTty?.nativeText ?? []) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
