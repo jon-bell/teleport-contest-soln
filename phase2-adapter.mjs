@@ -380,15 +380,13 @@ class Session {
     async step(key) {
         if (liveSession !== this) throw new Error('phase2-adapter: this session is closed');
         const { history } = this;
-        if (this.ended || String(key) === '')
-            return history.live ? this.observe() : history.savedObservation();
+        if (this.ended || String(key) === '') return this.observe();
         const code = String(key).charCodeAt(0) & 0xff;
         const undoMoves = history.rawUndoMoves(code);
         let observation;
         if (undoMoves) {
             observation = history.seek(-undoMoves);
         } else {
-            if (!history.live) await this.restoreCheckpoint();
             // The first key delivered to the game ends immediate re-export.
             if (game._importedPresentation?.messageWindow) game._topl_show_only = null;
             game._importedPresentation = null;
@@ -397,8 +395,8 @@ class Session {
             await this.advance(() => this.awaitedKey.resolve(code === 0x0d ? 0x0a : code));
             observation = history.settle(this.observe(), this.storage);
         }
-        // Both raw and extended seeks return the selected observation.
-        // Re-enter its parser now so the next key pays no restore cost.
+        // Both raw and extended seeks finish here. Restore before returning
+        // so the next step or export always starts with a live parser.
         if (!history.live) await this.restoreCheckpoint();
         return observation;
     }
@@ -406,7 +404,6 @@ class Session {
     async exportLivesnap() {
         // Export reads the selected point without committing it or discarding redo.
         if (!this.history.atCommandBoundary) throw new Error('phase2-adapter: not at a command boundary');
-        if (!this.history.live) await this.restoreCheckpoint();
         const topLine = this.history.point.screen.cells[0].map(cell => cell.ch).join('').trimEnd();
         const record = (await loadLivesnap()).exportPortableSave(this.config, topLine);
         if (game._importedPresentation)
