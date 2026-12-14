@@ -89,21 +89,21 @@ export function ext_hook(event, payload) {
 // door_message (API.md Section 3): `print(...args)` prints one of NetHack's
 // door lines about (x, y), or starts a booby trap's blast (b_trapped), whose
 // first pline() is the door line.  pline.js checks door_pending() and calls
-// door_message(), which clears `pendingDoorMessage` immediately so only that first
+// door_message(), which clears `doorEvent` immediately so only that first
 // line is intercepted (leaving later blast/damage lines native).  Passing
 // `x === undefined` (e.g., a box lock or non-door dig line) disarms the hook.
-let pendingDoorMessage = null;
+let doorEvent = null;
 export function door(x, y, action, command, print, ...args) {
-    pendingDoorMessage = loaded.length && x !== undefined ? { x, y, level: level_id(), action, command } : null;
+    doorEvent = loaded.length && x !== undefined ? { x, y, level: level_id(), action, command } : null;
     if (!print) return;
-    return (async () => { try { return await print(...args); } finally { pendingDoorMessage = null; } })();
+    return (async () => { try { return await print(...args); } finally { doorEvent = null; } })();
 }
 // Bind only the command and square. Arm the hook when its message is due.
 export const doorAt = (x, y, command) => (action, ...args) => door(x, y, action, command, ...args);
-export const door_pending = () => pendingDoorMessage !== null;
+export const door_pending = () => doorEvent !== null;
 export function door_message(message) {
-    const event = { ...pendingDoorMessage, message };
-    pendingDoorMessage = null;
+    const event = { ...doorEvent, message };
+    doorEvent = null;
     return ext_hook('door_message', event);
 }
 
@@ -497,16 +497,15 @@ export const hero_target = (event, from, x, y) => ext_hook(event, { from, to: { 
 // How a module sees a monster or an object (ext_api.js supplies these when a
 // module is loaded), and the hooks whose payload is such a view.
 export const views = {};
-const view_hook = (kind) => (event, entity, extra) =>
-    loaded.length ? ext_hook(event, { ...views[kind](entity), ...extra }) : undefined;
+const view_hook = (kind, accepts = () => true) => (event, entity, extra) =>
+    accepts(entity) && loaded.length ? ext_hook(event, { ...views[kind](entity), ...extra }) : undefined;
 export const monster_hook = view_hook('monster');
 export const object_hook = view_hook('object');
 
 // Only module-defined entities trigger these hooks. Dispatch still visits
 // the event's listeners across all loaded modules.
-export const own_monster_hook = (event, mon, extra) =>
-    (ext_mon(mon.mnum) ? monster_hook(event, mon, extra) : undefined);
-export const own_object_hook = (event, obj, extra) => (ext_obj(obj) ? object_hook(event, obj, extra) : undefined);
+export const own_monster_hook = view_hook('monster', mon => ext_mon(mon.mnum));
+export const own_object_hook = view_hook('object', ext_obj);
 
 // Whether an attack of `kind` on `mon` is refused by the module-monster
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
