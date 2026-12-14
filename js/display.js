@@ -1030,6 +1030,8 @@ export function ibm_mode() {
 /* wall_angle() keys -> defsym.h cmap index */
 const _WALL_KEY_CMAP = { stone: 0, vwall: 1, hwall: 2, tlcorn: 3, trcorn: 4, blcorn: 5,
     brcorn: 6, crwall: 7, tuwall: 8, tdwall: 9, tlwall: 10, trwall: 11 };
+// The table follows cmap order. Leave stone (index zero) out of wall symbol lookups.
+export const WALL_NAMES = [, ...Object.keys(_WALL_KEY_CMAP).slice(1)];
 /* The cmap index C's back_to_glyph() (display.c:2340-2440) picked for a cell
  * this port painted with defsyms[idx].sym at loc; -1 when the cell is not
  * that terrain glyph (another glyph was painted instead). */

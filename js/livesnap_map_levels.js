@@ -1,6 +1,6 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import * as C from './livesnap_codecs.js';
-import { remembered_glyph_cell, GLYPH_OBJ_OFF } from './display.js';
+import { remembered_glyph_cell as remember, GLYPH_OBJ_OFF, WALL_NAMES } from './display.js';
 import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
@@ -90,7 +90,7 @@ export const mapCell = {
 // The port keeps a glyph as a descriptor {cls, cmap | otyp, corpsenm, female,
 // objpile | pm, kind | trap | level}; the wire names the same facts.
 const CORR = C.terrain.dec('corridor'), S_ENGROOM = 21, S_ENGRCORR = 24;
-const FIRST_WALL = 1, LAST_WALL = 11, S_ALTAR = 33, FIRST_TRAP = 49, LAST_TRAP = 71, FIRST_OBJECT = 18;
+const S_ALTAR = 33, FIRST_TRAP = 49, LAST_TRAP = 71, FIRST_OBJECT = 18;
 const trapKey = C.enumOf('trap');
 /**
  * display.h altar_colors: the port remembers an altar glyph by its colour, red for an unaligned altar, bright
@@ -120,7 +120,7 @@ export const glyph = {
             if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
             return {
                 kind: 'terrain', symbol: C.mapSymbol.enc(cmap),
-                wallSet: cmap >= FIRST_WALL && cmap <= LAST_WALL ? desc.wallSet ?? ctx.wallSet : null,
+                wallSet: WALL_NAMES[cmap] ? desc.wallSet ?? ctx.wallSet : null,
                 altarAlignment: cmap === S_ALTAR ? altarGlyphAlignment(desc, ctx.loc) : null,
             };
         }
@@ -138,31 +138,30 @@ export const glyph = {
         switch (w.kind) {
         case 'terrain': {
             const cmap = C.mapSymbol.dec(w.symbol);
-            if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remembered_glyph_cell({ cls: 'engr', bwengr: cmap === S_ENGRCORR });
-            return remembered_glyph_cell({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap], wallSet: w.wallSet },
+            if (cmap === S_ENGROOM || cmap === S_ENGRCORR) return remember({ cls: 'engr', bwengr: cmap === S_ENGRCORR });
+            return remember({ cls: 'cmap', cmap, ...w.wallSet && { wallSymbol: WALL_NAMES[cmap], wallSet: w.wallSet },
                 ...cmap === S_ALTAR && { color: w.altarAlignment === 'unaligned' ? CLR_RED : w.altarAlignment ? CLR_GRAY : CLR_BRIGHT_MAGENTA,
                     ...w.altarAlignment && { altarAlign: C.alignMask.dec(w.altarAlignment) } } });
         }
-        case 'trap': return remembered_glyph_cell({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
+        case 'trap': return remember({ cls: 'trap', ttyp: trapKey.dec(w.trap) });
         case 'object': {
             const { detail } = w, modObj = detail.object && C.moduleObjectTypeByKey(detail.object);
             const otyp = modObj ? modObj.like : detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
                 : detail.kind === 'object class' ? C.enums.object.find(e => e.class === detail.objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex
                 : C.objectSlot.dec(detail.object ?? detail.appearance);
-            return remembered_glyph_cell({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
+            return remember({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
                 ...otyp > 0 && otyp < FIRST_OBJECT && { savedDetail: { ...detail } },
                 ...otyp === STATUE && detail.kind === 'object' && { glyph: GLYPH_OBJ_OFF + otyp },
                 ...modObj && { mod_id: modObj.id }, ...detail.species && { corpsenm: C.monsterKey.dec(detail.species) } });
         }
         case 'monster': return { cls: 'mon', pm: C.monsterKey.dec(w.species), female: w.gender === 'female', kind: w.presentation };
-        case 'invisible monster': return remembered_glyph_cell({ cls: 'invis' });
+        case 'invisible monster': return remember({ cls: 'invis' });
         case 'warning': return { cls: 'warning', level: w.level };
         case 'nothing': return { cls: 'cmap', nothing: true, ch: ' ', color: 8, decgfx: false };
         default: return undefined;
         }
     },
 };
-const WALL_NAMES = [, ...'vwall hwall tlcorn trcorn blcorn brcorn crwall tuwall tdwall tlwall trwall'.split(' ')];
 /** The glyph a map square shows now, from the display's own record of it. */
 export const drawnDescriptor = (desc, ctx) => {
     // Remembered monsters/warnings can reach the tty without their identity fields.
