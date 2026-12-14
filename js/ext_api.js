@@ -110,6 +110,7 @@ const TERRAIN_FLAGS = {
 
 // Terrain edits accept these tiles. Structures may also replace doors and bars.
 const EDITABLE_TERRAIN = [NH.STONE, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT, NH.VWALL, NH.HWALL];
+const water = typ => typ === NH.POOL || typ === NH.MOAT;
 const TERRAIN = { floor: NH.ROOM, pool: NH.POOL, moat: NH.MOAT };
 function map_kind(table, kind) {
     check(typeof kind === 'string' && Object.hasOwn(table, kind), `bad kind "${kind}"`);
@@ -122,14 +123,14 @@ const STRUCTURES = { 'vertical wall': [NH.VWALL, 0], 'horizontal wall': [NH.HWAL
     'open door': [NH.DOOR, NH.D_ISOPEN] };
 
 // api.setLock's states.
-const LOCKS = { locked: { olocked: 1, obroken: 0 }, unlocked: { olocked: 0, obroken: 0 }, broken: { olocked: 0, obroken: 1 } };
+const LOCKS = ['locked', 'unlocked', 'broken'];
 
 // The zone of api.hero(): the special part of the dungeon the hero is in.
 function hero_zone() {
-    const { u } = game;
-    return NH.In_endgame(u.uz) ? 'endgame' : on_level(u.uz, game.sanctum_level) ? 'sanctum'
-        : In_W_tower(u.ux, u.uy, u.uz) ? 'wizard_tower'
-        : NH.In_sokoban(u.uz) && !ext.branch() ? 'sokoban' : null;
+    const { ux, uy, uz } = game.u;
+    return NH.In_endgame(uz) ? 'endgame' : on_level(uz, game.sanctum_level) ? 'sanctum'
+        : In_W_tower(ux, uy, uz) ? 'wizard_tower'
+        : NH.In_sokoban(uz) && !ext.branch() ? 'sokoban' : null;
 }
 
 // Object `oid` in the chain `first` or inside a container of it: { obj,
@@ -145,7 +146,9 @@ function find_nested(first, oid, within = []) {
 // floor, buried, or with a monster.
 const level_object = (oid) => [game.invent, game.fobj, game.level.buriedobjlist,
     ...live_monsters().map((m) => m.minvent)].reduce((hit, first) => hit ?? find_nested(first, oid), undefined);
-const reweigh_containers = (within) => { for (let i = within.length - 1; i >= 0; i--) within[i].owt = Obj.weight(within[i]); };
+function reweigh_containers(within) {
+    for (const box of within.toReversed()) box.owt = Obj.weight(box);
+}
 // Take a located object out of whatever holds it; recompute enclosing
 // containers' weights innermost-first so outer containers see updated `owt`.
 function extract_object({ obj, within }) {
@@ -322,8 +325,8 @@ const OPERATIONS = {
         return mon ? monster_view(mon) : null;
     },
     objects_at: (_, x, y) => {
-        const newestFirst = obj_chain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
-        return newestFirst.map(object_view).reverse();
+        return obj_chain(game.fobj).filter(obj => obj.ox === x && obj.oy === y)
+            .map(object_view).reverse();
     },
     'monster.current': (mod, mid) => {
         const mon = owned_monster(mod, mid);
@@ -386,7 +389,7 @@ const OPERATIONS = {
             if (!placed) return false;
         } else {
             const typ = on_map(x, y).typ;
-            if ((!NH.ACCESSIBLE(typ) && !((typ === NH.POOL || typ === NH.MOAT) && ext.float_at(x, y))) || m_at(x, y)) return false;
+            if ((!NH.ACCESSIBLE(typ) && !(water(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
         await teleds(x, y, 0);
         return true;
@@ -455,10 +458,12 @@ const OPERATIONS = {
         return true;
     },
     setLock: async (mod, oid, lock, known) => {
-        check(typeof lock === 'string' && Object.hasOwn(LOCKS, lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
+        check(LOCKS.includes(lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
         const obj = level_object(oid)?.obj, type = ext.obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
-        Object.assign(obj, LOCKS[lock], known != null && { lknown: known ? 1 : 0 });
+        obj.olocked = Number(lock === 'locked');
+        obj.obroken = Number(lock === 'broken');
+        if (known != null) obj.lknown = Number(known);
         if (obj.where === NH.OBJ_INVENT) Invent.update_inventory();
         else if (obj.where === NH.OBJ_FLOOR) newsym(obj.ox, obj.oy);
         return true;
@@ -601,9 +606,9 @@ const OPERATIONS = {
         const loc = on_map(x, y);
         const [typ, doormask] = map_kind(STRUCTURES, kind);
         const occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
-        const here = NH.u_at(x, y), water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
+        const here = NH.u_at(x, y);
         if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
-            || (water && (here || occupied || ext.float_at(x, y)))
+            || (water(loc.typ) && (here || occupied || ext.float_at(x, y)))
             || (loc.typ === typ && (loc.flags | 0) === doormask)
             || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
         const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
@@ -708,9 +713,10 @@ const OPERATIONS = {
         }
     },
     'des.map_description': (_, { x, y, text, glyph, color }) => {
-        const ax = x + (inBuilder() ? game.gx.xstart : 0), ay = y + (inBuilder() ? game.gy.ystart : 0);
-        on_map(ax, ay);
-        const key = `${ax},${ay}`;
+        x += inBuilder() ? game.gx.xstart : 0;
+        y += inBuilder() ? game.gy.ystart : 0;
+        on_map(x, y);
+        const key = `${x},${y}`;
         if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
         game.level.mapdesc[key] = ext_description(text, color, glyph);
     },
