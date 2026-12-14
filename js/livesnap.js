@@ -29,7 +29,7 @@
 // Enabled modules travel in launch order. The receiving host sets historyLimit.
 function portableLaunchConfig(config) {
     return {
-        tzOffset: 0, ...mapEntries(CONFIG_KEYS.filter(k => config[k] !== undefined), k => [k, config[k]]),
+        tzOffset: 0, ...definedFields(config, CONFIG_KEYS),
         ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
     };
 }
@@ -48,18 +48,19 @@ function restorePrngStreams(streams) {
     game.dispCtx = restoreIsaac64Stream(streams.display);
 }
 
-async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, tty) {
+async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tty) {
     const { visionClear = [], visionPointers, colorSlot } = tty ?? {};
     // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
     const spotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
     const discovery = [...ctx.made.values()].filter(o => 'o_id' in o).map(o => [o, o.dknown]);
     const engravings = [..._engr_map.values()].map(e => [e, e.erevealed]);
-    const { bc_felt } = game.u;
+    const { u, iflags } = game;
+    const { bc_felt } = u;
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
-    assign_graphics(NH.Is_rogue_level(game.u.uz) ? 1 : 0);
+    assign_graphics(NH.Is_rogue_level(u.uz) ? 1 : 0);
     // Reapplying an unchanged set would erase its installed branch wall colors.
-    if (symbols !== (game.iflags.customsymbols !== false)) reset_customsymbols();
-    if (colors !== (game.iflags.customcolors !== false)) Glyphs.reset_customcolors();
+    if (symbols !== (iflags.customsymbols !== false)) reset_customsymbols();
+    if (colors !== (iflags.customcolors !== false)) Glyphs.reset_customcolors();
     if (colorSlot === 0 || colorSlot === 1) {
         Glyphs.clear_all_glyphmap_colors();
         Glyphs.apply_customizations(colorSlot, 1);
@@ -70,13 +71,13 @@ async function redrawWithoutLearning(global, ctx, activeMons, colors, symbols, t
     for (const [x, y, clear] of visionClear) (clear ? Vision.unblock_point : Vision.block_point)(x, y);
     if (visionPointers) Vision.restoreVisionPointerState(visionPointers);
     // Polymorphed hero after human-form self-genocide has uhp == -1; let docrt paint live status.
-    const polyDead = (game.u.uhp | 0) === -1 && (game.u.umonnum | 0) !== (game.u.umonster | 0);
-    if (polyDead) game.u.uhp = 0;
+    const polyDead = (u.uhp | 0) === -1 && (u.umonnum | 0) !== (u.umonster | 0);
+    if (polyDead) u.uhp = 0;
     await Display.docrt();
     if (polyDead) { await bot(); game.u.uhp = -1; }
     for (const [o, dknown] of discovery) o.dknown = dknown;
     for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
-    importKnowledge(global, ctx);
+    importKnowledge(ctx);
     for (const [m, mspotted, meverseen] of spotting) Object.assign(m, { mspotted, meverseen });
     game.u.bc_felt = bc_felt;
 }
@@ -139,6 +140,8 @@ const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 // Wizard switches have no core schema fields; preserve enabled switches for our own saves.
 const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');
+const pick = (source, keys) => mapEntries(keys, key => [key, source[key]]);
+const definedFields = (source, keys) => pick(source, keys.filter(k => source[k] !== undefined));
 const keyed = records => mapEntries(records, r => [r.id, r]);
 // All five documents use the same format version. Only some carry a ruleset.
 const header = kind => ({ format: `nethack-livesnap-${kind}-1`, schemaVersion: 1 });
@@ -172,7 +175,7 @@ const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dnd
 function collectActiveAndStoredLevels() {
     const views = new Map([...game.levelStore ?? []].map(([ledger, view]) => [ledger, { ...view, stored: true }]));
     views.set(ledger_no(game.u.uz), {
-        ...mapEntries(LEVEL_PIECES, p => [p, game[p]]), omoves: game.moves, track: game._track, engravings: _engr_map,
+        ...pick(game, LEVEL_PIECES), omoves: game.moves, track: game._track, engravings: _engr_map,
         worms: Worm.worms_save_snapshot(), regions: { ...Region.regions_save_snapshot(), current: true },
         timers: members(game.gt?.timer_base), light_sources: members(light_chain()),
     });
@@ -648,7 +651,7 @@ function presentationDocument(level, topline, history, ctx) {
                 && { comboLength: game._msg_history.length + (game._comboSkipped || 0) },
             // A consecutive redraw reuses its settled paint; losing this cache advances the status banks again.
             fields: mapEntries(TTY_FIELDS.filter(k => game[k] !== undefined && (k !== '_redrawClean' || game[k])), k => [k, ttyField(k, game[k], -game._msg_history.length)]),
-            options: mapEntries(TTY_OPTIONS.filter(k => game.iflags[k] !== undefined), k => [k, game.iflags[k]]),
+            options: definedFields(game.iflags, TTY_OPTIONS),
             // Per-field changes already request the next paint. Retain a lone
             // text/condition notification after unhilite has started running.
             ...game._blChg && game.bl_hilite_moves != null
@@ -896,7 +899,8 @@ function importContext(global, savedTty) {
     };
 }
 
-function restoreDungeonMetadata(dungeon, knowledge, ctx) {
+function restoreDungeonMetadata(ctx) {
+    const { dungeon, knowledge } = ctx.global;
     // Each dungeon tracks whether its themes are loaded. The first
     // loaded dungeon supplies the alignment order shared by all of them.
     const loaded = {};
@@ -1097,35 +1101,36 @@ export async function importPortableSave(record) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
     }
-    const { ordering, commandContext, history } = global;
-    const { drawnGlyphs, statusTimeShown, messageWindow } = presentation ?? {};
+    const { gameId, currentLevel, levels } = manifest;
+    const { ordering, commandContext: commands, history, extensions } = global;
+    const { drawnGlyphs, statusTimeShown, messageWindow, mapWindow, displayOptions } = presentation ?? {};
     const ctx = importContext(global, savedTty);
-    const modules = global.extensions?.[MODULES];
+    const modules = extensions?.[MODULES];
     const saved = modules?.modules ?? [], loaded = moduleIdentities();
     // Check the identity fields in launch order, regardless of JSON property order.
     if (saved.length !== loaded.length || saved.some((mod, i) =>
         Object.keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
         throw new Error('livesnap: saved module identity or order differs');
-    game._livesnapGameId = manifest.gameId;
+    game._livesnapGameId = gameId;
     game.iflags.undo = record.settings?.historyEnabled !== false;
-    restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
+    restoreDungeonMetadata(ctx);
     for (const [k, tbl] of GLOBAL_TABLES) decode(tbl, game, global[k], ctx);
     const { u, iflags } = game;
     // Portable retravel memory supplies the executor target when travel is inactive.
-    if (!savedTty && !global.hero.travelTarget && commandContext.rememberedTravelTarget)
-        [u.tx, u.ty] = commandContext.rememberedTravelTarget;
+    if (!savedTty && !global.hero.travelTarget && commands.rememberedTravelTarget)
+        [u.tx, u.ty] = commands.rememberedTravelTarget;
     // restore.c: role_init() also sets Priest clerical light spell and resets `pl_character`
     // to the default masculine role name, so restore `global.player.characterCode` afterward
     // to preserve any post-polymorph sex-change name.
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
     game.pl_character = global.player.characterCode;
-    const wiz = global.extensions?.[WIZARD_OPTIONS];
+    const wiz = extensions?.[WIZARD_OPTIONS];
     if (wiz) Object.assign(iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) iflags.term_gone = 1;
     adj_erinys(u.ualign.abuse);
     const [cachedOn, special] = savedTty?.tutorialAlignment
-        ?? [commandContext.monsterAlignmentCacheMove, commandContext.monsterAlignmentCacheSpecialLevel];
+        ?? [commands.monsterAlignmentCacheMove, commands.monsterAlignmentCacheSpecialLevel];
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
     for (const part of Object.values(parts)) if (part.entities) restoreEntityRecords(part, ctx);
     game.migrating_mons = monChain.dec(ordering.migratingMonsters, ctx);
@@ -1149,13 +1154,13 @@ export async function importPortableSave(record) {
         const prize = oid > 0 && ctx.made.get(`object:${oid}`);
         if (prize) prize.nomerge = 1;
     }
-    importKnowledge(global, ctx);
+    importKnowledge(ctx);
     restoreTutorialSuspension(global.tutorial, ctx);
     // The manifest sorts level ids lexicographically. Preserve the supplied parts
     // order separately so moving the active level out of storage and back
     // does not silently reorder the next export.
     const views = new Map(Object.keys(parts)
-        .filter(id => manifest.levels.some(level => level.levelId === id))
+        .filter(id => levels.some(level => level.levelId === id))
         .map(id => [Number(id.slice(6)), restoreLevelView(parts[id], ctx)]));
     game.levelStore = views;
     game._livesnapLevelOrder = [...views.keys()];
@@ -1165,11 +1170,11 @@ export async function importPortableSave(record) {
     game.level_info[current].flags &= ~NH.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
     for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
-    Object.assign(game, mapEntries(LEVEL_PIECES, p => [p, view[p]]));
+    Object.assign(game, pick(view, LEVEL_PIECES));
     Object.assign(game._track, view.track);
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
-    const activePart = parts[manifest.currentLevel];
+    const activePart = parts[currentLevel];
     if (activePart.waterLevel) F.waterLevel.dec(activePart.waterLevel);
     Worm.worms_rest_snapshot(view.worms);
     Region.regions_rest_snapshot(view.regions, 0, true);
@@ -1177,7 +1182,7 @@ export async function importPortableSave(record) {
     for (const mon of activeMons) if (mon.wormno) await Worm.place_wsegs(mon, null);
     iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
-    restoreTimerQueueAndLightSourceOrder(parts, views, manifest.currentLevel, ctx);
+    restoreTimerQueueAndLightSourceOrder(parts, views, currentLevel, ctx);
     // derivations.json monster-template-from-species, for the hero's current form
     const mnum = u.umonnum;
     Object.assign(game.youmonst, { mnum, data_mndx: mnum, data: permonstTemplate(mnum) });
@@ -1195,8 +1200,8 @@ export async function importPortableSave(record) {
     game.ffruit = F.fruits.dec(global.staticOverlays.fruits);
     const colors = iflags.customcolors !== false, symbols = iflags.customsymbols !== false;
     const statusLines = iflags.wc2_statuslines ?? 2;
-    if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
-    if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
+    if (mapWindow) decode(F.MAP_WINDOW, game, mapWindow, ctx);
+    if (displayOptions) decode(F.DISPLAY_OPTIONS, game, displayOptions, ctx);
     if (statusLines !== (iflags.wc2_statuslines ?? 2)) Display.newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
     const ttyFields = savedTty?.fields;
@@ -1208,7 +1213,7 @@ export async function importPortableSave(record) {
     iflags.terrain_typ = NH.MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
-    await redrawWithoutLearning(global, ctx, activeMons, colors, symbols, savedTty);
+    await redrawWithoutLearning(ctx, activeMons, colors, symbols, savedTty);
     // Supplied drawn glyphs already resolve reflections, including
     // hallucinations. Suspend live overlays through the first input paint
     // to avoid resolving the same reflection twice.
@@ -1225,17 +1230,17 @@ export async function importPortableSave(record) {
         drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }));
     // Public object glyphs name the prototype; own saves retain module memory separately.
     for (const [part, at, id] of savedTty?.moduleMemory ?? []) {
-        const level = part === manifest.currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
+        const level = part === currentLevel ? game.level : game.levelStore.get(Number(part.slice(6)))?.level;
         const loc = level?.locations[at % NH.COLNO]?.[Math.floor(at / NH.COLNO)];
         if (loc?.remembered_glyph) loc.remembered_glyph.mod_id = id;
     }
     if (statusTimeShown != null) await showStatusTime(Number(statusTimeShown));
     History.restoreMessageHistory(history, messageWindow, savedTty?.checkpointDisplaced);
-    const repeat = commandContext.repeatCommand[0]?.command;
+    const repeat = commands.repeatCommand[0]?.command;
     // dotravel_target returns early on the hero's square, before clearing
     // getloc_travelmode. An older message alone cannot establish that latch.
     if (!savedTty && repeat === 'travel'
-        && !commandContext.rememberedTravelTarget && history.pendingMessage?.text === 'You are already here.'
+        && !commands.rememberedTravelTarget && history.pendingMessage?.text === 'You are already here.'
         && messageWindow?.requiresAcknowledgement)
         game.iflags.getloc_travelmode = true;
     // A queued clicklook used getdir's displacement unless the here menu
@@ -1244,7 +1249,7 @@ export async function importPortableSave(record) {
     if (repeat === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
-    const pendingToplineMove = commandContext.extensions?.[F.PENDING_TOPLINE_MOVE];
+    const pendingToplineMove = commands.extensions?.[F.PENDING_TOPLINE_MOVE];
     // A standing message's move is not the resumable action's fallback clock.
     if (pendingToplineMove !== undefined || F.resumableCommandWork(game))
         game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
@@ -1407,8 +1412,8 @@ async function showStatusTime(shown) {
     game._timeBotlFrozenMoves = shown;
 }
 
-function importKnowledge(global, ctx) {
-    const { knowledge, progress, staticOverlays } = global;
+function importKnowledge(ctx) {
+    const { knowledge, progress, staticOverlays } = ctx.global;
     for (const [, col] of F.OBJECT_KNOWLEDGE) game[col] = {};
     for (const { key, cIndex } of enums.object) {
         if (!knowledge.objectTypeKnowledge[key]) continue;
