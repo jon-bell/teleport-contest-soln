@@ -725,6 +725,34 @@ const OPERATIONS = {
 // Whether `name` is an operation, or a group of operations (api.map).
 export const ext_provides = (name) => Object.keys(OPERATIONS).some((known) => known === name || known.startsWith(`${name}.`));
 
+function missingApi(id, path) {
+    throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
+}
+
+// Catch recognizable API references before install, including simple aliases.
+// A computed property can escape this scan. The proxy in ext_api checks the
+// actual name when code reads it.
+const API_GROUPS = 'des|map|monster|selection|state';
+export function check_api_uses({ id, files }) {
+    const check = (key, group) => {
+        const name = group ? `${group}.${key}` : key;
+        if (!ext_provides(name)) missingApi(id, `api.${name}`);
+    };
+    for (const [path, src] of Object.entries(files)) {
+        if (path === 'module.json' || typeof src !== 'string') continue;
+        const matches = pattern => src.matchAll(new RegExp(pattern.replaceAll('$G', API_GROUPS), 'g'));
+        for (const [, name] of matches('\\bapi\\.((?:(?:$G)\\.)?\\w+)')) check(name);
+        for (const [, grp, key] of matches('\\bapi(?:\\.($G))?\\[[\'"](\\w+)[\'"]\\]')) check(key, grp);
+        for (const [, list, grp] of matches('\\{([^{}]*)\\}\\s*=\\s*api(?:\\.($G))?(?![.\\w])'))
+            for (const item of list.split(',')) {
+                const key = item.trim().split(/[:=\s]/)[0];
+                if (/^\w+$/.test(key)) check(key, grp);
+            }
+        for (const [, alias, grp] of matches('\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*api(?:\\.($G))?(?![.\\w])'))
+            for (const [, op] of matches(`\\b${alias}\\.((?:(?:$G)\\.)?\\w+)`)) check(op, grp);
+    }
+}
+
 // Guard the root and each namespace. Promise resolution probes "then" even
 // on an ordinary object, so that lookup must be allowed to miss.
 export function ext_api(mod) {
@@ -733,7 +761,7 @@ export function ext_api(mod) {
         get(obj, prop) {
             if (Object.hasOwn(obj, prop)) return obj[prop];
             if (typeof prop === 'string' && prop !== 'then')
-                throw new ext.ExtensionError(`extension ${moduleId}: it uses ${prefix}.${prop}, which this host does not provide`);
+                missingApi(moduleId, `${prefix}.${prop}`);
         },
     });
     const api = {};

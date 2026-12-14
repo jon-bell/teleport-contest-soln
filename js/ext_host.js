@@ -164,7 +164,7 @@ export function ext_configure(jsModules = []) {
         }
         if (typeof files[entry] !== 'string') refuse('missing entry');
         let json;
-        try { json = JSON.parse(files['module.json']); } catch { refuse('bad module.json'); }
+        try { json = JSON.parse(files['module.json']); } catch { /* checked below */ }
         if (!json || typeof json !== 'object') refuse('bad module.json');
         for (const [field, valid] of Object.entries(MODULE_JSON))
             if (!valid(json[field])) refuse(`bad module.json "${field}"` + (field === 'replaces' ? `: ${JSON.stringify(json[field])}` : ''));
@@ -276,30 +276,6 @@ function module_entry_url(files, entry) {
     return cachedModule.url;
 }
 
-// Catch recognizable API references before install, including simple aliases.
-// A computed property can escape this scan. The proxy in ext_api checks the
-// actual name when code reads it.
-const API_GROUPS = 'des|map|monster|selection|state';
-const api_re = (src) => new RegExp(src.replaceAll('$G', API_GROUPS), 'g');
-function check_api_uses(files, ext_provides) {
-    const check = name => {
-        if (!ext_provides(name)) invalid(`it uses api.${name}, which this host does not provide`);
-    };
-    const checkGroup = (grp, k) => check(grp ? `${grp}.${k}` : k);
-    for (const [path, src] of Object.entries(files)) {
-        if (path === 'module.json' || typeof src !== 'string') continue;
-        for (const [, name] of src.matchAll(api_re('\\bapi\\.((?:(?:$G)\\.)?\\w+)'))) check(name);
-        for (const [, grp, key] of src.matchAll(api_re('\\bapi(?:\\.($G))?\\[[\'"](\\w+)[\'"]\\]'))) checkGroup(grp, key);
-        for (const [, list, grp] of src.matchAll(api_re('\\{([^{}]*)\\}\\s*=\\s*api(?:\\.($G))?(?![.\\w])')))
-            for (const item of list.split(',')) {
-                const key = item.trim().split(/[:=\s]/)[0];
-                if (/^\w+$/.test(key)) checkGroup(grp, key);
-            }
-        for (const [, alias, grp] of src.matchAll(api_re('\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*api(?:\\.($G))?(?![.\\w])')))
-            for (const [, op] of src.matchAll(api_re(`\\b${alias}\\.((?:(?:$G)\\.)?\\w+)`))) checkGroup(grp, op);
-    }
-}
-
 // Import and install the enabled modules, in listing order, once the
 // selection is final.  Nothing here draws a random number.  A module that
 // cannot be loaded refuses the game.
@@ -309,8 +285,8 @@ export async function load() {
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     for (const listed of enabled()) {
         try {
-            const { ext_api, ext_provides } = await import('./ext_api.js');
-            check_api_uses(listed.files, ext_provides);
+            const { ext_api, check_api_uses } = await import('./ext_api.js');
+            check_api_uses(listed);
             const mod = { ...await import(module_entry_url(listed.files, listed.entry)), ...listed, listeners: {} };
             if (typeof mod.install !== 'function') invalid('no install(api)');
             if (mod.definition) check_definition(mod);
