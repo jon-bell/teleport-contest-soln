@@ -1551,7 +1551,7 @@ export async function read_engr_at(x, y, redrawPending = false) {
         if (msg !== null) {
             // _pline_paged applies MSGTYPE to each line when it is printed.
             // Both lines can end the current page (last = true).
-            // With one, redrawPending forces paging regardless of last.
+            // An arrival redraw forces paging regardless of last.
             const _arrivalPages = redrawPending && !!msg
                 && (_reveal_text(ep).length + msg.length + 3) >= (80 - 8);
             if (msg) {
