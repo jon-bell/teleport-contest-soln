@@ -13,7 +13,7 @@ import { pline_started, pline_more, checkpoint_topline } from './display.js';
 import * as NH from './const.js';
 import { add_to_migration, extract_nobj } from './mkobj.js';
 import { Soundeffect } from './mon.js';
-import ext from './ext.js';
+import { ext, immutableCopy } from './runtime.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106
@@ -59,7 +59,6 @@ import { done } from './end.js';
 import { readchar, yn_function } from './cmd.js';
 import { copy_you } from './game.js';
 import { game, wizard } from './gstate.js';
-import { immutableCopy } from './state.js';
 import { depth } from './dungeon.js';
 import { can_reach_floor } from './engrave.js';
 import { ENV } from './hostenv.js';

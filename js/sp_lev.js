@@ -13,9 +13,8 @@
 //
 // RNG parity is the #1 correctness signal (Cardinal Rule 2).  Every rn2/rnd
 // call in this file must match C's sp_lev.c in order and argument.
-import ext from './ext.js';
+import { ext, stateRoot } from './runtime.js';
 import { game } from './gstate.js';
-import stateRoot from './state.js';
 import { okdoor } from './mklev.js';
 import { Can_dig_down } from './dungeon.js';
 import { rn1, pushRngLogEntry } from './rng.js';

@@ -1,4 +1,4 @@
-import ext, { material, Is_container } from './ext.js';
+import { ext, material, Is_container, stateRoot } from './runtime.js';
 // @ts-nocheck
 // shk.js — Shopkeeper AI and commerce.
 // C ref: nethack-c/src/shk.c
@@ -11,7 +11,6 @@ import { y_monnam as y_monnam_shk, a_monnam } from './do_name.js';
 import { growl, yelp } from './sounds.js';
 import { pronoun_gender } from './mondata.js';
 import { game } from './gstate.js';
-import stateRoot from './state.js';
 import { x_monnam as x_monnam_shk } from './do_name.js';
 import { locomotion } from './mondata.js';
 import { ARTICLE_THE as ARTICLE_THE_SHK, ANY_SHOP, Upolyd } from './const.js';

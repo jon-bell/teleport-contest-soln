@@ -3,9 +3,8 @@
 //   - `monster_lifesave` / `monster_killed`: lifesaved_monster() invokes `ext.monster_hook('monster_lifesave', mon)`
 //     when mlifesaver() finds no amulet; mondead() / xkilled() invoke `monster_killed`.
 //   - Livesnap derivation: adj_erinys(abuse) is called by js/livesnap.js importRecord().
-import ext from './ext.js';
+import { ext, stateRoot } from './runtime.js';
 import { discard_minvent, obj_nexto } from './mkobj.js';
-import stateRoot from './state.js';
 // mon.js — C ref: mon.c.
 import { obj_resists } from './zap.js';
 import { adjalign } from './attrib.js';

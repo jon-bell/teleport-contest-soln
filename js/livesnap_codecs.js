@@ -14,9 +14,8 @@
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
-import { game, listNodes as members } from './gstate.js';
+import { game, listNodes as members, ext } from './runtime.js';
 import { ledger_no } from './dungeon.js';
-import ext from './ext.js';
 
 export { registry, schema };
 export const defs = schema.$defs, enums = registry.enums;

@@ -93,7 +93,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
     game.ext.enabled = ids(record.config.jsModules ?? []);
 }
 
-import { game } from './gstate.js';
+import { game, ext, types, idsOf as ids } from './runtime.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
 import * as NH from './const.js';
@@ -126,7 +126,6 @@ import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import * as Worm from './worm.js';
 import * as Region from './region.js';
-import ext, { types, idsOf as ids } from './ext.js';
 import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, bundleDefaults } from './livesnap_defaults.js';

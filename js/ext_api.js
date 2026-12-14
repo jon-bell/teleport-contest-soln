@@ -9,9 +9,8 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import ext from './ext.js';
+import { ext, game } from './runtime.js';
 import { frameTextUtf8 } from './frame_utf8.js';
-import { game } from './gstate.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import * as Makemon from './makemon.js';
