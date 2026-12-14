@@ -238,18 +238,14 @@ export const dualSync = (a, b, codec) => ({
 });
 
 // ── registry vocabularies ────────────────────────────────────────────────
-const enumCache = new Map();
 /**
  * A ruleset enum.  The port's value of an entry is `values[i]` when given,
  * else the registry's cValue, else its cIndex, else its position.
  */
 export function enumOf(name, values = null) {
-    if (!values && enumCache.has(name)) return enumCache.get(name);
     const entries = enums[name];
-    const codec = choice(entries.map(e => e.key),
+    return choice(entries.map(e => e.key),
         values ? Array.from(values) : entries.map((e, i) => e.cValue ?? e.cIndex ?? i), 0);
-    if (!values) enumCache.set(name, codec);
-    return codec;
 }
 /** An inline vocabulary, in the order of its port values. */
 export function choice(keys, values = keys.map((_, i) => i), initial = values[0]) {

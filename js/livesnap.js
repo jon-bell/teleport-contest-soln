@@ -488,14 +488,15 @@ function progressState(ctx) {
 // o_init keeps these three tables live across shuffles and restores.
 // Read the wand direction separately, since that scalar changes on each reset.
 const { materials, probabilities, classTotals } = Objects.object_runtime_save_snapshot();
+const colorKey = enumOf('color'), materialKey = enumOf('material');
 const WAN_NOTHING = objectKey.dec('wand of nothing'), ZAP_CLASSES = ['wand', 'spellbook'];
 /** The mutable part of one object-table slot (o_init.c shuffles and gem probabilities). */
 function objectDefinition({ cIndex, class: oclass }) {
     const shown = game._objDescrIdx?.[cIndex] ?? cIndex;
     return {
         unidentifiedDescription: OC_DESCR[shown] ?? null,
-        color: enumOf('color').enc(game._objColors?.[cIndex] ?? MKOBJ_OC_COLOR[cIndex]),
-        material: enumOf('material').enc(materials[cIndex]),
+        color: colorKey.enc(game._objColors?.[cIndex] ?? MKOBJ_OC_COLOR[cIndex]),
+        material: materialKey.enc(materials[cIndex]),
         tough: Objects.object_tough(cIndex), generationProbability: probabilities[cIndex],
         directionBehavior: F.objectDirection.enc(cIndex === WAN_NOTHING && Objects.isWanNothingNodir() ? 1 : OC_DIR[cIndex], ZAP_CLASSES.includes(oclass)),
         descriptionSource: shown === cIndex ? null : objectSlot.enc(shown),
@@ -517,7 +518,7 @@ function staticOverlays() {
                 return [moduleKey(type), {
                     ...objectDefinition(like), unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,
                     ...like.class === 'wand' && { directionBehavior: 'non-directional' },
-                    ...type.material !== undefined && { material: enumOf('material').enc(type.material) },
+                    ...type.material !== undefined && { material: materialKey.enc(type.material) },
                 }];
             }),
         ]),
@@ -1445,13 +1446,13 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
     for (const { key, cIndex } of [...enums.object, ...enums.objectAppearance]) {
         const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
         const shown = slot.descriptionSource ? objectSlot.dec(slot.descriptionSource) : cIndex;
-        materials[cIndex] = enumOf('material').dec(slot.material);
+        materials[cIndex] = materialKey.dec(slot.material);
         probabilities[cIndex] = slot.generationProbability ?? 0;
         // the port keeps appearance columns only for the ranges o_init.c shuffles
         if (cIndex in game._objDescrIdx) {
             game._objDescrIdx[cIndex] = shown;
             game._objDescriptions[cIndex] = OC_DESCR[shown];
-            game._objColors[cIndex] = enumOf('color').dec(slot.color);
+            game._objColors[cIndex] = colorKey.dec(slot.color);
         }
         if (cIndex in game._objMaterials) game._objMaterials[cIndex] = materials[cIndex];
         if (cIndex in game._objTough) game._objTough[cIndex] = slot.tough;
