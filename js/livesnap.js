@@ -78,7 +78,7 @@ async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tty) {
     for (const [o, dknown] of discovery) o.dknown = dknown;
     for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
     importKnowledge(ctx);
-    for (const [m, mspotted, meverseen] of spotting) Object.assign(m, { mspotted, meverseen });
+    for (const [m, mspotted, meverseen] of spotting) assign(m, { mspotted, meverseen });
     game.u.bc_felt = bc_felt;
 }
 
@@ -137,7 +137,7 @@ const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');
 // Portable dictionaries follow JavaScript's own property order. Maps and
 // linked lists have independent traversal orders, recorded separately.
-const { keys, values, entries, fromEntries } = Object;
+const { keys, values, entries, fromEntries, assign } = Object;
 const pick = (source, fields) => mapEntries(fields, key => [key, source[key]]);
 const definedFields = (source, fields) => pick(source, fields.filter(k => source[k] !== undefined));
 const keyed = records => mapEntries(records, r => [r.id, r]);
@@ -391,22 +391,28 @@ function generatedDungeonState(ctx) {
 /** The game's per-type columns (_oc_name_known[otyp], ...) read as one row for `otyp`. */
 const objectRow = otyp => new Proxy(game, { get: (g, col) => g[col]?.[otyp] });
 // The port keeps mapseen's flags (all LEVEL_MEMORY_FLAGS except `oracle`) in `_level_<table>` maps.
-const OVERVIEW_FLAGS = F.LEVEL_MEMORY_FLAGS.map(([, f]) => f).filter(f => f !== 'oracle')
-    .map(f => [f, f === 'unreachable' ? 'notreachable' : f === 'sokosolved' ? 'soko_solved' : f]);
-function overviewMemory(seen, level) {
+const tableNames = { unreachable: 'notreachable', sokosolved: 'soko_solved' };
+const OVERVIEW_FLAGS = F.LEVEL_MEMORY_FLAGS.filter(([, flag]) => flag !== 'oracle')
+    .map(([, flag]) => [flag, '_level_' + (tableNames[flag] ?? flag)]);
+function overviewEntry(seen, ctx) {
+    const ledger = ledger_no(seen);
     const key = `${seen.dnum}:${seen.dlevel}`, feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
-    return {
-        ...seen, feat, custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
+    const flags = { ...seen.flags, oracle: feat.oracle };
+    for (const [flag, table] of OVERVIEW_FLAGS)
+        flags[flag] = game[table]?.[key] ?? seen.flags?.[flag];
+    return [`level:${ledger}`, encode(F.LEVEL_MEMORY, {
+        // The mapseen entry already has the dnum and dlevel needed by the level codec.
+        ...seen, lev: seen, feat, flags,
+        custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
         // FIELDS 11.2: recalc_mapseen has not necessarily cloned this cemetery yet.
-        final_resting_place: seen.final_resting_place ?? level?.bonesinfo,
-        flags: { ...seen.flags, oracle: feat.oracle, ...mapEntries(OVERVIEW_FLAGS, ([fl, tbl]) => [fl, game[`_level_${tbl}`]?.[key] ?? seen.flags?.[fl]]) },
-    };
+        final_resting_place: seen.final_resting_place ?? ctx.views.get(ledger)?.level?.bonesinfo,
+    }, ctx)];
 }
 // Export counterpart of `importKnowledge()` (`objectDiscoveries`: `discoveryOrder()` flattens `_disco`
 // in ascending numeric `oclass` order -> `discoveries()` regroups by `MKOBJ_OC_CLASS[otyp]`;
 // `objectTypeKnowledge`: `objectRow(cIndex)` is a `new Proxy(game, { get: (g, col) => g[col]?.[cIndex] })`
 // reading per-type columns + `{ encountered: true, nameKnown: true }` for `types.objects`;
-// `eggKnowledge`) and `restoreDungeonMetadata()` (`levelOverview` via `overviewMemory()`).
+// `eggKnowledge`) and `restoreDungeonMetadata()` (`levelOverview` via `overviewEntry()`).
 function knowledgeState(ctx) {
     return {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
@@ -415,10 +421,7 @@ function knowledgeState(ctx) {
             ...enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
             ...values(types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
         ]),
-        levelOverview: mapEntries(game._mapseen_entries ?? [], seen => {
-            const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, ledger = ledger_no(lev);
-            return [`level:${ledger}`, encode(F.LEVEL_MEMORY, { ...overviewMemory(seen, ctx.views.get(ledger)?.level), lev }, ctx)];
-        }),
+        levelOverview: mapEntries(game._mapseen_entries ?? [], seen => overviewEntry(seen, ctx)),
         eggKnowledge: eggKnowledge(game.mvitals),
     };
 }
@@ -470,7 +473,7 @@ function restoreTutorialSuspension(tutorial, ctx) {
     if (!saved) { game.gg.gmst_stored = false; game.gg.gmst_invent = null; return; }
     const parked = suspendedRealGame();
     decode(F.HERO, parked, saved.hero, { ...ctx, game: parked });
-    Object.assign(game.gg, { gmst_stored: true, gmst_moves: Number(saved.moves), gmst_ubak: copy_you(parked.u),
+    assign(game.gg, { gmst_stored: true, gmst_moves: Number(saved.moves), gmst_ubak: copy_you(parked.u),
         gmst_invent: parked.invent, gmst_spl_book: parked.spl_book, gmst_disco: discoveries(saved.objectDiscoveries),
         gmst_mvitals: vitality.dec(saved.monsterVitality ?? {}, ctx, saved.eggKnowledge) });
 }
@@ -629,6 +632,7 @@ function presentationDocument(level, topline, history, ctx) {
         if (!sameRecord(drawn, F.glyph.enc(loc.remembered_glyph, cell)))
             drawnGlyphs.push({ x, y, glyph: drawn });
     });
+    const { _botlPaintedMoves: paintedMoves, _glyphColorSlot: colorSlot } = game;
     return {
         ...header('presentation'), partId: 'presentation',
         terminal: { columns: NH.COLNO, rows: NH.ROWNO + 3 },
@@ -638,13 +642,13 @@ function presentationDocument(level, topline, history, ctx) {
             stagedMessages: history.pendingMessage ? [String(history.pendingMessage.text)] : [],
         },
         mapWindow: encode(F.MAP_WINDOW, game, ctx), displayOptions: encode(F.DISPLAY_OPTIONS, game, ctx), drawnGlyphs,
-        statusTimeShown: game.flags.time && game._botlPaintedMoves != null && game._botlPaintedMoves !== game.moves ? int64.enc(game._botlPaintedMoves) : null,
+        statusTimeShown: game.flags.time && paintedMoves != null && paintedMoves !== game.moves ? int64.enc(paintedMoves) : null,
         // A glyph can still occupy nul_gbuf's literal blank, or have paint from an earlier
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
             // Slot names give import order, not the last applied colour state.
-            ...game._glyphColorSlot != null && game._glyphColorSlot !== (game.gs.symset[1].name ? 1 : 0)
-                && { colorSlot: game._glyphColorSlot },
+            ...colorSlot != null && colorSlot !== (game.gs.symset[1].name ? 1 : 0)
+                && { colorSlot },
             // Tutorial exit rewinds moves, making an older alignment cache live again.
             ...game.gg.gmst_stored && { tutorialAlignment: [alignmentMove, alignmentLevel && `level:${ledger_no(alignmentLevel.dlevel)}`] },
             ...visionClear.length && { visionClear },
@@ -942,7 +946,7 @@ function restoreDungeonMetadata(ctx) {
     game.level_info = mapEntries(genLevels, l => [l.address.ledger, { flags: (l.visited && NH.VISITED) | (l.partExists && NH.LFILE_EXISTS) }]);
     game._mapseen_features = {};
     game._level_msrooms = {};
-    for (const [, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`] = {};
+    for (const [, table] of OVERVIEW_FLAGS) game[table] = {};
     game._mapseen_entries = values(knowledge.levelOverview).map(mem => {
         const seen = decode(F.LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(b => b.id === seen.br.id);
@@ -950,8 +954,8 @@ function restoreDungeonMetadata(ctx) {
         const { oracle, castle, castletune, ludios } = seen.flags;
         game._mapseen_features[key] = { ...seen.feat, oracle, castle, castletune, ludios };
         game._level_msrooms[key] = seen.msrooms;
-        for (const [fl, tbl] of OVERVIEW_FLAGS) game[`_level_${tbl}`][key] = seen.flags[fl];
-        return Object.assign(seen, seen.lev);
+        for (const [flag, table] of OVERVIEW_FLAGS) game[table][key] = seen.flags[flag];
+        return assign(seen, seen.lev);
     });
     game._level_custom = mapEntries(genLevels.filter(l => l.annotation != null), l => [annotationKey(l.address.ledger), nativeText.dec(l.annotation)]);
 }
@@ -1156,7 +1160,7 @@ export async function importPortableSave(record) {
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
     game.pl_character = global.player.characterCode;
     const wiz = extensions?.[WIZARD_OPTIONS];
-    if (wiz) Object.assign(iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
+    if (wiz) assign(iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) iflags.term_gone = 1;
     adj_erinys(u.ualign.abuse);
@@ -1202,8 +1206,8 @@ export async function importPortableSave(record) {
     game.level_info[current].flags &= ~NH.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
     for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
-    Object.assign(game, pick(view, LEVEL_PIECES));
-    Object.assign(game._track, view.track);
+    assign(game, pick(view, LEVEL_PIECES));
+    assign(game._track, view.track);
     _engr_map.clear();
     for (const [at, engr] of view.engravings) _engr_map.set(at, engr);
     const activePart = parts[currentLevel];
@@ -1217,7 +1221,7 @@ export async function importPortableSave(record) {
     restoreTimerQueueAndLightSourceOrder(parts, views, currentLevel, ctx);
     // derivations.json monster-template-from-species, for the hero's current form
     const mnum = u.umonnum;
-    Object.assign(game.youmonst, { mnum, data_mndx: mnum, data: permonstTemplate(mnum) });
+    assign(game.youmonst, { mnum, data_mndx: mnum, data: permonstTemplate(mnum) });
     // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
     const script = global.scriptState.data;
     game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = script.tutorialTransitionAvailable;
@@ -1292,7 +1296,7 @@ export async function importPortableSave(record) {
     return function finishImportAtPrompt() {
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
-        if (off) Object.assign(game, {
+        if (off) assign(game, {
             _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
