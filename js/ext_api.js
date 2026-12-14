@@ -12,7 +12,6 @@
 import ext from './ext.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { game } from './gstate.js';
-import { stateOperations } from './ext_state.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import * as Makemon from './makemon.js';
@@ -295,7 +294,7 @@ const set_square = (x, y, typ, flags, horizontal) => {
 
 const OPERATIONS = {
     on: ext.listen,
-    ...stateOperations,
+    ...ext.stateOperations,
     moves: () => game.moves,
     rn2: (_, n) => rn2(n),
     displayRn2: (_, n) => rn2_on_display_rng(n),

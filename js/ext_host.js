@@ -16,7 +16,7 @@
 
 import { game } from './gstate.js';
 import { cloneData, replaceInstalledState } from './ext_state.js';
-export { cloneData, ext_storable } from './ext_state.js';
+export * from './ext_state.js';
 import { DUNGEON_LUA_TABLE } from './dungeon_data.js';
 import { MKOBJ_OC_MATERIAL } from './mkobj_erosion_meta.js';
 import { OC_WEIGHT } from './oc_weight.generated.js';
