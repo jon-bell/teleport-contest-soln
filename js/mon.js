@@ -4362,16 +4362,14 @@ export function adj_erinys(abuse) {
     for (const [ledger, snap] of game.levelStore ?? [])
         if (adjust(snap.fmon)) game.levelStore.set(ledger, { ...snap });
 }
-/* adj_erinys() rewrites the erinys rows of the static tables, so they are game state. */
-stateRoot(() => {
-    const row = pmErinys();
-    return row < 0 ? null : [monsPackAt.mons[row].slice(), monMattkPackAt.mattk[row].map(a => ({ ...a }))];
-}, saved => {
-    if (!saved) return;
-    const row = pmErinys();
-    monsPackAt.mons[row].splice(0, Infinity, ...saved[0]);
-    saved[1].forEach((a, i) => Object.assign(monMattkPackAt.mattk[row][i], a));
-});
+// adj_erinys mutates the species row and the individual attacks. The
+// attack array itself is shared by all the monsters of this species,
+// so refill its elements in place without replacing their identities.
+const erinys = pmErinys();
+if (erinys >= 0) {
+    stateRoot(() => monsPackAt.mons[erinys]);
+    for (const attack of monMattkPackAt.mattk[erinys]) stateRoot(() => attack);
+}
 
 /* C mon.c:6077 flash_mon + display.c:1305 flash_glyph_at.  Temporarily grant
  * visibility to the square, alternate the monster with its remembered

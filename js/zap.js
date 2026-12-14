@@ -6352,8 +6352,8 @@ export async function dozap() {
 const MAX_WISH_HISTORY = 20;
 const wish_history = new Array(MAX_WISH_HISTORY).fill(null);
 let wish_history_idx = 0;
-stateRoot(() => [wish_history.slice(), wish_history_idx],
-    saved => { wish_history.splice(0, MAX_WISH_HISTORY, ...saved[0]); wish_history_idx = saved[1]; });
+stateRoot(() => wish_history);
+stateRoot(() => wish_history_idx, saved => { wish_history_idx = saved; });
 /* The ring oldest first, for a Livesnap record; given such a list, the ring holds it. */
 export function wish_history_list(saved) {
     if (saved) {
