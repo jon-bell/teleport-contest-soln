@@ -80,20 +80,17 @@ const storedImages = new WeakSet();
 // Inactive levels are independent checkpoint images. Copy one before exposing it
 // to game code; all Map reads that expose values go through get(). Capturing
 // history uses raw entries so it can retain images without materializing them.
+// Only captureState adds to storedImages. A normal set() writes a live
+// entry, so replacing or deleting a level also ends its deferred restore.
 class StoredLevels extends Map {
-    pending = new Set();
-    defer(key, image) { super.set(key, image); this.pending.add(key); }
     get(key) {
         let entry = super.get(key);
-        if (this.pending.delete(key)) {
+        if (storedImages.has(entry)) {
             entry = cloneGraph(entry, startPass(true));
             super.set(key, entry);
         }
         return entry;
     }
-    set(key, entry) { this.pending.delete(key); return super.set(key, entry); }
-    delete(key) { this.pending.delete(key); return super.delete(key); }
-    clear() { this.pending.clear(); super.clear(); }
     *entries() { for (const key of super.keys()) yield [key, this.get(key)]; }
     *values() { for (const key of super.keys()) yield this.get(key); }
     [Symbol.iterator]() { return this.entries(); }
@@ -278,7 +275,7 @@ export function captureState() {
     // this level, so it must join `copies` instead of being frozen.
     if (store) for (const [ledger, entry] of Map.prototype.entries.call(store)) {
         let copy = entry;
-        if (!(store instanceof StoredLevels && store.pending.has(ledger))) {
+        if (!storedImages.has(entry)) {
             if (frozen.has(entry)) copy = twin.get(entry).other;
             else {
                 const own = new Map();
@@ -331,8 +328,7 @@ export function applyState(snapshot) {
     for (const [ledger, entry] of stored ?? []) {
         const live = twin.get(entry)?.other;
         if (frozen.has(live)) levels.set(ledger, live);
-        else if (storedImages.has(entry)) levels.defer(ledger, entry);
-        else levels.set(ledger, cloneGraph(entry, copies));
+        else levels.set(ledger, storedImages.has(entry) ? entry : cloneGraph(entry, copies));
     }
     roots.forEach((root, i) => root.set?.(state.roots[i]));
     startPass(); // release obsolete frozen pairs without materializing stored images
