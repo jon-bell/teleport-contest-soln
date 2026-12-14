@@ -189,9 +189,10 @@ export const optionalText = orNull(nativeText);
 export const withDefault = (codec, initial) => ({ enc: (v, ...rest) => codec.enc(v ?? initial, ...rest), dec: codec.dec });
 /** Keep the regular decoder, but substitute a wire value for unknown native codes. */
 export const withFallback = (codec, fallback) => ({ enc: v => codec.enc(v) ?? fallback, dec: codec.dec });
-export const listOf = codec => ({
+// Autopickup keeps a null head for an empty list. Other fields keep an array.
+export const listOf = (codec, { emptyAsNull } = {}) => ({
     enc: (v, ctx, owner) => [...v ?? []].map(item => codec.enc(item, ctx, owner)),
-    dec: (w, ctx, owner) => w.map(item => codec.dec(item, ctx, owner)),
+    dec: (w, ctx, owner) => emptyAsNull && !w.length ? null : w.map(item => codec.dec(item, ctx, owner)),
 });
 /** A nested record whose fields are `table` rows read from the same owner. */
 export const record = (table, make = null) => ({
