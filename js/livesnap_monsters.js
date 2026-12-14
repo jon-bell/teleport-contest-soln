@@ -6,7 +6,7 @@ import {
 } from './const.js';
 import { depth, ledger_no } from './dungeon.js';
 import { game } from './gstate.js';
-import { stateRoot } from './state.js';
+import stateRoot from './state.js';
 
 export const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null };
 

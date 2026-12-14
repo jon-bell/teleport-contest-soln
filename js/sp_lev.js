@@ -15,7 +15,7 @@
 // call in this file must match C's sp_lev.c in order and argument.
 import ext from './ext.js';
 import { game } from './gstate.js';
-import { stateRoot } from './state.js';
+import stateRoot from './state.js';
 import { okdoor } from './mklev.js';
 import { Can_dig_down } from './dungeon.js';
 import { rn1, pushRngLogEntry } from './rng.js';

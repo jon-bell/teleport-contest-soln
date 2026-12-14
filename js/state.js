@@ -28,8 +28,17 @@ let pristine = null;
 
 /** Declare module-level state.  A container that is never reassigned needs no
  *  `set`: it keeps its identity and is refilled in place. */
-export function stateRoot(get, set) {
+export default function stateRoot(get, set) {
     roots.push({ get, set });
+}
+
+export { stateRoot };
+
+// A scalar exposed to Livesnap by a single read/write accessor can
+// register that same function for both halves of the checkpoint.
+export function stateValue(access) {
+    stateRoot(access, access);
+    return access;
 }
 
 /** Declare objects whose identity matters and whose content is not game state
