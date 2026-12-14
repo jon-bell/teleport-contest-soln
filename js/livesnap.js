@@ -172,9 +172,9 @@ const seedBytes = seed => Array.from({ length: 8 }, (_, i) => Number((BigInt(see
 // subtracts `stored.omoves` from each stored level's `stasis_until`, and installs `LEVEL_PIECES`,
 // `_track`, `_engr_map`, `waterLevel.dec()`, `worms_rest_snapshot()`, `regions_rest_snapshot()` onto `game`.
 const LEVEL_PIECES = ['level', 'stairs', 'fmon', 'fobj', 'ftrap', 'updest', 'dndest', 'exclusion_zones', 'billobjs'];
-function collectActiveAndStoredLevels() {
+function collectActiveAndStoredLevels(current) {
     const views = new Map([...game.levelStore ?? []].map(([ledger, view]) => [ledger, { ...view, stored: true }]));
-    views.set(ledger_no(game.u.uz), {
+    views.set(current, {
         ...pick(game, LEVEL_PIECES), omoves: game.moves, track: game._track, engravings: _engr_map,
         worms: Worm.worms_save_snapshot(), regions: { ...Region.regions_save_snapshot(), current: true },
         timers: members(game.gt?.timer_base), light_sources: members(light_chain()),
@@ -356,14 +356,14 @@ const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' }
 //     `bubbles_up(planeBubbleTraversal === 'forward')`, rebuilds `game.level_info` with
 //     `(level.visited && VISITED) | (level.partExists && LFILE_EXISTS)` (then `importPortableSave()` clears
 //     `LFILE_EXISTS` on current level), and populates `game._level_custom` from non-null annotations.
-function generatedDungeonState(views, ctx) {
+function generatedDungeonState(ctx) {
     const branches = game._dungeon_branches.map(b => encode(F.BRANCH, b, ctx));
     // The dictionary's insertion order can differ from the traversal order (floating branches).
     const traversal = ids(branches);
     const unchanged = game._livesnapBranchTraversal === traversal.join();
     const branchRecords = unchanged ? game._livesnapBranchKeys.map(id => branches.find(b => b.id === id)) : branches;
-    const specials = game._sp_levchn.map((s, i) => [`special:${i + 1}`, encode(F.SPECIAL_LEVEL, s, ctx)]);
-    const generated = new Set([...views.keys(),
+    const specialLevels = mapEntries(game._sp_levchn, (s, i) => [`special:${i + 1}`, encode(F.SPECIAL_LEVEL, s, ctx)]);
+    const generated = new Set([...ctx.views.keys(),
         ...Object.keys(game.level_info ?? {}).filter(l => game.level_info[l].flags & NH.VISITED).map(Number),
         ...(game._mapseen_entries ?? []).map(ledger_no)]);
     return {
@@ -376,10 +376,10 @@ function generatedDungeonState(views, ctx) {
         branches: keyed(branchRecords),
         branchOrder: unchanged ? traversal
             : ids(branches.toSorted((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
-        specialLevels: Object.fromEntries(specials), specialLevelOrder: specials.map(([id]) => id),
+        specialLevels, specialLevelOrder: Object.keys(specialLevels),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
-            visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: views.has(ledger),
+            visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: ctx.views.has(ledger),
             annotation: annotation.enc(game._level_custom?.[annotationKey(ledger)]),
         }]),
         ...encode(F.DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(F.LEVEL_ANCHORS, game, ctx),
@@ -547,7 +547,7 @@ function globalDocument(ctx) {
         ...header('global'), ruleset: RULESET, partId: 'global',
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: exportPortablePrngStreams(),
-        tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx.views, ctx), knowledge: knowledgeState(ctx),
+        tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx), knowledge: knowledgeState(ctx),
         progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: History.exportMessageHistory(ctx),
         entities: {
             ...ownedEntities(ctx),
@@ -679,7 +679,7 @@ function exportContext(config, current) {
         game, part: 'global', owners, moduleMemory: [],
         gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
-    const views = ctx.views = collectActiveAndStoredLevels();
+    const views = ctx.views = collectActiveAndStoredLevels(current);
     // Both chains own objects. Recurse through contents or a monster's
     // inventory immediately so the registry retains depth-first order.
     function own(part, head, next = 'nobj') {
@@ -708,10 +708,9 @@ function exportContext(config, current) {
     const shopkeepers = [...ctx.monsters.values()].filter(m => m.mextra?.eshk);
     ctx.billOwner = obj => shopkeepers.find(s => s.mextra.eshk.bill?.slice(0, s.mextra.eshk.billct | 0).some(e => e.bo_id === obj.o_id));
 
+    // Current level first, then inactive levels in numeric ledger order.
     // This traversal is independent of the parts directory and entity ids.
-    const inactive = [...views].filter(([ledger]) => ledger !== current);
-    inactive.sort((a, b) => a[0] - b[0]);
-    const batches = [[current, views.get(current)], ...inactive];
+    const batches = [...views].sort(([a], [b]) => (b === current) - (a === current) || a - b);
     ctx.billObjects = batches.flatMap(([, v]) => objChain.enc(v.billobjs));
     ctx.timerLevels = new Map(batches.flatMap(([l, v]) => (v.timers ?? []).map(t => [t, `level:${l}`])));
     ctx.timers = [...ctx.timerLevels.keys()].map(t => encode(F.TIMER, t, ctx));
