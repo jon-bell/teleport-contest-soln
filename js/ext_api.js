@@ -111,6 +111,12 @@ const TERRAIN_FLAGS = {
 
 // Terrain edits accept these tiles. Structures may also replace doors and bars.
 const EDITABLE_TERRAIN = [NH.STONE, NH.ROOM, NH.CORR, NH.POOL, NH.MOAT, NH.VWALL, NH.HWALL];
+const TERRAIN = { floor: NH.ROOM, pool: NH.POOL, moat: NH.MOAT };
+function map_kind(table, kind) {
+    check(typeof kind === 'string' && Object.hasOwn(table, kind), `bad kind "${kind}"`);
+    return table[kind];
+}
+
 // api.map.setStructure's kinds: the terrain type and door state of each.
 const STRUCTURES = { 'vertical wall': [NH.VWALL, 0], 'horizontal wall': [NH.HWALL, 0], 'iron bars': [NH.IRONBARS, 0],
     'secret door': [NH.SDOOR, 0], 'closed door': [NH.DOOR, NH.D_CLOSED], 'locked door': [NH.DOOR, NH.D_LOCKED],
@@ -188,8 +194,8 @@ async function make_object(spec) {
 // api.consume() zeroes every origin bit while keeping `exists: 1` so wishes
 // still see the artifact as existing; api.createObject() recognizes `kept_artifact()`
 // so the owning module can recreate it later (e.g. egg <-> canary in Quendor).
-const CONSUMED_ARTIFACT_ORIGIN_BITS = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
-const kept_artifact = (record) => !!record?.exists && Object.keys(CONSUMED_ARTIFACT_ORIGIN_BITS).every((bit) => !record[bit]);
+const CLEARED_ORIGINS = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
+const kept_artifact = (record) => !!record?.exists && Object.keys(CLEARED_ORIGINS).every((bit) => !record[bit]);
 
 Object.assign(ext.views, { monster: monster_view, object: object_view });
 
@@ -287,9 +293,6 @@ const set_square = (x, y, typ, flags, horizontal) => {
     recalc_block_point(x, y);
 };
 
-// yn_function's fourth parameter controls both reading and recording
-// replies in the command queue. Modules ask again on each repeat.
-const QUEUE_REPEAT_REPLIES = false;
 const OPERATIONS = {
     on: ext.listen,
     ...stateOperations,
@@ -299,7 +302,8 @@ const OPERATIONS = {
     pline: (_, text) => pline('%s', native_text(text)),
     yn: (_, q) => {
         restore_command_topline();
-        return Cmd.yn_function(native_text(q), 'yn', 'n', QUEUE_REPEAT_REPLIES);
+        // Modules ask again on repeat. Skip reading and recording queued replies.
+        return Cmd.yn_function(native_text(q), 'yn', 'n', false);
     },
     hero: (_, oid) => {
         const { u } = game;
@@ -434,7 +438,7 @@ const OPERATIONS = {
     },
     // Use up one of an object the hero carries unworn (wielded/quivered items
     // are unwielded by useup()), or on this level's floor, or inside a container
-    // in either place.  A consumed module artifact becomes "kept" (CONSUMED_ARTIFACT_ORIGIN_BITS).
+    // in either place.  A consumed module artifact becomes "kept" (CLEARED_ORIGINS).
     consume: async (_, oid) => {
         const held = find_nested(game.invent, oid), found = held ?? find_nested(game.fobj, oid);
         if (!found) return false;
@@ -448,7 +452,7 @@ const OPERATIONS = {
         } else if (!held) await Invent.useupf(obj, 1);
         else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
         else await Invent.useup(obj);
-        if (artifact) Object.assign(_artiexist()[artifact.index], CONSUMED_ARTIFACT_ORIGIN_BITS);
+        if (artifact) Object.assign(_artiexist()[artifact.index], CLEARED_ORIGINS);
         return true;
     },
     setLock: async (mod, oid, lock, known) => {
@@ -596,8 +600,8 @@ const OPERATIONS = {
     // with hero or obstructed(x, y, true).  0 RNG.
     'map.setStructure': async (_, x, y, kind) => {
         const loc = on_map(x, y);
-        check(typeof kind === 'string' && Object.hasOwn(STRUCTURES, kind), `bad kind "${kind}"`);
-        const [typ, doormask] = STRUCTURES[kind], occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
+        const [typ, doormask] = map_kind(STRUCTURES, kind);
+        const occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
         const here = NH.u_at(x, y), water = loc.typ === NH.POOL || loc.typ === NH.MOAT;
         if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
             || (water && (here || occupied || ext.float_at(x, y)))
@@ -622,8 +626,7 @@ const OPERATIONS = {
     // Turn rock, floor, a wall or water into floor or water, with NetHack's
     // own consequences for whoever and whatever is there.
     'map.setTerrain': async (_, x, y, kind) => {
-        const loc = on_map(x, y), typ = typeof kind === 'string' ? { floor: NH.ROOM, pool: NH.POOL, moat: NH.MOAT }[kind] : undefined;
-        check(Number.isInteger(typ), `bad kind "${kind}"`);
+        const loc = on_map(x, y), typ = map_kind(TERRAIN, kind);
         if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
