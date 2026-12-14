@@ -10,8 +10,10 @@ import { MAXSPELL } from './spell.js';
 // Display index -> C exercise index (this permutation is its own inverse).
 const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
 const ATTRIBUTE_NAMES = EXERCISE_INDEX.map(i => Object.keys(C.defs.attributes.properties)[i]);
-const ATTRIBUTE_FIELDS = ['acurr', 'amax', 'abon', 'aexe', 'atemp', 'atime'];
-const ATTRIBUTE_PARTS = Object.keys(C.defs.attributeValue.properties).map((part, i) => [part, ATTRIBUTE_FIELDS[i]]);
+const ATTRIBUTE_PARTS = Object.entries({
+    current: 'acurr', maximum: 'amax', bonus: 'abon',
+    exercise: 'aexe', temporary: 'atemp', temporaryTimeout: 'atime',
+});
 const attributes = {
     enc: u => C.mapEntries(ATTRIBUTE_NAMES, (name, i) =>
         [name, C.mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
@@ -25,6 +27,11 @@ const attributeSet = {
     dec: w => ({ a: ATTRIBUTE_NAMES.map(name => w[name]) }),
 };
 
+// Properties, skills and spells have flat, zero-initialized native slots.
+// A missing row gets its own writable copy in the same field order.
+const readSlot = (table, row, ctx) => row ? C.decode(table, {}, row, ctx)
+    : C.mapEntries(table, ([, field]) => [field, 0]);
+
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
 const PROPERTY = C.mapped('propertyState', {}, 'same');
 /** C's one HDeaf is two words in the port: u.uprops[NH.DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
@@ -33,7 +40,7 @@ const properties = {
         cIndex === NH.DEAF ? { ...u.uprops[cIndex], intrinsic: ((u.uprops[cIndex]?.intrinsic | u.HDeaf) & ~NH.TIMEOUT)
             | Math.max(u.uprops[cIndex]?.intrinsic & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
     dec: (w, ctx, g, u) => {
-        for (const { key, cIndex } of C.enums.property) u.uprops[cIndex] = w?.[key] ? C.decode(PROPERTY, {}, w[key], ctx) : { intrinsic: 0, extrinsic: 0, blocked: 0 };
+        for (const { key, cIndex } of C.enums.property) u.uprops[cIndex] = readSlot(PROPERTY, w?.[key], ctx);
         u.HDeaf = u.uprops[NH.DEAF].intrinsic;
     },
 };
@@ -56,7 +63,7 @@ const HUNGER = C.schemaChoice('hungerState', 'category');
 const SKILL = C.mapped('skillEntry', { current: 'skill', maximum: 'max_skill', advance: 'advance' });
 const skillMap = {
     enc: (skills, ctx) => C.mapEntries(C.enums.skill, ({ key, cIndex }) => [key, C.encode(SKILL, skills?.[cIndex] ?? {}, ctx)]),
-    dec: (w, ctx) => C.enums.skill.map(({ key }) => w?.[key] ? C.decode(SKILL, {}, w[key], ctx) : { skill: 0, max_skill: 0, advance: 0 }),
+    dec: (w, ctx) => C.enums.skill.map(({ key }) => readSlot(SKILL, w?.[key], ctx)),
 };
 // Save occupied slots in order. Knowledge is remaining retention time
 // in turns. Only the menu converts it to a percentage. Rebuild the full
@@ -64,8 +71,7 @@ const skillMap = {
 const SPELL = C.mapped('spellState', { spell: 'sp_id', level: 'sp_lev', knowledge: 'sp_know' });
 const spells = {
     enc: (book, ctx) => (book ?? []).filter(slot => slot.sp_id).map(slot => C.encode(SPELL, slot, ctx)),
-    dec: (learned, ctx) => Array.from({ length: MAXSPELL + 1 }, (_, i) =>
-        learned[i] ? C.decode(SPELL, {}, learned[i], ctx) : { sp_id: 0, sp_lev: 0, sp_know: 0 }),
+    dec: (learned, ctx) => Array.from({ length: MAXSPELL + 1 }, (_, i) => readSlot(SPELL, learned[i], ctx)),
 };
 /** u.uachieved[]: a negative entry is a rank title earned while female. */
 const achievementKey = C.enumOf('achievement');
