@@ -27,10 +27,12 @@ const leaves = new WeakMap();
 const leafImages = new WeakMap();
 let pristine = null;
 
-/** Declare module-level state.  A container that is never reassigned needs no
- *  `set`: it keeps its identity and is refilled in place. */
-export default function stateRoot(get, set) {
-    roots.push({ get, set });
+/** Register a getter and setter for reassignable state, or pass fixed
+ *  containers directly. Undo refills each fixed container in place. */
+export default function stateRoot(...args) {
+    const [get, set] = args;
+    if (typeof get === 'function') roots.push({ get, set });
+    else for (const container of args) roots.push({ get: () => container });
 }
 
 export { stateRoot };

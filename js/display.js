@@ -5803,7 +5803,7 @@ export async function level_transition_arrival_more(msg, oldPaint) {
 // snapshot cell (the C-flushed physical paint); otherwise the live disp_* cell.
 const ROGUE_HERO_CH = '\x01';
 const _PHYS_BLANK = { cells: new Map() };
-stateRoot(() => _PHYS_BLANK.cells);
+stateRoot(_PHYS_BLANK.cells);
 // Cell descriptions are immutable: each change publishes a new value so
 // saved physical frames can retain the previous paint. Validate the scalar
 // fields on reads too, since buffer clears also write them directly.
@@ -9786,7 +9786,7 @@ const ttyCursor = {
     status: undefined,  // position left by a direct status paint
     hadTopline: false,  // message present when a flush last moved the cursor
 };
-stateRoot(() => ttyCursor);
+stateRoot(ttyCursor);
 export function note_pline_cursor(on = true) {
     ttyCursor.afterPline = on;
     ttyCursor.status = undefined;

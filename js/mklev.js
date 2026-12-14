@@ -838,7 +838,7 @@ function sgn_mklev(n) {
 }
 // C ref: engrave.c — minimal engraving storage for wipe_engr_at
 const _engr_map = new Map();
-stateRoot(() => _engr_map);
+stateRoot(_engr_map);
 
 // C ref: rumors.c get_rnd_line — pick a line from a pre-built section by random byte offset.
 // lines: array of decoded text lines, offsets: cumulative byte offset array (len = lines.length+1),

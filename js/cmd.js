@@ -9607,7 +9607,7 @@ function plur(x) {
  * build_window_screen() directly. */
 const _WINDOWS = new Map();
 let _win_next_id = 1;
-stateRoot(() => _WINDOWS);
+stateRoot(_WINDOWS);
 stateRoot(() => _win_next_id, saved => { _win_next_id = saved; });
 function create_nhwindow(type) {
     const id = _win_next_id++;

@@ -4367,8 +4367,7 @@ export function adj_erinys(abuse) {
 // so refill its elements in place without replacing their identities.
 const erinys = pmErinys();
 if (erinys >= 0) {
-    stateRoot(() => monsPackAt.mons[erinys]);
-    for (const attack of monMattkPackAt.mattk[erinys]) stateRoot(() => attack);
+    stateRoot(monsPackAt.mons[erinys], ...monMattkPackAt.mattk[erinys]);
 }
 
 /* C mon.c:6077 flash_mon + display.c:1305 flash_glyph_at.  Temporarily grant
