@@ -10,7 +10,10 @@ import { permonstTemplate } from './makemon.js';
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
     'buried', 'shop-bill', 'free', 'deleted'];
-const migrationFlags = C.bitFlags(Object.keys(C.defs.objectPlacement.oneOf.find(a => a.properties.kind?.const === 'migrating').properties).slice(4, 8).map((k, i) => [k, NH.MIGR_NOBREAK << i]));
+const migrationFlags = C.bitFlags([
+    ['doNotBreak', NH.MIGR_NOBREAK], ['doNotScatter', NH.MIGR_NOSCATTER],
+    ['toSpecies', NH.MIGR_TO_SPECIES], ['leftovers', NH.MIGR_LEFTOVERS],
+]);
 const migrationTraits = C.bitNames('migrationTrait');
 const migrationLevels = [
     ['destination', '', levelAt('ox', 'oy')],
@@ -51,7 +54,8 @@ const placement = {
 // Type-conditioned state: the registry's stateKind names the rows that read
 // spe, corpsenm and usecount for that object type.
 const CORPSTAT_GENDER = 3, CORPSTAT_HISTORIC = 4, SPINACH = 1;
-const gender = C.choice(['unspecified', 'female', 'male', 'neuter']);
+// Corpse and statue spe codes in registry order (male, female, neuter, unspecified).
+const gender = C.enumOf('gender', [2, 1, 3, 0]);
 const corpseGender = ['gender', 'spe', {
     enc: spe => gender.enc(spe & CORPSTAT_GENDER),
     dec: (w, ctx, obj, spe) => spe | gender.dec(w),
@@ -176,8 +180,6 @@ const OBJECT_EXTRA = [
 const SADDLE = C.objectKey.dec('saddle');
 const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 
-// Index by native how_lost code, including thrown items under 'other'.
-const lossReason = C.choice(['none', 'other', 'dropped', 'stolen', 'destroyed', 'used', 'sold', 'migrated']);
 const OBJECT = C.mapped('object', {
     id: ['o_id', C.prefixed('object')], type: savedObjectType, placement,
     position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (w, ctx, obj) => { if (w) [obj.ox, obj.oy] = w; } },
@@ -188,7 +190,9 @@ const OBJECT = C.mapped('object', {
     knownExact: 'known', knownDescription: 'dknown', knownBuc: 'bknown', knownErosionProof: 'rknown',
     knownContents: 'cknown', knownLock: 'lknown', knownTrap: 'tknown', unpaid: 'unpaid', noCharge: 'no_charge',
     lit: 'lamplit', greased: 'greased', globby: 'globby', pickedUpPreviously: 'pickup_prev', ghostly: 'ghostly',
-    lossReason: ['how_lost', lossReason],
+    // Native how_lost in registry order (none, used, destroyed, stolen,
+    // sold, dropped, migrated, other). Thrown items fall under 'other'.
+    lossReason: ['how_lost', [0, 5, 4, 3, 6, 2, 7, 1]],
     nameSource: C.derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player'),
     contents: ['cobj', C.objChain],
 });
