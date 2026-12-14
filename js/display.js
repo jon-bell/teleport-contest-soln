@@ -6155,7 +6155,10 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
         && cache.decAllowed === decAllowed && cache.heroColor === heroColor
         && cache.heroX === heroX && cache.heroY === heroY
         && cache.petAttrVal === petAttrVal;
-    if (live && cache.live && cache.phys === game._epyxPhys && cache.level === game.level
+    // Match the Map on entry. Painting the first row can create it, and
+    // after a menu clear the first row visited determines insertion order.
+    const phys = game._epyxPhys ?? null;
+    if (live && cache.live && cache.phys === phys && cache.level === game.level
         && cache.version === version && sameMode) return cache.output;
     const trackEpyx = _needs_epyx_phys();
     const cells = cache.cells;
@@ -6182,7 +6185,7 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
             lastCol = x;
         }
     }
-    cache.phys = game._epyxPhys;
+    cache.phys = phys;
     if (firstCol < 0) {
         Object.assign(cache, { rogueMap, rogueColor, decAllowed, heroColor,
             heroX, heroY, petAttrVal, live, level: game.level, version, output: '' });
