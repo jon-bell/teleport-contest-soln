@@ -44,7 +44,6 @@ export const snake = { auto: snakeCase };
 const schemaProps = name => defs[name].properties ?? defs[name].oneOf?.[0]?.properties;
 // All schema references are local, beginning with #/$defs/.
 const definition = node => node?.$ref?.slice(8);
-const isCodec = v => v && typeof v === 'object' && 'enc' in v;
 
 /** An inline wire vocabulary in the schema, in its declared order. */
 export const schemaChoice = (name, field, values) => {
@@ -87,7 +86,7 @@ function schemaCodec(name, wire, node, booleans, values) {
  * A leading dot starts at the owner, even when this table has a prefix.
  */
 export function mapped(name, paths = {}, opts = flag) {
-    const { booleans = isCodec(opts) ? opts : flag, auto, prefix = '' } = opts;
+    const { booleans = opts.enc ? opts : flag, auto, prefix = '' } = opts;
     const props = schemaProps(name), rows = [];
     const qualify = p => !p ? p : p[0] === '.' ? p.slice(1) : prefix + p;
     const add = (wire, spec) => {
@@ -95,7 +94,7 @@ export function mapped(name, paths = {}, opts = flag) {
         const [path, field, options] = Array.isArray(spec) ? spec : typeof spec === 'string' ? [spec] : ['', spec];
         // A value list overrides the native codes of a schema enum.
         const node = props[wire];
-        const codec = isCodec(field) ? field
+        const codec = field?.enc ? field
             : field === undefined || Array.isArray(field) ? schemaCodec(name, wire, node, booleans, field)
             : record(mapped(definition(node), field, options ?? booleans));
         rows.push([wire, qualify(path), codec]);
@@ -108,8 +107,10 @@ export function mapped(name, paths = {}, opts = flag) {
 }
 
 // Most rows name a direct field; avoid allocating a path array for each entity.
-const readPath = (owner, path) => path.includes('.')
-    ? path.split('.').reduce((at, key) => at?.[key], owner) : owner?.[path];
+function readPath(owner, path) {
+    if (!path) return owner;
+    return path.includes('.') ? path.split('.').reduce((at, key) => at?.[key], owner) : owner?.[path];
+}
 function writePath(owner, path, value) {
     if (!path.includes('.')) { owner[path] = value; return; }
     const keys = path.split('.'), last = keys.pop();
@@ -140,7 +141,7 @@ export const orderedSet = (codec, path, key = v => v) => ({
 export function encode(table, owner, ctx) {
     const wire = {};
     for (const [name, path, codec] of table) {
-        const value = codec.enc(path ? readPath(owner, path) : owner, ctx, owner);
+        const value = codec.enc(readPath(owner, path), ctx, owner);
         if (value !== undefined) wire[name] = value;
     }
     return wire;
@@ -155,7 +156,7 @@ export function encode(table, owner, ctx) {
 export function decode(table, owner, wire, ctx) {
     for (const [name, path, codec] of table) {
         // a codec gets the table's owner and what is at the row's path now
-        const value = codec.dec(wire[name], ctx, owner, path ? readPath(owner, path) : owner);
+        const value = codec.dec(wire[name], ctx, owner, readPath(owner, path));
         if (path && value !== undefined) writePath(owner, path, value);
     }
     return owner;
@@ -172,7 +173,7 @@ export const text = { enc: v => v ?? '', dec: v => v };
 /** A single ASCII code (0 when absent) encoded as a 0-or-1-character string. */
 export const charCode = { enc: v => v ? String.fromCharCode(v) : '', dec: w => w.charCodeAt(0) || 0 };
 /** A C long or unsigned long, as a decimal string. */
-export const int64 = { enc: v => String(BigInt(Math.trunc(Number(v ?? 0)))), dec: v => Number(v ?? 0) };
+export const int64 = { enc: v => String(BigInt(Math.trunc(int.enc(v)))), dec: int.enc };
 /** A value the port keeps as-is and the wire keeps as-is. */
 export const same = { enc: v => v, dec: v => v };
 /** Derived wire fields have no independent value to restore. */
@@ -205,7 +206,7 @@ export const coord = (x = 'x', y = 'y') => ({
     dec: (w, ctx, o, at) => { at[x] = w[0]; at[y] = w[1]; },
 });
 /** A {x, y} object of its own. */
-export const point = { enc: v => [v?.x | 0, v?.y | 0], dec: w => ({ x: w[0], y: w[1] }) };
+export const point = { enc: coord().enc, dec: w => ({ x: w[0], y: w[1] }) };
 // For exclusive states, the first matching bit in declaration order wins.
 export const firstFlag = (bits, fallback) => ({
     enc: mask => Object.keys(bits).find(name => mask & bits[name]) ?? fallback,
