@@ -217,7 +217,7 @@ const bufferedGlyph = ctx => F.drawnDescriptor(Display.displayed_glyph_descripto
 function compressMapColumns(level, ctx) {
     const mapColumn = value => Array(NH.COLNO * NH.ROWNO).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
-    const initial = f => f in defs.mapColumns.properties ? columnDefault(f) : false;
+    const initial = field => field in defs.mapColumns.properties ? columnDefault(field) : false;
     forEachCell(level.locations, 0, (loc, at) => {
         const cell = F.mapCell.enc(loc);
         // Insertion order is the first row-major occurrence of each field.
@@ -230,8 +230,11 @@ function compressMapColumns(level, ctx) {
         rememberedGlyph.push(F.glyph.enc(loc.remembered_glyph, glyphCtx));
         lastSeenTerrain.push(terrain.enc(loc.lastseentyp));
     });
-    const varies = (f, col) => { const def = initial(f); return col.some(v => v !== def); };
-    const columns = fromEntries(entries(allColumns).filter(([f, col]) => varies(f, col)));
+    function hasNonDefaultCell(field, column) {
+        const defaultValue = initial(field);
+        return column.some(value => value !== defaultValue);
+    }
+    const columns = fromEntries(entries(allColumns).filter(([f, col]) => hasNonDefaultCell(f, col)));
     // Keep supplied constant-column shape while deriving values from live cells.
     const supplied = level._livesnapConstantColumns;
     for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(initial(f));
@@ -241,7 +244,7 @@ function compressMapColumns(level, ctx) {
             ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
                 f => [f, mapColumn(columnDefault(f, 'cellMemoryColumns'))]),
             ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
-            ...varies('terrain', lastSeenTerrain) && { lastSeenTerrain },
+            ...hasNonDefaultCell('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
     };
 }
@@ -710,17 +713,22 @@ function exportContext(config, current) {
     const shopkeepers = [...ctx.monsters.values()].filter(m => m.mextra?.eshk);
     ctx.billOwner = obj => shopkeepers.find(s => s.mextra.eshk.bill?.slice(0, s.mextra.eshk.billct | 0).some(e => e.bo_id === obj.o_id));
 
-    // Current level first, then inactive levels in numeric ledger order.
-    // This traversal is independent of the parts directory and entity ids.
-    const batches = [...views].sort(([a], [b]) => (b === current) - (a === current) || a - b);
-    ctx.billObjects = batches.flatMap(([, v]) => objChain.enc(v.billobjs));
-    ctx.timerLevels = new Map(batches.flatMap(([l, v]) => (v.timers ?? []).map(t => [t, `level:${l}`])));
+    // Bills, timers and lights use the same traversal. The manifest
+    // has a separate ordering rule and never determines these queues.
+    const batches = activeThenStoredLevels(views, current);
+    ctx.billObjects = batches.flatMap(([, view]) => objChain.enc(view.billobjs));
+    ctx.timerLevels = new Map(batches.flatMap(([ledger, view]) =>
+        (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
     ctx.timers = [...ctx.timerLevels.keys()].map(t => encode(F.TIMER, t, ctx));
-    ctx.lights = batches.flatMap(([, v]) => v.light_sources ?? []).map(light => {
+    ctx.lights = batches.flatMap(([, view]) => view.light_sources ?? []).map(light => {
         const part = owners.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
         return { part, record: F.lightSource.enc(light, { ...ctx, part }) };
     });
     return ctx;
+}
+
+function activeThenStoredLevels(views, current) {
+    return [...views].sort(([a], [b]) => (b === current) - (a === current) || a - b);
 }
 
 // Serialize in parts order, sort only the manifest directory, then
@@ -975,6 +983,27 @@ function importWorms(part) {
     return { wheads, wtails, wgrowtime };
 }
 
+// The saved monster chain is the processing order. A monster can remain
+// in that chain without occupying a map square.
+function restoreMonsterOccupancy(fmon) {
+    const grid = new Map();
+    for (const mon of members(fmon, 'nmon')) {
+        if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) {
+            mon._mapRemoved = true;
+            continue;
+        }
+        const at = (mon.mx | 0) * 256 + (mon.my | 0);
+        const previousOccupant = grid.get(at);
+        if (previousOccupant) previousOccupant._mapRemoved = true;
+        if (mon === game.u.usteed) {
+            mon._mapRemoved = true;
+            grid.delete(at);
+        } else {
+            grid.set(at, mon);
+        }
+    }
+}
+
 // Decode positions and map bits before connecting the chains. A stair
 // records a local square and a destination level. Its presence neither
 // supplies a remote coordinate nor repaints terrain changed by a wizard.
@@ -984,9 +1013,12 @@ function restoreLevelView(part, base) {
     const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, 0);
-    const rooms = part.roomOrder.map(id => Object.assign(decode(F.ROOM, ctx.room(id), part.rooms[id], ctx), { roomnoidx: Number(id.slice(5)) }));
-    const mainCount = rooms.findIndex(r => r.roomnoidx >= NH.SUBROOM_BASE);
-    level.nroom = mainCount < 0 ? rooms.length : mainCount;
+    const rooms = part.roomOrder.map(id => {
+        const room = decode(F.ROOM, ctx.room(id), part.rooms[id], ctx);
+        return Object.assign(room, { roomnoidx: Number(id.slice(5)) });
+    });
+    const firstSubroom = rooms.findIndex(room => room.roomnoidx >= NH.SUBROOM_BASE);
+    level.nroom = firstSubroom < 0 ? rooms.length : firstSubroom;
     level.rooms = [...rooms.slice(0, level.nroom), { hx: -1 }];
     level._subrooms = [...rooms.slice(level.nroom), { hx: -1 }];
     level._nsubroom = rooms.length - level.nroom;
@@ -1008,14 +1040,8 @@ function restoreLevelView(part, base) {
     const ftrap = linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
     const stairs = F.stairs.dec(ordered('stairs'), ctx);
-    const fmon = monChain.dec(ordering.monsters, ctx), grid = new Map();
-    for (const mon of members(fmon, 'nmon')) {
-        if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) { mon._mapRemoved = true; continue; }
-        const at = (mon.mx | 0) * 256 + (mon.my | 0), prev = grid.get(at);
-        if (prev) prev._mapRemoved = true;
-        if (mon === game.u.usteed) { mon._mapRemoved = true; grid.delete(at); }
-        else grid.set(at, mon);
-    }
+    const fmon = monChain.dec(ordering.monsters, ctx);
+    restoreMonsterOccupancy(fmon);
     const omoves = Number(part.lastActiveMove);
     const regionList = ordered('regions', row => F.region.dec(row, { ...ctx, lastActive: omoves }));
     return {
