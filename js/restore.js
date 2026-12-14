@@ -18,7 +18,7 @@ import { olfaction } from './mondata.js';
 //                         note above restore_saved_game() below.
 
 import { game } from './gstate.js';
-import { copyGraph } from './state.js';
+import { NH, copyGraph } from './runtime.js';
 import { init_rect } from './rect.js';
 import { align_str } from './insight.js';
 import { setuwep } from './wield.js';
@@ -57,7 +57,6 @@ const _I_SPECIAL = 0x20000000, _SPFX_HALRES = 0x00000800;
  * open_savefile() cannot read it, so restore_saved_game() finds no game. */
 export const SAVE_MODE0 = 'NHSAVE MODE 0000\n';
 import { HALLUC, HALLUC_RES, OBJ_FREE, W_BALL, W_CHAIN, MAXNROFROOMS, MAGIC_PORTAL, BR_STAIR, BR_NO_END1, BR_NO_END2, BR_PORTAL, Is_rogue_level, REST_GSTATE, REST_LEVELS, REST_CURRENT_LEVEL } from './const.js';
-import { TERRAIN_FALLOUT_MASK } from './const.js';
 import { set_residency, restshk } from './shk.js';
 import { costly_spot } from './shk.js';
 import { setworn } from './worn.js';
@@ -310,7 +309,7 @@ export async function getlev(lev, restoreFloor = null) {
         if (mtmp.isshk) set_residency(mtmp, false);
     await find_lev_obj(g.fobj);
     for (let mtmp = g.fmon; mtmp; mtmp = mtmp.nmon) {
-        g.pending_terrain_effects |= mtmp.mstate & TERRAIN_FALLOUT_MASK;
+        g.pending_terrain_effects |= mtmp.mstate & NH.TERRAIN_FALLOUT_MASK;
         /* set some monst fields to sane values when coming from a bones file */
         if (ghostly)
             mtmp.movement = 0;

@@ -2,7 +2,7 @@
 //   - `wish_history_list()` exposes wish history for js/livesnap_fields.js `HISTORY.wishHistory` (`held()`).
 //   - `ext.attack_refused()` checks `attack_monster`/`hero_attack_monster`; `ext.door()` wraps door lines.
 import { pline_started } from './display.js';
-import { ext, stateRoot } from './runtime.js';
+import { NH, ext, stateRoot } from './runtime.js';
 import { msgtype_type } from './options.js';
 import { nh_delay_output } from './animframes.js';
 import { fixup_oil, get_mtraits, free_omid, free_omonst, recreate_pile_at, replace_object, stone_object_type, stone_furniture_type, corpse_revive_type } from './mkobj.js';
@@ -90,7 +90,6 @@ import { ENGRAVE, HEADSTONE, ARM } from './const.js';
 import { In_mines } from './const.js';
 import { GETOBJ_SUGGEST, GETOBJ_EXCLUDE, GETOBJ_NOFLAGS } from './const.js';
 import { LARGEST_INT, ARTICLE_A, SUPPRESS_SADDLE, has_mgivenname, G_GENOD, MM_NOMSG } from './const.js';
-import { MGIVENNAME } from './const.js';
 import { addtobill, check_unpaid_usage } from './shk.js';
 import { ECMD_OK, ECMD_CANCEL, ECMD_TIME } from './const.js';
 import { POOL, MOAT, DRAWBRIDGE_DOWN, IS_FOUNTAIN, Is_waterlevel, Is_airlevel } from './const.js';
@@ -1383,7 +1382,7 @@ export async function revive(corpse, by_hero) {
             }
             if (ghost.mtame && !mon.mtame && await tamedog(mon, null, false)) mon.mtame = ghost.mtame;
             if (has_mgivenname(ghost)) {
-                mon = christen_monst(mon, MGIVENNAME(ghost));
+                mon = christen_monst(mon, NH.MGIVENNAME(ghost));
                 use_corpse_name = false;
             }
             copy_mextra(mon, ghost); /* pass on struct ebones */

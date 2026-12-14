@@ -1,6 +1,5 @@
-import { live_on_map } from './const.js';
 import { message_started } from './display.js';
-import { ext, stateValue } from './runtime.js';
+import { NH, ext, stateValue } from './runtime.js';
 // @ts-nocheck
 // eat.ts — Hunger and digestion.
 // Phase II Livesnap & undo hook (FIELDS.md 12.2):
@@ -2596,7 +2595,7 @@ async function _iter_mons(vfunc) {
     let mtmp2;
     for (let mtmp = game.fmon; mtmp; mtmp = mtmp2) {
         mtmp2 = mtmp.nmon;
-        if (!live_on_map(mtmp))
+        if (!NH.live_on_map(mtmp))
             continue;
         if (mtmp.data === undefined)
             mtmp.data = permonstTemplate(mtmp.mnum);
