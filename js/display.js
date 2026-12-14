@@ -1100,7 +1100,6 @@ function _default_cmap_at(loc, ch, color) {
  * custom_ureps entry (OPTIONS=glyph:G_name:U+xxxx) to glyphmap[].u. */
 let _pendingMonGlyph = -1;
 let _pendingObjFemale = false;
-let _pendingObjModId = null;
 
 function _monster_glyph_id(mndx, female, kind) {
     const offset = kind === 'pet' ? (female ? GLYPH_PET_FEM_OFF : GLYPH_PET_MALE_OFF)
@@ -2473,13 +2472,12 @@ export function map_landmark(loc, x, y, ch, cmap) {
 export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr = 0,
                                 cls = GLYPHCLS_CMAP, isWarning = false,
                                 objectType = null, objectCorpsenm = null, trapType = null,
-                                cmap = null, objpile = false, warningLevel = null, resolved = false) {
+                                cmap = null, objpile = false, warningLevel = null, resolved = false,
+                                objectGlyph = null) {
     const monGlyph = _pendingMonGlyph;
     const objFemale = _pendingObjFemale;
-    const objModId = _pendingObjModId;
     _pendingMonGlyph = -1;
     _pendingObjFemale = false;
-    _pendingObjModId = null;
     // C display.c:1885-1887: resolved cells use the same output guard as glyph IDs.
     if (suppress_map_output())
         return;
@@ -2837,7 +2835,9 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
      * objnum_to_glyph(BOULDER) only. */
     loc.disp_obj_pile = loc.disp_obj_otyp !== null && !!objpile;
     loc.disp_obj_female = (loc.disp_obj_otyp === STATUE) ? !!objFemale : false;
-    loc.disp_obj_mod_id = loc.disp_obj_otyp !== null ? objModId : null;
+    // Reflections carry the source glyph as-is (its mod_id can be
+    // undefined). Ordinary cells without a module id store null.
+    loc.disp_obj_mod_id = loc.disp_obj_otyp !== null && objectGlyph ? objectGlyph.mod_id : null;
     loc.disp_is_warning = !!isWarning;
     loc.disp_warning_level = warningLevel;
     if (backdrop && overlay)
@@ -3587,11 +3587,10 @@ export function map_object(obj, show) {
             _pendingMonGlyph = glyph.glyph;
         if (glyph.cls === GLYPHCLS_OBJ && glyph.otyp === STATUE)
             _pendingObjFemale = !!glyph.female;
-        if (glyph.cls === GLYPHCLS_OBJ && glyph.mod_id)
-            _pendingObjModId = glyph.mod_id;
         show_glyph_cell(x, y, glyph.ch, glyph.color, glyph.decgfx,
                         _glyph_attr(glyph), glyph.cls, false, glyph.otyp,
-                        glyph.corpsenm, null, null, glyph.objpile);
+                        glyph.corpsenm, null, null, glyph.objpile,
+                        null, false, glyph.mod_id ? glyph : null);
     }
     /* A hallucinated statue is stored as a random MONSTER glyph (display.h:950-953);
      * glyph_to_mon() on it (uhitm.c:6245 that_is_a_mimic) needs the species. */
@@ -4136,10 +4135,9 @@ export function show_reflection(x, y, [sx, sy]) {
     if (cell) {
         // Carry the selected identity into gbuf without rerolling hallucinations.
         _pendingObjFemale = !!cell.female;
-        _pendingObjModId = cell.mod_id;
         if (cell.cls === GLYPHCLS_MON) _pendingMonGlyph = cell.glyph;
         show_glyph_cell(x, y, cell.ch, cell.color, cell.decgfx, _glyph_attr(cell), cell.cls,
-            false, cell.otyp, cell.corpsenm, cell.ttyp, cell.cmap, cell.objpile);
+            false, cell.otyp, cell.corpsenm, cell.ttyp, cell.cmap, cell.objpile, null, false, cell);
     }
     return !!cell;
 }
@@ -16510,15 +16508,13 @@ function _show_remembered_glyph(x, y, rg) {
     const glyph = _remembered_glyph_cell(rg);
     if (glyph.cls === GLYPHCLS_OBJ && glyph.otyp === STATUE)
         _pendingObjFemale = !!glyph.female;
-    if (glyph.cls === GLYPHCLS_OBJ && glyph.mod_id)
-        _pendingObjModId = glyph.mod_id;
     show_glyph_cell(x, y, glyph.ch, glyph.color, glyph.decgfx,
                     _glyph_attr(glyph),
                     glyph.nothing ? GLYPHCLS_NOTHING : glyph.cls ?? GLYPHCLS_CMAP,
                     false, glyph.otyp, glyph.corpsenm, glyph.ttyp,
                     glyph.wallSymbol ? (_WALL_KEY_CMAP[glyph.wallSymbol] ?? null)
                         : glyph.cmap ?? null,
-                    glyph.objpile);
+                    glyph.objpile, null, false, glyph.mod_id ? glyph : null);
 }
 
 /* C display.c:2004 map_glyphinfo resolves the stored glyph, rather than
@@ -17946,19 +17942,17 @@ export function redraw_map(cursor_on_u) {
                  * species, gender) survives the repaint. */
                 const monPm = loc.disp_mon_pm, monFemale = loc.disp_mon_female,
                     monKind = loc.disp_mon_kind, objFemale = loc.disp_obj_female;
-                const objModId = loc.disp_obj_mod_id;
                 if (loc.disp_cls === GLYPHCLS_MON && Number.isInteger(monPm) && monPm >= 0)
                     _pendingMonGlyph = _monster_glyph_id(monPm, !!monFemale, monKind || 'normal');
                 if (loc.disp_cls === GLYPHCLS_OBJ && loc.disp_obj_otyp === STATUE)
                     _pendingObjFemale = !!objFemale;
-                if (loc.disp_cls === GLYPHCLS_OBJ && objModId)
-                    _pendingObjModId = objModId;
                 show_glyph_cell(x, y, loc.disp_ch, loc.disp_color,
                                 loc.disp_decgfx, loc.disp_attr, loc.disp_cls,
                                 loc.disp_is_warning, loc.disp_obj_otyp,
                                 loc.disp_obj_corpsenm, loc.disp_trap_type,
                                 loc.disp_cmap, loc.disp_obj_pile,
-                                loc.disp_warning_level);
+                                loc.disp_warning_level, false,
+                                loc.disp_obj_mod_id ? { mod_id: loc.disp_obj_mod_id } : null);
                 if (loc.disp_cls === GLYPHCLS_MON) {
                     loc.disp_mon_pm = monPm;
                     loc.disp_mon_female = monFemale;
