@@ -1696,6 +1696,7 @@ export function parseNethackrc(rc, only = null) {
              * (options.c:6790).  No boolean has dupeok (optlist.h NHOPTB). */
             const boolRow = menuname.length >= 3
                 ? ALLOPT.find(r => r[1] === 'B' && r[0].toLowerCase().startsWith(menuname)) : null;
+            let boolNegated = menunegated;
             if (boolRow) {
                 if (bool_dup_seen.has(boolRow[0]))
                     config_error_add(`boolean option specified multiple times: ${boolRow[0]}${boolAlias ? ` (via alias: ${boolAlias.alias})` : ''}`);
@@ -1705,14 +1706,10 @@ export function parseNethackrc(rc, only = null) {
                     if (menunegated) config_error_add('The %s option may not %sbe negated.', boolDef.name, 'both have a value and ');
                     continue;
                 }
+                // Validate even window options absent from the tty menu.
                 if (boolDef?.addr && boolDef.setwhere !== 'set_wiznofuz' && menuval) {
-                    const op = menuval.toLowerCase(), num = /^\d/.test(op) ? c_atoi(op) : NaN;
-                    if (menunegated) { config_error_add("Negated boolean '%s' should not have a parameter", boolDef.name); continue; }
-                    if (!boolDef.valok && !['true', 'yes', 'false', 'no'].some(w => w.startsWith(op))
-                        && op !== 'on' && op !== 'off' && num !== 0 && num !== 1) {
-                        config_error_add("'%s' is not valid for a boolean", menuopts);
-                        continue;
-                    }
+                    boolNegated = parseBooleanNegation(boolDef, menunegated);
+                    if (boolNegated === undefined) continue;
                 }
                 /* C options.c:5315-5320 optfn_boolean(): no IDLECHECKPOINT
                  * build, so this plines before any window exists (raw_print,
@@ -1839,31 +1836,33 @@ export function parseNethackrc(rc, only = null) {
             const genericCompound = compoundAlias ?? option_state().allopt.find(r => r.type === 'C'
                 && match_optname(menuopts, r.name, r.minmatch, true));
             if (genericCompound && menusep < 0) stripped += ':';
-            // C options.c:5192-5244 optfn_boolean: parameters select the
-            // boolean value; storage still uses the option's native address.
+            // Only options with a storage row use the parsed value.
             if (boolRow && getBooleanStorage().has(boolRow[0].toLowerCase())) {
                 if (getBooleanStorage().get(boolRow[0].toLowerCase()).wizNoFuz)
                     continue;
-                negated = menunegated;
+                negated = boolNegated;
                 stripped = boolRow[0];
+            }
+            // C options.c:5192-5244 optfn_boolean. Return the effective negation
+            // after parsing the value, or undefined on a configuration error.
+            function parseBooleanNegation(boolDef, negated) {
                 const op = menuval.toLowerCase();
-                if (op) {
-                    if (negated) {
-                        config_error_add("Negated boolean '%s' should not have a parameter", boolRow[0]);
-                        continue;
-                    }
-                    const numeric = /^\d/.test(op) ? c_atoi(op) : NaN;
-                    if ('true'.startsWith(op) || 'yes'.startsWith(op)
-                        || op === 'on' || numeric === 1)
-                        negated = false;
-                    else if ('false'.startsWith(op) || 'no'.startsWith(op)
-                        || op === 'off' || numeric === 0)
-                        negated = true;
-                    else if (boolRow[0] !== 'menucolors') { // its valok is Yes
-                        config_error_add("'%s' is not valid for a boolean", menuopts);
-                        continue;
-                    }
+                if (negated) {
+                    config_error_add("Negated boolean '%s' should not have a parameter", boolRow[0]);
+                    return;
                 }
+                const numeric = /^\d/.test(op) ? c_atoi(op) : NaN;
+                if ('true'.startsWith(op) || 'yes'.startsWith(op)
+                    || op === 'on' || numeric === 1)
+                    negated = false;
+                else if ('false'.startsWith(op) || 'no'.startsWith(op)
+                    || op === 'off' || numeric === 0)
+                    negated = true;
+                else if (!boolDef.valok) {
+                    config_error_add("'%s' is not valid for a boolean", menuopts);
+                    return;
+                }
+                return negated;
             }
             const colonIdx = stripped.search(/[:=]/);
             if (colonIdx >= 0) {
@@ -2978,7 +2977,8 @@ const PAGES = [
 // flag default-on table (defaults match optlist.h Off/On).  A boolean's
 // displayed value is game.flags[flag] if defined, else its default.
 let simpleStorage;
-function getSimpleStorage() {
+// Exact menu names and defaults are also used by the Livesnap option codecs.
+export function getSimpleStorage() {
     return simpleStorage ??= new Map(DOSET_BOOLS.map((r) => [r.name, r]));
 }
 
