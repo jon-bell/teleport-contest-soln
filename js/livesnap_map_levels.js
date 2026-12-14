@@ -28,7 +28,7 @@ TERRAIN_FLAGS['drawbridge down'] = TERRAIN_FLAGS['drawbridge up'];
 for (const { key } of C.enums.terrain) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
 /** {terrain, ...named flag fields, terrainTransitionResidue} of one typ/flags pair. */
 const terrainFlags = {
-    enc(typ, flags) {
+    enc: (typ, flags) => {
         const key = C.terrain.enc(typ), rows = TERRAIN_FLAGS[key] ?? [];
         // Only a non-null field claims its bits. Unknown values stay in the residue.
         const cell = { terrain: key, terrainTransitionResidue: flags & 31 };
@@ -48,7 +48,7 @@ export function savedTerrain(typ) {
     return {
         enc: owner => Object.fromEntries(Object.entries(terrainFlags.enc(owner[typ], owner.flags))
             .filter(([, value]) => value !== null && value !== false)),
-        dec(w, ctx, owner) { owner[typ] = C.terrain.dec(w.terrain); owner.flags = terrainFlags.dec(w); },
+        dec: (w, ctx, owner) => { owner[typ] = C.terrain.dec(w.terrain); owner.flags = terrainFlags.dec(w); },
     };
 }
 // A set horizontal bit survives terrain replacement, even on a floor.
@@ -62,7 +62,7 @@ function orientation(key, horizontal) {
 }
 const neighborSearch = masked(C.enumOf('roomMembershipSearch'));
 export const mapCell = {
-    enc(loc) {
+    enc: loc => {
         const cell = terrainFlags.enc(loc.typ, loc.flags | 0), key = cell.terrain;
         // roomno 1 and 2 select a neighbor search. Direct rooms start at 3.
         const room = loc.roomno >= 3 ? `room:${loc.roomno - 3}` : null;
@@ -109,7 +109,7 @@ const objectDetail = g => g.savedDetail ?? (g.otyp === STATUE && g.corpsenm != n
 // Module objects use their prototype's glyph. Their entity records
 // retain module identity separately from the remembered appearance.
 export const glyph = {
-    enc(desc, ctx) {
+    enc: (desc, ctx) => {
         if (desc?.nothing) return { kind: 'nothing' };
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
         switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
@@ -134,7 +134,7 @@ export const glyph = {
         }
     },
     /** The port descriptor; the display fills in its character and colour when it draws it. */
-    dec(w) {
+    dec: w => {
         switch (w.kind) {
         case 'terrain': {
             const cmap = C.mapSymbol.dec(w.symbol);
@@ -203,7 +203,7 @@ export const ROOM = C.mapped('room', {
     needsFilling: 'needfill',
     fillingMode: ['needfill', { enc: v => v === 2 ? 'level flags only' : undefined, dec: (w, ctx, room) => w ? 2 : Number(room.needfill) }],
     needsJoining: ['needjoining', C.bool], firstDoorIndex: 'fdoor', doorCount: 'doorct', irregular: ['irregular', C.bool],
-    roomNumberIndex: { enc: room => room.madeAs ?? room.roomnoidx, dec(w, ctx, room) { room.madeAs = w; } },
+    roomNumberIndex: { enc: room => room.madeAs ?? room.roomnoidx, dec: (w, ctx, room) => { room.madeAs = w; } },
     subrooms: ['sbrooms', C.listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (w, ctx) => ctx.room(w) })],
 }, C.direct);
 // This chain can survive terrain replacement. Store only the local position
@@ -239,7 +239,7 @@ const endpoint = {
  */
 const floatingEndpoint = {
     enc: (branch, ctx) => branch.end1_floating ? { kind: 'unplaced' } : endpoint.enc(branch.end1, ctx),
-    dec(w, ctx, branch) { branch.end1 = endpoint.dec(w); branch.end1_floating = w.kind === 'unplaced'; },
+    dec: (w, ctx, branch) => { branch.end1 = endpoint.dec(w); branch.end1_floating = w.kind === 'unplaced'; },
 };
 export const BRANCH = C.mapped('branchRecord', {
     id: ['id', C.prefixed('branch')], endpointA: floatingEndpoint, endpointB: ['end2', endpoint],
@@ -342,14 +342,14 @@ export const TRAP = C.mapped('trapRecord', {
     id: C.coordId('trap', 'tx', 'ty'), type: ['ttyp', trapKey], position: C.coord('tx', 'ty'),
     destinationLevel: {
         enc: trap => DESTINATIONS.includes(trapKey.enc(trap.ttyp)) && trap.dst?.dlevel > 0 ? C.levelId.enc(trap.dst) : null,
-        dec(w, ctx, trap) { trap.dst = w ? C.levelId.dec(w) : { dnum: -1, dlevel: -1 }; },
+        dec: (w, ctx, trap) => { trap.dst = w ? C.levelId.dec(w) : { dnum: -1, dlevel: -1 }; },
     },
     seen: 'tseen', triggeredOnce: 'once', madeByHero: 'madeby_u',
     // Teleport traps use two native names for the same destination.
     // Preserve that alias so permutation shifts the endpoint only once.
     destinationPosition: typed(['teleportation trap'], '', {
-        enc(trap) { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? C.point.enc(d) : undefined; },
-        dec(w, ctx, trap) { trap.launch = trap.teledest = C.point.dec(w); },
+        enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? C.point.enc(d) : undefined; },
+        dec: (w, ctx, trap) => { trap.launch = trap.teledest = C.point.dec(w); },
     }),
     launchPosition: typed(['rolling boulder trap'], 'launch', C.point),
     secondaryLaunchPosition: typed(['rolling boulder trap'], 'launch2', C.point),
@@ -362,7 +362,7 @@ export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: {
 /** 9.2 — text and remembered are the visible suffixes; `off` characters before them were wiped. */
 const recoverableText = (visibleSuffix, hidden) => ({
     enc: engr => engr[hidden] > 0 || engr[hidden + '_explicit'] ? C.nativeText.enc(engr_text_prefix(engr, hidden) + engr[visibleSuffix]) : undefined,
-    dec(w, ctx, engr) {
+    dec: (w, ctx, engr) => {
         const saved = w === undefined ? '' : C.nativeText.dec(w);
         engr[hidden] = w === undefined ? 0 : saved.length - engr[visibleSuffix].length;
         engr[hidden + '_prefix'] = saved.slice(0, engr[hidden]);
@@ -386,7 +386,7 @@ const decodeBubbles = ({ bounds, bubbles, order }) => ({
     records: order.map(id => bubbles[id]).map(b => ({ x: b.origin[0], y: b.origin[1], ...b.velocity, bm: [b.width, b.height, ...b.rows] })),
 });
 export const waterLevel = {
-    enc(water, saved = null) {
+    enc: (water, saved = null) => {
         const { xmin, ymin, xmax, ymax, records, hero } = saved || bubbles_state();
         const id = i => `bubble:${i + 1}`;
         return {
@@ -409,7 +409,7 @@ export const TIMER = C.mapped('timer', {
     target: {
         enc: (timer, ctx) => timer.kind === TIMER_OBJECT ? C.objectRef.enc(timer.arg.a_obj, ctx)
             : { level: ctx.timerLevels.get(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
-        dec(w, ctx, timer) {
+        dec: (w, ctx, timer) => {
             const target = w.$ref && C.objectRef.dec(w, ctx);   // C's `anything` is a union: the port mirrors both views
             timer.arg = target ? { a_obj: target, a_monst: target, a_long: null } : { a_long: w.position[0] << 16 | w.position[1] };
         },
@@ -423,7 +423,7 @@ export const TIMER = C.mapped('timer', {
  */
 const LS_OBJECT = 1, LS_MONSTER = 2;
 export const lightSource = {
-    enc(light, ctx) {
+    enc: (light, ctx) => {
         const isObject = light.type === LS_OBJECT;
         const hero = light.type === LS_MONSTER && light.id.a_monst === ctx.game.youmonst;
         const target = isObject ? light.id.a_obj : light.id.a_monst;
@@ -433,7 +433,7 @@ export const lightSource = {
             radius: light.range, heroAttached: hero,
         };
     },
-    dec(w, ctx) {
+    dec: (w, ctx) => {
         const isObject = w.target?.$ref.includes('/objects/');
         const target = w.heroAttached ? ctx.game.youmonst : (isObject ? C.objectRef : C.monsterRef).dec(w.target, ctx);
         return { type: isObject ? LS_OBJECT : LS_MONSTER, id: { a_obj: target, a_monst: target }, range: w.radius, flags: 0, x: 0, y: 0, next: null };
@@ -448,7 +448,7 @@ const REGION = C.mapped('region', {
     attachment: {
         enc: (r, ctx) => r.attach_2_u ? { kind: 'hero' }
             : r.attach_2_m ? { kind: 'monster', monster: C.monsterRef.enc(ctx.monsters.get(r.attach_2_m), ctx) } : { kind: 'none' },
-        dec(w, ctx, r) {
+        dec: (w, ctx, r) => {
             r.attach_2_u = w.kind === 'hero';
             r.attach_2_m = w.monster ? Number(w.monster.$ref.split(':').pop()) : 0;
         },
@@ -465,17 +465,17 @@ const REGION = C.mapped('region', {
     visible: 'visible',
     displaySymbol: {
         enc: r => r.arg.a_int > 0 ? 'poison cloud' : 'cloud',
-        dec(w, ctx, r) { r.glyph = cmap_to_glyph(C.mapSymbol.dec(w)); },
+        dec: (w, ctx, r) => { r.glyph = cmap_to_glyph(C.mapSymbol.dec(w)); },
     },
     damage: 'arg.a_int',
     monsterRosterCapacity: {
         enc: (r, ctx) => ctx.current ? r.max_monst : r.n_monst,
-        dec(w, ctx, r) { r.max_monst = w ?? r.n_monst; },
+        dec: (w, ctx, r) => { r.max_monst = w ?? r.n_monst; },
     },
 }, C.bool);
 export const region = {
     enc: (reg, ctx) => C.encode(REGION, reg, ctx),
-    dec(w, ctx) {
+    dec: (w, ctx) => {
         // region.c callback table: a gas cloud has only inside_gas_cloud (0) and expire_gas_cloud (1)
         const reg = C.decode(REGION, { player_flags: 0, expire_f: 1, can_enter_f: -1, enter_f: -1, can_leave_f: -1, leave_f: -1, inside_f: 0 }, w, ctx);
         const bound = (pick, side) => pick(...reg.rects.map(r => r[side]));

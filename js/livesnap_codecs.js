@@ -22,7 +22,7 @@ export const defs = schema.$defs, enums = registry.enums;
 
 /** Native UTF-8 byte buffers become Unicode wire strings without normalization. */
 export const nativeText = {
-    enc(v) {
+    enc: v => {
         const bytes = v ?? '', wire = frameTextUtf8(bytes);
         return wire === bytes ? wire : Object.assign(new String(wire), { bytes });
     },
@@ -120,13 +120,13 @@ function writePath(owner, path, value) {
 // New entries follow in their native traversal order. Only sort fresh rows.
 // Symbol tables also use the saved keys to identify explicit zero overrides.
 export const orderedSet = (codec, path, key = v => v) => ({
-    enc(v, ctx, owner) {
+    enc: (v, ctx, owner) => {
         const saved = readPath(owner, path) ?? [];
         const rows = codec.enc(v, saved);
         const order = [...saved, ...rows.map(key)];
         return rows.sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)));
     },
-    dec(rows, ctx, owner) {
+    dec: (rows, ctx, owner) => {
         const value = codec.dec(rows, ctx, owner);
         writePath(owner, path, rows.map(key));
         return value;
@@ -176,7 +176,7 @@ export const int64 = { enc: v => String(BigInt(Math.trunc(int.enc(v)))), dec: in
 /** A value the port keeps as-is and the wire keeps as-is. */
 export const same = { enc: v => v, dec: v => v };
 /** Derived wire fields have no independent value to restore. */
-export const derived = enc => ({ enc, dec() {} });
+export const derived = enc => ({ enc, dec: () => {} });
 export const constant = value => derived(() => value);
 /** A null wire value decodes to the native sentinel. Omitting it
  *  leaves the field absent (decode skips undefined). */
@@ -202,7 +202,7 @@ export const record = (table, make = null) => ({
 /** A [x, y] pair kept in two fields of the owner. */
 export const coord = (x = 'x', y = 'y') => ({
     enc: o => [o?.[x] | 0, o?.[y] | 0],
-    dec(w, ctx, o, at) { at[x] = w[0]; at[y] = w[1]; },
+    dec: (w, ctx, o, at) => { at[x] = w[0]; at[y] = w[1]; },
 });
 /** A {x, y} object of its own. */
 export const point = { enc: coord().enc, dec: w => ({ x: w[0], y: w[1] }) };
@@ -225,7 +225,7 @@ export const bitFlags = pairs => ({
 /** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
 export const countedList = (list, count, item, { setCount = false, pad = 0, empty = null } = {}) => ({
     enc: (o, ctx) => (o[list] ?? []).slice(0, o[count] | 0).map(v => item.enc(v, ctx)),
-    dec(w, ctx, o) {
+    dec: (w, ctx, o) => {
         const items = w.map(v => item.dec(v, ctx));
         o[list] = pad ? Array.from({ length: pad }, (_, i) => items[i] ?? empty()) : items;
         if (setCount) o[count] = items.length;
@@ -234,7 +234,7 @@ export const countedList = (list, count, item, { setCount = false, pad = 0, empt
 /** A field on the row owner mirrored at a second path rooted at the game. */
 export const dualSync = (a, b, codec) => ({
     enc: (o, ctx) => codec.enc(readPath(o, a) || readPath(ctx.game, b), ctx),
-    dec(w, ctx, o) { const v = codec.dec(w, ctx); writePath(o, a, v); writePath(ctx.game, b, v); },
+    dec: (w, ctx, o) => { const v = codec.dec(w, ctx); writePath(o, a, v); writePath(ctx.game, b, v); },
 });
 
 // ── registry vocabularies ────────────────────────────────────────────────
@@ -254,7 +254,7 @@ export function choice(keys, values = keys.map((_, i) => i), initial = values[0]
     const toValue = new Map(keys.map((key, i) => [key, values[i]]));
     return {
         enc: v => toKey.get(cmp(v ?? initial)),
-        dec(w) { if (!toValue.has(w)) throw new Error(`livesnap: unknown enum value "${w}"`); return toValue.get(w); },
+        dec: w => { if (!toValue.has(w)) throw new Error(`livesnap: unknown enum value "${w}"`); return toValue.get(w); },
         toKey, toValue,
     };
 }
@@ -324,7 +324,7 @@ export const historic = kind => orNull(prefixed(kind), 0);
  * mention so forward references and cycles share the same object.
  */
 const entityRef = kind => ({
-    enc(v, ctx) {
+    enc: (v, ctx) => {
         if (!v) return null;
         const part = ctx.owners.get(v);
         return { $ref: `${part === ctx.part ? '' : part}#/entities/${kind}s/${entityId(kind, v)}` };

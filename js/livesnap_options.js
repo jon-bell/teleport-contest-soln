@@ -84,7 +84,7 @@ const KEY_LAYOUTS = C.defs.gameplayFlags.properties.directionKeyLayout.enum;
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
     enc: iflags => KEY_LAYOUTS[(iflags.num_pad ? 2 : 0) + (iflags.num_pad_mode | 0)],
-    dec(w, ctx, g, iflags) {
+    dec: (w, ctx, g, iflags) => {
         const at = KEY_LAYOUTS.indexOf(w);
         iflags.num_pad = at >= 2;
         iflags.num_pad_mode = at >= 2 ? at - 2 : at;
@@ -96,7 +96,7 @@ const PARANOID_DEFAULT = 0xc20;
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
 const pattern = {
     enc: rule => C.nativeText.enc(rule.pattern),
-    dec(w, ctx, rule) {
+    dec: (w, ctx, rule) => {
         rule.pattern = C.nativeText.dec(w);
         rule.regex = compileRulePattern(rule.pattern, ctx);
     },
@@ -117,7 +117,7 @@ const messageRule = C.record(C.mapped('messageRule', {
 }), () => ({ type: null, regex: null }));
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
-    enc(g) {
+    enc: g => {
         const list = C.members(g.Cmd.cmdbinds), keys = new Set(list.map(b => b.key));
         // Runtime tables have no record of the supplied override sequence.
         const order = g._livesnapCommandBindingOrder ?? [];
@@ -130,7 +130,7 @@ const commandBindings = {
                 .map(b => [g.Cmd.spkeys[b.nhkf], b.name]),
         ].sort((a, b) => rank(a[0]) - rank(b[0])).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
     },
-    dec(w, ctx, g) {
+    dec: (w, ctx, g) => {
         // derivations.json: rebuild command table cleanly from ruleset defaults + directionKeyLayout + restOnSpace first
         g.Cmd.cmdbinds = null;
         delete g._command_binding_statics;
@@ -148,7 +148,7 @@ const AUTOCOMPLETE = 0x0002, AUTOCOMP_ADJ = 0x2000;
 const commandAutocompletions = C.orderedSet({
     enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
         .map(({ name, flags }) => ({ command: name, enabled: !!(flags & AUTOCOMPLETE) })),
-    dec(w) {
+    dec: w => {
         for (const { command, enabled } of w) Commands.parseautocomplete(command, enabled);
     },
 }, '_livesnapAutocompleteOrder', row => row.command);

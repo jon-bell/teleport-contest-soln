@@ -10,7 +10,7 @@ import { stateShared } from './state.js';
 
 const portableSymbolSet = slot => ({
     enc: g => g.gs.symset[slot].name ?? null,
-    dec(name, ctx, g) {
+    dec: (name, ctx, g) => {
         if ((g.gs.symset[slot].name ?? null) !== name) {
             if (name) Symbols.load_symset(name, slot);
             else { Symbols.clear_symsetentry(slot, true); (slot ? Symbols.init_rogue_symbols : Symbols.init_primary_symbols)(); }
@@ -22,7 +22,7 @@ const portableSymbolSet = slot => ({
 // so history can share them without copying every row at each command boundary.
 const customGlyphOverrides = field => ({
     enc: g => g[field]?.map(row => ({ ...row })),
-    dec(rows, ctx, g) {
+    dec: (rows, ctx, g) => {
         if (rows?.length) {
             const copy = rows.map(row => ({ ...row }));
             stateShared(copy);
@@ -35,7 +35,7 @@ const boulderCodePoint = g => g._livesnapBoulderCodePoint ?? (g.go?.ov_primary_s
 const symbols = Symbols.LOADSYMS.filter(sp => sp.range !== 1);
 const symbolNames = C.choice(symbols.map(sp => sp.name), symbols.map(sp => sp.idx));
 const symbolOverrides = (field, init) => C.orderedSet({
-    enc(g, supplied) {
+    enc: (g, supplied) => {
         const ov = g.go?.[field] ?? [], b = boulderCodePoint(g), out = [];
         for (const [idx, symbol] of symbolNames.toKey) {
             let codePoint = ov[idx];
@@ -50,7 +50,7 @@ const symbolOverrides = (field, init) => C.orderedSet({
         }
         return out;
     },
-    dec(w, ctx, g) {
+    dec: (w, ctx, g) => {
         const b = g.go?.[field]?.[BOULDER_IDX] || 0;
         init();
         if (b) g.go[field][BOULDER_IDX] = b;
@@ -74,7 +74,7 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     rogueCustomGlyphOverrides: customGlyphOverrides('_rogueCustomGlyphOverrides'),
     boulderCodePoint: {
         enc: boulderCodePoint,
-        dec(w, ctx, g) {
+        dec: (w, ctx, g) => {
             g._livesnapBoulderCodePoint = w;
             Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
             if (w !== BOULDER_DEFAULT) g.go.ov_primary_syms[BOULDER_IDX] = g.go.ov_rogue_syms[BOULDER_IDX] = w;
@@ -82,7 +82,7 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     },
     primarySymbolOverrides: symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols),
     rogueSymbolOverrides: symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols),
-    warningCodePoints: { enc: g => (g.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec(w, ctx, g) { (g.gw ??= {}).warnsyms = w.slice(); } },
+    warningCodePoints: { enc: g => (g.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (w, ctx, g) => { (g.gw ??= {}).warnsyms = w.slice(); } },
     persistentInventoryMode: ['iflags.perminv_mode', [0, 1, 2, 5, 6, 8]],
     menuHeadingColor: ['iflags.menu_headings.color', [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]],
     menuHeadingAttribute: ['iflags.menu_headings.attr', ATTR_VALUES],
@@ -92,7 +92,7 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
             pattern: C.nativeText.enc(r.origstr ?? r.match.source),
             colorSpec: Colors.clr2colorname(r.color) + (r.attr ? `&${Colors.attr2attrname(r.attr)}` : ''),
         })),
-        dec(w, ctx, g) {
+        dec: (w, ctx, g) => {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
                 const ca = {};
                 if (!Colors.color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
@@ -104,13 +104,13 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     statusConditionSort: 'condmenu_sortorder',
     statusConditions: C.orderedSet({
         enc: () => Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]),
-        dec(keys, ctx, g) { g._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0])); },
+        dec: (keys, ctx, g) => { g._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0])); },
     }, '_livesnapStatusConditionOrder'),
     statusLines: ['iflags.wc2_statuslines', [2, 3]],
     statusHighlightTurns: 'iflags.hilite_delta',
     statusHighlightRules: {
         enc: () => status_hilite_linestr_gather().map(line => C.nativeText.enc(line.str)),
-        dec(rules, ctx, game) {
+        dec: (rules, ctx, game) => {
             game.status_field_hilites = []; game.status_condition_hilites = [];
             for (const rule of rules) Options.store_status_hilite(C.nativeText.dec(rule));
         },

@@ -39,7 +39,7 @@ const properties = {
     enc: (u, ctx) => C.mapEntries(C.enums.property, ({ key, cIndex }) => [key, C.encode(PROPERTY,
         cIndex === NH.DEAF ? { ...u.uprops[cIndex], intrinsic: ((u.uprops[cIndex]?.intrinsic | u.HDeaf) & ~NH.TIMEOUT)
             | Math.max(u.uprops[cIndex]?.intrinsic & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
-    dec(w, ctx, g, u) {
+    dec: (w, ctx, g, u) => {
         for (const { key, cIndex } of C.enums.property) u.uprops[cIndex] = readSlot(PROPERTY, w?.[key], ctx);
         u.HDeaf = u.uprops[NH.DEAF].intrinsic;
     },
@@ -57,7 +57,7 @@ const levelTransition = {
 const TRAP_KINDS = C.defs.heroTrapState.properties.kind.enum;
 const heroTrap = {
     enc: u => ({ kind: u.utrap ? TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
-    dec(w, ctx, g, u) { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
+    dec: (w, ctx, g, u) => { u.utrap = w.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(w.kind), 0); },
 };
 const HUNGER = C.schemaChoice('hungerState', 'category');
 const SKILL = C.mapped('skillEntry', { current: 'skill', maximum: 'max_skill', advance: 'advance' });
@@ -94,7 +94,7 @@ const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 export const HERO = C.mapped('hero', {
     position: ['.u', C.coord('ux', 'uy')], previousPosition: ['.u', C.coord('ux0', 'uy0')],
     direction: ['.u', {}, C.direct],
-    travelTarget: { enc: g => g.context.travel ? [g.u.tx | 0, g.u.ty | 0] : null, dec(w, ctx, g) { if (w) [g.u.tx, g.u.ty] = w; } },
+    travelTarget: { enc: g => g.context.travel ? [g.u.tx | 0, g.u.ty | 0] : null, dec: (w, ctx, g) => { if (w) [g.u.tx, g.u.ty] = w; } },
     level: 'uz', previousLevel: 'uz0',
     destinationLevel: ['utolev', { enc: (level, ctx, g) => g.u.utotype ? C.levelId.enc(level) : null, dec: C.levelId.dec }],
     destinationType: ['utotype', levelTransition], cameFromLevel: 'ucamefrom',
