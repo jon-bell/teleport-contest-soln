@@ -1870,27 +1870,25 @@ export async function getobj_get_count(inkey) {
  * repeat/previous-message/named-command tests, exactly as in the C source. */
 async function parse(starts_command, resuming = false) {
     const g = game;
-    if (resuming) return await parse_input(starts_command);
-    g.iflags.in_parse = true;
-    g.command_count = 0;
-    g.context.move = true;
-    await flush_screen(1);
-    /* The arrival pages raised by this flush (do.c:1849+ messages) are the last
-     * the painted tutorial hero outlives: bot() repaints the live hero after. */
-    if (g._tutorialStatusOverride) {
-        g._tutorialStatusOverride = null;
-        rebuild_screen_output();
-    }
-    g.program_state.input_state = 1; // commandInp
-    /* Phase II observation phase 'command': until the key that starts a command is read. */
-    g.program_state.command_boundary = starts_command;
-    return await parse_input(starts_command);
-}
-
-// The checkpoint precedes tty_nhgetch housekeeping; restoring repeats only input.
-async function parse_input(starts_command) {
-    const g = game;
     let foo, bind;
+    // A restored checkpoint already includes the prompt flush and input state.
+    if (!resuming) {
+        g.iflags.in_parse = true;
+        g.command_count = 0;
+        g.context.move = true;
+        await flush_screen(1);
+        /* The arrival pages raised by this flush (do.c:1849+ messages) are the last
+         * the painted tutorial hero outlives: bot() repaints the live hero after. */
+        if (g._tutorialStatusOverride) {
+            g._tutorialStatusOverride = null;
+            rebuild_screen_output();
+        }
+        g.program_state.input_state = 1; // commandInp
+        /* Phase II observation phase 'command': until the key that starts a command is read. */
+        g.program_state.command_boundary = starts_command;
+    }
+    // Capture before tty_nhgetch housekeeping on both paths. The adapter
+    // keeps the selected frame during a seek.
     if (starts_command) g._captureUndo?.();
 
     if (!g.Cmd.num_pad || (foo = await readchar()) === g.Cmd.spkeys[NHKF_COUNT]) {

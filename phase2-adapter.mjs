@@ -340,7 +340,7 @@ class Session {
 
     // The suspended parser still owns references into the old game. Let its
     // finally blocks run before applyState refills the shared roots. Keep
-    // history.live false through re-entry so parse_input cannot replace the
+    // history.live false through re-entry so parse cannot replace the
     // checkpoint we just selected.
     async restoreCheckpoint() {
         const { state, onFirstPrompt } = this.history.point.frame;
