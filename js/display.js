@@ -6112,7 +6112,9 @@ function _snapCellAt(x, y, trackEpyx = _needs_epyx_phys()) {
      * glyph. Track physical cells before the first such write too: RogueEpyx
      * S_coin (\x0f), like S_human (\x01), preserves whatever was painted
      * here previously, even when no control-byte hero has appeared. */
-    if (!trackEpyx) return cell;
+    return trackEpyx ? _track_physical_cell(x, y, cell) : cell;
+}
+function _track_physical_cell(x, y, cell) {
     const phys = (game._epyxPhys ??= new Map());
     const key = y * COLNO + x;
     if (cell.ch === ROGUE_HERO_CH)
@@ -6160,8 +6162,11 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
     const heroX = heroColor ? u?.ux | 0 : -1;
     const heroY = heroColor ? u?.uy | 0 : -1;
     const petAttrVal = (game.iflags?.wc_hilite_pet ? (game.iflags?.wc2_petattr ?? 7) : 0);
-    const live = !(game._inMovemonMore && game._paintedSnapshot) && !game._map_blanked
-        && !game._levelgenPaintFreeze && !game._physBlankToDocrt && !game._epyxPhys;
+    // A whole row can read the live buffer directly. Physical tracking
+    // still needs every cell, even when the serialized row would match.
+    const buffered = !(game._inMovemonMore && game._paintedSnapshot) && !game._map_blanked
+        && !game._levelgenPaintFreeze && !game._physBlankToDocrt;
+    const live = buffered && !game._epyxPhys;
     const version = game.level ? _map_paint_cache(game.level).versions[y] : -1;
     const sameMode = cache.rogueMap === rogueMap && cache.rogueColor === rogueColor
         && cache.decAllowed === decAllowed && cache.heroColor === heroColor
@@ -6174,9 +6179,11 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
     let same = cache.output !== undefined;
     let firstCol = -1, lastCol = -1;
     for (let x = xlo; x <= xhi; x++) {
-        const cell = live && !trackEpyx
-            ? _buffered_capture_cell(game.level.locations[x]?.[y], x, y)
-            : _snapCellAt(x, y, trackEpyx);
+        let cell;
+        if (buffered) {
+            cell = _buffered_capture_cell(game.level.locations[x]?.[y], x, y);
+            if (trackEpyx) cell = _track_physical_cell(x, y, cell);
+        } else cell = _snapCellAt(x, y, trackEpyx);
         const prev = cells[x];
         if (prev !== cell && (!prev || prev.ch !== cell.ch
             || prev.color !== cell.color || prev.dec !== cell.dec
