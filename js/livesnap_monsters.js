@@ -15,7 +15,7 @@ export const levelAddress = {
 // Decode into the existing object or track slot to retain its identity.
 export const levelAt = (dungeon, level, codec = levelAddress) => ({
     enc: at => codec.enc({ dnum: at[dungeon], dlevel: at[level] }),
-    dec: (w, ctx, owner, at) => { ({ dnum: at[dungeon], dlevel: at[level] } = codec.dec(w)); },
+    dec(w, ctx, owner, at) { ({ dnum: at[dungeon], dlevel: at[level] } = codec.dec(w)); },
 });
 
 // ── 6 Monster ──────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 // The native track has four slots even when only a shorter trail was recorded.
 const track = {
     enc: (trail, ctx, mon) => inTransit(mon) ? [] : trackSlots((_, i) => C.point.enc(trail?.[i])),
-    dec: (w, ctx, mon) => {
+    dec(w, ctx, mon) {
         if (w !== undefined) return inTransit(mon) ? trackSlots(() => ({ x: 0, y: 0 })) : w.map(C.point.dec);
     },
 };
@@ -86,7 +86,7 @@ stateRoot(() => {
 }, (entries = []) => entries.forEach(bindModuleAppearance));
 /** m_ap_type, mappearance and the mextra.mcorpsenm detail that goes with them. */
 export const appearance = {
-    enc: mon => {
+    enc(mon) {
         const kind = mon.m_ap_type & NH.M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
         const value = (kind === 2 && moduleAppearances().find(e => e.mon === mon)?.key)
             || APPEARANCE_VALUES[kind].enc(mon.mappearance);
@@ -99,7 +99,7 @@ export const appearance = {
         };
     },
     // The row targets the monster itself, including game.youmonst for a polymorphed hero.
-    dec: (w, ctx, owner, mon) => {
+    dec(w, ctx, owner, mon) {
         const kind = APPEARANCE_KINDS.indexOf(w.kind);
         mon.m_ap_type = kind | (w.descriptionKnown && NH.M_AP_F_DKNOWN);
         const type = kind === 2 && C.moduleObjectTypeByKey(w.value);
@@ -168,20 +168,20 @@ const TRANSIT_BITS = 0x1f0;
 export const MONSTER = C.mapped('monster', {
     id: ['m_id', C.prefixed('monster')], species: 'mnum', originalShapechangerSpecies: 'cham',
     // placement first: on import it decides how the fields after it are read
-    placement: { enc: placementOf, dec: (w, ctx, mon) => { mon.mstate = PLACEMENT_BITS[w]; } },
+    placement: { enc: placementOf, dec(w, ctx, mon) { mon.mstate = PLACEMENT_BITS[w]; } },
     transitState: ['mstate', transit],
     unmodeledState: {
-        enc: (mon, ctx) => {
+        enc(mon, ctx) {
             const typed = PLACEMENT_BITS[placementOf(mon, ctx)] | (mon.mstate & TRANSIT_BITS);
             return (mon.mstate | 0) === typed ? {} : { mstate: mon.mstate };
         },
-        dec: (w, ctx, mon) => { mon.mstate = w.mstate ?? mon.mstate; },
+        dec(w, ctx, mon) { mon.mstate = w.mstate ?? mon.mstate; },
     },
     track: ['mtrack', track],
-    position: { enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null, dec: (w, ctx, mon) => { [mon.mx, mon.my] = w ?? [0, 0]; } },
+    position: { enc: mon => mon.mx || mon.my ? [mon.mx, mon.my] : null, dec(w, ctx, mon) { [mon.mx, mon.my] = w ?? [0, 0]; } },
     believedHeroPosition: {
         enc: mon => inTransit(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0],
-        dec: (w, ctx, mon) => {
+        dec(w, ctx, mon) {
             if (w !== undefined && !inTransit(mon)) [mon.mux, mon.muy] = w;
         },
     },

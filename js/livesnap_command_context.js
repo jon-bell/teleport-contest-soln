@@ -18,7 +18,7 @@ function prizeType(prefix, oid = prefix + '_oid') {
     const otyp = prefix + '_otyp', mod = prefix + '_mod';
     return {
         enc: a => !a?.[oid] ? null : a[mod] ? `mod:${a[mod]}` : C.orNull(C.objectKey, 0).enc(a[otyp]),
-        dec: (w, ctx, a) => {
+        dec(w, ctx, a) {
             if (!w) { a[otyp] = 0; delete a[mod]; return; }
             const type = C.moduleObjectTypeByKey(w);
             a[otyp] = type ? type.like : C.objectKey.dec(w);
@@ -87,7 +87,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
                 [GOTO_MESSAGES]: { before: C.nativeText.enc(g._dfr_pre_msg), after: C.nativeText.enc(g._dfr_post_msg) },
             },
         }),
-        dec: (w, ctx, g) => {
+        dec(w, ctx, g) {
             if (w?.[TRANSFER_LANDING]) g.ext.transfer = structuredClone(w[TRANSFER_LANDING]);
             g._dfr_pre_msg = C.nativeText.dec(w?.[GOTO_MESSAGES]?.before);
             g._dfr_post_msg = C.nativeText.dec(w?.[GOTO_MESSAGES]?.after);
@@ -130,7 +130,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
         objectTraits: warningTraits('obj'), polymorphedTraits: warningTraits('polyd'),
         species: {
             enc: w => w.species ? C.monsterKey.enc(w.speciesidx) : null,
-            dec: (w, ctx, warn) => { warn.speciesidx = C.species.dec(w); warn.species = w ? Makemon.permonstTemplate(warn.speciesidx) : null; },
+            dec(w, ctx, warn) { warn.speciesidx = C.species.dec(w); warn.species = w ? Makemon.permonstTemplate(warn.speciesidx) : null; },
         },
     }],
     polearm: ['.svc.context.polearm', { lastTarget: 'hitmon' }],
@@ -153,7 +153,7 @@ export const COMMAND_CONTEXT = C.mapped('commandContextState', {
     lastMonsterCorpseDestroyed: '.gd.disintegested',
     savedMealHungerCategory: {
         enc: g => g._saved_hs ? HUNGER.enc(g._save_hs | 0) : null,
-        dec: (w, ctx, g) => { g._saved_hs = w !== null; g._save_hs = w === null ? 0 : HUNGER.dec(w); },
+        dec(w, ctx, g) { g._saved_hs = w !== null; g._save_hs = w === null ? 0 : HUNGER.dec(w); },
     },
     lastShopkeeperPickComplaintMove: '._pickmovetime', deferredDecorPending: '.gd.decor_fumble_override',
     // makemon.c align_shift()'s cache is read only on the move it was made: on any other it is written neutral

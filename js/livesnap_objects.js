@@ -20,7 +20,7 @@ const migrationLevels = [
 ];
 /** Where an object is: obj.where plus whichever owner pointer goes with it. */
 const placement = {
-    enc: (obj, ctx) => {
+    enc(obj, ctx) {
         const kind = PLACEMENT_KINDS[obj.where];
         switch (kind) {
         case 'floor':
@@ -39,7 +39,7 @@ const placement = {
         default: return { kind };
         }
     },
-    dec: (w, ctx, obj) => {
+    dec(w, ctx, obj) {
         obj.where = PLACEMENT_KINDS.indexOf(w.kind);
         if (w.container) obj.ocontainer = C.objectRef.dec(w.container, ctx);
         if (w.monster) obj.ocarry = C.monsterRef.dec(w.monster, ctx);
@@ -68,7 +68,7 @@ const boundedSpe = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: C.int.dec 
 const tinPreparation = C.enumOf('tinPreparation');
 /** eat.c/objnam.c: spe 1 is spinach, a negative spe -(variety + 1), corpsenm the species. */
 const tin = {
-    enc: obj => {
+    enc(obj) {
         const spinach = obj.spe === SPINACH, empty = !spinach && obj.corpsenm < 0;
         return {
             tinContents: spinach ? 'spinach' : empty ? 'empty' : 'monster',
@@ -76,7 +76,7 @@ const tin = {
             preparation: !empty && obj.spe < 0 ? tinPreparation.enc(-obj.spe - 1) ?? null : null,
         };
     },
-    dec: (w, ctx, obj) => {
+    dec(w, ctx, obj) {
         obj.corpsenm = C.species.dec(w.species);
         obj.spe = w.tinContents === 'spinach' ? SPINACH : w.preparation ? -tinPreparation.dec(w.preparation) - 1 : 0;
     },
@@ -108,7 +108,7 @@ const STATE_KINDS = {
 /** An object's type: its otyp, or the module type it names in mod_id (4.1.1). */
 const savedObjectType = {
     enc: obj => C.moduleKey(ext.obj(obj)) ?? C.objectKey.enc(obj.otyp),
-    dec: (w, ctx, obj) => {
+    dec(w, ctx, obj) {
         const type = C.moduleObjectTypeByKey(w);
         obj.otyp = type ? type.like : C.objectKey.dec(w);
         if (type) obj.mod_id = type.id;
@@ -158,7 +158,7 @@ const OBJECT_EXTRA = [
     ['givenName', 'oextra.oname', C.optionalText],
     ['attachedMonster', 'oextra.omonst', {
         enc: (mon, ctx) => mon ? C.encode(MONSTER, mon, ctx) : null,
-        dec: (w, ctx) => {
+        dec(w, ctx) {
             if (!w) return undefined;
             const mon = C.decode(MONSTER, { ...MONSTER_SHELL }, w, ctx);
             mon.data = permonstTemplate(mon.mnum);
@@ -181,9 +181,9 @@ const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 
 const OBJECT = C.mapped('object', {
     id: ['o_id', C.prefixed('object')], type: savedObjectType, placement,
-    position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (w, ctx, obj) => { if (w) [obj.ox, obj.oy] = w; } },
+    position: { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec(w, ctx, obj) { if (w) [obj.ox, obj.oy] = w; } },
     quantity: 'quan', weight: 'owt', inventoryLetter: ['invlet', C.charCode], artifact: ['oartifact', C.orNull(C.artifactKey, 0)], age: 'age',
-    wornMask: { enc: obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask), dec: (w, ctx, obj) => { obj.owornmask ??= Number(w); } },
+    wornMask: { enc: obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask), dec(w, ctx, obj) { obj.owornmask ??= Number(w); } },
     propertiesMask: C.constant('0'), nutritionRemaining: 'oeaten', timersAttached: 'timed', condition: C.record(OBJECT_CONDITION),
     blessed: ['blessed', C.bool], cursed: ['cursed', C.bool],
     knownExact: 'known', knownDescription: 'dknown', knownBuc: 'bknown', knownErosionProof: 'rknown',
@@ -200,7 +200,7 @@ const SADDLE_HISTORY = 'org.nethack.saddle-carrier-history';
 // Type fields come last on the wire. On import they must precede the
 // saddle carrier and raw overrides, which can both replace corpsenm.
 export const object = {
-    enc: (obj, ctx) => {
+    enc(obj, ctx) {
         const record = C.encode(OBJECT, obj, ctx);
         record.extra = C.encode(OBJECT_EXTRA, obj, ctx);
         record.extensions = obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
@@ -210,7 +210,7 @@ export const object = {
         record.unmodeledState = unmodeledState(obj, typed, record.condition, ctx);
         return Object.assign(record, typed);
     },
-    dec: (w, ctx, obj) => {
+    dec(w, ctx, obj) {
         C.decode(OBJECT, obj, w, ctx);
         decodeTypeFields(w, ctx, obj);
         C.decode(OBJECT_EXTRA, obj, w.extra, ctx);

@@ -431,7 +431,7 @@ function discoveries(keys) {
 // own, even when the tutorial or current game has no other species data.
 const progressTable = (types, fields) => ({
     enc: (table, ctx) => mapEntries(types.all(), ([key, i]) => [key, encode(fields, table?.[i] ?? {}, ctx)]),
-    dec: (rows, ctx, eggs) => {
+    dec(rows, ctx, eggs) {
         const table = {};
         for (const [key, i] of types.all()) {
             const row = rows[key] ? decode(fields, {}, rows[key], ctx) : {};
