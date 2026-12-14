@@ -141,7 +141,11 @@ let typesBuilt = false;
 export class ExtensionError extends Error {}
 
 export const exactKeys = (record, keys) => Object.keys(record ?? {}).sort().join() === keys;
-const distinct = values => new Set(values).size === values.length;
+// Definition, source and content errors acquire their module context in load().
+export function invalid(message) {
+    throw new Error(message);
+}
+export const distinct = values => new Set(values).size === values.length;
 export const idsOf = entries => entries.map(entry => entry.id);
 const find_listed = (id) => listing.find((m) => m.id === id);
 
@@ -247,13 +251,13 @@ export function selector_accept(ids) {
 const IMPORT_FROM = /^[ \t]*(?:import|export)\b[^'"`;]*?\bfrom\s*(['"])(.+?)\1|^[ \t]*import\s*(['"])(.+?)\3/gm;
 function module_url(files, path, urls = new Map(), importers = []) {
     if (urls.has(path)) return urls.get(path);
-    if (importers.includes(path)) throw new Error(`${path} imports itself`);
-    if (/\bimport\s*\(/.test(files[path])) throw new Error(`${path} uses import()`);
+    if (importers.includes(path)) invalid(`${path} imports itself`);
+    if (/\bimport\s*\(/.test(files[path])) invalid(`${path} uses import()`);
     const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
         const specifier = from ?? bare;
         const target = specifier.startsWith('.') && new URL(specifier, `module:/${path}`).pathname.slice(1);
         if (!MODULE_PATH.test(target) || typeof files[target] !== 'string')
-            throw new Error(`${path} imports ${specifier}, which is not a file of the module`);
+            invalid(`${path} imports ${specifier}, which is not a file of the module`);
         return statement.replace(specifier, module_url(files, target, urls, [...importers, path]));
     });
     // Keep spaces literal: repeated encoding of nested URLs otherwise balloons.
@@ -279,7 +283,7 @@ const API_GROUPS = 'des|map|monster|selection|state';
 const api_re = (src) => new RegExp(src.replaceAll('$G', API_GROUPS), 'g');
 function check_api_uses(files, ext_provides) {
     const check = name => {
-        if (!ext_provides(name)) throw new Error(`it uses api.${name}, which this host does not provide`);
+        if (!ext_provides(name)) invalid(`it uses api.${name}, which this host does not provide`);
     };
     const checkGroup = (grp, k) => check(grp ? `${grp}.${k}` : k);
     for (const [path, src] of Object.entries(files)) {
@@ -308,10 +312,10 @@ export async function load() {
             const { ext_api, ext_provides } = await import('./ext_api.js');
             check_api_uses(listed.files, ext_provides);
             const mod = { ...await import(module_entry_url(listed.files, listed.entry)), ...listed, listeners: {} };
-            if (typeof mod.install !== 'function') throw new Error('no install(api)');
+            if (typeof mod.install !== 'function') invalid('no install(api)');
             if (mod.definition) check_definition(mod);
             for (const [name, build] of Object.entries(mod.levels ?? {}))
-                if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') throw new Error(`bad level "${name}"`);
+                if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') invalid(`bad level "${name}"`);
             // Seed state and push to `loaded` before install(api) so install can
             // call api.state.set() and api.on() synchronously.
             game.ext.state[mod.id] = { __host_enabled: true };
@@ -319,10 +323,10 @@ export async function load() {
             if (!branchMod && mod.definition) branchMod = mod;
             mod.api = ext_api(mod);
             mod.install(mod.api);
-            if (mod.notices !== undefined && !Array.isArray(mod.notices)) throw new Error('bad notices');
+            if (mod.notices !== undefined && !Array.isArray(mod.notices)) invalid('bad notices');
             for (const { title, text } of mod.notices ?? [])
                 if (!MODULE_JSON.name(title) || !isString(/^([ -~]{0,79}(\n|$))*$/)(text))
-                    throw new Error(`bad notice "${title}"`);
+                    invalid(`bad notice "${title}"`);
         } catch (error) {
             throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);
         }
@@ -345,12 +349,11 @@ const branchId = isString(/^[a-z][a-z0-9-]{1,31}$/);
 const stateKey = isString(/^[a-z][a-z0-9_]{1,31}$/);
 const title = isString(/^[ -~]{1,40}$/);
 
-function check_definition(mod) {
-    const { definition } = mod;
+function check_definition({ definition: branch, replaces }) {
     const only = (record, fields) => Object.keys(record).every((field) => fields.includes(field));
-    const levels = definition.levels ?? [];
+    const levels = branch.levels ?? [];
     const optional = (value, test) => value === undefined || test(value);
-    const conducts = definition.conducts ?? [];
+    const conducts = branch.conducts ?? [];
     // each state key a level may name: a key, and no two levels the same one
     const keyed = field => {
         const keys = levels.map(level => level[field]).filter(key => key !== undefined);
@@ -360,8 +363,8 @@ function check_definition(mod) {
         && a[0] >= 0 && a[2] <= 79 && a[0] <= a[2] && a[1] >= 0 && a[3] <= 20 && a[1] <= a[3];
     const nativeLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
         id === l.name || Array.from({ length: l.nlevels ?? 0 }, (_, i) => `${l.name}-${i + 1}`).includes(id)));
-    const valid = only(definition, DEFINITION_FIELDS) && branchId(definition.id)
-        && title(definition.displayName) && optional(definition.rulesName, title) && definition.direction === 'up'
+    const valid = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
+        && title(branch.displayName) && optional(branch.rulesName, title) && branch.direction === 'up'
         && Array.isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
         && LEVEL_STATE_KEYS.every(keyed)
         && Array.isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
@@ -370,9 +373,9 @@ function check_definition(mod) {
             && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
             && optional(level.waterNames, (names) => Array.isArray(names) && names.length > 0
                 && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
-    if (!valid) throw new Error('its definition is not a valid one-to-five level branch');
-    if (definition.nativeRole !== (mod.replaces ?? 'sokoban'))
-        throw new Error(`its definition replaces ${definition.nativeRole}, but module.json says ${mod.replaces}`);
+    if (!valid) invalid('its definition is not a valid one-to-five level branch');
+    if (branch.nativeRole !== (replaces ?? 'sokoban'))
+        invalid(`its definition replaces ${branch.nativeRole}, but module.json says ${replaces}`);
 }
 
 // The modules this game plays with, as loaded: listing fields and exports.
