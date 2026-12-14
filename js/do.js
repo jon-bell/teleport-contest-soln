@@ -11,7 +11,7 @@ import { pline_started, pline_more, checkpoint_topline } from './display.js';
 //     back to enexto_out() (logging impossible() if none), then printing dfr_post_msg.
 //   - `hero_climb` hook: doup() ('<') calls ext.hook('hero_climb', ...) before "You can't go up here.".
 import * as NH from './const.js';
-import { add_to_migration } from './mkobj.js';
+import { add_to_migration, extract_nobj } from './mkobj.js';
 import { Soundeffect } from './mon.js';
 import ext from './ext.js';
 import { on_level } from './dungeon.js';
@@ -2133,10 +2133,10 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
             obj.no_charge = 0;
             if (current) obj_extract_self(obj);
             else {
-                let prev = null;
-                for (let o = owner[field]; o !== obj; o = o.nobj) prev = o;
-                if (prev) prev.nobj = obj.nobj; else owner[field] = obj.nobj;
-                Object.assign(obj, { nobj: null, nexthere: null, where: OBJ_FREE });
+                // The inactive level is about to be discarded. Unlink
+                // the stash from its owner without touching the live grid.
+                extract_nobj(obj, owner, field);
+                obj.nexthere = null;
             }
             add_to_migration(obj);
             Object.assign(obj, { ox: level.dnum, oy: level.dlevel, owornmask: NH.MIGR_RANDOM,
@@ -3329,7 +3329,7 @@ export async function deferred_goto() {
             }
         }
         const newuz = g.u?.uz;
-        const moved = !newuz || newuz.dnum !== oldlev.dnum || newuz.dlevel !== oldlev.dlevel;
+        const moved = !on_level(newuz, oldlev);
         if (moved && !g.program_state?.gameover && !g._pendingDeath && g.ext?.transfer?.at)
             await transfer_landing(...g.ext.transfer.at);
         // C do.c:2096 — if (dfr_post_msg && !on_level(uz, oldlev)) pline it
