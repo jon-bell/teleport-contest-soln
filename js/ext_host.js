@@ -453,11 +453,11 @@ export const stateOperations = {
     // Look up the map on every call. Undo and import can both replace it
     // while the bound method survives. Neither reads nor writes lend out
     // mutable references to the game's copy.
-    'state.get': (mod, key) => {
+    'state.get'(mod, key) {
         const state = game.ext.state[mod.id];
         return Object.hasOwn(state, key) ? cloneData(state[key]) : undefined;
     },
-    'state.set': (mod, key, value) => {
+    'state.set'(mod, key, value) {
         game.ext.state[mod.id][key] = ext_storable(key, value);
     },
 };
