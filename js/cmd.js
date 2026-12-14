@@ -11943,9 +11943,12 @@ function _sortloot_classify_core(obj, discovered) {
     }
     const subclass = k;
     /* C invent.c:300-304 — discovery status. */
-    const un = !obj.mod_id && (game._oc_uname && game._oc_uname[otyp] != null) ? game._oc_uname[otyp] : null;
+    // A seen module object always has its own name, even when its
+    // native template has a user-assigned name.
+    if (obj.mod_id) return { subclass, disco: seen ? 4 : 1 };
+    const un = (game._oc_uname && game._oc_uname[otyp] != null) ? game._oc_uname[otyp] : null;
     const disco = !seen ? 1
-        : (discovered || obj.mod_id || !getObjDescr(otyp)) ? 4
+        : (discovered || !getObjDescr(otyp)) ? 4
           : un ? 3
             : 2;
     return { subclass, disco };
@@ -12045,27 +12048,29 @@ function sortloot_cmp(sli1, sli2, mode) {
     }
     return sli1.indx - sli2.indx;
 }
-/* C invent.c:593 sortloot(olist, mode, by_nexthere, filterfunc) over a JS
- * array already in chain order (nobj or nexthere).  Returns the Loot array
- * (without the terminator): [{ obj, indx, orderclass, subclass, disco,
- * inuse, str }], classified in nh_deterministic_qsort order (js/nhsort.js)
- * when mode && n > 1 — otherwise in list order with orderclass 0 (unclassified).
- * opts.filter(o) is filterfunc; with SORTLOOT_PETRIFY, opts.petrifies(o)
- * keeps a cockatrice corpse the filter rejects (invent.c:617-622). */
 // glibc's merge sort, as on the Linux host the reference games run on: the
 // order of comparisons decides which objects loot_classify() observes first,
 // and so the order of object discoveries.
-function loot_sort(items, cmp) {
+function loot_sort(items, mode) {
     if (items.length < 2) return items;
-    const half = items.length >> 1, left = loot_sort(items.slice(0, half), cmp),
-        right = loot_sort(items.slice(half), cmp);
-    let a = 0, b = 0, i = 0;
-    while (a < left.length && b < right.length)
-        items[i++] = cmp(left[a], right[b]) <= 0 ? left[a++] : right[b++];
-    while (a < left.length) items[i++] = left[a++];
-    while (b < right.length) items[i++] = right[b++];
+    const half = items.length >> 1;
+    const left = loot_sort(items.slice(0, half), mode);
+    const right = loot_sort(items.slice(half), mode);
+    let a = 0, b = 0;
+    for (let i = 0; i < items.length; i++) {
+        const takeLeft = b === right.length
+            || (a < left.length && sortloot_cmp(left[a], right[b], mode) <= 0);
+        items[i] = takeLeft ? left[a++] : right[b++];
+    }
     return items;
 }
+/* C invent.c:593 sortloot(olist, mode, by_nexthere, filterfunc) over a JS
+ * array already in chain order (nobj or nexthere).  Returns the Loot array
+ * (without the terminator): [{ obj, indx, orderclass, subclass, disco,
+ * inuse, str }], classified in glibc merge order
+ * when mode && n > 1 — otherwise in list order with orderclass 0 (unclassified).
+ * opts.filter(o) is filterfunc; with SORTLOOT_PETRIFY, opts.petrifies(o)
+ * keeps a cockatrice corpse the filter rejects (invent.c:617-622). */
 export function sortloot(list, mode, opts = {}) {
     const filterfunc = opts.filter || null;
     const augment = (mode & SORTLOOT_PETRIFY) !== 0;
@@ -12079,7 +12084,7 @@ export function sortloot(list, mode, opts = {}) {
                    disco: 0, inuse: 0, str: null });
     }
     if (mode && sli.length > 1) {
-        loot_sort(sli, (a, b) => sortloot_cmp(a, b, mode));
+        loot_sort(sli, mode);
         for (const x of sli) x.str = null;
     }
     return sli;
