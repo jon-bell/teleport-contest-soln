@@ -115,10 +115,8 @@ import {
     encode, decode, members, linkList, defs, enums, registry, int64, nativeText, optionalText, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectType, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
 } from './livesnap_codecs.js';
-import { MKOBJ_OC_CLASS, MKOBJ_OC_COLOR } from './mkobj_data.js';
-import { MKOBJ_OC_OPROP } from './mkobj_erosion_meta.js';
 import { OC_DESCR } from './oc_descr_data.js';
-import { OC_DIR } from './nhlobj.js';
+import { OC_DIR, MKOBJ_OC_CLASS, MKOBJ_OC_COLOR, MKOBJ_OC_OPROP } from './nhlobj.js';
 import { bubbles_up } from './mkmaze.js';
 import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
