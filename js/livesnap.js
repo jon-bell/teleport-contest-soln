@@ -1071,19 +1071,20 @@ export async function importPortableSave(record) {
     game.iflags.undo = record.settings?.historyEnabled !== false;
     restoreDungeonMetadata(global.dungeon, global.knowledge, ctx);
     for (const [k, tbl] of GLOBAL_TABLES) decode(tbl, game, global[k], ctx);
+    const { u, iflags } = game;
     // Portable retravel memory supplies the executor target when travel is inactive.
     if (!savedTty && !global.hero.travelTarget && commandContext.rememberedTravelTarget)
-        [game.u.tx, game.u.ty] = commandContext.rememberedTravelTarget;
+        [u.tx, u.ty] = commandContext.rememberedTravelTarget;
     // restore.c: role_init() also sets Priest clerical light spell and resets `pl_character`
     // to the default masculine role name, so restore `global.player.characterCode` afterward
     // to preserve any post-polymorph sex-change name.
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
     game.pl_character = global.player.characterCode;
     const wiz = global.extensions?.[WIZARD_OPTIONS];
-    if (wiz) Object.assign(game.iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
+    if (wiz) Object.assign(iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
     // zap.c makewish defers only after getlin reports a gone terminal.
-    if (game.context.resume_wish) game.iflags.term_gone = 1;
-    adj_erinys(game.u.ualign.abuse);
+    if (game.context.resume_wish) iflags.term_gone = 1;
+    adj_erinys(u.ualign.abuse);
     const [cachedOn, special] = savedTty?.tutorialAlignment
         ?? [commandContext.monsterAlignmentCacheMove, commandContext.monsterAlignmentCacheSpecialLevel];
     align_shift_cache([Number(cachedOn), game._sp_levchn.find(lev => special && `level:${ledger_no(lev.dlevel)}` === special) ?? null]);
@@ -1092,19 +1093,19 @@ export async function importPortableSave(record) {
     game.mydogs = monChain.dec(ordering.followersInTransit, ctx);
     _gm_migrating().migrating_objs = objChain.dec(ordering.migratingObjects, ctx);
     // The port reads punishment through both the global and hero worn-slot views.
-    game.uball = game.u.uball; game.uchain = game.u.uchain;
+    game.uball = u.uball; game.uchain = u.uchain;
     // worn.c:setworn tracks worn items with oc_oprop == 0 in u.uprops[0].extrinsic.
-    game.u.uprops[0] = { intrinsic: 0, extrinsic: 0, blocked: 0 };
+    u.uprops[0] = { intrinsic: 0, extrinsic: 0, blocked: 0 };
     for (const [mask, slot] of worn) {
-        const o = game.u[slot];
+        const o = u[slot];
         if (o && (mask & ~(NH.W_SWAPWEP | NH.W_QUIVER)) && !MKOBJ_OC_OPROP[o.otyp] && (mask !== NH.W_WEP || o.oclass === 2 || is_weptool(o)))
-            game.u.uprops[0].extrinsic |= mask;
+            u.uprops[0].extrinsic |= mask;
     }
     // derivations.json rebuilds on import: `adj_erinys`, `align_shift_cache`, `tux_penalty` (Monk
     // body-armor penalty when wearing `u.uarm`), prize `nomerge = 1` (`mines_prize_oid`/`soko_prize_oid`),
     // off-map `_mapRemoved` (`MON_LIMBO|MON_DETACH` in `restoreLevelView()` and `u.usteed` below),
     // `iflags.purge_monsters`, `pending_terrain_effects`, `youmonst` template, and `place_wsegs()`.
-    game.iflags.tux_penalty = !!(game.u.uarm && game.urole?.mnum === PM_MONK && game.urole.spelarmr);
+    iflags.tux_penalty = !!(u.uarm && game.urole?.mnum === PM_MONK && game.urole.spelarmr);
     for (const oid of [game.context.achieveo?.mines_prize_oid, game.context.achieveo?.soko_prize_oid]) {
         const prize = oid > 0 && ctx.made.get(`object:${oid}`);
         if (prize) prize.nomerge = 1;
@@ -1114,15 +1115,16 @@ export async function importPortableSave(record) {
     // The manifest sorts level ids lexicographically. Preserve the supplied parts
     // order separately so moving the active level out of storage and back
     // does not silently reorder the next export.
-    game.levelStore = new Map(Object.keys(parts)
+    const views = new Map(Object.keys(parts)
         .filter(id => manifest.levels.some(level => level.levelId === id))
         .map(id => [Number(id.slice(6)), restoreLevelView(parts[id], ctx)]));
-    game._livesnapLevelOrder = [...game.levelStore.keys()];
+    game.levelStore = views;
+    game._livesnapLevelOrder = [...views.keys()];
     // the current level leaves the store and becomes the level in play
-    const current = ledger_no(game.u.uz), view = game.levelStore.get(current);
-    game.levelStore.delete(current);
+    const current = ledger_no(u.uz), view = views.get(current);
+    views.delete(current);
     game.level_info[current].flags &= ~NH.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
-    for (const stored of game.levelStore.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
+    for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
     Object.assign(game, mapEntries(LEVEL_PIECES, p => [p, view[p]]));
     Object.assign(game._track, view.track);
@@ -1134,15 +1136,17 @@ export async function importPortableSave(record) {
     Region.regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
     for (const mon of activeMons) if (mon.wormno) await Worm.place_wsegs(mon, null);
-    game.iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
+    iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
-    restoreTimerQueueAndLightSourceOrder(parts, game.levelStore, manifest.currentLevel, ctx);
+    restoreTimerQueueAndLightSourceOrder(parts, views, manifest.currentLevel, ctx);
     // derivations.json monster-template-from-species, for the hero's current form
-    Object.assign(game.youmonst, { mnum: game.u.umonnum, data_mndx: game.u.umonnum, data: permonstTemplate(game.u.umonnum) });
+    const mnum = u.umonnum;
+    Object.assign(game.youmonst, { mnum, data_mndx: mnum, data: permonstTemplate(mnum) });
     // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
-    game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = global.scriptState.data.tutorialTransitionAvailable;
+    const script = global.scriptState.data;
+    game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = script.tutorialTransitionAvailable;
     for (const [i, name] of CALLBACKS.entries()) {
-        const enabled = !!global.scriptState.data.callbacks[name].length;
+        const enabled = !!script.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], tutorialHandler(name).luaFunction, !enabled);
     }
     if (modules) ext.restore(modules.moduleState);
@@ -1150,19 +1154,19 @@ export async function importPortableSave(record) {
     game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
     game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
     game.ffruit = F.fruits.dec(global.staticOverlays.fruits);
-    const colors = game.iflags.customcolors !== false, symbols = game.iflags.customsymbols !== false;
-    const statusLines = game.iflags.wc2_statuslines ?? 2;
+    const colors = iflags.customcolors !== false, symbols = iflags.customsymbols !== false;
+    const statusLines = iflags.wc2_statuslines ?? 2;
     if (presentation?.mapWindow) decode(F.MAP_WINDOW, game, presentation.mapWindow, ctx);
     if (presentation?.displayOptions) decode(F.DISPLAY_OPTIONS, game, presentation.displayOptions, ctx);
-    if (statusLines !== (game.iflags.wc2_statuslines ?? 2)) Display.newclipping();
+    if (statusLines !== (iflags.wc2_statuslines ?? 2)) Display.newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
     const ttyFields = savedTty?.fields;
     if (ttyFields) for (const k of ['_ttyClipY', '_ttyClipYmax']) if (k in ttyFields) game[k] = ttyFields[k];
     // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
-    game.iflags.use_color = game.iflags.wc_color !== false;
+    iflags.use_color = iflags.wc_color !== false;
     delete game._gm_use_color;
-    delete game.iflags._blTerrain;
-    game.iflags.terrain_typ = NH.MAX_TYPE;
+    delete iflags._blTerrain;
+    iflags.terrain_typ = NH.MAX_TYPE;
     // the top line's and the status lines' own bookkeeping (display.js, botl.js) is still the newly built game's
     for (const k of Object.keys(game)) if (/^_(topl|prevmsg|more|botl|bl[A-Z]|status)/.test(k)) delete game[k];
     await redrawWithoutLearning(global, ctx, activeMons, colors, symbols, savedTty);
