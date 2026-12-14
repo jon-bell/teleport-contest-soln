@@ -10,10 +10,9 @@ import { pline_started, pline_more, checkpoint_topline } from './display.js';
 //     landing via u_on_newpos when monster-free and ACCESSIBLE or ext.float_at(x, y), else falling
 //     back to enexto_out() (logging impossible() if none), then printing dfr_post_msg.
 //   - `hero_climb` hook: doup() ('<') calls ext.hook('hero_climb', ...) before "You can't go up here.".
-import * as NH from './const.js';
 import { add_to_migration, extract_nobj } from './mkobj.js';
 import { Soundeffect } from './mon.js';
-import { ext, immutableCopy } from './runtime.js';
+import { NH, ext, immutableCopy } from './runtime.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
 import { monster_nearby } from './hack.js'; // C hack.c:4106

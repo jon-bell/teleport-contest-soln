@@ -93,10 +93,9 @@ export function prepareSavedCharacterWithoutPrompts(record) {
     game.ext.enabled = ids(record.config.jsModules ?? []);
 }
 
-import { game, ext, types, idsOf as ids } from './runtime.js';
+import { NH, game, ext, types, idsOf as ids } from './runtime.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
-import * as NH from './const.js';
 import { PM_MONK } from './pm.generated.js';
 import { role_init } from './role.js';
 import { GameMap, newobj, copy_you } from './game.js';

@@ -1,4 +1,4 @@
-import { ext, material, Is_container, stateRoot } from './runtime.js';
+import { NH, ext, material, Is_container, stateRoot } from './runtime.js';
 // @ts-nocheck
 // shk.js — Shopkeeper AI and commerce.
 // C ref: nethack-c/src/shk.c
@@ -79,7 +79,6 @@ import { getpos } from './getpos.js';
 import { um_dist } from './apply.js';
 import { carrying, count_unpaid, currency, merge_choice } from './invent.js';
 import { getobj, show_obj_syms } from './invent.js';
-import * as NH from './const.js';
 import { record_achievement } from './insight.js';
 import { dropy, obj_no_longer_held } from './do.js';
 import { dbase_display_window as dbase_display_window_cmd } from './cmd.js';

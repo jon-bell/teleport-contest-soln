@@ -4,8 +4,7 @@
 // fields before raw overrides so unusual native values survive a reload.
 import * as C from './livesnap_codecs.js';
 import { levelAt, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
-import * as NH from './const.js';
-import ext from './ext.js';
+import { NH, ext } from './runtime.js';
 import { permonstTemplate } from './makemon.js';
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',

@@ -8,8 +8,7 @@
 // This keeps overlapping paths independent of the final occupancy and
 // leaves Undo and Livesnap with an ordinary, fully relocated level.
 
-import { game, listNodes as chain, intRange, exactKeys } from './runtime.js';
-import * as NH from './const.js';
+import { NH, game, listNodes as chain, intRange, exactKeys } from './runtime.js';
 import * as Worm from './worm.js';
 import * as Display from './display.js';
 import * as Vision from './vision.js';

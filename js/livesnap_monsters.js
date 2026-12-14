@@ -1,9 +1,8 @@
 // Monster identity, placement, migration, disguise and extra records.
 import * as C from './livesnap_codecs.js';
 import { savedTerrain } from './livesnap_map_levels.js';
-import * as NH from './const.js';
 import { depth, ledger_no } from './dungeon.js';
-import { game, stateRoot } from './runtime.js';
+import { NH, game, stateRoot } from './runtime.js';
 
 export const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null };
 

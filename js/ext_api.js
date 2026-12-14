@@ -9,7 +9,7 @@
 // in a builder and absolute map coordinates at runtime. Rectangle animation
 // and relocation share one implementation in ext_permute.js.
 
-import { ext, game } from './runtime.js';
+import { NH, ext, game } from './runtime.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
@@ -46,7 +46,6 @@ import { t_at } from './trap.js';
 import { premap_detect } from './detect.js';
 import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
-import * as NH from './const.js';
 import * as SPLEV from './sp_lev.js';
 import { LuaTable } from './lua/interp.js';
 import { check_mapchr } from './nhlua.js';
