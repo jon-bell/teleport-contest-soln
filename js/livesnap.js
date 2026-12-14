@@ -114,7 +114,7 @@ import { adj_erinys } from './mon.js';
 import { oracle_keys } from './rumors.js';
 import * as Lua from './nhlua.js';
 import {
-    encode, decode, members, linkList, defs, enums, registry, int64, nativeText, orAbsent, ledgerLevel, dungeonName, point,
+    encode, decode, members, linkList, defs, enums, registry, int64, nativeText, optionalText, ledgerLevel, dungeonName, point,
     chain, objChain, monChain, monsterRef, entityId, objectType, objectSlot, objectKey, monsterKey, artifactKey, moduleKey, mapSymbol, terrain, enumOf, mapEntries,
 } from './livesnap_codecs.js';
 import { MKOBJ_OC_CLASS, MKOBJ_OC_COLOR } from './mkobj_data.js';
@@ -342,7 +342,6 @@ function modulesExtension() {
 
 // ── 11 dungeon, knowledge, progress, overlays ──────────────────────────────
 /** The port keeps a level's #annotate text in game._level_custom["dnum:dlevel"] (dungeon.js). */
-const annotation = orAbsent(nativeText);
 const annotationKey = ledger => Object.values(ledgerLevel(ledger)).join(':');
 const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' };
 // Export counterpart of `restoreDungeonMetadata()` (and `knowledgeState()`, which merges `_mapseen_entries`,
@@ -380,7 +379,7 @@ function generatedDungeonState(ctx) {
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: F.levelAddress.enc(ledgerLevel(ledger), ctx),
             visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: ctx.views.has(ledger),
-            annotation: annotation.enc(game._level_custom?.[annotationKey(ledger)]),
+            annotation: optionalText.enc(game._level_custom?.[annotationKey(ledger)]),
         }]),
         ...encode(F.DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(F.LEVEL_ANCHORS, game, ctx),
         planeBubbleTraversal: bubbles_up() ? 'forward' : 'reverse',

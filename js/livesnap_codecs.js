@@ -73,7 +73,7 @@ function schemaCodec(name, wire, node, booleans, values) {
     if (definition(inner?.items) === 'id') return roomString;
     // Default to native buffers for strings. Plain JS strings (such as
     // dungeon keys) use text explicitly. Nullable buffers default to absent.
-    const codec = { integer: int, boolean: booleans, string: nullable ? orAbsent(nativeText) : nativeText }[inner?.type];
+    const codec = { integer: int, boolean: booleans, string: nullable ? optionalText : nativeText }[inner?.type];
     if (!codec) throw new Error(`livesnap: ${name}.${wire} needs a codec`);
     return codec;
 }
@@ -178,13 +178,13 @@ export const same = { enc: v => v, dec: v => v };
 /** Derived wire fields have no independent value to restore. */
 export const derived = enc => ({ enc, dec: () => {} });
 export const constant = value => derived(() => value);
-/** `codec`, with the port's `none` value written as null. */
-const nullable = (codec, none) => ({
+/** A null wire value decodes to the native sentinel. Omitting it
+ *  leaves the field absent (decode skips undefined). */
+export const orNull = (codec, none) => ({
     enc: (v, ...args) => v == null || v === none ? null : codec.enc(v, ...args),
     dec: (w, ...args) => w === null ? none : codec.dec(w, ...args),
 });
-export const orNull = (codec, none = 0) => nullable(codec, none);
-export const orAbsent = codec => nullable(codec, undefined);
+export const optionalText = orNull(nativeText);
 /** `codec`, reading a field the port has not set yet as `initial`. */
 export const withDefault = (codec, initial) => ({ enc: (v, ...rest) => codec.enc(v ?? initial, ...rest), dec: codec.dec });
 /** Keep the regular decoder, but substitute a wire value for unknown native codes. */

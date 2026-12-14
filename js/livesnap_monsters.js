@@ -157,10 +157,10 @@ const VAULT_GUARD = C.mapped('vaultGuardExtra', {
 // Fill each optional extra from its enclosing monster. Stale parentmid
 // cookies cannot select another owner.
 const EXTRA = [
-    ['givenName', 'mextra.mgivenname', C.orAbsent(C.nativeText)],
+    ['givenName', 'mextra.mgivenname', C.optionalText],
     ...[['vaultGuard', 'egd', VAULT_GUARD], ['priest', 'epri', PRIEST], ['shopkeeper', 'eshk', SHOPKEEPER],
         ['minion', 'emin', MINION], ['pet', 'edog', PET], ['bones', 'ebones', BONES]]
-        .map(([wire, field, table]) => [wire, `mextra.${field}`, C.orAbsent(C.record(table, Object))]),
+        .map(([wire, field, table]) => [wire, `mextra.${field}`, C.orNull(C.record(table, Object))]),
 ];
 const TRANSIT_BITS = 0x1f0;
 
