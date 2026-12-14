@@ -151,10 +151,13 @@ function cloneGraph(source, copies, { inPlace = [], useTwins = copies._live, els
             }
         }
         const clone = value[CLONE];
-        if (clone) return clone(value, copies, copyOf, detached);
         const previous = capture && leaves.get(value);
         const leaf = !capture && !detached && leafImages.get(value);
-        if (leaf) {
+        if (clone) {
+            copy = clone(value, copies, copyOf, detached);
+            // Save copies walk every field, including the whole location grid.
+            if (detached) pending.push(copy);
+        } else if (leaf) {
             copy = Array.isArray(value) ? value.slice() : { ...value };
             leaves.set(copy, leaf);
         } else if (capture && Array.isArray(value) && value.length >= 16 && value.every(scalar)) {
