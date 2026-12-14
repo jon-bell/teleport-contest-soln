@@ -1761,12 +1761,13 @@ async function _do_look_from_screen(quick) {
 
         const tipShown = await handle_tip(TIP_GETPOS);
 
-        /* C ref: getpos.c:843-847 verbose instructions line. */
-        const visibleMessage = text => msgtype_suppressed(text) ? '' : text;
-        const instrMsg = g.flags.verbose ? visibleMessage(`(For instructions type a '${visctrl(spkey_of(25))}')`) : '';
-        /* C ref: getpos.c:838-839,860-864 — show_goal_msg only if the tip
-         * was shown just now. */
-        const goalMsg = tipShown ? visibleMessage('Move cursor to a monster, object or location:') : '';
+        // getpos.c:838-847. A hidden line never participates in paging.
+        function getposPrompts() {
+            const instrMsg = g.flags.verbose ? `(For instructions type a '${visctrl(spkey_of(25))}')` : '';
+            const goalMsg = tipShown ? 'Move cursor to a monster, object or location:' : '';
+            return [instrMsg, goalMsg].map(text => text && msgtype_suppressed(text) ? '' : text);
+        }
+        const [instrMsg, goalMsg] = getposPrompts();
         if (instrMsg && goalMsg && g.iflags?.debug_fuzzer) {
             await pline(instrMsg);
             await pline(goalMsg);
