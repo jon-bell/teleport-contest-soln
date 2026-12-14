@@ -125,7 +125,7 @@ import { quest_text_loaded } from './nhlib.js';
 import { light_chain, lights_rest_snapshot } from './light.js';
 import * as Worm from './worm.js';
 import * as Region from './region.js';
-import ext from './ext.js';
+import ext, { types, idsOf as ids } from './ext.js';
 import * as Objects from './o_init.js';
 import * as F from './livesnap_fields.js';
 import { MODULES, bundleDefaults } from './livesnap_defaults.js';
@@ -139,7 +139,7 @@ const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 // Wizard switches have no core schema fields; preserve enabled switches for our own saves.
 const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');
-const keyed = records => mapEntries(records, r => [r.id, r]), ids = records => records.map(r => r.id);
+const keyed = records => mapEntries(records, r => [r.id, r]);
 // All five documents use the same format version. Only some carry a ruleset.
 const header = kind => ({ format: `nethack-livesnap-${kind}-1`, schemaVersion: 1 });
 const partRef = part => ({ partId: part.partId, format: part.format });
@@ -327,13 +327,13 @@ function mapDescriptions(level) {
 const moduleIdentities = () => ext.loaded().map(({ id, version, content }) =>
     ({ id, version, namespace: content?.namespace ?? null }));
 function modulesExtension() {
-    const typeList = (types, like) => Object.values(types).map(t => ({ key: moduleKey(t), ...like && { like: like.enc(t.like) } }));
+    const typeList = (table, like) => Object.values(table).map(t => ({ key: moduleKey(t), ...like && { like: like.enc(t.like) } }));
     const modules = moduleIdentities();
     return modules.length ? { [MODULES]: {
         modules,
         moduleState: structuredClone(game.ext.state),
-        objectTypes: typeList(ext.types.objects, objectKey), monsterTypes: typeList(ext.types.monsters, monsterKey),
-        artifactTypes: typeList(ext.types.artifacts),
+        objectTypes: typeList(types.objects, objectKey), monsterTypes: typeList(types.monsters, monsterKey),
+        artifactTypes: typeList(types.artifacts),
     } } : {};
 }
 
@@ -402,7 +402,7 @@ function overviewMemory(seen, level) {
 // Export counterpart of `importKnowledge()` (`objectDiscoveries`: `discoveryOrder()` flattens `_disco`
 // in ascending numeric `oclass` order -> `discoveries()` regroups by `MKOBJ_OC_CLASS[otyp]`;
 // `objectTypeKnowledge`: `objectRow(cIndex)` is a `new Proxy(game, { get: (g, col) => g[col]?.[cIndex] })`
-// reading per-type columns + `{ encountered: true, nameKnown: true }` for `ext.types.objects`;
+// reading per-type columns + `{ encountered: true, nameKnown: true }` for `types.objects`;
 // `eggKnowledge`) and `restoreDungeonMetadata()` (`levelOverview` via `overviewMemory()`).
 function knowledgeState(ctx) {
     return {
@@ -410,7 +410,7 @@ function knowledgeState(ctx) {
         objectDiscoveries: discoveryOrder(game._disco),
         objectTypeKnowledge: Object.fromEntries([
             ...enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
-            ...Object.values(ext.types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
+            ...Object.values(types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
         ]),
         levelOverview: mapEntries(game._mapseen_entries ?? [], seen => {
             const lev = { dnum: seen.dnum, dlevel: seen.dlevel }, ledger = ledger_no(lev);
@@ -507,7 +507,7 @@ function staticOverlays() {
         objectDefinitions: Object.fromEntries([
             ...enums.object.map(e => [e.key, objectDefinition(e)]),
             // 4.1.1: a module type is its `like` type's slot with its own material, never generated
-            ...Object.values(ext.types.objects).map(type => {
+            ...Object.values(types.objects).map(type => {
                 const like = objectType(type.like);
                 return [moduleKey(type), {
                     ...objectDefinition(like), unidentifiedDescription: null, descriptionSource: null, generationProbability: 0,

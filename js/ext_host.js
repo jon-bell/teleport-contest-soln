@@ -111,13 +111,13 @@ export function door_message(message) {
 // The loaded modules' types (ext_types.js builds them): object and artifact
 // types by id, monster types by species index.
 export const emptyTypes = () => ({ objects: {}, monsters: {}, artifacts: {}, artifactsByIndex: {} });
-export const ext_types = emptyTypes();
+export const types = emptyTypes();
 // The module type of an object, or of the species `mndx`; undefined for
 // NetHack's own.
-export const ext_obj = (obj) => obj?.mod_id ? ext_types.objects[obj.mod_id] : undefined;
-export const ext_mon = (mndx) => ext_types.monsters[mndx];
+export const ext_obj = (obj) => obj?.mod_id ? types.objects[obj.mod_id] : undefined;
+export const ext_mon = (mndx) => types.monsters[mndx];
 // The module artifact an object is, if it is one.
-export const artifact = (obj) => obj?.oartifact ? ext_types.artifactsByIndex[obj.oartifact] : undefined;
+export const artifact = (obj) => obj?.oartifact ? types.artifactsByIndex[obj.oartifact] : undefined;
 // A module type overrides its prototype's material for every native effect.
 export function material(obj) {
     return (ext_obj(obj)?.material ?? MKOBJ_OC_MATERIAL[obj.otyp | 0]) | 0;
@@ -142,7 +142,7 @@ export class ExtensionError extends Error {}
 
 export const exactKeys = (record, keys) => Object.keys(record ?? {}).sort().join() === keys;
 const distinct = values => new Set(values).size === values.length;
-const idsOf = entries => entries.map(entry => entry.id);
+export const idsOf = entries => entries.map(entry => entry.id);
 const find_listed = (id) => listing.find((m) => m.id === id);
 
 // Read the configured modules' listings; no module code runs.  A module that
@@ -378,17 +378,16 @@ export function builder(file) {
     }
 }
 
-// The id of the branch level the hero is on, or null outside the branch.
-// Sokoban climbs upward from its entry level (levels[0] at dlevel = n) to its
-// top level (levels[n-1] at dlevel = 1), hence `levels[levels.length - dlevel]`.
-export function level_id() {
-    const levels = branchLevels(), { dnum, dlevel } = game.u.uz;
-    return (levels && dnum === game.sokoban_dnum && levels[levels.length - dlevel]?.id) || null;
+// Sokoban climbs upward from its entry (levels[0] at dlevel = n)
+// to the top (levels[n-1] at dlevel = 1). Level ids are unique.
+function here() {
+    const levels = branchLevels();
+    if (!levels) return;
+    const { dnum, dlevel } = game.u.uz;
+    if (dnum === game.sokoban_dnum) return levels[levels.length - dlevel];
 }
 
-// The definition of the branch level the hero is on, and what the branch's
-// module has stored under `key`.
-const here = () => branchLevels()?.find((level) => level.id === level_id());
+export const level_id = () => here()?.id || null;
 const branch_state = (key) => key && game.ext.state[branchMod.id][key];
 
 // Whether (x, y) is the square the current branch level's floatState names:
@@ -531,6 +530,6 @@ export function restore(moduleState) {
 
 // Gameplay qualifies these names with the ext namespace.
 export {
-    ext_types as types, ext_obj as obj, ext_mon as mon, ext_hook as hook,
+    types as ext_types, ext_obj as obj, ext_mon as mon, ext_hook as hook,
     Is_box as isBox, Is_container as isContainer, ext_loaded as loaded,
 };
