@@ -33,7 +33,7 @@ const readSlot = (table, row, ctx) => row ? C.decode(table, {}, row, ctx)
     : C.mapEntries(table, ([, field]) => [field, 0]);
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
-const PROPERTY = C.mapped('propertyState', {}, 'same');
+const PROPERTY = C.mapped('propertyState', {}, C.direct);
 /** C's one HDeaf is two words in the port: u.uprops[NH.DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
     enc: (u, ctx) => C.mapEntries(C.enums.property, ({ key, cIndex }) => [key, C.encode(PROPERTY,
@@ -93,7 +93,7 @@ const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 // timeline itself stays in the session even when this hero is suspended.
 export const HERO = C.mapped('hero', {
     position: ['.u', C.coord('ux', 'uy')], previousPosition: ['.u', C.coord('ux0', 'uy0')],
-    direction: ['.u', {}, 'same'],
+    direction: ['.u', {}, C.direct],
     travelTarget: { enc: g => g.context.travel ? [g.u.tx | 0, g.u.ty | 0] : null, dec: (w, ctx, g) => { if (w) [g.u.tx, g.u.ty] = w; } },
     level: 'uz', previousLevel: 'uz0',
     destinationLevel: ['utolev', { enc: (level, ctx, g) => g.u.utotype ? C.levelId.enc(level) : null, dec: C.levelId.dec }],
@@ -156,14 +156,14 @@ export const HERO = C.mapped('hero', {
         animalFood: 'unvegetarian', animalProduct: 'unvegan', weaponHits: 'weaphit', kills: 'killer',
         objectPolymorphs: 'polypiles', selfPolymorphs: 'polyselfs', artifactWishes: 'wisharti',
         historicElbereth: 'hf_reserved1', sokobanCheats: 'sokocheat', petsObtained: 'pets',
-    }, 'same'],
-    roleplay: ['uroleplay', { rerollEnabled: 'reroll', bonesFilesLoaded: 'numbones', rerollsUsed: 'numrerolls' }, { booleans: C.bool, auto: 'same' }],
+    }, C.direct],
+    roleplay: ['uroleplay', { rerollEnabled: 'reroll', bonesFilesLoaded: 'numbones', rerollsUsed: 'numrerolls' }, { booleans: C.bool, ...C.direct }],
     events: ['uevent', {
         questCalled: 'qcalled', questExpelled: 'qexpelled', questCompleted: 'qcompleted',
         castleTuneKnowledge: 'uheard_tune', openedCastleDrawbridge: 'uopened_dbridge',
         enteredGehennom: 'gehennom_entered', handOfElbereth: 'uhand_of_elbereth', demigod: 'udemigod', vibratingSquare: 'uvibrated',
-    }, 'snake'],
-    possessions: ['uhave', { candelabrum: 'menorah', questArtifact: 'questart' }, 'same'],
+    }, C.snake],
+    possessions: ['uhave', { candelabrum: 'menorah', questArtifact: 'questart' }, C.direct],
     achievements: ['uachieved', achievements],
     graveAriseSpecies: 'ugrave_arise', moneyAtStart: 'umoney0', vaultTurns: 'uinvault',
     sleepStartMove: 'usleep', lycanthropeSpecies: 'ulycn',

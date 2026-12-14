@@ -105,7 +105,7 @@ const pattern = {
 const AUTOPICKUP_EXCEPTION = C.mapped('autopickupException', {
     pattern,
     action: ['grab', [true, false]],
-}, 'same');
+}, C.direct);
 const emptyAsNull = codec => ({ enc: codec.enc, dec: (w, ctx) => w.length ? codec.dec(w, ctx) : null });
 // Supplied Linux records can use GNU ERE syntax. importPortableSave
 // selects this mode when the private tty extension is absent.

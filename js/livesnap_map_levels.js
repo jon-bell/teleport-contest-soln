@@ -180,7 +180,7 @@ export const LEVEL_FLAGS = C.mapped('levelFlags', {
     noTeleport: 'noteleport', hardFloor: 'hardfloor', noMagicMapping: 'nommap', shortSightedMonsters: 'shortsighted',
     maze: 'is_maze_lev', cavernous: 'is_cavernous_lev', corridorMaze: 'corrmaze',
     randomMonsterGeneration: 'rndmongen', deathDrops: 'deathdrops', noAutoSearch: 'noautosearch',
-}, { booleans: C.bool, auto: 'snake' });
+}, { booleans: C.bool, ...C.snake });
 const rectangle = (prefix = '') => C.record(C.mapped('rectangle', {
     lowX: 'lx', highX: 'hx', lowY: 'ly', highY: 'hy',
 }, { prefix }));
@@ -205,13 +205,13 @@ export const ROOM = C.mapped('room', {
     needsJoining: ['needjoining', C.bool], firstDoorIndex: 'fdoor', doorCount: 'doorct', irregular: ['irregular', C.bool],
     roomNumberIndex: { enc: room => room.madeAs ?? room.roomnoidx, dec: (w, ctx, room) => { room.madeAs = w; } },
     subrooms: ['sbrooms', C.listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (w, ctx) => ctx.room(w) })],
-}, 'same');
+}, C.direct);
 // This chain can survive terrain replacement. Store only the local position
 // and the destination level, independent of the map's terrain and flags.
 export const stairs = C.linked(C.record(C.mapped('stairway', {
     id: C.coordId('stair', 'sx', 'sy'), position: C.coord('sx', 'sy'),
     ladder: 'isladder', destinationLevel: 'tolev', traversedByHero: 'u_traversed',
-}, 'same'), () => ({ tolev: {} })));
+}, C.direct), () => ({ tolev: {} })));
 export const HERO_TRACK = C.mapped('heroTrack', {
     capacity: 'utrack.length', count: 'utcnt', nextIndex: 'utpnt', slots: 'utrack',
 });
@@ -268,7 +268,7 @@ const shopType = { enc: v => v === 13 ? 'untended' : roomType.enc(v), dec: w => 
 export const LEVEL_MEMORY_FLAGS = C.mapped('levelMemoryFlags', {
     notReachable: 'unreachable', forgotten: 'forgot', sokobanSolved: 'sokosolved', castleTuneKnown: 'castletune',
     sanctum: 'msanctum', questSummons: 'quest_summons', vibratingSquare: 'vibrating_square',
-}, 'lower');
+}, { auto: key => key.toLowerCase() });
 /** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
 export const cemetery = C.linked(C.record(C.mapped('cemeteryEntry', {
     who: 'who', deathReason: 'how', deathDatetime: ['when', C.text], position: C.coord('frpx', 'frpy'), known: 'bonesknown',
@@ -283,7 +283,7 @@ export const LEVEL_MEMORY = C.mapped('levelMemory', {
         trees: 'ntree', shops: 'nshop', temples: 'ntemple',
         altarAlignment: ['msalign', C.orNull(C.choice([null, 'chaotic', 'neutral', 'lawful']))],
         shopType: ['shoptype', C.orNull(shopType)],
-    }, 'same'],
+    }, C.direct],
     flags: ['flags', C.record(LEVEL_MEMORY_FLAGS)],
     customName: 'custom', knownBranch: ['br.id', C.orAbsent(C.prefixed('branch'))],
     finalRestingPlaces: ['final_resting_place', cemetery],
@@ -313,12 +313,12 @@ export const QUEST = C.mapped('questState', {
     cheatingDetected: 'cheater', receivedThanks: 'got_thanks', leaderDead: 'leader_is_dead',
     readinessRejections: 'not_ready', goalVisits: 'made_goal',
     leaderGender: 'ldrgend', nemesisGender: 'nemgend', deityGender: 'godgend', leader: 'leader_m_id',
-}, { booleans: C.bool, auto: 'snake' });
-export const ARTIFACT = C.mapped('artifactState', { viaDip: 'viadip', levelDefined: 'lvldef', randomlyGenerated: 'rndm' }, 'same');
+}, { booleans: C.bool, ...C.snake });
+export const ARTIFACT = C.mapped('artifactState', { viaDip: 'viadip', levelDefined: 'lvldef', randomlyGenerated: 'rndm' }, C.direct);
 const G_EXTINCT = 1, G_GENOD = 2;
 export const MONSTER_VITALITY = C.mapped('monsterVitality', {
     genocided: ['mvflags', C.maskBit(G_GENOD)], extinct: ['mvflags', C.maskBit(G_EXTINCT)],
-}, 'snake');
+}, C.snake);
 export const KILLER = C.mapped('immediateKiller', { format: 'format', name: 'name' });
 export const delayedKillers = C.linked(C.record([['property', 'id', C.enumOf('property')], ...KILLER]));
 
@@ -414,7 +414,7 @@ export const TIMER = C.mapped('timer', {
             timer.arg = target ? { a_obj: target, a_monst: target, a_long: null } : { a_long: w.position[0] << 16 | w.position[1] };
         },
     },
-}, 'same');
+}, C.direct);
 
 /**
  * 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1.

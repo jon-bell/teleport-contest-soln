@@ -38,7 +38,9 @@ export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).fin
 export const snakeCase = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 export const mapEntries = (items, fn) => Object.fromEntries(items.map(fn));
 
-const AUTO_RULES = { same: k => k, snake: snakeCase, lower: k => k.toLowerCase() };
+// Common auto-mapping options for native field names.
+export const direct = { auto: key => key };
+export const snake = { auto: snakeCase };
 const schemaProps = name => defs[name].properties ?? defs[name].oneOf?.[0]?.properties;
 // All schema references are local, beginning with #/$defs/.
 const definition = node => node?.$ref?.slice(8);
@@ -87,14 +89,12 @@ function schemaCodec(name, wire, node, booleans, values) {
  * A field map with codecs and nested subrecord `$defs` derived from livesnap.schema.json.
  * Entries in `paths`: path string | `[path, codec|values]` | `[path, nestedSpec, nestedOpts?]` |
  * bare codec (path `''`) | bare nestedSpec (path `''`) | `null` (skip under `opts.auto`).
- * `opts` may be a boolean codec (`flag`/`bool`), an auto rule (`'same'|'snake'|'lower'`),
- * or `{ booleans, auto, prefix }`.
+ * Options may be a boolean codec or { booleans, auto, prefix }.
+ * auto maps each remaining wire key to its native name.
  * A leading dot starts at the owner, even when this table has a prefix.
  */
 export function mapped(name, paths = {}, opts = flag) {
-    if (typeof opts === 'string') opts = { auto: opts };
     const { booleans = isCodec(opts) ? opts : flag, auto, prefix = '' } = opts;
-    const rule = typeof auto === 'string' ? AUTO_RULES[auto] : auto;
     const props = schemaProps(name), rows = [];
     const qualify = p => !p ? p : p[0] === '.' ? p.slice(1) : prefix + p;
     const add = (wire, spec) => {
@@ -108,8 +108,8 @@ export function mapped(name, paths = {}, opts = flag) {
         rows.push([wire, qualify(path), codec]);
     };
     for (const [wire, spec] of Object.entries(paths)) add(wire, spec);
-    if (rule) for (const [wire, node] of Object.entries(props)) {
-        if (!(wire in paths) && wire !== 'extensions') add(wire, rule(wire, node));
+    if (auto) for (const [wire, node] of Object.entries(props)) {
+        if (!(wire in paths) && wire !== 'extensions') add(wire, auto(wire, node));
     }
     return rows;
 }

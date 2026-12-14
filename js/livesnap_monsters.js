@@ -127,12 +127,12 @@ const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.monsterId, dec: C.pr
 const PET = C.mapped('petExtra', {
     parentMonster, lastDropMove: 'droptime', lastDropDistance: 'dropdist', lastWhistleMove: 'whistletime',
     hungryAtMove: 'hungrytime', previousGoal: 'ogoal', maximumHpPenalty: 'mhpmax_penalty', heroTriedToKill: 'killed_by_u',
-}, 'same');
-const MINION = C.mapped('minionExtra', { parentMonster, alignment: 'min_align' }, 'same');
+}, C.direct);
+const MINION = C.mapped('minionExtra', { parentMonster, alignment: 'min_align' }, C.direct);
 const PRIEST = C.mapped('priestExtra', {
     parentMonster, shrineAlignment: 'shralign', shrineRoom: 'shroom', shrinePosition: 'shrpos', shrineLevel: 'shrlevel',
     lastIntoneMove: 'intone_time', lastEnterMove: 'enter_time', lastHostileMove: 'hostile_time', lastPeacefulMove: 'peaceful_time',
-}, 'snake');
+}, C.snake);
 const BILL_ENTRY = C.mapped('billEntry', { objectId: ['bo_id', C.historic('object')], usedUp: 'useup', unitPrice: 'price', usedQuantity: 'bquan' });
 /** eshk.bill_p is C's (struct bill_x *) -1000 while occupancy must be rechecked. */
 const BILL_RECHECK = -1000;
@@ -142,10 +142,10 @@ const SHOPKEEPER = C.mapped('shopkeeperExtra', {
     occupancyRecheckPending: ['bill_p', { enc: v => v === BILL_RECHECK, dec: (w, ctx, eshk) => w ? BILL_RECHECK : eshk.bill }],
     breakSequence: 'break_seq', sequenceWasPeaceful: ['seq_peaceful', C.flag],
     visitCount: 'visitct', customerName: 'customer', shopkeeperName: 'shknam',
-}, { booleans: C.bool, auto: 'snake' });
+}, { booleans: C.bool, ...C.snake });
 const BONES = C.mapped('bonesExtra', {
-    parentMonster, oldAlignment: ['oldalign', {}, 'same'], experienceLevelAtDeath: 'deathlevel', species: 'mnum',
-}, 'same');
+    parentMonster, oldAlignment: ['oldalign', {}, C.direct], experienceLevelAtDeath: 'deathlevel', species: 'mnum',
+}, C.direct);
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
 const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp')]]);
 const VAULT_GUARD = C.mapped('vaultGuardExtra', {
