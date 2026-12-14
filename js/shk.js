@@ -4862,7 +4862,7 @@ export async function alter_cost(obj, amt) {
  * and re-prices the entries whose object is of type oindx (or any gem when
  * oindx is STRANGE_OBJECT).  Called by o_init.c discover_object (:489) and
  * undiscover_object (:521).  RNG-free. */
-export function repriceIdentifiedGemBillEntries(oindx) {
+export function gem_learned(oindx) {
     for (let shkp = next_shkp(game.fmon, true); shkp;
          shkp = next_shkp(shkp.nmon, true)) {
         const eshkp = ESHK(shkp);
