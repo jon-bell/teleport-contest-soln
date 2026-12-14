@@ -20,7 +20,7 @@
 import ext from './ext.js';
 import { nh_qsort } from './nhsort.js';
 import { stateRoot, IMMUTABLE } from './state.js';
-import { SYM_PCHAR, PARKEDMONSTER, COPYRIGHT_BANNER_C } from './const.js';
+import * as NH from './const.js';
 import { hcolor } from './do_name.js';
 import { decode_mixed } from './windows.js';
 import { mixed_to_utf8 } from './utf8map.js';
@@ -2465,7 +2465,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
     if (cmap != null ? cmap !== own.cmap && !(isRoom && cmap === S_DARKROOM_C)
         : ch !== own.ch && !(isRoom && ch === cmap_glyph(S_DARKROOM_C).ch)) return;
     const sym = glyph && (glyph.length === 1 ? { ch: glyph, decgfx: false }
-        : cmap_glyph(LOADSYMS.find((s) => s.range === SYM_PCHAR && s.name === glyph).idx));
+        : cmap_glyph(LOADSYMS.find((s) => s.range === NH.SYM_PCHAR && s.name === glyph).idx));
     return { ch: sym?.ch, decgfx: sym?.decgfx, color: color ? match_str2clr(color, true) : undefined };
 }
 
@@ -4506,7 +4506,7 @@ export function see_monsters() {
     /* loop through level.monsters (aka fmon) */
     let new_warn_obj_cnt = 0;
     for (let mon = game.fmon; mon; mon = mon.nmon) {
-        if (_see_monsters_DEADMONSTER(mon) || PARKEDMONSTER(mon))
+        if (_see_monsters_DEADMONSTER(mon) || NH.PARKEDMONSTER(mon))
             continue;
         if ((mon.mstate | 0) & 0x100 /* MON_STILL_ARRIVING */)
             continue;
@@ -9187,7 +9187,7 @@ export async function tty_restore_menu() {
     const allNormal = saves.every(save => save.mode === '-');
     const menu = new TtyMenu({ overlay: true, baseWindow: true });
     for (const line of [COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B,
-        COPYRIGHT_BANNER_C,
+        NH.COPYRIGHT_BANNER_C,
         COPYRIGHT_BANNER_D, '', 'Select one of your saved games']) menu.add_menu_str(line);
     // Only the saved descriptions carry MENU_ITEMFLAGS_SKIPMENUCOLORS
     // (restore.c:1581-1582); the banner lines above and the new/quit entries
@@ -9217,7 +9217,7 @@ export async function tty_restore_base_topline(bannerShown, background) {
     background = background?.slice() ?? Array(13).fill('');
     if (bannerShown)
         [COPYRIGHT_BANNER_A, COPYRIGHT_BANNER_B,
-         COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D]
+         NH.COPYRIGHT_BANNER_C, COPYRIGHT_BANNER_D]
             .forEach((line, i) => { background[4 + i] = line; });
     const read = async (screen, cursor) => {
         game._screen_output = screen;

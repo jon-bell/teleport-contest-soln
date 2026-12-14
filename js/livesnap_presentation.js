@@ -2,9 +2,9 @@
 import * as Symbols from './symbols.js';
 import { SYM_BOULDER } from './const.js';
 import * as C from './livesnap_codecs.js';
-import { attr2attrname, clr2colorname, color_attr_parse_str } from './coloratt.js';
+import * as Colors from './coloratt.js';
 import { compilePortableGnuErePattern, option, autoOption } from './livesnap_options.js';
-import { CONDTESTS, cond_enabled_arr, store_status_hilite } from './options.js';
+import * as Options from './options.js';
 import { status_hilite_linestr_gather } from './botl.js';
 import { stateShared } from './state.js';
 
@@ -94,12 +94,12 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     menuColorRules: {
         enc: g => (g.menu_colorings ?? []).toReversed().map(r => ({
             pattern: C.nativeText.enc(r.origstr ?? r.match.source),
-            colorSpec: clr2colorname(r.color) + (r.attr ? `&${attr2attrname(r.attr)}` : ''),
+            colorSpec: Colors.clr2colorname(r.color) + (r.attr ? `&${Colors.attr2attrname(r.attr)}` : ''),
         })),
         dec: (w, ctx, g) => {
             g.menu_colorings = w.length ? w.toReversed().map(({ pattern, colorSpec }) => {
                 const ca = {};
-                if (!color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
+                if (!Colors.color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
                 const p = C.nativeText.dec(pattern);
                 return { match: compilePortableGnuErePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
             }) : null;
@@ -108,11 +108,11 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
     statusConditionSort: 'condmenu_sortorder',
     statusConditions: {
         enc: g => {
-            const keys = CONDTESTS.filter((_, i) => cond_enabled_arr()[i]).map(row => row[0]);
+            const keys = Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]);
             return C.inSavedOrder(keys, g._livesnapStatusConditionOrder);
         },
         dec: (keys, ctx, g) => {
-            g._condEnabled = CONDTESTS.map(row => keys.includes(row[0]));
+            g._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0]));
             g._livesnapStatusConditionOrder = keys.slice();
         },
     },
@@ -122,7 +122,7 @@ export const DISPLAY_OPTIONS = C.mapped('displayOptionsPresentation', {
         enc: () => status_hilite_linestr_gather().map(line => C.nativeText.enc(line.str)),
         dec: (rules, ctx, game) => {
             game.status_field_hilites = []; game.status_condition_hilites = [];
-            for (const rule of rules) store_status_hilite(C.nativeText.dec(rule));
+            for (const rule of rules) Options.store_status_hilite(C.nativeText.dec(rule));
         },
     },
     persistentInventory: option('perm_invent'), useMenuColor: option('menucolors'), topScoresWindow: option('toptenwin'),

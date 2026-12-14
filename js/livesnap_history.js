@@ -10,7 +10,7 @@ import { cannibal_check_move } from './eat.js';
 import { mtoss_annoy_move } from './mthrowu.js';
 import { cleave_clockwise } from './uhitm.js';
 import { wish_history_list } from './zap.js';
-import { lua_version_known, get_lua_version } from './nhlua.js';
+import * as Lua from './nhlua.js';
 import { msgmv, set_msgmv } from './mon.js';
 
 const nullableInt64 = C.orNull(C.int64, null);
@@ -25,7 +25,7 @@ const gameLog = C.listOf(C.record(C.mapped('gameLogEntry', {
 const HISTORY = C.mapped('historyState', {
     repeatSuppressionMessage: ['_prevmsg', C.nativeText], gameLog: ['gamelog', gameLog],
     lastMessageKind: 'iflags.last_msg', lastHidingMonster: 'l.last_hider', whatDoesIntroShown: '_whatdoes_once',
-    versionInformationInitialized: { enc: lua_version_known, dec: w => { if (w) get_lua_version(); } },
+    versionInformationInitialized: { enc: Lua.lua_version_known, dec: w => { if (w) Lua.get_lua_version(); } },
     simpleOptionsHelpEnabled: 'simple_options_help', warningArtifactVisibleMonsterCount: 'warn_obj_cnt',
     autoSelectHintWithoutConfirmationCount: 'ga.A_first_hint', autoSelectHintWithConfirmationCount: 'ga.A_second_hint',
     returningWeaponMessageCooldownMove: moduleStatic(mtoss_annoy_move, C.int64),

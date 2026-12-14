@@ -1,10 +1,7 @@
 // Monster identity, placement, migration, disguise and extra records.
 import * as C from './livesnap_codecs.js';
 import { savedTerrain } from './livesnap_map_levels.js';
-import {
-    MON_DETACH, MON_MIGRATING, MON_LIMBO, M_AP_TYPMASK, M_AP_F_DKNOWN,
-    FCSIZ, I_SPECIAL, MIGR_LEFTOVERS, MTSZ,
-} from './const.js';
+import * as NH from './const.js';
 import { depth, ledger_no } from './dungeon.js';
 import { game } from './gstate.js';
 import stateRoot from './state.js';
@@ -24,13 +21,13 @@ export const levelAt = (dungeon, level, codec = levelAddress) => ({
 });
 
 // ── 6 Monster ──────────────────────────────────────────────────────────────
-const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
+const PLACEMENT_BITS = { floor: 0, following: 0, migrating: NH.MON_MIGRATING, limbo: NH.MON_LIMBO | NH.MON_MIGRATING, detached: NH.MON_DETACH, deleted: NH.MON_DETACH };
 const transit = C.bitFlags(Object.keys(C.defs.monsterTransitState.properties).map((k, i) => [k, 0x10 << i]));
-const placementOf = (mon, ctx) => mon.mstate & MON_LIMBO ? 'limbo'
-    : mon.mstate & MON_MIGRATING ? 'migrating'
-    : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
+const placementOf = (mon, ctx) => mon.mstate & NH.MON_LIMBO ? 'limbo'
+    : mon.mstate & NH.MON_MIGRATING ? 'migrating'
+    : mon.mstate & NH.MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
     : ctx.following?.has(mon) ? 'following' : 'floor';
-const inTransit = mon => !!(mon.mstate & MON_MIGRATING);
+const inTransit = mon => !!(mon.mstate & NH.MON_MIGRATING);
 /**
  * Fields a migrating monster keeps in mux/muy and mtrack[] (dog.c:921-935):
  *   - On-level (`!inTransit`): `believedHeroPosition` reads/writes `mux`/`muy`; `track` encodes all `MTSZ = 4` `mtrack` slots.
@@ -38,7 +35,7 @@ const inTransit = mon => !!(mon.mstate & MON_MIGRATING);
  *     while `MIGRATION` uses `mux`/`muy` for `destinationLevel` and `mtrack[0..2]` for `arrivalMode`, flags, `preferredPosition`, `originLevel`.
  */
 const arrival = C.enumOf('migrationArrival');
-const trackSlots = fill => Array.from({ length: MTSZ }, fill);
+const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 // The native track has four slots even when only a shorter trail was recorded.
 const track = {
     enc: (trail, ctx, mon) => inTransit(mon) ? [] : trackSlots((_, i) => C.point.enc(trail?.[i])),
@@ -77,7 +74,7 @@ function bindModuleAppearance(entry) {
             enumerable: true, configurable: true,
             get() { return entry[field]; },
             set(value) {
-                if (field === 'mappearance' || (value & M_AP_TYPMASK) !== 2) entry.key = null;
+                if (field === 'mappearance' || (value & NH.M_AP_TYPMASK) !== 2) entry.key = null;
                 entry[field] = value;
             },
         });
@@ -92,12 +89,12 @@ stateRoot(() => {
 /** m_ap_type, mappearance and the mextra.mcorpsenm detail that goes with them. */
 export const appearance = {
     enc: mon => {
-        const kind = mon.m_ap_type & M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
+        const kind = mon.m_ap_type & NH.M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
         const value = (kind === 2 && moduleAppearances().find(e => e.mon === mon)?.key)
             || APPEARANCE_VALUES[kind].enc(mon.mappearance);
         const detailType = kind === 2 ? C.objectKey.enc(mon.mappearance) : value;
         return {
-            kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & M_AP_F_DKNOWN),
+            kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & NH.M_AP_F_DKNOWN),
             ...detailType === 'altar' && { altarAlignment: C.alignMask.enc(detail) },
             ...detailType === 'slime mold' && { fruit: `fruit:${detail}` },
             ...SPECIES_OBJECTS.includes(detailType) && { objectSpecies: C.species.enc(detail) },
@@ -106,7 +103,7 @@ export const appearance = {
     // The row targets the monster itself, including game.youmonst for a polymorphed hero.
     dec: (w, ctx, owner, mon) => {
         const kind = APPEARANCE_KINDS.indexOf(w.kind);
-        mon.m_ap_type = kind | (w.descriptionKnown && M_AP_F_DKNOWN);
+        mon.m_ap_type = kind | (w.descriptionKnown && NH.M_AP_F_DKNOWN);
         const type = kind === 2 && C.moduleObjectTypeByKey(w.value);
         mon.mappearance = type ? type.like : APPEARANCE_VALUES[kind].dec(w.value) ?? 0;
         if (type) {
@@ -155,7 +152,7 @@ const VAULT_GUARD = C.mapped('vaultGuardExtra', {
     parentMonster, restoreCursor: 'fcbeg', constructedLength: 'fcend', vaultRoom: ['vroom', C.roomId(0)],
     goal: C.coord('gdx', 'gdy'), previousPosition: C.coord('ogx', 'ogy'), homeLevel: 'gdlevel',
     warningCount: 'warncnt', dropGoldDemandCount: 'dropgoldcnt', released: 'gddone', witnessFlags: 'witness',
-    fakeCorridor: C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }),
+    fakeCorridor: C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }),
 });
 // Fill each optional extra from its enclosing monster. Stale parentmid
 // cookies cannot select another owner.
@@ -191,7 +188,7 @@ export const MONSTER = C.mapped('monster', {
         },
     },
     ...MIGRATION,
-    speciesLeftovers: ['migflags', { enc: v => !!(v & MIGR_LEFTOVERS), dec: w => w ? MIGR_LEFTOVERS : 0 }],
+    speciesLeftovers: ['migflags', { enc: v => !!(v & NH.MIGR_LEFTOVERS), dec: w => w ? NH.MIGR_LEFTOVERS : 0 }],
     goal: 'mgoal', hitPoints: 'mhp', maximumHitPoints: 'mhpmax', level: 'm_lev',
     alignmentValue: 'malign', movement: 'movement', speed: ['mspeed', [1, 0, 2]], intrinsicSpeed: ['permspeed', [1, 0, 2]],
     lastMove: 'mlstmv', specialCooldown: 'mspec_used', eatingTurns: 'meating', tameness: 'mtame',
@@ -208,8 +205,8 @@ export const MONSTER = C.mapped('monster', {
         temporarilyLit: 'mtemplit', currentlySpotted: 'mspotted', wandExperienced: 'mwandexp', generatedWithLevel: 'mgenmklev',
     }, { auto: wire => `m${wire.toLowerCase()}` }],
     appearance, inventory: ['minvent', C.objChain], wielded: 'mw',
-    wornMask: ['misc_worn_check', { enc: mask => C.int64.enc(mask & ~I_SPECIAL), dec: Number }],
-    gearRecheckPending: ['misc_worn_check', C.maskBit(I_SPECIAL)],
+    wornMask: ['misc_worn_check', { enc: mask => C.int64.enc(mask & ~NH.I_SPECIAL), dec: Number }],
+    gearRecheckPending: ['misc_worn_check', C.maskBit(NH.I_SPECIAL)],
     weaponPreference: 'weapon_check',
     wormState: ['wormno', {
         enc: (wormno, ctx, mon) => !wormno ? { kind: 'none' }

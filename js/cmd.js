@@ -13,7 +13,7 @@ import * as Display from './display.js';
 import { material, ext_hook, ext_obj, object_hook, Is_box, Is_container } from './ext.js';
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import { stateRoot, stateShared } from './state.js';
-import { cancelExtcmd, parseSeekCount, requestSeek } from './undo.js';
+import * as Undo from './undo.js';
 import { encumber_msg } from './pickup.js';
 export { _interesting_to_discover, _disco_typename, _disco_append_price_quote, _sortloot_classify, OCLASS_NAME, INV_ORDER };
 import { finish_quest, MS_NEMESIS } from './quest.js';
@@ -885,7 +885,7 @@ async function doextcmd() {
         const idx = await tty_get_ext_cmd();
         if (idx === EXT_CMD_UNKNOWN) return ECMD_OK; // commit the unknown command
         if (idx < 0) {
-            cancelExtcmd();
+            Undo.cancelExtcmd();
             return ECMD_OK;
         }
         command = EXTCMDLIST[idx];
@@ -1455,7 +1455,7 @@ async function tty_get_ext_cmd_inner() {
      * resolved and before it is quoted in the "unknown extended command"
      * message. */
     buf = mungspaces(buf);
-    const match = extcmd_exact_match(parseSeekCount(buf));
+    const match = extcmd_exact_match(Undo.parseSeekCount(buf));
     if (match) return EXTCMDLIST.indexOf(match);
     if (buf === '') return -1;
     await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
@@ -12981,7 +12981,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         return true;
     case "doundo":
     case "doredo": {
-        requestSeek(command.func);
+        Undo.requestSeek(command.func);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;
     }
