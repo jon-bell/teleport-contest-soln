@@ -191,17 +191,6 @@ async function make_object(spec) {
 const CONSUMED_ARTIFACT_ORIGIN_BITS = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
 const kept_artifact = (record) => !!record?.exists && Object.keys(CONSUMED_ARTIFACT_ORIGIN_BITS).every((bit) => !record[bit]);
 
-// api.passage's lines: at most 76 characters, broken at the last space.
-function passage_lines(line) {
-    const lines = [];
-    while (line.length > 76) {
-        const space = line.lastIndexOf(' ', 76), end = space < 0 ? 76 : space;
-        lines.push(line.slice(0, end));
-        line = line.slice(space < 0 ? end : end + 1);
-    }
-    return [...lines, line];
-}
-
 Object.assign(ext.views, { monster: monster_view, object: object_view });
 
 // ── Level construction (api.des.*, api.selection.*) ───────────────────────
@@ -413,7 +402,7 @@ const OPERATIONS = {
         check(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
         // A command's result is still on the tty when end_turn opens a window.
         restore_command_topline();
-        return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(passage_lines));
+        return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(line => ext.wrap_text(line)));
     },
 
     createObject: async (_, spec, x, y) => {

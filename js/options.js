@@ -723,7 +723,7 @@ export async function optfn_boulder_set(op) {
 // C options.c:1145,1235,1546: the option menu reads the live compound value.
 export function compound_option_value(name) {
     if (name === 'sortdiscoveries') return get_sortdisco();
-    if (name === 'mods' && ext.list().length) return ext.enabled().map((mod) => mod.id).join(' ') || 'none';
+    if (name === 'mods' && ext.list().length) return ext.idsOf(ext.enabled()).join(' ') || 'none';
     if (name === 'autounlock') {
         const bits = game.flags?.autounlock ?? 2;
         return bits ? ['untrap', 'apply-key', 'kick', 'force']
