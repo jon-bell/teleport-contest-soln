@@ -13,7 +13,6 @@ import * as Worm from './worm.js';
 import * as Display from './display.js';
 import * as Vision from './vision.js';
 import { fix_wall_spines } from './mkmaze.js';
-import { nh_delay_output } from './animframes.js';
 import { _engr_map, refile_engr_at } from './mklev.js';
 
 export { chain };
@@ -249,7 +248,7 @@ async function animateRectangles(rectangles, moves, offsets) {
                     });
                 }
             await Display.flush_screen(1);
-            nh_delay_output();
+            Display.nh_delay_output();
         }
     } finally {
         game.level.mapdesc = descriptions;

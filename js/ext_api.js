@@ -14,14 +14,12 @@ import { frameTextUtf8 } from './frame_utf8.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import * as Makemon from './makemon.js';
-import { monflee } from './monmove.js';
 import { relobj, mpickobj } from './steal.js';
 import { mongone, minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';
 import { place_monster } from './steed.js';
-import { hurtle } from './dothrow.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import * as Obj from './mkobj.js';
 import * as Invent from './invent.js';
@@ -29,8 +27,6 @@ import { christen_monst, oname } from './do_name.js';
 import { discover_artifact, exist_artifact } from './artifact.js';
 import { _artiexist, The, aobjnam } from './objnam.js';
 import { obfree } from './shk.js';
-import { schedule_goto } from './do.js';
-import { pooleffects } from './hack.js';
 import { place_lregion, set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
@@ -44,7 +40,6 @@ import { acurr } from './attrib.js';
 import { dist2 } from './hacklib.js';
 import { t_at } from './trap.js';
 import { premap_detect } from './detect.js';
-import { stairway_at } from './stairs.js';
 import { levltyp } from './wizcmds.js';
 import * as SPLEV from './sp_lev.js';
 import { LuaTable } from './lua/interp.js';
@@ -371,7 +366,7 @@ const OPERATIONS = {
         newsym(x, y);
         return true;
     },
-    hurtle: (_, dx, dy, dist) => hurtle(dx, dy, dist, false),
+    hurtle: (_, dx, dy, dist) => Cmd.hurtle(dx, dy, dist, false),
     // To (x, y); or, with no square, to where an arrival from below would land.
     // place_lregion() writes its chosen spot into u.ux/u.uy, so we restore
     // `from` before teleds() so teleds() redraws the old square and handles
@@ -399,7 +394,7 @@ const OPERATIONS = {
         check(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || map_pair(at)), 'bad transfer');
         if (game.ext.transfer) return false;
         game.ext.transfer = { at: at ?? null };
-        schedule_goto(level, 0, null, message ? native_text(message) : null);
+        Cmd.schedule_goto(level, 0, null, message ? native_text(message) : null);
         return true;
     },
     passage: (_, text) => {
@@ -557,7 +552,7 @@ const OPERATIONS = {
     }),
     'monster.flee': with_owned_monster(async (mon, turns) => {
         if (!ext.intRange(turns, 1, 127)) return false;
-        await monflee(mon, turns, true, false);
+        await Makemon.monflee(mon, turns, true, false);
         return true;
     }),
     'monster.remove': with_owned_monster(async (mon, drop) => {
@@ -570,7 +565,7 @@ const OPERATIONS = {
         const loc = on_map(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
         for (const [k, bit] of Object.entries(TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
         if (typ === NH.DOOR) flags.nodoor = bits === NH.D_NODOOR;
-        const stair = (typ === NH.STAIRS || typ === NH.LADDER) && stairway_at(x, y);
+        const stair = (typ === NH.STAIRS || typ === NH.LADDER) && Makemon.stairway_at(x, y);
         if (stair) flags.up = !!stair.up;
         return {
             glyph: display_glyph_number(loc.remembered_glyph ?? { cls: 'unexplored' }, loc),
@@ -633,7 +628,7 @@ const OPERATIONS = {
         set_square(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
         if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
-        else if (NH.u_at(x, y)) await pooleffects(false);
+        else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
         vision_recalc(0);
         newsym(x, y);

@@ -65,7 +65,7 @@ async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tty) {
         Glyphs.clear_all_glyphmap_colors();
         Glyphs.apply_customizations(colorSlot, 1);
     }
-    check_gold_symbol(); Display.reglyph_darkroom(); Vision.vision_reset();
+    Display.check_gold_symbol(); Display.reglyph_darkroom(); Vision.vision_reset();
     // Bubble movement can unblock a square still covered by a gas cloud.
     // Replay the incremental grid's exceptions before deriving visibility.
     for (const [x, y, clear] of visionClear) (clear ? Vision.unblock_point : Vision.block_point)(x, y);
@@ -74,7 +74,7 @@ async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tty) {
     const polyDead = (u.uhp | 0) === -1 && (u.umonnum | 0) !== (u.umonster | 0);
     if (polyDead) u.uhp = 0;
     await Display.docrt();
-    if (polyDead) { await bot(); game.u.uhp = -1; }
+    if (polyDead) { await Display.bot(); game.u.uhp = -1; }
     for (const [o, dknown] of discovery) o.dknown = dknown;
     for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
     importKnowledge(ctx);
@@ -103,7 +103,6 @@ import { permonstTemplate, align_shift_cache } from './makemon.js';
 import { clear_level_structures, _engr_map, _gm_migrating } from './mklev.js';
 import * as Vision from './vision.js';
 import * as Display from './display.js';
-import { bot, timebot, check_gold_symbol } from './botl.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
 import * as Glyphs from './glyphs.js';
@@ -1277,8 +1276,8 @@ export async function importPortableSave(record) {
         for (const slots of Object.values(game._blPctSlots ?? {})) slots.fill(slots[0] || slots[1]);
     };
 
-    // Re-entry can paint bot() once more, including over map row 20.
-    // Restore the physical frame after that paint without evaluating bot().
+    // Re-entry can paint Display.bot() once more, including over map row 20.
+    // Restore the physical frame after that paint without evaluating Display.bot().
     function restorePrivateTty(tty, historyLength) {
         // Esc can leave the pending line outside the port's array. Its queued
         // start still belongs to that line, not to a later identical pline.
@@ -1406,12 +1405,12 @@ function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
     }
 }
 
-/** What timebot() does with `moves` equal to the turn the exporter's status line showed (FIELDS.md, "Status time shown"). */
+/** What Display.timebot() does with `moves` equal to the turn the exporter's status line showed (FIELDS.md, "Status time shown"). */
 async function showStatusTime(shown) {
     const { moves } = game;
-    await bot();
+    await Display.bot();
     game.moves = shown; game.disp.time_botl = true;
-    timebot();
+    Display.timebot();
     game.moves = moves;
     game._timeBotlFrozenMoves = shown;
 }
