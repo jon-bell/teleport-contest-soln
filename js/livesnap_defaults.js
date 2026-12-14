@@ -33,8 +33,10 @@ export function bundleDefaults(bundle, mode) {
 /** Whether `value` is in the union arm `node`, judged by its type and tags. */
 function matchesArm(value, node) {
     const arm = resolveRef(node), tag = moduleTemplates.get(value) ?? value, vt = jsonValueType(value);
-    const type = arm.type, accepts = t => t === vt || t === 'integer' && vt === 'number';
-    if (type && !(Array.isArray(type) ? type.some(accepts) : accepts(type))) return false;
+    // The kit uses oneOf and anyOf for unions. Each type keyword
+    // names one JSON type, with integers represented as JS numbers.
+    const { type } = arm;
+    if (type && type !== vt && !(type === 'integer' && vt === 'number')) return false;
     if ('const' in arm) return arm.const === tag;
     if (arm.enum) return arm.enum.includes(tag);
     if (vt !== 'object') return true;
@@ -47,11 +49,9 @@ export function portableSaveDefaults(value, node, restore) {
     let at = resolveRef(node);
     for (let arms; (arms = at?.oneOf ?? at?.anyOf);)
         at = resolveRef(arms.find(arm => matchesArm(value, arm)) ?? arms[0]);
-    if (Array.isArray(value)) {
-        if (!at?.items) return value;
-        // Both fixed arrays and variable lists retain every position.
-        return value.map(item => portableSaveDefaults(item, at.items, restore));
-    }
+    // Both fixed arrays and variable lists retain every position.
+    if (Array.isArray(value))
+        return at?.items ? value.map(item => portableSaveDefaults(item, at.items, restore)) : value;
     const out = {}, props = at?.properties ?? noFields;
     for (const [k, prop, defaultJSON] of fieldsOf(props)) {
         // No explicit default means keep the value, including zero and
