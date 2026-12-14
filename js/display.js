@@ -13863,6 +13863,14 @@ export async function report_raw_print_waits() {
 export const DEFAULT_MENU_CMDS = '^|><.-@,\\~:';
 
 
+// wintty.c:1570-1602 uses AppendLongDigit for signed 64-bit counts. Overflow
+// leaves reset_count set, just like a leading zero. Keep all digits exact
+// until the menu needs a Number for an item count.
+export function menu_count_digit(count, key) {
+    const next = BigInt(count) * 10n + BigInt(key - 48);
+    return next > 0x7fffffffffffffffn ? 0n : next;
+}
+
 export async function await_menu_key(rerender, selectors, gacc, how, onToggle, search) {
     const sel = String(selectors ?? '');
     const grp = String(gacc ?? '');
@@ -13903,15 +13911,9 @@ export async function await_menu_key(rerender, selectors, gacc, how, onToggle, s
             return c;
         if (c >= 48 && c <= 57 && (counting || !(grp.includes(String.fromCharCode(c))
                                                    || sel.includes(String.fromCharCode(c))))) {
-            /* C wintty.c:1583-1602: AppendLongDigit returns -1L on 64-bit signed
-             * long overflow and continues with reset_count still TRUE. */
-            countBig = countBig * 10n + BigInt(c - 48);
-            if (countBig > 0x7fffffffffffffffn) {
-                if (rerender) await rerender();
-                continue;
-            }
+            countBig = menu_count_digit(countBig, c);
             count = Number(countBig);
-            if (countBig !== 0n) { counting = true; reset_count = false; }
+            if (count !== 0) { counting = true; reset_count = false; }
             if (rerender) await rerender();
             continue;
         }

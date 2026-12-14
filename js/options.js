@@ -1,4 +1,4 @@
-import { message_started, pline_more } from './display.js';
+import { message_started, pline_more, menu_count_digit } from './display.js';
 // @ts-nocheck
 // options.js — Parse .nethackrc options.
 // C ref: options.c — handles OPTIONS=, BIND=, etc.
@@ -3797,11 +3797,7 @@ export async function doset_simple() {
             ? rawKey : map_menu_cmd(rawKey);
         const ch = String.fromCharCode(key);
         if (key >= 48 && key <= 57) {
-            /* C wintty.c:1583-1602: AppendLongDigit returns -1L on 64-bit signed
-             * long overflow and continues with reset_count still TRUE. */
-            const next = BigInt(count) * 10n + BigInt(key - 48);
-            if (next > 0x7fffffffffffffffn) continue;
-            count = next;
+            count = menu_count_digit(count, key);
             if (count) { counting = true; reset_count = false; }
             continue;
         }
