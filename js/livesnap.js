@@ -1047,16 +1047,39 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
     lights_rest_snapshot({ global: active.light_sources.reverse(), local: [] });   // it prepends each in turn
 }
 
-function restoreSplitText({ player, history }) {
-    const { enc, dec } = nativeText, { name } = player, launch = enc(game.plname);
-    if (name.endsWith('\uFFFD') && String(launch) === name && dec(name).length > game.plname.length) {
+// A replacement character alone cannot identify the original bytes.
+// Use the launch name or pristine engraving only if it reproduces the saved text.
+function restoreSplitText(parts) {
+    const { player, history } = parts.global, { name } = player;
+    const { messages, pendingMessage, gameLog: [entry] } = history;
+    const lines = [...messages, pendingMessage].filter(Boolean);
+    const { enc, dec } = nativeText, { plname } = game, launch = enc(plname);
+    const repair = (line, from, to) => { line.text = enc(dec(line.text).replace(from, () => to)); };
+    if (name.endsWith('\uFFFD') && String(launch) === name && dec(name).length > plname.length) {
         // Only the entry log and greeting identify copies of the launch name.
         player.name = launch;
-        const { messages, pendingMessage, gameLog: [entry] } = history;
-        const repair = line => { line.text = enc(dec(line.text).replace(dec(name), () => game.plname)); };
-        if (entry?.text.startsWith(name + ' the ')) repair(entry);
-        for (const line of [...messages, pendingMessage])
-            if (line?.move != null && line.text.includes(name + ', welcome ')) repair(line);
+        if (entry?.text.startsWith(name + ' the ')) repair(entry, dec(name), plname);
+        for (const line of lines)
+            if (line.move != null && line.text.includes(name + ', welcome ')) repair(line, dec(name), plname);
+    }
+    // Wear can replace one byte of a two-byte character with '?' or a space.
+    // The surviving byte must still line up with its pristine offset.
+    for (const e of Object.values(parts).flatMap(p => Object.values(p.entities?.engravings ?? {}))) {
+        if (e.recoverableText || e.recoverableRememberedText || /[\u0800-\uffff]/.test(e.pristineText)) continue;
+        for (const field of ['actualText', 'rememberedText']) {
+            const text = e[field];
+            if (!text.includes('\uFFFD')) continue;
+            const original = dec(e.pristineText), expanded = dec(text);
+            if (expanded.length <= original.length || expanded.length > original.length + 2) continue;
+            const bytes = expanded.replace(dec('\uFFFD'), (_, i) => original[i]);
+            if ([...bytes].some((c, i) => c !== original[i] && c !== '?' && c !== ' ')) continue;
+            const restored = enc(bytes);
+            if (String(restored) !== text) continue;
+            e[field] = restored;
+            for (const line of lines)
+                if (line.text.includes('You read: "' + text + '"') || line.text.includes('You feel the words: "' + text + '"'))
+                    repair(line, expanded, bytes);
+        }
     }
 }
 
@@ -1069,7 +1092,7 @@ export async function importPortableSave(record) {
     const { global, presentation } = parts;
     const savedTty = presentation?.extensions?.[TTY_EXTENSION];
     // Restore byte strings before the field codecs see their Unicode values.
-    if (!savedTty) restoreSplitText(global);
+    if (!savedTty) restoreSplitText(parts);
     for (const [path, bytes] of savedTty?.nativeText ?? []) {
         const key = path.at(-1), owner = path.slice(0, -1).reduce((v, k) => v[k], { manifest, parts });
         owner[key] = Object.assign(new String(owner[key]), { bytes });
