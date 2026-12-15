@@ -709,6 +709,10 @@ function exportContext(config, current) {
         own(part, view.level.buriedobjlist);
         own('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
+    // Free and deferred-deleted objects have no active ownership index (§10.4).
+    own('global', game.objs_deleted);
+    for (const obj of game._livesnapFree ?? [])
+        if (obj.where === NH.OBJ_FREE && !owners.has(obj)) own('global', obj);
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !owners.has(obj)) owners.set(obj, 'global');
@@ -1172,6 +1176,9 @@ export async function importPortableSave(record) {
     // The ordering array alone restores the follower chain. Placement marks followers on export.
     game.mydogs = monChain.dec(ordering.followersInTransit, ctx);
     _gm_migrating().migrating_objs = objChain.dec(ordering.migratingObjects, ctx);
+    const loose = kind => values(global.entities.objects).filter(o => o.placement.kind === kind);
+    game._livesnapFree = loose('free').map(o => ctx.made.get(o.id)).filter(o =>
+        o !== u.uball && o !== u.uchain && !global.tutorial.suspension?.hero.inventory.includes(`object:${o.o_id}`));
     // The port reads punishment through both the global and hero worn-slot views.
     game.uball = u.uball; game.uchain = u.uchain;
     // worn.c:setworn tracks worn items with oc_oprop == 0 in u.uprops[0].extrinsic.
@@ -1294,6 +1301,8 @@ export async function importPortableSave(record) {
     // Wait for it before setting recall offsets, RNG streams and tty paint.
     // Undo can revisit this boundary, so each call needs fresh mutable data.
     return function finishImportAtPrompt() {
+        // The bootstrap moveloop drains the previous deletion queue before input.
+        game.objs_deleted = objChain.dec(ids(loose('deleted')), ctx);
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) assign(game, {
