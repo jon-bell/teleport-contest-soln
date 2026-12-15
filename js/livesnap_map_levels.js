@@ -103,7 +103,7 @@ const sex = female => female ? 'female' : 'male';
 // Preserve supplied generic arms and explicit module identities. Newly
 // drawn module objects still use their prototype's glyph (§4.1.1, API §2).
 const objectDetail = g => g.savedDetail ?? (g.otyp === STATUE && g.corpsenm != null ? { kind: 'statue', species: C.monsterKey.enc(g.corpsenm), gender: sex(g.female) }
-    : g.otyp === CORPSE ? { kind: 'corpse', species: C.monsterKey.enc(g.corpsenm) }
+    : g.otyp === CORPSE && g.corpsenm != null ? { kind: 'corpse', species: C.monsterKey.enc(g.corpsenm) }
     : g.otyp > 0 && g.otyp < FIRST_OBJECT - 1 ? { kind: 'object class', objectClass: C.objectType(g.otyp).class }
     : C.objectKey.toKey.has(g.otyp) ? { kind: 'object', object: C.objectKey.enc(g.otyp) }
     : { kind: 'appearance', appearance: C.objectSlot.enc(g.otyp) });
@@ -152,7 +152,7 @@ export const glyph = {
                 : C.objectSlot.dec(detail.object ?? detail.appearance);
             return remember({ cls: 'obj', otyp, objpile: w.pileTop, female: detail.gender === 'female',
                 ...(modObj || (otyp > 0 && otyp < FIRST_OBJECT)) && { savedDetail: { ...detail } },
-                ...otyp === STATUE && detail.kind === 'object' && { glyph: GLYPH_OBJ_OFF + otyp },
+                ...(otyp === STATUE || otyp === CORPSE) && detail.kind === 'object' && { glyph: GLYPH_OBJ_OFF + otyp },
                 ...modObj && { mod_id: modObj.id }, ...detail.species && { corpsenm: C.monsterKey.dec(detail.species) } });
         }
         case 'monster': return { cls: 'mon', pm: C.monsterKey.dec(w.species), female: w.gender === 'female', kind: w.presentation };
