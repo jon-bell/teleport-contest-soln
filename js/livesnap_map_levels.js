@@ -297,8 +297,8 @@ export const LEVEL_MEMORY = C.mapped('levelMemory', {
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const UNQUOTED = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
 const priceBound = (side, end) => ['_oc_price_seen', {
-    enc: q => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`] ? C.int64.enc(q[`oc_${side}_${end}seen`]) : null,
-    dec: (w, ctx, row, q) => (w === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: Number(w) }),
+    enc: q => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`] ? String(q[`oc_${side}_${end}seen`]) : null,
+    dec: (w, ctx, row, q) => (w === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: BigInt(w) }),
 }];
 export const OBJECT_KNOWLEDGE = C.mapped('objectTypeKnowledge', {
     nameKnown: '_oc_name_known', encountered: '_oc_encountered', userName: '_oc_uname',

@@ -82,4 +82,33 @@ export function* generate() {
         };
         yield row;
     }
+    for (const n of ['9007199254740991', '9007199254740993', '9223372036854775807']) {
+        const row = trial('quotes-' + n, g => {
+            const modules = g.extensions['ai.mazesofmenace.phase2.modules.v1'];
+            const keys = ['novel', ...modules.objectTypes.map(t => t.key)];
+            for (const key of keys) Object.assign(g.knowledge.objectTypeKnowledge[key], {
+                buyPriceMinimumSeen:'1', buyPriceMaximumSeen:n, sellPriceMinimumSeen:n, sellPriceMaximumSeen:n,
+            });
+            return keys.length;
+        });
+        row.probe = async session => {
+            const root = process.env.BASE ? '../../.cache/main/js/' : '../../js/';
+            const {game} = await import(root + 'runtime.js');
+            const {record_price_quote, append_price_quote} = await import(root + 'shk.js');
+            const id = 'quendor:visitor_guide';
+            let obj = game.fobj;
+            while (obj && obj.mod_id !== id) obj = obj.nobj;
+            assert.ok(obj);
+            record_price_quote(obj, 3, false);
+            record_price_quote(obj, 4, true);
+            const key = 'mod:' + id;
+            const q = (await session.exportLivesnap()).game.parts.global.knowledge.objectTypeKnowledge;
+            assert.equal(q[key].sellPriceMinimumSeen, '3');
+            assert.equal(q[key].sellPriceMaximumSeen, n);
+            assert.equal(q.novel.sellPriceMinimumSeen, n);
+            const label = append_price_quote('', '', obj.otyp, game._oc_price_seen[key]);
+            assert.ok(label.includes('buy 1-' + n + ' sell 3-' + n), label);
+        };
+        yield row;
+    }
 }
