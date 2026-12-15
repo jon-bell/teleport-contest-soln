@@ -1,0 +1,6 @@
+{"file":"winfix2-mac--intel--chains--w19-097.p2rec.json.gz","segment":5,"cut":407,"end":410,"diff":[],"source":"861fb0fca8c08f82de2878ef64ad47a22d24836018da14a688c53938a7a80d3b","resumed":"861fb0fca8c08f82de2878ef64ad47a22d24836018da14a688c53938a7a80d3b"}
+{"file":"r13-mac-arm--t28-b-rcrest-v040.p2rec.json.gz","segment":3,"cut":272,"end":283,"diff":[],"source":"d0f3ffd5448d00e4c748bae699993500fed89f5bea2c8f34ad5d1da469190939","resumed":"d0f3ffd5448d00e4c748bae699993500fed89f5bea2c8f34ad5d1da469190939"}
+{"file":"macpv-seed4500-knight-coverage-v1-seed.p2rec.json.gz","segment":0,"cut":1252,"end":1287,"diff":[],"source":"0e8fedc15f285eccc0be0a0e7ecbe6665d62dc4d71ed74468ca9d6372fc3d403","resumed":"0e8fedc15f285eccc0be0a0e7ecbe6665d62dc4d71ed74468ca9d6372fc3d403"}
+{"file":"rr-scen-sweep-Archeologist-585514.recipe.de1f6675.p2rec.json.gz","segment":0,"cut":459,"end":463,"diff":[],"source":"6269d1ca5a52ada9ebfc591648b85ff5bc54b9acc7023f4de911467a45f19995","resumed":"6269d1ca5a52ada9ebfc591648b85ff5bc54b9acc7023f4de911467a45f19995"}
+{"field":"recoverableText","controls":3,"pass":true}
+{"field":"recoverableRememberedText","controls":3,"pass":true}

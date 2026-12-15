@@ -1,0 +1,5 @@
+ok  segment 1 (new game, 6 keys)
+ok  segment 2 (import base.livesnap.json, 3 keys)
+ok  segment 3 (new game, 66 keys)
+ok  segment 4 (import quendor.livesnap.json, 30 keys)
+PASS: worked example succeeded (unscored sanity check).
