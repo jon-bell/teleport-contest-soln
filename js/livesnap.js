@@ -711,6 +711,7 @@ function exportContext(config, current) {
         own(part, view.level.buriedobjlist);
         own('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
+    own('global', game.objs_deleted);
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !owners.has(obj)) owners.set(obj, 'global');
@@ -967,6 +968,9 @@ function restoreEntityRecords(part, ctx) {
         const obj = F.object.dec(rec, ctx, ctx.resolveEntity('object', id));
         obj.oclass = MKOBJ_OC_CLASS[obj.otyp];
         ctx.owners.set(obj, part.partId);
+        // Bootstrap drains objs_deleted before input. Keep these objects in
+        // the first undo checkpoint until the prompt installs the queue.
+        if (obj.where === NH.OBJ_DELETED) (game._pendingDeleted ??= []).push(obj);
     }
     for (const [id, rec] of entries(part.entities.monsters ?? {})) {
         const mon = decode(F.MONSTER, ctx.resolveEntity('monster', id), rec, ctx);
@@ -1296,6 +1300,10 @@ export async function importPortableSave(record) {
     // Wait for it before setting recall offsets, RNG streams and tty paint.
     // Undo can revisit this boundary, so each call needs fresh mutable data.
     return function finishImportAtPrompt() {
+        if (game._pendingDeleted) {
+            game.objs_deleted = linkList(game._pendingDeleted, 'nobj');
+            delete game._pendingDeleted;
+        }
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) assign(game, {
