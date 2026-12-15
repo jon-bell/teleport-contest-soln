@@ -253,6 +253,9 @@ function compressMapColumns(level, ctx) {
 const wallSet = uz => NH.In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : NH.Is_knox_level(uz) ? 'Fort Ludios'
     : NH.In_sokoban(uz) ? 'Sokoban' : 'main';
 
+// On the level chain a limbo worm carries a detached segment count.
+const levelWorm = mon => !(mon.mstate & NH.MON_MIGRATING) && mon.wormno;
+
 // For each chain keep the records keyed by id and the traversal order
 // separately. In particular piles and floorObjects link the same objects
 // through different pointers. Preserve exclusion rectangles as filed,
@@ -275,7 +278,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         return encode(F.ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
-        id: `worm:${n}`, monster: monsterRef.enc(members(view.fmon, 'nmon').find(m => m.wormno === n), ctx),
+        id: `worm:${n}`, monster: monsterRef.enc(members(view.fmon, 'nmon').find(m => levelWorm(m) === n), ctx),
         segments: members(tail, 'nseg').map(seg => [seg.wx, seg.wy]), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
     }] : []);
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
@@ -1221,7 +1224,7 @@ export async function importPortableSave(record) {
     Worm.worms_rest_snapshot(view.worms);
     Region.regions_rest_snapshot(view.regions, 0, true);
     const activeMons = members(game.fmon, 'nmon');
-    for (const mon of activeMons) if (mon.wormno) await Worm.place_wsegs(mon, null);
+    for (const mon of activeMons) if (levelWorm(mon)) await Worm.place_wsegs(mon, null);
     iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & 0x30000000), 0);
     restoreTimerQueueAndLightSourceOrder(parts, views, currentLevel, ctx);
