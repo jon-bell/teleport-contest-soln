@@ -1,0 +1,110 @@
+{
+  "exports": 186,
+  "identical": 173,
+  "changes": [
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 632,
+      "before": "a0e415e7f6e7eb90",
+      "after": "b5c643d91d26da50",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 633,
+      "before": "a0e415e7f6e7eb90",
+      "after": "b5c643d91d26da50",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 634,
+      "before": "7ea8e2ff6d63bdee",
+      "after": "c99531d2d102a660",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 635,
+      "before": "9ca98e1aea6260e3",
+      "after": "645746cda5a043be",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 636,
+      "before": "758f35bd1f06596d",
+      "after": "d1b35a17644653dc",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 637,
+      "before": "d0b1b27cbfba387a",
+      "after": "fdd484062b26feaf",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 638,
+      "before": "d0b1b27cbfba387a",
+      "after": "fdd484062b26feaf",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 640,
+      "before": "e0f30f7f8bdb8ad6",
+      "after": "53db0e72ccb6f218",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 641,
+      "before": "d0b1b27cbfba387a",
+      "after": "fdd484062b26feaf",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 642,
+      "before": "4aa963aedb1c1cca",
+      "after": "e0e3b6ecd5de11b7",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 643,
+      "before": "569ea17e1acc1766",
+      "after": "75926636067bcbc3",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 645,
+      "before": "85546ee273850c29",
+      "after": "13253522422a6a1a",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    },
+    {
+      "file": "ro89-seed532222-knight-mounted-potions-fragil-00760.76a837e5.p2rec.json.gz",
+      "segment": 0,
+      "input": 648,
+      "before": "600b82c971b19629",
+      "after": "72af401951e53a49",
+      "reason": "C-retained immediate killer after resisted hurtling cockatrice collision"
+    }
+  ]
+}
