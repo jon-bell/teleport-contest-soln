@@ -111,4 +111,25 @@ export function* generate() {
         };
         yield row;
     }
+    for (const game of ['base','quendor']) {
+        for (const n of [79,80,81,91]) for (const first of [true,false]) {
+            yield trial('wrap-' + game + '-' + n + '-' + first, g => {
+                const flat = 'w'.repeat(65) + ' ' + 'z'.repeat(n-66);
+                const pair = [{text:flat}, {text:flat.replace(' ','\n'), move:'1'}];
+                g.history.messages = first ? pair : pair.reverse();
+            }, game);
+        }
+    }
+    for (const destination of ['pending','checkpoint']) {
+        yield trial('wrap-' + destination, g => {
+            const h = g.history;
+            const flat = 'a'.repeat(63) + ' ' + 'b'.repeat(27);
+            h.pendingMessage = {text:flat.replace(' ','\n'), move:'2'};
+            h.messages = [{text:flat}];
+            if (destination === 'checkpoint') {
+                h.messages.unshift(structuredClone(h.pendingMessage));
+                h.oldestAtNextWrite = true;
+            }
+        });
+    }
 }
