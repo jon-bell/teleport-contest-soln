@@ -715,6 +715,9 @@ function exportContext(config, current) {
         own('global', view.billobjs);   // 10.2: used-up shop goods are global, in level batches
     }
     own('global', game.objs_deleted);
+    // Free roots have no ownership index (§10.4). Include their contents.
+    for (const obj of game.looseObjects ?? [])
+        if (obj.o_id && obj.where === NH.OBJ_FREE) own('global', obj);
     // Swallowing lifts the ball and chain off the level's object chains.
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !owners.has(obj)) owners.set(obj, 'global');
@@ -974,6 +977,9 @@ function restoreEntityRecords(part, ctx) {
         // Bootstrap drains objs_deleted before input. Keep these objects in
         // the first undo checkpoint until the prompt installs the queue.
         if (obj.where === NH.OBJ_DELETED) (game._pendingDeleted ??= []).push(obj);
+        if (obj.where === NH.OBJ_FREE && obj !== game.u.uball && obj !== game.u.uchain
+            && !ctx.global.tutorial.suspension?.hero.inventory.includes(id))
+            (game.looseObjects ??= []).push(obj);
     }
     for (const [id, rec] of entries(part.entities.monsters ?? {})) {
         const mon = decode(F.MONSTER, ctx.resolveEntity('monster', id), rec, ctx);

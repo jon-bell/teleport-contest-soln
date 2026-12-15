@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {example} from '../../.cache/cx-review59/kit.mjs';
 
 function trial(name, patch, game = 'quendor') {
@@ -50,5 +51,35 @@ export function* generate() {
                 g.identity.nextEntity = g.identity.nextLightSource = '1100';
             });
         }
+    }
+    for (const game of ['base','quendor']) {
+        const row = trial('loose-' + game, g => {
+            const seed = structuredClone(Object.values(g.entities.objects)[0]);
+            delete seed.enchantment;
+            const add = (n, type, weight) => {
+                const id = 'object:' + n;
+                return g.entities.objects[id] = {...seed, id, type, weight,
+                    inventoryLetter:'', wornMask:'0', placement:{kind:'free'}};
+            };
+            const rock = add(1012, 'rock', 10);
+            const sack = add(1001, game === 'base' ? 'sack' : 'mod:quendor:folded_raft', 25);
+            const corpse = add(1007, 'corpse', 400);
+            corpse.placement.kind = 'deleted';
+            corpse.species = 'goblin';
+            const tin = add(1003, 'tin', 10);
+            tin.tinContents = 'spinach';
+            sack.contents = [rock.id];
+            rock.placement = {kind:'contained', container:{$ref:'#/entities/objects/' + sack.id}};
+            g.identity.nextEntity = g.identity.nextLightSource = '2000';
+            return 4;
+        }, game);
+        row.probe = (_, next) => {
+            const objects = next.game.parts.global.entities.objects;
+            assert.deepEqual(objects['object:1001'].contents, ['object:1012']);
+            assert.equal(objects['object:1012'].placement.container.$ref, '#/entities/objects/object:1001');
+            assert.equal(objects['object:1003'].tinContents, 'spinach');
+            assert.ok(!objects['object:1007']);
+        };
+        yield row;
     }
 }
