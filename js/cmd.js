@@ -5386,7 +5386,7 @@ async function _doname_price_tail(obj, with_price) {
         return '';
     if (shk_is_unpaid(obj)) {
         const quotedprice = await shk_unpaid_cost(obj, SHK_COST_CONTENTS);
-        record_price_quote(obj.otyp | 0,
+        record_price_quote(obj,
                            Math.trunc(quotedprice / (obj.quan | 0 || 1)), true);
         return ` (${obj.unpaid ? 'unpaid' : 'contents'}, `
              + `${quotedprice} ${shk_currency(quotedprice)})`;
@@ -5395,7 +5395,7 @@ async function _doname_price_tail(obj, with_price) {
         const nochrg = { value: 0 };
         const price = get_cost_of_shop_item(obj, nochrg);
         if (price > 0) {
-            record_price_quote(obj.otyp | 0,
+            record_price_quote(obj,
                                Math.trunc(price / (obj.quan | 0 || 1)), true);
             return ` (${nochrg.value ? 'contents' : 'for sale'}, `
                  + `${price} ${shk_currency(price)})`;

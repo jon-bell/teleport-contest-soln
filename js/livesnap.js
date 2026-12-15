@@ -419,7 +419,9 @@ function knowledgeState(ctx) {
         objectDiscoveries: discoveryOrder(game._disco),
         objectTypeKnowledge: fromEntries([
             ...enums.object.map(({ key, cIndex }) => [key, encode(F.OBJECT_KNOWLEDGE, objectRow(cIndex), ctx)]),
-            ...values(types.objects).map(type => [moduleKey(type), { encountered: true, nameKnown: true }]),
+            ...values(types.objects).map(moduleKey).map(key => [key, {
+                ...encode(F.OBJECT_KNOWLEDGE, objectRow(key), ctx), encountered: true, nameKnown: true,
+            }]),
         ]),
         levelOverview: mapEntries(game._mapseen_entries ?? [], seen => overviewEntry(seen, ctx)),
         eggKnowledge: eggKnowledge(game.mvitals),
@@ -1459,7 +1461,7 @@ async function showStatusTime(shown) {
 function importKnowledge(ctx) {
     const { knowledge, progress, staticOverlays } = ctx.global;
     for (const [, col] of F.OBJECT_KNOWLEDGE) game[col] = {};
-    for (const { key, cIndex } of enums.object) {
+    for (const { key, cIndex = key } of [...enums.object, ...values(types.objects).map(t => ({ key: moduleKey(t) }))]) {
         if (!knowledge.objectTypeKnowledge[key]) continue;
         const row = decode(F.OBJECT_KNOWLEDGE, {}, knowledge.objectTypeKnowledge[key], ctx);
         for (const [col, val] of entries(row)) if (val != null) game[col][cIndex] = val;
