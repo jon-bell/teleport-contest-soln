@@ -1316,7 +1316,10 @@ export async function importPortableSave(record) {
         if (reflections) game.ext.reflect = structuredClone(reflections);
         const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         if (off) assign(game, {
-            _prevmsg_next: len - Number(!!pending) - off, _prevmsg_history_length: len, _prevmsg_combo: off,
+            // A partial ring holds its oldest copy outside _msg_history.
+            // Reserve -2 for that slot since -1 recalls a blank live line.
+            _prevmsg_next: pending && off === len ? -2 : len - Number(!!pending) - off,
+            _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
         restorePrngStreams(global.rng);

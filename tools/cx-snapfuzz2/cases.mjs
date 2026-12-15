@@ -132,4 +132,24 @@ export function* generate() {
             }
         });
     }
+    // The insurance copy can differ from the live line after a join.
+    for (const length of [1,3,19,20]) for (const offset of new Set([0,1,length])) {
+        const row = trial('ring-' + length + '-' + offset, g => {
+            const h = g.history;
+            h.pendingMessage = {text:'Checkpoint.  Continued.',move:'2'};
+            h.messages = [{text:'Checkpoint.',move:'2'}, ...h.messages.slice(0,length-1)];
+            h.messageRecallOffset = offset;
+            h.oldestAtNextWrite = true;
+        });
+        if (offset === length) row.probe = async session => {
+            const before = JSON.stringify(await session.exportLivesnap());
+            const recalled = await session.step('\x10');
+            assert.equal(recalled.phase, 'command');
+            assert.equal(recalled.screen.cells[0].map(c => c.ch).join('').trim(), 'Checkpoint.');
+            const restored = await session.step('\x1a');
+            assert.equal(restored.rng.length + restored.animationFrames.length, 0);
+            assert.ok(before === JSON.stringify(await session.exportLivesnap()));
+        };
+        yield row;
+    }
 }

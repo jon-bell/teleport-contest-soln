@@ -4488,7 +4488,8 @@ export async function doprev_message(liveTopline) {
             /* topl.c:106-107 redotoplin(gt.toplines): inside hooked_tty_getlin
              * gt.toplines is the live "query buf" line (getline.c:82), not the
              * blank a SUPPRESS_HISTORY line leaves behind. */
-            const text = _blankFirst ? (g._getlin_toplines ?? '') : history[g._prevmsg_next];
+            const text = _blankFirst ? (g._getlin_toplines ?? '')
+                : g._prevmsg_next === -2 ? g._ckptToplSlot : history[g._prevmsg_next];
             /* topl.c:121-142 redotoplin putsyms() hard-wraps at CO-1; only update_topl
              * word-wrapped (with '\n') the lines it stored.  A getlin line (getline.c:97)
              * was never word-wrapped — including the LIVE gt.toplines the getlin
