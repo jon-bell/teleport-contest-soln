@@ -181,13 +181,13 @@ function loadfruitchn(head) {
  * In particular, doors added after that last room (for example a niche door)
  * remain in doors[] but fall outside doorindex after a read, just as in C. */
 function rest_rooms(level) {
-    const clearResidentsInPlace = (room) => {
+    const clearResidentsKeepingSubroomSlots = (room) => {
         room.resident = null;
         for (let i = 0; i < (room.nsubrooms | 0); i++)
-            clearResidentsInPlace(room.sbrooms[i]);
+            clearResidentsKeepingSubroomSlots(room.sbrooms[i]);
     };
     for (let i = 0; i < (level.nroom | 0); i++)
-        clearResidentsInPlace(level.rooms[i]);
+        clearResidentsKeepingSubroomSlots(level.rooms[i]);
     /* C restore.c:1132-1139 — gd.doorindex is recomputed from the last room
      * rather than restored, because rest_rooms does not carry it. */
     if (level) {
