@@ -4865,8 +4865,8 @@ export function gem_learned(oindx) {
          shkp = next_shkp(shkp.nmon, true)) {
         const eshkp = ESHK(shkp);
         if (!eshkp || !eshkp.bill_p) continue;
-        for (let billIndex = 0; billIndex < (eshkp.billct | 0); ++billIndex) {
-            const bp = eshkp.bill_p[billIndex];
+        for (let bi = 0; bi < (eshkp.billct | 0); ++bi) {
+            const bp = eshkp.bill_p[bi];
             // Used-up items live on billobjs. Skip them and keep scanning the bill.
             const item = find_oid(bp.bo_id >>> 0);
             if (!item)

@@ -2742,7 +2742,7 @@ export async function in_container(obj) {
         return 0;
     }
     const u = g.u;
-    const startedOnFloor = !_carried_box(box);
+    const floorContainer = !_carried_box(box);
     let wasUnpaid = false;
     /* C:2566-2569 uball/uchain, C:2570-2572 the container itself. */
     if (obj === u.uball || obj === u.uchain) {
@@ -2805,7 +2805,7 @@ export async function in_container(obj) {
      * site, and the one door every object leaves gi.invent through.  freeinv()
      * on the line above already ran it; repeating it would deduct twice. */
 
-    if (startedOnFloor && costly_spot(u.ux, u.uy)
+    if (floorContainer && costly_spot(u.ux, u.uy)
         && (obj.oclass | 0) !== COIN_CLASS) {
         wasUnpaid = !!obj.unpaid;
         if (g.gs.sellobj_first) {
@@ -2841,13 +2841,13 @@ export async function in_container(obj) {
         if ((obj.otyp | 0) === BAG_OF_HOLDING_OTYP)
             await do_boh_explosion(obj, (obj.where | 0) === OBJ_FLOOR);
         await obfree(obj, null);
-        if (startedOnFloor && costly_spot(box.ox, box.oy)) {
+        if (floorContainer && costly_spot(box.ox, box.oy)) {
             const noCharge = box.no_charge;
             await addtobill(box, false, false, false);
             box.no_charge = noCharge;
         }
-        await do_boh_explosion(box, startedOnFloor);
-        if (!startedOnFloor) {
+        await do_boh_explosion(box, floorContainer);
+        if (!floorContainer) {
             await useup(box);
         } else {
             // The blast can move the hero away from the bag.
@@ -2868,7 +2868,7 @@ export async function in_container(obj) {
     await pline(`You put ${(await doname(obj))} into ${containerName}.`);
     /* C:2702-2704: gold credit follows the put message, before linking the
      * object into the container. sellobj itself checks the shop at ox,oy. */
-    if (startedOnFloor && (obj.oclass | 0) === COIN_CLASS)
+    if (floorContainer && (obj.oclass | 0) === COIN_CLASS)
         await sellobj(obj, box.ox, box.oy);
     await add_to_container(box, obj);                               /* C:2705 */
     box.owt = weight(box);                                    /* C:2706 */

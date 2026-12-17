@@ -12744,7 +12744,7 @@ function _rhack_cmd_move(res) {
 async function showWizbornTotals() {
     const g = game;
     const pad = (n, w) => String(n).padStart(w);
-    const formatRow = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
+    const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
     let totalBorn = 0, totalDied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
@@ -12752,14 +12752,14 @@ async function showWizbornTotals() {
         if (!mv) continue;
         const gone = (mv.mvflags | 0) & G_GONE;
         if ((mv.born | 0) || (mv.died | 0) || gone !== 0) {
-            lines.push(formatRow(mv.died | 0, mv.born | 0,
+            lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
             totalBorn += mv.born | 0;
             totalDied += mv.died | 0;
         }
     }
-    lines.push('', formatRow(totalDied, totalBorn, ' ', ''));
+    lines.push('', fmt(totalDied, totalBorn, ' ', ''));
     await display_text_window(lines);
     return ECMD_OK;
 }
