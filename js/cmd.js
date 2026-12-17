@@ -20195,16 +20195,16 @@ async function handler_rebind_keys_add(keyfirst) {
     const { count, picks } = await m.select_menu(PICK_ONE);
     if (count > 0) {
         const i = picks[0];
-        let selectedCommand = null, commandText;
+        let ec = null, cmdstr;
         if (i === -1) {
-            commandText = 'nothing';
+            cmdstr = 'nothing';
         } else {
-            selectedCommand = EXTCMDLIST[i - 1];
-            if (selectedCommand.flags & 0x4000 /* CMD_PARAM */) {
-                const parambuf = mungspaces(await getlin(`Command ${selectedCommand.name} requires a parameter:`));
-                commandText = nh_snprintf(null, BUFSZ - 1, '%s(%s)', selectedCommand.name, parambuf);
+            ec = EXTCMDLIST[i - 1];
+            if (ec.flags & 0x4000 /* CMD_PARAM */) {
+                const parambuf = mungspaces(await getlin(`Command ${ec.name} requires a parameter:`));
+                cmdstr = nh_snprintf(null, BUFSZ - 1, '%s(%s)', ec.name, parambuf);
             } else {
-                commandText = selectedCommand.name;
+                cmdstr = ec.name;
             }
         }
         if (!key) {
@@ -20227,14 +20227,14 @@ async function handler_rebind_keys_add(keyfirst) {
            the binding returned by cmdbind_get. */
         const binding = cmdbind_get(key);
         const previousBinding = binding && { cmd: binding.cmd };
-        if (bind_key(key, commandText, true)) {
-            const rebinding = previousBinding && previousBinding.cmd !== selectedCommand;
+        if (bind_key(key, cmdstr, true)) {
+            const rebinding = previousBinding && previousBinding.cmd !== ec;
             if (rebinding) {
                 flushed = true;
-                await pline(`Changed key '${key2txt(key)}' from "${previousBinding.cmd.name}" to "${commandText}".`);
+                await pline(`Changed key '${key2txt(key)}' from "${previousBinding.cmd.name}" to "${cmdstr}".`);
             } else if (!previousBinding) {
                 flushed = true;
-                await pline(`Bound key '${key2txt(key)}' to "${commandText}".`);
+                await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
             }
         } else {
             await pline('Key binding failed?!');

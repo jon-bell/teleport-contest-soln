@@ -2730,8 +2730,8 @@ export async function in_or_out_menu(promptText, box, outokay, inokay, alreadyus
 }
 
 // C pickup.c:2903: an exploding bag has already freed the selected object.
-export function container_gone(containerAction) {
-    return (containerAction === in_container || containerAction === out_container) && !game.current_container;
+export function container_gone(fn) {
+    return (fn === in_container || fn === out_container) && !game.current_container;
 }
 
 export async function in_container(obj) {
