@@ -290,6 +290,9 @@ class Session {
         this.building = !!this.record;
         await this.nhGame.start();
         if (!this.record) return;
+        // The bootstrap game may restore and remove a save file that the exporting
+        // game still had. An import leaves the supplied storage as it was given.
+        if (this.storage?.position) { this.storage.seek(0); this.storage.discardRedo(); }
         const finishImport = await livesnap.importPortableSave(this.record);
         // Re-entry can repaint the map and status. Keep the supplied presentation
         // for an immediate re-export, with the pending message as displayed.
