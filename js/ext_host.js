@@ -118,7 +118,9 @@ export const types = emptyTypes();
 // NetHack's own.
 export const ext_obj = (obj) => obj?.mod_id ? types.objects[obj.mod_id] : undefined;
 export const ext_mon = (mndx) => types.monsters[mndx];
-// The module artifact an object is, if it is one.
+// The module-registered artifact an object is, if it is one: undefined for
+// an ordinary object and for one of NetHack's own (native) artifacts, whose
+// `oartifact` index no module registered in types.artifactsByIndex.
 export const artifact = (obj) => obj?.oartifact ? types.artifactsByIndex[obj.oartifact] : undefined;
 // A module type overrides its prototype's material for every native effect.
 export function material(obj) {
@@ -500,12 +502,15 @@ function assertSavable(name, value, depth) {
         for (const [memberName, member] of entries(value)) assertSavable(memberName, member, depth + 1);
 }
 
-// What api.state.set(key, value) stores: a deep JSON clone of `value`, or a throw.
+// What api.state.set(key, value) stores: a deep JSON clone of `value`, or a
+// throw.  undefined is stored as null; a bare function or symbol is a
+// SyntaxError; anything a save cannot hold is a TypeError "api.state.set: ...".
 export function storableStateValue(key, value) {
     if (key === '__proto__' || typeof value === 'string') {
         assertSavable(key, value, STATE_VALUE_NESTING_DEPTH);
         return value;
     }
+    // JSON has no undefined: api.state.set(key, undefined) stores null.
     if (value === undefined || value === null) return null;
     if (typeof value === 'boolean') return value;
     // JSON writes NaN and the infinities as null, and -0 as 0.
@@ -513,6 +518,9 @@ export function storableStateValue(key, value) {
     // JSON.stringify throws a TypeError for a cycle or a BigInt, and drops
     // undefined members and turns array holes into null.
     const json = JSON.stringify(value);
+    // A bare function or symbol (typeof value === 'function' || typeof value
+    // === 'symbol') has no JSON text at all: stringify answers undefined, and
+    // the store throws the SyntaxError that JSON.parse(undefined) would.
     const isBareFunctionOrSymbol = json === undefined;
     if (isBareFunctionOrSymbol) throw new SyntaxError('"undefined" is not valid JSON');
     const jsonClone = JSON.parse(json);

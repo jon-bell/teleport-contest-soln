@@ -1,10 +1,11 @@
 // The extension API (phase2/extensions/API.md Section 5). buildApi(mod) is
-// the whole public surface as one object literal: every operation appears
-// under the name and with the parameters a module calls it by, grouped as
-// api.state, api.monster, api.map, api.des and api.selection. Each module gets
-// its own copy whose methods close over the module, which selects the right
-// state map, listener list and ownership checks even when the module passes
-// a method around on its own.
+// the whole public surface: every operation is assigned under the name and
+// with the parameters a module calls it by (api.step = ..., api.state.set =
+// ..., api.map.reveal = ...), grouped as api.state, api.monster, api.map,
+// api.des and api.selection. Each module gets its own copy whose functions
+// close over the module, which selects the right state map, listener list
+// and ownership checks even when the module passes a function around on its
+// own.
 //
 // Views copy public fields out of live objects. Operations that change an
 // entity look it up again by id. Construction uses sp_lev's current region
@@ -55,6 +56,9 @@ import { permute_rectangles, chain } from './ext_permute.js';
 // an object or monster of NetHack's own has its native name as both.
 function objectView(obj) {
     const customType = ext.obj(obj);
+    // Only an artifact a module defined: one of NetHack's own artifacts
+    // (Excalibur, ...) has `artifact: null`, like an ordinary object.
+    const moduleArtifact = ext.artifact(obj);
     const nativeName = OC_NAME[obj.otyp];
     return {
         oid: obj.o_id,
@@ -65,7 +69,7 @@ function objectView(obj) {
         material: MATERIAL_NAMES[ext.material(obj)],
         called: frameTextUtf8(obj.oextra?.oname) ?? null,
         eroded: obj.oeroded | 0,
-        artifact: ext.artifact(obj)?.id ?? null,
+        artifact: moduleArtifact?.id ?? null,
         locked: !!obj.olocked,
         broken: !!obj.obroken,
     };
@@ -301,9 +305,9 @@ const setSquare = (x, y, typ, flags, horizontal) => {
 const mapdescKey = (x, y) => `${x},${y}`;
 
 // ── The public API (API.md Section 5) ─────────────────────────────────────
-// One literal holds every operation under the name and signature a module
-// calls it by: api.step(mid, x, y), api.monster.remove(mid, drop),
-// api.map.reveal(x1, y1, x2, y2), api.state.set(key, value).  The methods
+// Every operation is assigned under the name and signature a module calls it
+// by: api.step(mid, x, y), api.monster.remove(mid, dropInventory),
+// api.map.reveal(x1, y1, x2, y2), api.state.set(key, value).  The functions
 // close over `mod` instead of using `this`, so a module may pass them around.
 function buildApi(mod) {
     const ownedMonster = (mid) => {
@@ -319,479 +323,482 @@ function buildApi(mod) {
         },
     });
 
-    return refuseUnknownNames('api', {
-        on: (event, listener) => ext.listen(mod, event, listener),
+    const api = {};
+    api.on = function on(event, listener) { return ext.listen(mod, event, listener); };
 
-        // The map is looked up on every call: Undo and import both replace it.
-        // Reads and writes copy, so a module never holds the game's own value.
-        state: refuseUnknownNames('api.state', {
-            get(key) {
-                const moduleState = game.ext.state[mod.id];
-                return hasOwn(moduleState, key) ? ext.cloneData(moduleState[key]) : undefined;
-            },
-            set(key, value) {
-                game.ext.state[mod.id][key] = ext.storableStateValue(key, value);
-            },
-        }),
+    // The map is looked up on every call: Undo and import both replace it.
+    // Reads and writes copy, so a module never holds the game's own value.
+    api.state = {};
+    api.state.get = function get(key) {
+        const moduleState = game.ext.state[mod.id];
+        return hasOwn(moduleState, key) ? ext.cloneData(moduleState[key]) : undefined;
+    };
+    api.state.set = function set(key, value) {
+        game.ext.state[mod.id][key] = ext.storableStateValue(key, value);
+    };
 
-        moves: () => game.moves,
-        rn2: (n) => rn2(n),
-        displayRn2: (n) => rn2_on_display_rng(n),
-        pline: (text) => pline('%s', nativeText(text)),
-        yn(question) {
-            restore_command_topline();
-            // Modules ask again on repeat. Skip reading and recording queued replies.
-            return Cmd.yn_function(nativeText(question), 'yn', 'n', false);
-        },
-        hero(oid) {
-            const { u } = game;
-            const view = {
-                x: u.ux,
-                y: u.uy,
-                blind: Blind(),
-                hallucinating: Hallucination(),
-                dex: acurr(u, NH.A_DEX),
-                cha: acurr(u, NH.A_CHA),
-                female: !!game.flags.female,
-                role: game.urole.name.m,
-                inventory: objChain(game.invent).map(obj => ({ ...objectView(obj), lit: !!obj.lamplit })),
-                amulet: !!u.uhave?.amulet,
-                dungeon: game.dungeons[u.uz.dnum].dname,
-                level: ext.level_id(),
-                place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`,
-                zone: heroZone(),
-            };
-            if (oid != null) view.carries = !!findNested(game.invent, oid);
-            return view;
-        },
-        monsters: () => liveMonsters().filter(canspotmon).map(monsterView),
-        monsterAt(x, y) {
-            const mon = NH.isok(x, y) && m_at(x, y);
-            return mon ? monsterView(mon) : null;
-        },
-        // game.fobj lists the newest floor object first.
-        objects_at(x, y) {
-            const newestPlacedFirst = objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
-            const oldestPlacedFirst = newestPlacedFirst.reverse();
-            return oldestPlacedFirst.map(objectView);
-        },
+    api.moves = function moves() { return game.moves; };
+    // api.rn2 and api.pline are arrows, so that the rn2 and pline they call
+    // are the game's own.
+    api.rn2 = (n) => rn2(n);
+    api.displayRn2 = function displayRn2(n) { return rn2_on_display_rng(n); };
+    api.pline = (text) => pline('%s', nativeText(text));
+    api.yn = function yn(question) {
+        restore_command_topline();
+        // Modules ask again on repeat. Skip reading and recording queued replies.
+        return Cmd.yn_function(nativeText(question), 'yn', 'n', false);
+    };
+    api.hero = function hero(oid) {
+        const { u } = game;
+        const view = {
+            x: u.ux,
+            y: u.uy,
+            blind: Blind(),
+            hallucinating: Hallucination(),
+            dex: acurr(u, NH.A_DEX),
+            cha: acurr(u, NH.A_CHA),
+            female: !!game.flags.female,
+            role: game.urole.name.m,
+            inventory: objChain(game.invent).map(obj => ({ ...objectView(obj), lit: !!obj.lamplit })),
+            amulet: !!u.uhave?.amulet,
+            dungeon: game.dungeons[u.uz.dnum].dname,
+            level: ext.level_id(),
+            place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`,
+            zone: heroZone(),
+        };
+        if (oid != null) view.carries = !!findNested(game.invent, oid);
+        return view;
+    };
+    api.monsters = function monsters() { return liveMonsters().filter(canspotmon).map(monsterView); };
+    api.monsterAt = function monsterAt(x, y) {
+        const mon = NH.isok(x, y) && m_at(x, y);
+        return mon ? monsterView(mon) : null;
+    };
+    // game.fobj lists the newest floor object first.
+    api.objects_at = function objects_at(x, y) {
+        const newestPlacedFirst = objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
+        const oldestPlacedFirst = newestPlacedFirst.reverse();
+        return oldestPlacedFirst.map(objectView);
+    };
 
-        // One step toward (x, y), 0 RNG: scan the neighbours in row-major order
-        // (dy outer, dx inner); the earlier neighbour wins a tie (`<`); no
-        // diagonal move through a doorway; mtrack, traps and liquids untouched.
-        async step(mid, x, y) {
-            const mon = liveMonster(mid);
-            if (!canMoveMonster(mon)) return false;
-            let best = null, bestDist = dist2(mon.mx, mon.my, x, y);
-            const isDoor = (px, py) => NH.IS_DOOR(game.level.at(px, py).typ);
-            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-                const nx = mon.mx + dx, ny = mon.my + dy;
-                if (!NH.isok(nx, ny) || !goodpos(nx, ny, mon, 0)) continue;
-                if (dx && dy && (isDoor(mon.mx, mon.my) || isDoor(nx, ny))) continue;
-                const d = dist2(nx, ny, x, y);
-                if (d < bestDist) { best = [nx, ny]; bestDist = d; }
+    // One step toward (x, y), 0 RNG: scan the neighbours in row-major order
+    // (dy outer, dx inner); the earlier neighbour wins a tie (`<`); no
+    // diagonal move through a doorway; mtrack, traps and liquids untouched.
+    api.step = async function step(mid, x, y) {
+        const mon = liveMonster(mid);
+        if (!canMoveMonster(mon)) return false;
+        let best = null, bestDist = dist2(mon.mx, mon.my, x, y);
+        const isDoor = (px, py) => NH.IS_DOOR(game.level.at(px, py).typ);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = mon.mx + dx, ny = mon.my + dy;
+            if (!NH.isok(nx, ny) || !goodpos(nx, ny, mon, 0)) continue;
+            if (dx && dy && (isDoor(mon.mx, mon.my) || isDoor(nx, ny))) continue;
+            const d = dist2(nx, ny, x, y);
+            if (d < bestDist) { best = [nx, ny]; bestDist = d; }
+        }
+        if (!best) return false;
+        const old = [mon.mx, mon.my];
+        place_monster(mon, ...best);
+        newsym(...old);
+        newsym(...best);
+        return true;
+    };
+    // rloc_to() draws from the gameplay PRNG (set_apparxy's displacement).
+    api.shove = async function shove(mid, x, y) {
+        const mon = liveMonster(mid);
+        if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my)
+            || !isMapPair([x, y]) || !goodpos(x, y, mon, 0)) return false;
+        await rloc_to(mon, x, y);
+        return true;
+    };
+    api.moveObject = async function moveObject(oid, x, y) {
+        const obj = objChain(game.fobj).find((o) => o.o_id === oid);
+        if (!obj || obj.where !== NH.OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
+            || !isMapPair([x, y]) || !NH.ACCESSIBLE(game.level.at(x, y).typ)) return false;
+        const old = [obj.ox, obj.oy];
+        Obj.obj_extract_self(obj);
+        Obj.place_object(obj, x, y);
+        newsym(...old);
+        newsym(x, y);
+        return true;
+    };
+    api.hurtle = function hurtle(dx, dy, distance) { return Cmd.hurtle(dx, dy, distance, false); };
+    // To (x, y); or, with no square, to where an arrival from below would land.
+    // place_lregion() writes its chosen spot into u.ux/u.uy, so `from` is
+    // restored before teleds(), which then redraws the old square and handles
+    // trap/ball/vision teardown (API.md Section 5, api.teleport).
+    api.teleport = async function teleport(x, y) {
+        const { u } = game;
+        if (x === undefined && y === undefined) {
+            const from = [u.ux, u.uy], r = game.updest ?? {};
+            const placed = await place_lregion(r.lx | 0, r.ly | 0, r.hx | 0, r.hy | 0,
+                r.nlx | 0, r.nly | 0, r.nhx | 0, r.nhy | 0, NH.LR_UPTELE, null);
+            [x, y] = [u.ux, u.uy];
+            [u.ux, u.uy] = from;
+            if (!placed) return false;
+        } else {
+            const typ = onMap(x, y).typ;
+            if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
+        }
+        await teleds(x, y, 0);
+        return true;
+    };
+    // The hero goes to another level at the end of the command, as a level
+    // teleport takes him; deferred_goto() (do.js) lands him on `at`.
+    api.transfer = async function transfer(levelId, message, at) {
+        const level = levelNamed(mod, levelId);
+        check(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || isMapPair(at)), 'bad transfer');
+        if (game.ext.transfer) return false;
+        game.ext.transfer = { at: at ?? null };
+        Cmd.schedule_goto(level, 0, null, message ? nativeText(message) : null);
+        return true;
+    };
+    api.passage = function passage(text) {
+        check(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
+        // A command's result is still on the tty when end_turn opens a window.
+        restore_command_topline();
+        return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(line => ext.wrap_text(line)));
+    };
+
+    api.createObject = async function createObject(spec, x, y) {
+        if (x !== undefined) onMap(x, y);
+        const artifact = ext.types.artifacts[spec.artifact];
+        check(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
+        // API.md Section 5: allocate via mksobj() BEFORE checking exist_artifact
+        // so o_id still advances when an already-existing artifact returns null.
+        let obj = await makeObject(spec);
+        if (artifact) {
+            const existence = _artiexist();
+            if (exist_artifact(obj.otyp, artifact.name, obj.mod_id) && !isKeptArtifact(existence[artifact.index])) {
+                await obfree(obj, null);
+                return null;
             }
-            if (!best) return false;
-            const old = [mon.mx, mon.my];
-            place_monster(mon, ...best);
-            newsym(...old);
-            newsym(...best);
-            return true;
-        },
-        // rloc_to() draws from the gameplay PRNG (set_apparxy's displacement).
-        async shove(mid, x, y) {
-            const mon = liveMonster(mid);
-            if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my)
-                || !isMapPair([x, y]) || !goodpos(x, y, mon, 0)) return false;
-            await rloc_to(mon, x, y);
-            return true;
-        },
-        async moveObject(oid, x, y) {
-            const obj = objChain(game.fobj).find((o) => o.o_id === oid);
-            if (!obj || obj.where !== NH.OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
-                || !isMapPair([x, y]) || !NH.ACCESSIBLE(game.level.at(x, y).typ)) return false;
-            const old = [obj.ox, obj.oy];
-            Obj.obj_extract_self(obj);
+            // Clear a kept-artifact entry so oname() accepts and stamps ONAME_LEVEL_DEF.
+            delete existence[artifact.index];
+            await oname(obj, artifact.name, NH.ONAME_LEVEL_DEF | NH.ONAME_KNOW_ARTI);
+            obj.dknown = obj.known = obj.rknown = 1;
+            discover_artifact(artifact.index);
+        }
+        if (x !== undefined) {
             Obj.place_object(obj, x, y);
-            newsym(...old);
             newsym(x, y);
-            return true;
-        },
-        hurtle: (dx, dy, distance) => Cmd.hurtle(dx, dy, distance, false),
-        // To (x, y); or, with no square, to where an arrival from below would land.
-        // place_lregion() writes its chosen spot into u.ux/u.uy, so `from` is
-        // restored before teleds(), which then redraws the old square and handles
-        // trap/ball/vision teardown (API.md Section 5, api.teleport).
-        async teleport(x, y) {
-            const { u } = game;
-            if (x === undefined && y === undefined) {
-                const from = [u.ux, u.uy], r = game.updest ?? {};
-                const placed = await place_lregion(r.lx | 0, r.ly | 0, r.hx | 0, r.hy | 0,
-                    r.nlx | 0, r.nly | 0, r.nhx | 0, r.nhy | 0, NH.LR_UPTELE, null);
-                [x, y] = [u.ux, u.uy];
-                [u.ux, u.uy] = from;
-                if (!placed) return false;
-            } else {
-                const typ = onMap(x, y).typ;
-                if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
-            }
-            await teleds(x, y, 0);
-            return true;
-        },
-        // The hero goes to another level at the end of the command, as a level
-        // teleport takes him; deferred_goto() (do.js) lands him on `at`.
-        async transfer(levelId, message, at) {
-            const level = levelNamed(mod, levelId);
-            check(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || isMapPair(at)), 'bad transfer');
-            if (game.ext.transfer) return false;
-            game.ext.transfer = { at: at ?? null };
-            Cmd.schedule_goto(level, 0, null, message ? nativeText(message) : null);
-            return true;
-        },
-        passage(text) {
-            check(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
-            // A command's result is still on the tty when end_turn opens a window.
-            restore_command_topline();
-            return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(line => ext.wrap_text(line)));
-        },
+            return objectView(obj);
+        }
+        obj = await Invent.hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
+        return obj?.where === NH.OBJ_INVENT ? objectView(obj) : null;
+    };
+    // Use up one of an object the hero carries unworn (wielded/quivered items
+    // are unwielded by useup()), or on this level's floor, or inside a container
+    // in either place.  A consumed module artifact becomes "kept" (CLEARED_ORIGINS).
+    api.consume = async function consume(oid) {
+        const held = findNested(game.invent, oid), found = held ?? findNested(game.fobj, oid);
+        if (!found) return false;
+        const { obj, within } = found, artifact = ext.artifact(obj);
+        if (within.length) {
+            if (obj.quan > 1) {
+                obj.quan -= 1;
+                obj.owt = Obj.weight(obj);
+            } else Obj.obj_extract_self(obj);
+            reweighContainers(within);
+            if (obj.where === NH.OBJ_FREE) await obfree(obj, null);
+            if (held) Invent.update_inventory();
+        } else if (!held) await Invent.useupf(obj, 1);
+        else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
+        else await Invent.useup(obj);
+        if (artifact) assign(_artiexist()[artifact.index], CLEARED_ORIGINS);
+        return true;
+    };
+    api.setLock = async function setLock(oid, lock, known) {
+        check(LOCKS.includes(lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
+        const obj = levelObject(oid)?.obj, type = ext.obj(obj);
+        if (!type?.box || !type.mods.has(mod.id)) return false;
+        obj.olocked = Number(lock === 'locked');
+        obj.obroken = Number(lock === 'broken');
+        if (known != null) obj.lknown = Number(known);
+        if (obj.where === NH.OBJ_INVENT) Invent.update_inventory();
+        else if (obj.where === NH.OBJ_FLOOR) newsym(obj.ox, obj.oy);
+        return true;
+    };
+    // The branch's prize, as Sokoban's bag or amulet is: one a game.
+    api.markPrize = function markPrize(oid) {
+        const obj = levelObject(oid)?.obj, prize = (game.context.achieveo ??= {});
+        if (!obj || ext.branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(NH.ACH_SOKO_PRIZE)) return false;
+        assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
+        obj.nomerge = 1;
+        return true;
+    };
+    // Send a floor object, loose or in a container, to another level of the
+    // branch, as a trap door sends what falls through it.
+    api.sendObject = async function sendObject(oid, levelId) {
+        const level = levelNamed(mod, levelId, true), found = findNested(game.fobj, oid);
+        if (!found || on_level(level, game.u.uz)) return false;
+        const { ox, oy } = found.within[0] ?? found.obj;
+        extractObject(found);
+        Obj.add_to_migration(found.obj);
+        assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: NH.MIGR_RANDOM | NH.MIGR_NOBREAK });
+        newsym(ox, oy);
+        return true;
+    };
 
-        async createObject(spec, x, y) {
-            if (x !== undefined) onMap(x, y);
-            const artifact = ext.types.artifacts[spec.artifact];
-            check(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
-            // API.md Section 5: allocate via mksobj() BEFORE checking exist_artifact
-            // so o_id still advances when an already-existing artifact returns null.
-            let obj = await makeObject(spec);
-            if (artifact) {
-                const existence = _artiexist();
-                if (exist_artifact(obj.otyp, artifact.name, obj.mod_id) && !isKeptArtifact(existence[artifact.index])) {
-                    await obfree(obj, null);
-                    return null;
-                }
-                // Clear a kept-artifact entry so oname() accepts and stamps ONAME_LEVEL_DEF.
-                delete existence[artifact.index];
-                await oname(obj, artifact.name, NH.ONAME_LEVEL_DEF | NH.ONAME_KNOW_ARTI);
-                obj.dknown = obj.known = obj.rknown = 1;
-                discover_artifact(artifact.index);
-            }
-            if (x !== undefined) {
-                Obj.place_object(obj, x, y);
-                newsym(x, y);
-                return objectView(obj);
-            }
-            obj = await Invent.hold_another_object(obj, 'Oops!  %s out of your grasp!', The(aobjnam(obj, 'slip')), null);
-            return obj?.where === NH.OBJ_INVENT ? objectView(obj) : null;
-        },
-        // Use up one of an object the hero carries unworn (wielded/quivered items
-        // are unwielded by useup()), or on this level's floor, or inside a container
-        // in either place.  A consumed module artifact becomes "kept" (CLEARED_ORIGINS).
-        async consume(oid) {
-            const held = findNested(game.invent, oid), found = held ?? findNested(game.fobj, oid);
-            if (!found) return false;
-            const { obj, within } = found, artifact = ext.artifact(obj);
-            if (within.length) {
-                if (obj.quan > 1) {
-                    obj.quan -= 1;
-                    obj.owt = Obj.weight(obj);
-                } else Obj.obj_extract_self(obj);
-                reweighContainers(within);
-                if (obj.where === NH.OBJ_FREE) await obfree(obj, null);
-                if (held) Invent.update_inventory();
-            } else if (!held) await Invent.useupf(obj, 1);
-            else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
-            else await Invent.useup(obj);
-            if (artifact) assign(_artiexist()[artifact.index], CLEARED_ORIGINS);
-            return true;
-        },
-        async setLock(oid, lock, known) {
-            check(LOCKS.includes(lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
-            const obj = levelObject(oid)?.obj, type = ext.obj(obj);
-            if (!type?.box || !type.mods.has(mod.id)) return false;
-            obj.olocked = Number(lock === 'locked');
-            obj.obroken = Number(lock === 'broken');
-            if (known != null) obj.lknown = Number(known);
-            if (obj.where === NH.OBJ_INVENT) Invent.update_inventory();
-            else if (obj.where === NH.OBJ_FLOOR) newsym(obj.ox, obj.oy);
-            return true;
-        },
-        // The branch's prize, as Sokoban's bag or amulet is: one a game.
-        markPrize(oid) {
-            const obj = levelObject(oid)?.obj, prize = (game.context.achieveo ??= {});
-            if (!obj || ext.branch()?.id !== mod.id || prize.soko_prize_oid || game.u.uachieved?.includes(NH.ACH_SOKO_PRIZE)) return false;
-            assign(prize, { soko_prize_oid: oid, soko_prize_otyp: obj.otyp, soko_prize_mod: obj.mod_id });
-            obj.nomerge = 1;
-            return true;
-        },
-        // Send a floor object, loose or in a container, to another level of the
-        // branch, as a trap door sends what falls through it.
-        async sendObject(oid, levelId) {
-            const level = levelNamed(mod, levelId, true), found = findNested(game.fobj, oid);
-            if (!found || on_level(level, game.u.uz)) return false;
-            const { ox, oy } = found.within[0] ?? found.obj;
-            extractObject(found);
-            Obj.add_to_migration(found.obj);
-            assign(found.obj, { ox: level.dnum, oy: level.dlevel, owornmask: NH.MIGR_RANDOM | NH.MIGR_NOBREAK });
-            newsym(ox, oy);
-            return true;
-        },
+    // Every operation but create acts only on a live monster of one of the
+    // calling module's own species, and answers false (or null) otherwise.
+    api.monster = {};
+    api.monster.current = function current(mid) {
+        const mon = ownedMonster(mid);
+        return mon ? { ...monsterView(mon), hp: mon.mhp, max_hp: mon.mhpmax } : null;
+    };
+    // Validate owned type, coordinates, and inventory specs before goodpos()
+    // so blocked squares return null with 0 RNG; tamedog() runs before inventory.
+    api.monster.create = async function create({ id, peaceful, tame, inventory = [] }, x, y) {
+        const mndx = monster_named(id)?.mndx;
+        check(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
+        onMap(x, y);
+        check(Array.isArray(inventory), 'bad monster inventory');
+        for (const spec of inventory) objectOtyp(spec);
+        if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
+            NH.GP_AVOID_MONPOS)) return null;
+        const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
+        if (!mon) return null;
+        if (tame === true) {
+            if (!await Dog.tamedog(mon, null, false)) { await mongone(mon); return null; }
+        } else if (peaceful === true) {
+            mon.mpeaceful = 1;
+            Makemon.set_malign(mon);
+        }
+        for (const spec of inventory) await mpickobj(mon, await makeObject(spec));
+        return monsterView(mon);
+    };
+    // The monster takes an object from the hero's pack or this level's floor,
+    // or out of a container in either place.
+    api.monster.take = async function take(mid, oid) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
+        const found = findNested(game.invent, oid) ?? findNested(game.fobj, oid);
+        if (!found || found.obj.owornmask) return false;
+        const { ox, oy, where } = found.obj;
+        extractObject(found);
+        await mpickobj(mon, found.obj);
+        if (where === NH.OBJ_FLOOR) newsym(ox, oy);
+        return true;
+    };
+    api.monster.stow = async function stow(mid, oid, containerOid) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
+        const pack = objChain(mon.minvent);
+        const obj = pack.find((o) => o.o_id === oid), box = pack.find((o) => o.o_id === containerOid);
+        if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
+            || ext.obj(box)?.holds === false) return false;
+        Obj.obj_extract_self(obj);
+        await Obj.add_to_container(box, obj);
+        box.owt = Obj.weight(box);
+        newsym(mon.mx, mon.my);
+        return true;
+    };
+    // Send the monster to (x, y) of another level via migrate_to_level(); if it
+    // is already in migrating_mons, redirect its destination and exact landing
+    // slot (mtrack[0].x = MIGR_EXACT_XY, mtrack[1] = { x, y }) in place.
+    api.monster.transfer = async function transfer(mid, levelId, x, y) {
+        const level = levelNamed(mod, levelId), mon = ownedMonster(mid);
+        const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && isOwnSpecies(mod, m));
+        if (!isMapPair([x, y]) || !(mon ?? migrating)) return false;
+        if (mon) await Dog.migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
+        else assign(migrating, { mux: level.dnum, muy: level.dlevel,
+            mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
+        return true;
+    };
+    api.monster.inventory = function inventory(mid) { return objChain(ownedMonster(mid)?.minvent).map(objectView); };
+    api.monster.name = async function name(mid, text) {
+        const mon = ownedMonster(mid);
+        if (!mon || !text) return false;
+        christen_monst(mon, nativeText(text, 63));
+        newsym(mon.mx, mon.my);
+        return true;
+    };
+    api.monster.anger = async function anger(mid) {
+        const mon = ownedMonster(mid);
+        if (!mon || !mon.mpeaceful || mon.mtame) return false;
+        mon.mpeaceful = 0;
+        Makemon.set_malign(mon);
+        return true;
+    };
+    api.monster.flee = async function flee(mid, turns) {
+        const mon = ownedMonster(mid);
+        if (!mon || !ext.intRange(turns, 1, 127)) return false;
+        await Makemon.monflee(mon, turns, true, false);
+        return true;
+    };
+    api.monster.remove = async function remove(mid, dropInventory) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
+        if (dropInventory === true) await relobj(mon, 1, false);
+        await mongone(mon);
+        return true;
+    };
 
-        // Every operation but create acts only on a live monster of one of the
-        // calling module's own species, and answers false (or null) otherwise.
-        monster: refuseUnknownNames('api.monster', {
-            current(mid) {
-                const mon = ownedMonster(mid);
-                return mon ? { ...monsterView(mon), hp: mon.mhp, max_hp: mon.mhpmax } : null;
-            },
-            // Validate owned type, coordinates, and inventory specs before goodpos()
-            // so blocked squares return null with 0 RNG; tamedog() runs before inventory.
-            async create({ id, peaceful, tame, inventory = [] }, x, y) {
-                const mndx = monster_named(id)?.mndx;
-                check(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
-                onMap(x, y);
-                check(Array.isArray(inventory), 'bad monster inventory');
-                for (const spec of inventory) objectOtyp(spec);
-                if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
-                    NH.GP_AVOID_MONPOS)) return null;
-                const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
-                if (!mon) return null;
-                if (tame === true) {
-                    if (!await Dog.tamedog(mon, null, false)) { await mongone(mon); return null; }
-                } else if (peaceful === true) {
-                    mon.mpeaceful = 1;
-                    Makemon.set_malign(mon);
-                }
-                for (const spec of inventory) await mpickobj(mon, await makeObject(spec));
-                return monsterView(mon);
-            },
-            // The monster takes an object from the hero's pack or this level's floor,
-            // or out of a container in either place.
-            async take(mid, oid) {
-                const mon = ownedMonster(mid);
-                if (!mon) return false;
-                const found = findNested(game.invent, oid) ?? findNested(game.fobj, oid);
-                if (!found || found.obj.owornmask) return false;
-                const { ox, oy, where } = found.obj;
-                extractObject(found);
-                await mpickobj(mon, found.obj);
-                if (where === NH.OBJ_FLOOR) newsym(ox, oy);
-                return true;
-            },
-            async stow(mid, oid, containerOid) {
-                const mon = ownedMonster(mid);
-                if (!mon) return false;
-                const pack = objChain(mon.minvent);
-                const obj = pack.find((o) => o.o_id === oid), box = pack.find((o) => o.o_id === containerOid);
-                if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
-                    || ext.obj(box)?.holds === false) return false;
-                Obj.obj_extract_self(obj);
-                await Obj.add_to_container(box, obj);
-                box.owt = Obj.weight(box);
-                newsym(mon.mx, mon.my);
-                return true;
-            },
-            // Send the monster to (x, y) of another level via migrate_to_level(); if it
-            // is already in migrating_mons, redirect its destination and exact landing
-            // slot (mtrack[0].x = MIGR_EXACT_XY, mtrack[1] = { x, y }) in place.
-            async transfer(mid, levelId, x, y) {
-                const level = levelNamed(mod, levelId), mon = ownedMonster(mid);
-                const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && isOwnSpecies(mod, m));
-                if (!isMapPair([x, y]) || !(mon ?? migrating)) return false;
-                if (mon) await Dog.migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
-                else assign(migrating, { mux: level.dnum, muy: level.dlevel,
-                    mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
-                return true;
-            },
-            inventory: (mid) => objChain(ownedMonster(mid)?.minvent).map(objectView),
-            async name(mid, text) {
-                const mon = ownedMonster(mid);
-                if (!mon || !text) return false;
-                christen_monst(mon, nativeText(text, 63));
-                newsym(mon.mx, mon.my);
-                return true;
-            },
-            async anger(mid) {
-                const mon = ownedMonster(mid);
-                if (!mon || !mon.mpeaceful || mon.mtame) return false;
-                mon.mpeaceful = 0;
-                Makemon.set_malign(mon);
-                return true;
-            },
-            async flee(mid, turns) {
-                const mon = ownedMonster(mid);
-                if (!mon || !ext.intRange(turns, 1, 127)) return false;
-                await Makemon.monflee(mon, turns, true, false);
-                return true;
-            },
-            async remove(mid, dropInventory) {
-                const mon = ownedMonster(mid);
-                if (!mon) return false;
-                if (dropInventory === true) await relobj(mon, 1, false);
-                await mongone(mon);
-                return true;
-            },
-        }),
+    api.map = {};
+    api.map.getmap = function getmap(x, y) {
+        const loc = onMap(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
+        for (const [k, bit] of entries(TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
+        if (typ === NH.DOOR) flags.nodoor = bits === NH.D_NODOOR;
+        const stair = (typ === NH.STAIRS || typ === NH.LADDER) && Makemon.stairway_at(x, y);
+        if (stair) flags.up = !!stair.up;
+        return {
+            glyph: display_glyph_number(loc.remembered_glyph ?? { cls: 'unexplored' }, loc),
+            typ, typ_name: levltyp[typ], mapchr: mapchr(typ), seenv: loc.seenv | 0,
+            horizontal: !!loc.horizontal, lit: !!loc.lit, waslit: !!loc.waslit, roomno: loc.roomno | 0,
+            edge: !!loc.edge, candig: !!loc.candig, has_trap: !!t_at(x, y), flags,
+        };
+    };
+    api.map.isLit = function isLit(x, y) { return !!onMap(x, y).lit || !!(game.viz_array[y][x] & NH.TEMP_LIT); };
+    // Set, replace, or clear (text === null) the farlook/landmark description
+    // of absolute (x, y) in game.level.mapdesc["x,y"], then redraw (0 RNG).
+    // Readers: display.js show_glyph_cell()/map_landmark() (glyph and color),
+    // cmd.js _do_look_lookat() (farlook text), and ext_permute.js (hides the
+    // descriptions during a slide and shifts their keys on commit).
+    api.map.setDescription = async function setDescription(x, y, text, color, glyph) {
+        onMap(x, y);
+        check(text !== null || (color == null && glyph == null), 'bad clear');
+        const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
+        const next = text === null ? undefined : mapDescription(text, color, glyph);
+        if (['text', 'glyph', 'color'].every((field) => all[key]?.[field] === next?.[field])) return false;
+        if (next) all[key] = next; else delete all[key];
+        newsym(x, y);
+        return true;
+    };
+    // Rebuild a square as a wall, bars or a door (API.md Section 5), 0 RNG.
+    // Refused, in this order, for terrain that cannot be converted, water
+    // that holds anything, a square already of this kind, and (unless
+    // opening a door) a square the hero or anything else obstructs.
+    api.map.setStructure = async function setStructure(x, y, kind) {
+        const loc = onMap(x, y);
+        const [typ, doormask] = mapKind(STRUCTURES, kind);
+        const occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
+        const here = NH.u_at(x, y);
+        if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
+            || (isWater(loc.typ) && (here || occupied || ext.float_at(x, y)))
+            || (loc.typ === typ && (loc.flags | 0) === doormask)
+            || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
+        const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
+        setSquare(x, y, typ, doormask, typ === NH.HWALL
+            || ((typ === NH.DOOR || typ === NH.SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
+        vision_recalc(0);
+        newsym(x, y);
+        return true;
+    };
+    // Map a rectangle into the hero's memory, as premap_detect() maps a level.
+    api.map.reveal = async function reveal(x1, y1, x2, y2) {
+        onMap(x1, y1);
+        onMap(x2, y2);
+        check(x1 <= x2 && y1 <= y2, 'bad rect');
+        premap_detect([x1, y1, x2, y2]);
+        for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
+            if (cansee(x, y) || NH.u_at(x, y)) newsym(x, y);
+    };
+    // Turn rock, floor, a wall or water into floor or water.  The one map
+    // operation that can draw from the gameplay PRNG: NetHack's own water
+    // handling runs for whoever and whatever is there.
+    api.map.setTerrain = async function setTerrain(x, y, kind) {
+        const loc = onMap(x, y), typ = mapKind(TERRAIN, kind);
+        if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
+        setSquare(x, y, typ, 0, 0);
+        game.vision_full_recalc = 1;
+        if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
+        else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
+        else if (m_at(x, y)) await minliquid(m_at(x, y));
+        vision_recalc(0);
+        newsym(x, y);
+        return true;
+    };
+    api.map.canSee = async function canSee(x, y) {
+        onMap(x, y);
+        if (game.vision_full_recalc) vision_recalc(0);
+        return !!cansee(x, y);
+    };
+    // A reflection overlay: the target square shows whoever or whatever is on
+    // the source square (display only; display.js show_reflection()).
+    // do.js goto_level() clears the overlays right after the `level_leave`
+    // hooks; ext_host.js restore() rebuilds them from `level.reflectionState`.
+    api.map.reflect = async function reflect(sourceX, sourceY, targetX, targetY) {
+        onMap(sourceX, sourceY);
+        onMap(targetX, targetY);
+        game.ext.reflect[`${targetX},${targetY}`] = [sourceX, sourceY];
+        const occupied = show_reflection(targetX, targetY, [sourceX, sourceY]);
+        // The overlay was already checked; an empty source needs only the base.
+        if (!occupied) native_newsym(targetX, targetY);
+        return occupied;
+    };
+    api.map.permuteRectangles = function permuteRectangles(rectangles, order, options) { return permute_rectangles(rectangles, order, options); };
+    api.map.unreflect = async function unreflect(targetX, targetY) {
+        onMap(targetX, targetY);
+        delete game.ext.reflect[`${targetX},${targetY}`];
+        native_newsym(targetX, targetY);
+        return true;
+    };
 
-        map: refuseUnknownNames('api.map', {
-            getmap(x, y) {
-                const loc = onMap(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
-                for (const [k, bit] of entries(TERRAIN_FLAGS[typ] ?? {})) flags[k] = !!(bits & bit);
-                if (typ === NH.DOOR) flags.nodoor = bits === NH.D_NODOOR;
-                const stair = (typ === NH.STAIRS || typ === NH.LADDER) && Makemon.stairway_at(x, y);
-                if (stair) flags.up = !!stair.up;
-                return {
-                    glyph: display_glyph_number(loc.remembered_glyph ?? { cls: 'unexplored' }, loc),
-                    typ, typ_name: levltyp[typ], mapchr: mapchr(typ), seenv: loc.seenv | 0,
-                    horizontal: !!loc.horizontal, lit: !!loc.lit, waslit: !!loc.waslit, roomno: loc.roomno | 0,
-                    edge: !!loc.edge, candig: !!loc.candig, has_trap: !!t_at(x, y), flags,
-                };
-            },
-            isLit: (x, y) => !!onMap(x, y).lit || !!(game.viz_array[y][x] & NH.TEMP_LIT),
-            // Set, replace, or clear (text === null) the farlook/landmark description
-            // of absolute (x, y) in game.level.mapdesc["x,y"], then redraw (0 RNG).
-            // Readers: display.js show_glyph_cell()/map_landmark() (glyph and color),
-            // cmd.js _do_look_lookat() (farlook text), and ext_permute.js (hides the
-            // descriptions during a slide and shifts their keys on commit).
-            async setDescription(x, y, text, color, glyph) {
-                onMap(x, y);
-                check(text !== null || (color == null && glyph == null), 'bad clear');
-                const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
-                const next = text === null ? undefined : mapDescription(text, color, glyph);
-                if (['text', 'glyph', 'color'].every((field) => all[key]?.[field] === next?.[field])) return false;
-                if (next) all[key] = next; else delete all[key];
-                newsym(x, y);
-                return true;
-            },
-            // Rebuild a square as a wall, bars or a door (API.md Section 5), 0 RNG.
-            // Refused, in this order, for terrain that cannot be converted, water
-            // that holds anything, a square already of this kind, and (unless
-            // opening a door) a square the hero or anything else obstructs.
-            async setStructure(x, y, kind) {
-                const loc = onMap(x, y);
-                const [typ, doormask] = mapKind(STRUCTURES, kind);
-                const occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
-                const here = NH.u_at(x, y);
-                if (![...EDITABLE_TERRAIN, NH.SDOOR, NH.DOOR, NH.IRONBARS].includes(loc.typ)
-                    || (isWater(loc.typ) && (here || occupied || ext.float_at(x, y)))
-                    || (loc.typ === typ && (loc.flags | 0) === doormask)
-                    || (kind !== 'open door' && (here || await obstructed(x, y, true)))) return false;
-                const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
-                setSquare(x, y, typ, doormask, typ === NH.HWALL
-                    || ((typ === NH.DOOR || typ === NH.SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
-                vision_recalc(0);
-                newsym(x, y);
-                return true;
-            },
-            // Map a rectangle into the hero's memory, as premap_detect() maps a level.
-            async reveal(x1, y1, x2, y2) {
-                onMap(x1, y1);
-                onMap(x2, y2);
-                check(x1 <= x2 && y1 <= y2, 'bad rect');
-                premap_detect([x1, y1, x2, y2]);
-                for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
-                    if (cansee(x, y) || NH.u_at(x, y)) newsym(x, y);
-            },
-            // Turn rock, floor, a wall or water into floor or water.  The one map
-            // operation that can draw from the gameplay PRNG: NetHack's own water
-            // handling runs for whoever and whatever is there.
-            async setTerrain(x, y, kind) {
-                const loc = onMap(x, y), typ = mapKind(TERRAIN, kind);
-                if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
-                setSquare(x, y, typ, 0, 0);
-                game.vision_full_recalc = 1;
-                if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
-                else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
-                else if (m_at(x, y)) await minliquid(m_at(x, y));
-                vision_recalc(0);
-                newsym(x, y);
-                return true;
-            },
-            async canSee(x, y) {
-                onMap(x, y);
-                if (game.vision_full_recalc) vision_recalc(0);
-                return !!cansee(x, y);
-            },
-            // A reflection overlay: the target square shows whoever or whatever is on
-            // the source square (display only; display.js show_reflection()).
-            // do.js goto_level() clears the overlays right after the `level_leave`
-            // hooks; ext_host.js restore() rebuilds them from `level.reflectionState`.
-            async reflect(sourceX, sourceY, targetX, targetY) {
-                onMap(sourceX, sourceY);
-                onMap(targetX, targetY);
-                game.ext.reflect[`${targetX},${targetY}`] = [sourceX, sourceY];
-                const occupied = show_reflection(targetX, targetY, [sourceX, sourceY]);
-                // The overlay was already checked; an empty source needs only the base.
-                if (!occupied) native_newsym(targetX, targetY);
-                return occupied;
-            },
-            permuteRectangles: (rectangles, order, options) => permute_rectangles(rectangles, order, options),
-            async unreflect(targetX, targetY) {
-                onMap(targetX, targetY);
-                delete game.ext.reflect[`${targetX},${targetY}`];
-                native_newsym(targetX, targetY);
-                return true;
-            },
-        }),
+    api.des = fromEntries(PLAIN_DES_FUNCTIONS.map((name) => [name, (...args) => designCall(name, ...args)]));
+    // An object of a module type is created through its `like` native name while
+    // `game.ext.making` stamps `obj.mod_id`; `contents` runs while sp_lev's
+    // container frame is pushed, then spo_pop_container() closes it.
+    api.des.object = async function object(spec) {
+        const customType = ext.types.objects[spec?.id];
+        const made = await whileMaking(customType,
+            () => designCall('object', withNativeId(spec, customType && OC_NAME[customType.like])));
+        const view = made.obj && objectView(made.obj);
+        try { if (typeof spec?.contents === 'function') await spec.contents(view); }
+        finally { if (made.isContainer) SPLEV.spo_pop_container(); }
+        return view;
+    };
+    // A module monster resolves by its registered pmnames name; `inventory` runs
+    // before spo_end_moninvent() (which calls m_dowear).
+    api.des.monster = async function monster(spec) {
+        const made = await designCall('monster', withNativeId(spec, monster_named(spec?.id)?.name));
+        const view = made.mtmp && monsterView(made.mtmp);
+        if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
+            try { await spec.inventory(view); }
+            finally { await SPLEV.spo_end_moninvent(); }
+        }
+        return view;
+    };
+    api.des.trap = async function trap(spec) {
+        const building = inBuilder(), at = spec?.coord ?? [spec?.x, spec?.y];
+        // maketrap replaces vl even when recreating an identical existing trap.
+        const before = !building && !isMapPair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, t.vl]));
+        await designCall('trap', spec);
+        if (!building) {
+            if (!before) newsym(...at);
+            else for (const t of chain(game.ftrap, 'ntrap'))
+                if (!before.has(t) || before.get(t) !== t.vl) newsym(t.tx, t.ty);
+        }
+    };
+    api.des.map_description = function map_description({ x, y, text, glyph, color }) {
+        x += inBuilder() ? game.gx.xstart : 0;
+        y += inBuilder() ? game.gy.ystart : 0;
+        onMap(x, y);
+        const key = mapdescKey(x, y);
+        if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
+        game.level.mapdesc[key] = mapDescription(text, color, glyph);
+    };
 
-        des: refuseUnknownNames('api.des', {
-            ...fromEntries(PLAIN_DES_FUNCTIONS.map((name) => [name, (...args) => designCall(name, ...args)])),
-            // An object of a module type is created through its `like` native name while
-            // `game.ext.making` stamps `obj.mod_id`; `contents` runs while sp_lev's
-            // container frame is pushed, then spo_pop_container() closes it.
-            async object(spec) {
-                const customType = ext.types.objects[spec?.id];
-                const made = await whileMaking(customType,
-                    () => designCall('object', withNativeId(spec, customType && OC_NAME[customType.like])));
-                const view = made.obj && objectView(made.obj);
-                try { if (typeof spec?.contents === 'function') await spec.contents(view); }
-                finally { if (made.isContainer) SPLEV.spo_pop_container(); }
-                return view;
-            },
-            // A module monster resolves by its registered pmnames name; `inventory` runs
-            // before spo_end_moninvent() (which calls m_dowear).
-            async monster(spec) {
-                const made = await designCall('monster', withNativeId(spec, monster_named(spec?.id)?.name));
-                const view = made.mtmp && monsterView(made.mtmp);
-                if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
-                    try { await spec.inventory(view); }
-                    finally { await SPLEV.spo_end_moninvent(); }
-                }
-                return view;
-            },
-            async trap(spec) {
-                const building = inBuilder(), at = spec?.coord ?? [spec?.x, spec?.y];
-                // maketrap replaces vl even when recreating an identical existing trap.
-                const before = !building && !isMapPair(at) && new Map(chain(game.ftrap, 'ntrap').map(t => [t, t.vl]));
-                await designCall('trap', spec);
-                if (!building) {
-                    if (!before) newsym(...at);
-                    else for (const t of chain(game.ftrap, 'ntrap'))
-                        if (!before.has(t) || before.get(t) !== t.vl) newsym(t.tx, t.ty);
-                }
-            },
-            map_description({ x, y, text, glyph, color }) {
-                x += inBuilder() ? game.gx.xstart : 0;
-                y += inBuilder() ? game.gy.ystart : 0;
-                onMap(x, y);
-                const key = mapdescKey(x, y);
-                if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
-                game.level.mapdesc[key] = mapDescription(text, color, glyph);
-            },
-        }),
+    api.selection = {};
+    api.selection.area = function area(...x1y1x2y2) {
+        // Selection needs the absolute origin but no temporary des coder.
+        const restore = beginRuntimeDesign(false);
+        try {
+            const selection = SPLEV.l_selection_fillrect(...x1y1x2y2);
+            selections.add(selection);
+            return selection;
+        } finally {
+            restore?.();
+        }
+    };
 
-        selection: refuseUnknownNames('api.selection', {
-            area(...x1y1x2y2) {
-                // Selection needs the absolute origin but no temporary des coder.
-                const restore = beginRuntimeDesign(false);
-                try {
-                    const selection = SPLEV.l_selection_fillrect(...x1y1x2y2);
-                    selections.add(selection);
-                    return selection;
-                } finally {
-                    restore?.();
-                }
-            },
-        }),
-    });
+    // Every group and the api itself refuse names this host lacks.
+    api.state = refuseUnknownNames('api.state', api.state);
+    api.monster = refuseUnknownNames('api.monster', api.monster);
+    api.map = refuseUnknownNames('api.map', api.map);
+    api.des = refuseUnknownNames('api.des', api.des);
+    api.selection = refuseUnknownNames('api.selection', api.selection);
+    return refuseUnknownNames('api', api);
 }
 
 export const ext_api = buildApi;
