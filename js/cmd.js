@@ -17014,7 +17014,10 @@ export async function _spoteffects_pickup(redrawPending = false) {
         /* pickup.c:724 `(gm.multi && !svc.context.run)` — e.g. life-saved hero
          * (multi = -1) teleported by drown() must not autopickup. */
         const _multi_busy = !!(g.multi | 0) && !(game.context?.run | 0);
-        if (ct >= 1 && game.flags?.pickup && !_notake && !_multi_busy) {
+        /* pickup.c:774-786: autopick() tests the attached chain too (only the
+         * menu filter is all_but_uchain), so a square holding just uchain still
+         * resets pickup_prev and observes the chain before pickup_object declines. */
+        if (game.flags?.pickup && !_notake && !_multi_busy) {
             const picks = [];
             for (let o = head; o; o = o.nexthere)
                 if (_autopick_testobj(o)) picks.push(o);
