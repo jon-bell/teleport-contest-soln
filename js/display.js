@@ -2970,6 +2970,7 @@ export function map_invisible(x, y) {
     if (loc && game.level?.flags?.hero_memory)
         loc.remembered_glyph = { ch: 'I', color: NO_COLOR, decgfx: false,
                                  cls: GLYPHCLS_INVIS };
+    if ((x | 0) === 0) return; /* display.c:1939-1941 show_glyph ignores column 0 */
     show_glyph_cell(x, y, 'I', NO_COLOR, false, 0, GLYPHCLS_INVIS);
 }
 
