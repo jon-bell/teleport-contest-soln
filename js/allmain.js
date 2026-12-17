@@ -1435,6 +1435,8 @@ export async function nh_timeout_wield_turn() {
 }
 async function faithful_moveloop_turn() {
     const g = game;
+    dobjsfree(); // C allmain.c:192, ahead of this call's world block
+    g._worldBlockCmdSeq = g._cmdSeq | 0;
     // C allmain.c:245 — u.umovement -= NORMAL_SPEED (time passed this key).
     g.u = g.u || {};
     g.u.umovement = ((g.u.umovement || 0) - NORMAL_SPEED) | 0;
@@ -5456,6 +5458,7 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, _learnBegunEar
             // C ref: allmain.c:594 — domove() for the next hero step.  May itself
             // nomul(0) (hack.c run/walk-into-obstruction OR the arrival-tile door-stop
             // at hack.c:2949) → multi=0, ending it.
+            g._cmdSeq = (g._cmdSeq | 0) + 1;
             await domove(g.u.dx, g.u.dy);
             // Commit this step's result line onto the run's live topline now, in C's
             // generation order, before the NEXT iteration's world block plines are
@@ -5707,7 +5710,11 @@ async function moveloop_core_impl(cancelledExtcmd = false) {
     const g = game;
     // C allmain.c:187-190: customization processing precedes deferred frees.
     if (g.iflags.pending_customizations) maybe_shuffle_customizations();
-    dobjsfree();
+    /* C allmain.c:192 frees once per moveloop_core call, ahead of that call's
+     * world block.  When no command has run since the last world block (an
+     * eager turn, an interrupted run, an imported checkpoint) this is still
+     * that C call: what its world block deleted stays queued at the prompt. */
+    if (g._worldBlockCmdSeq !== (g._cmdSeq | 0)) dobjsfree();
     // C allmain.c:232-235 — clear object-chain bypass bits before the
     // per-turn world block, but only when a bypass was actually requested.
     // Eager turns and imported checkpoints resume the same native input tail.

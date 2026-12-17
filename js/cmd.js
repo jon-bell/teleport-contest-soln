@@ -14243,6 +14243,7 @@ async function dispatch_command(command, outcome = {}, queued = false) {
 // C cmd.c:rhack. Prefixes loop inside this invocation; repeat recursively
 // enters the same dispatcher. Keyboard and queued entries share execution.
 export async function rhack(key, resuming = false) {
+    game._cmdSeq = (game._cmdSeq | 0) + 1; /* a command since the last world block (allmain.js dobjsfree) */
     /* a menu search's ^P history-window corner belongs to that menu only */
     game._menu_search_corner = null;
     const g = game;
