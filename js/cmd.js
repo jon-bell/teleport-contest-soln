@@ -8243,7 +8243,7 @@ export async function build_enlightenment_lines(final = 0, mode = BASICENLIGHTEN
                 : `${uen} out of ${uenmax} ${Power}`, ''));
     /* C ref: insight.c:756-771 — polymorphed hero's hit dice. */
     if (_enl_poly) {
-        const mlvl = (g.youmonst?.data?.mlevel ?? permonstTemplate(u.umonnum | 0)?.mlevel ?? 0) | 0;
+        const mlvl = (permonstTemplate(u.umonnum | 0)?.mlevel ?? g.youmonst?.data?.mlevel ?? 0) | 0;    /* mons[u.umonnum], not youmonst.data */
         lines.push(_you_have(mlvl === 0 ? '0 hit dice (actually 1/2)'
             : mlvl === 1 ? '1 hit die' : `${mlvl} hit dice`, ''));
     }
