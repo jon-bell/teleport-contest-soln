@@ -4014,6 +4014,12 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, _learnBegunEar
         if (!tinInterrupted) {
             await _resume_wish_check(); // C allmain.c:200-201
             await faithful_moveloop_turn();
+            /* C allmain.c:453-471 — this call's redraw tail (hallucinating:
+             * see_monsters/see_objects/see_traps, DISPLAY-stream draws) runs
+             * BEFORE its vision_recalc(0), as in the engrave driver below; the
+             * next JS invocation resumes at rhack, past this tail. */
+            await faithful_input_redraw();
+            g._ff_input_tail_done = true;
             if (g.vision_full_recalc) {
                 vision_recalc(0);
                 g.vision_full_recalc = 0;
