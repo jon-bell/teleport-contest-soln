@@ -5906,7 +5906,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
         /* Under iflags.force_invmenu getobj never calls yn_function
          * (invent.c:1922-1930), so no prompt stands: a plain pline. */
         if (g.iflags?.force_invmenu) await pline('Not carrying anything.');
-        else await force_more('Not carrying anything.');
+        else await Display.pline_more('Not carrying anything.');
         return 0;
     }
     /* flags.inv_order / let_to_name tables — module scope (see their
