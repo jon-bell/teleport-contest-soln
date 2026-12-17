@@ -6698,13 +6698,14 @@ export function m_harmless_trap(mtmp, ttmp) {
     const sokoban = !!(game.level?.flags?.sokoban_rules ?? game.sokoban);
     if (!sokoban && floor_trigger_dm(ttyp) && (is_floater_dm(mtmp) || isFlyer))
         return true;
+    const harmlessSokobanBoulder = ttyp === T_ROLLBOULDER && In_sokoban(game.u.uz);
     switch (ttyp) {
         case T_ARROW: case T_DART: case T_ROCK: case T_SQKY:
         case T_LANDMINE:
             break;
         case T_ROLLBOULDER:
             /* the Sokoban rolling boulder traps are not dangerous */
-            if (In_sokoban(game.u.uz))
+            if (harmlessSokobanBoulder)
                 return true;
             break;
         case T_BEAR:

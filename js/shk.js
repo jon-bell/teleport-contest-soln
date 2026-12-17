@@ -1011,13 +1011,13 @@ async function pay_billed_items(shkp, ibillct, ibill, stashed_gold, paidBox, pur
     do {
         if (purchase) {
             /* A partly used stack can have two bill lines. */
-            let purchaseTotal = 0;
-            for (let indx = 0; indx < ibillct; ++indx) {
-                if (ibill[indx].obj !== purchase) continue;
-                ibill[indx].queuedpay = true;
-                purchaseTotal += ibill[indx].cost;
+            const usedAndRemaining = ibill.slice(0, ibillct).filter((entry) => entry.obj === purchase);
+            let stackTotal = 0;
+            for (const entry of usedAndRemaining) {
+                entry.queuedpay = true;
+                stackTotal += entry.cost;
             }
-            if (await insufficient_funds(shkp, purchase, purchaseTotal))
+            if (await insufficient_funds(shkp, purchase, stackTotal))
                 return false;
             queuedpay = true;
             itemize = false;

@@ -8497,8 +8497,10 @@ export function _statusRows3(pinnedRow) {
      * row-3 layout again: its snapshot already holds that physical row. */
     if (pinnedRow != null) return [row1, row2, pinnedRow];
     const extras = _statusExtras(true);
-    if (extras.length || _painted_version_text())
-        return [row1, row2, _statusRow3(p, row1, row2, extras)];
+    if (extras.length || _painted_version_text()) {
+        const row3Order = ['desc', 'time', 'weapon', 'armor', 'terrain', 'conditions', 'version'];
+        return [row1, row2, _statusRow3(p, row1, row2, extras, row3Order)];
+    }
     /* With no equipment/terrain/version fields, retain the ordinary width
      * fitting after indenting the condition field. */
     const front = `${p.desc}${p.time}`;
@@ -8518,7 +8520,7 @@ function _shrinkConds(s, level) {
         s = s.replace(new RegExp(` ${names[0]}(?= |$)`), ` ${names[level]}`);
     return s;
 }
-function _statusRow3(p, row1, row2, extras) {
+function _statusRow3(p, row1, row2, extras, row3Order) {
     const seq = game._botlPaintSeq | 0;
     const st = game._st3 ||= { fields: {}, row: '', seq: -1 };
     const reset = st.seq !== seq && !!game.disp?.botlx;
@@ -8537,10 +8539,9 @@ function _statusRow3(p, row1, row2, extras) {
         if (fitLen(desc, conds) > 79)
             desc = desc.replace(/^(?:Dlvl|Tutorial):/, 'Dl:');
     }
-    const optional = (fieldId) => extras.filter(([id]) => id === fieldId);
-    const row3Fields = [['desc', desc], ['time', p.time],
-        ...optional('weapon'), ...optional('armor'), ...optional('terrain'),
-        ['conditions', conds], ...vers];
+    const shown = new Map([['desc', desc], ['time', p.time], ...extras,
+        ['conditions', conds], ...vers]);
+    const row3Fields = row3Order.filter((id) => shown.has(id)).map((id) => [id, shown.get(id)]);
     const signature = JSON.stringify([row1, row2, row3Fields]);
     if (signature === st.signature && !reset) { st.seq = seq; return st.row; }
     const force = reset || !st.signature;

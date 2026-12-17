@@ -733,13 +733,14 @@ function m_harmless_trap_mv(mtmp, ttmp) {
         && (((_MONS_MV[mndx][5] | 0) & 0x04) !== 0);
     if (!In_sokoban(game.u?.uz) && floor_trigger_mv(ttyp) && isFlyer)
         return true;
+    const harmlessSokobanBoulder = ttyp === T_ROLLBOULDER_MV && In_sokoban(game.u?.uz);
     switch (ttyp) {
         case T_ARROW_MV: case T_DART_MV: case T_ROCK_MV: case T_SQKY_MV:
         case T_LANDMINE_MV:
             break;
         case T_ROLLBOULDER_MV:
             /* the Sokoban rolling boulder traps are not dangerous */
-            if (In_sokoban(game.u?.uz)) return true;
+            if (harmlessSokobanBoulder) return true;
             break;
         case T_BEAR_MV:
             if (msize <= MZ_SMALL_MV || amorphous || unsolid) return true;
