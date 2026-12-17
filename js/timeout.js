@@ -1110,7 +1110,7 @@ export function obj_is_local(obj) {
     case OBJ_MINVENT:
         return mon_is_local(obj.ocarry);
     }
-    throw new Error('obj_is_local');
+    throw Object.assign(new Error('obj_is_local'), { nhPanic: true });
 }
 
 /* C ref: timeout.c:2603-2617 timer_is_local(timer_element *). */
@@ -1125,7 +1125,7 @@ function timer_is_local(timer) {
     case TIMER_MONSTER:
         return mon_is_local(timer.arg.a_monst);
     }
-    throw new Error('timer_is_local');
+    throw Object.assign(new Error('timer_is_local'), { nhPanic: true });
 }
 
 export function save_timers_level() {
