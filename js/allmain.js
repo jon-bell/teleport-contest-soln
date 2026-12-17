@@ -544,7 +544,12 @@ export async function newgame() {
         rows[rows.length - 1] = rows[rows.length - 1].replace(/AC:-?\d+/, `AC:${preInitAc}`);
         g._screen_output = rows.join('\n');
         g._rawCursorFrozen = [0, cur[1] + 1, 1];
-        await nhgetch();
+        /* wintty.c:3628-3629,778 tty_wait_synch() -> getret() -> xwaitforspace(" "):
+         * only Return, space or ESC continue (getline.c:239-254); another key rings the bell. */
+        for (;;) {
+            const wc = await nhgetch();
+            if (wc === 10 || wc === 13 || wc === 27 || wc === 32) break;
+        }
         /* wait_synch() leaves the raw_printf row physically on the terminal;
          * later windows (legacy quote) only erase from their own offx. */
         if (noReport) g._blank_below_window = true;
