@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "calibratedAt": "2026-12-17",
+  "engine": "sim-haiku.mjs",
+  "model": "haiku",
+  "resolvedModel": "claude-haiku-5-5",
+  "questionsFile": "questions-behav100.jsonl",
+  "questionCounts": {
+    "total": 100,
+    "upstream": 48,
+    "livesnap": 29,
+    "extension": 19,
+    "undo": 4,
+    "zeroBlindOf4": 91
+  },
+  "categoryWeights": {
+    "upstream": 0.5,
+    "livesnap": 0.29,
+    "extension": 0.195,
+    "undo": 0.015
+  },
+  "params": {
+    "budget": 15000,
+    "cpt": 2.6,
+    "maxTurns": 10,
+    "grepHits": 40,
+    "readLines": 80,
+    "readChars": 6000,
+    "showStat": true,
+    "diffContext": 3,
+    "mode": "stripped"
+  },
+  "calibration": {
+    "dec12_9teams": {
+      "n": 9,
+      "spearmanRho": 0.9167,
+      "pearsonR": 0.957,
+      "r2": 0.9158,
+      "slope": 1.253,
+      "intercept": 2.98,
+      "meanBias": -12.92,
+      "rawRMSE": 13.96,
+      "fitRMSE": 4.42,
+      "looRMSE": 5.59,
+      "ownPortBiasPp": 0.63
+    },
+    "allStripped_dec05_dec12": {
+      "n": 17,
+      "spearmanRho": 0.8656,
+      "pearsonR": 0.8978,
+      "r2": 0.806,
+      "slope": 1.194,
+      "intercept": 5.62,
+      "meanBias": -13.28,
+      "rawRMSE": 15.0,
+      "fitRMSE": 6.62,
+      "looRMSE": 7.3,
+      "ownPortBiasPp": 1.29
+    },
+    "withinTeamDeltas": {
+      "lockwo_a1dba6e_to_e17f7bb": { "judge": 12.75, "sim": 16.28 },
+      "jon-bell_3a4dba8_to_1ffba79": { "judge": -1.75, "sim": -1.45 },
+      "vtjeng_9daa68f_to_dd1b575": { "judge": -4.0, "sim": 0.01 },
+      "Teoman21_498014c_to_3e353cc": { "judge": -14.63, "sim": -0.49 },
+      "jrqc_c79cc2d_to_b31cdca": { "judge": 6.88, "sim": -4.24 }
+    }
+  },
+  "jonBellHistory": {
+    "3a4dba8": { "judge": 68.25, "simWeighted": 55.96, "predDec12": 73.1, "predAll17": 72.44 },
+    "1ffba79": { "judge": 66.5, "simWeighted": 54.51, "predDec12": 71.28, "predAll17": 70.7 },
+    "06a1f28": { "judge": null, "simWeighted": 53.8, "predDec12": 70.39, "predAll17": 69.86 },
+    "0559a10": { "judge": null, "simWeighted": 54.52, "predDec12": 71.29, "predAll17": 70.72 }
+  }
+}

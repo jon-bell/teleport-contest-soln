@@ -1,0 +1,483 @@
+{
+  "bankSha256": "215911be32f44266f79dcf81775aea8772a838d2a039e755de77e09de0789d85",
+  "modelSha256": "6b39cb52ae9b43f08135e4f1602a81cd5593cd55c112b00c80c1d6aad2a45669",
+  "configSha256": "cba4cf21495d41739345abab9824ef2985f020d91072bf3237d2e66126f53fb0",
+  "uniqueCommits": [
+    {
+      "key": "vtjeng_1a156b3",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "1a156b3bf2e0612e71877dce5bf63fe37fa62bff"
+    },
+    {
+      "key": "jon-bell_3a4dba8",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "3a4dba838e301058b657f46bb93ba90bf31a8bbb"
+    },
+    {
+      "key": "lockwo_a1dba6e",
+      "owner": "lockwo",
+      "repo": "lockwo/teleport-contest",
+      "base": "5d493445a519bfd5d44eab74eff304d848026f35",
+      "commit": "a1dba6e184656d2d697f0cda7bc7ed671dbede7b"
+    },
+    {
+      "key": "serteal_3029d70",
+      "owner": "serteal",
+      "repo": "serteal/teleport-contest",
+      "base": "f8a96adb7fb406f50104b8a6ce7be8a1cbbf5553",
+      "commit": "3029d70f71ce2263fa849df6498ca184736fb4ff"
+    },
+    {
+      "key": "NoahBPeterson_94b2967",
+      "owner": "NoahBPeterson",
+      "repo": "NoahBPeterson/teleport-contest",
+      "base": "748bd548d025462855f717185cad12cb8ab421e5",
+      "commit": "94b29674f1381dc3f6451366fd31f1c36e215fcf"
+    },
+    {
+      "key": "rohitgandikota_a46426c",
+      "owner": "rohitgandikota",
+      "repo": "rohitgandikota/teleport-contest",
+      "base": "e036e6c0350a61c5ee04d01756c0f50356e9f2e9",
+      "commit": "a46426c4631e0ad34bb5102b838f4c9775e4a4db"
+    },
+    {
+      "key": "Teoman21_498014c",
+      "owner": "Teoman21",
+      "repo": "Teoman21/teleport-contest",
+      "base": "552da2833656157b233e8243a325ae86def01457",
+      "commit": "498014c7bbf1561ac43917f581d34ecde6111df8"
+    },
+    {
+      "key": "asriniva_ca642e8",
+      "owner": "asriniva",
+      "repo": "asriniva/teleport-contest",
+      "base": "87baf07bb45d5d94efb018ffa5d25d59640a7229",
+      "commit": "ca642e84364fb5cbba9a03264fcda9320d7036c8"
+    },
+    {
+      "key": "jrqc_c79cc2d",
+      "owner": "jrqc",
+      "repo": "jrqc/teleport-contest",
+      "base": "8e69e35b2b9c4d262c62e4c7070f360c8aeefddc",
+      "commit": "c79cc2dddcb8aa4ec668f9efada1816e7bc10192"
+    },
+    {
+      "key": "vtjeng_9daa68f",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "9daa68f1113725637703de2b048221377c81a454"
+    },
+    {
+      "key": "jon-bell_f2000a3",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "f2000a321a8c9a7b09001f7f4ba18e5a94e4386e"
+    },
+    {
+      "key": "vtjeng_dd1b575",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "dd1b57538cddcd3f0907210c54bcfe6c6f2ad7c6"
+    },
+    {
+      "key": "lockwo_e17f7bb",
+      "owner": "lockwo",
+      "repo": "lockwo/teleport-contest",
+      "base": "5d493445a519bfd5d44eab74eff304d848026f35",
+      "commit": "e17f7bb4aa0312ecd57663eaebfc66aefcf7d615"
+    },
+    {
+      "key": "jon-bell_1ffba79",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "1ffba79ae7ccc7df8f2ccbdc09b1c2b58328491a"
+    },
+    {
+      "key": "asriniva_4de6cfa",
+      "owner": "asriniva",
+      "repo": "asriniva/teleport-contest",
+      "base": "87baf07bb45d5d94efb018ffa5d25d59640a7229",
+      "commit": "4de6cfa45d23d8f470caff068136d7d622f44157"
+    },
+    {
+      "key": "jrqc_b31cdca",
+      "owner": "jrqc",
+      "repo": "jrqc/teleport-contest",
+      "base": "8e69e35b2b9c4d262c62e4c7070f360c8aeefddc",
+      "commit": "b31cdca30b5854d074854d807c4eb7f47a455c8b"
+    },
+    {
+      "key": "Teoman21_3e353cc",
+      "owner": "Teoman21",
+      "repo": "Teoman21/teleport-contest",
+      "base": "552da2833656157b233e8243a325ae86def01457",
+      "commit": "3e353cc33660b259ba46ad9cba7ae4dd35679609"
+    }
+  ],
+  "records": [
+    {
+      "id": "vtjeng-1a156b3-dec05",
+      "cohort": "dec05",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "1a156b3bf2e0612e71877dce5bf63fe37fa62bff",
+      "mode": "stripped",
+      "judge": 76.75,
+      "measuredAt": "2026-12-05T05:58:17.241Z"
+    },
+    {
+      "id": "jon-bell-3a4dba8-dec05",
+      "cohort": "dec05",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "3a4dba838e301058b657f46bb93ba90bf31a8bbb",
+      "mode": "stripped",
+      "judge": 68.25,
+      "measuredAt": "2026-12-05T05:10:39.310Z"
+    },
+    {
+      "id": "lockwo-a1dba6e-dec05",
+      "cohort": "dec05",
+      "owner": "lockwo",
+      "repo": "lockwo/teleport-contest",
+      "base": "5d493445a519bfd5d44eab74eff304d848026f35",
+      "commit": "a1dba6e184656d2d697f0cda7bc7ed671dbede7b",
+      "mode": "stripped",
+      "judge": 58.62500000000001,
+      "measuredAt": "2026-12-05T04:58:04.355Z"
+    },
+    {
+      "id": "serteal-3029d70-dec05",
+      "cohort": "dec05",
+      "owner": "serteal",
+      "repo": "serteal/teleport-contest",
+      "base": "f8a96adb7fb406f50104b8a6ce7be8a1cbbf5553",
+      "commit": "3029d70f71ce2263fa849df6498ca184736fb4ff",
+      "mode": "stripped",
+      "judge": 38.875,
+      "measuredAt": "2026-12-05T04:51:29.836Z"
+    },
+    {
+      "id": "NoahBPeterson-94b2967-dec05",
+      "cohort": "dec05",
+      "owner": "NoahBPeterson",
+      "repo": "NoahBPeterson/teleport-contest",
+      "base": "748bd548d025462855f717185cad12cb8ab421e5",
+      "commit": "94b29674f1381dc3f6451366fd31f1c36e215fcf",
+      "mode": "stripped",
+      "judge": 43,
+      "measuredAt": "2026-12-05T05:21:30.818Z"
+    },
+    {
+      "id": "rohitgandikota-a46426c-dec05",
+      "cohort": "dec05",
+      "owner": "rohitgandikota",
+      "repo": "rohitgandikota/teleport-contest",
+      "base": "e036e6c0350a61c5ee04d01756c0f50356e9f2e9",
+      "commit": "a46426c4631e0ad34bb5102b838f4c9775e4a4db",
+      "mode": "stripped",
+      "judge": 59.375,
+      "measuredAt": "2026-12-05T05:48:53.213Z"
+    },
+    {
+      "id": "Teoman21-498014c-dec05",
+      "cohort": "dec05",
+      "owner": "Teoman21",
+      "repo": "Teoman21/teleport-contest",
+      "base": "552da2833656157b233e8243a325ae86def01457",
+      "commit": "498014c7bbf1561ac43917f581d34ecde6111df8",
+      "mode": "stripped",
+      "judge": 48.75,
+      "measuredAt": "2026-12-05T05:29:16.430Z"
+    },
+    {
+      "id": "asriniva-ca642e8-dec05",
+      "cohort": "dec05",
+      "owner": "asriniva",
+      "repo": "asriniva/teleport-contest",
+      "base": "87baf07bb45d5d94efb018ffa5d25d59640a7229",
+      "commit": "ca642e84364fb5cbba9a03264fcda9320d7036c8",
+      "mode": "stripped",
+      "judge": 33.125,
+      "measuredAt": "2026-12-05T05:02:40.295Z"
+    },
+    {
+      "id": "jrqc-c79cc2d-dec05",
+      "cohort": "dec05",
+      "owner": "jrqc",
+      "repo": "jrqc/teleport-contest",
+      "base": "8e69e35b2b9c4d262c62e4c7070f360c8aeefddc",
+      "commit": "c79cc2dddcb8aa4ec668f9efada1816e7bc10192",
+      "mode": "stripped",
+      "judge": 30.25,
+      "measuredAt": "2026-12-05T05:30:55.687Z"
+    },
+    {
+      "id": "vtjeng-9daa68f-dec05",
+      "cohort": "dec05",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "9daa68f1113725637703de2b048221377c81a454",
+      "mode": "stripped",
+      "judge": 77.875,
+      "measuredAt": "2026-12-05T11:54:46.736Z"
+    },
+    {
+      "id": "jon-bell-f2000a3-dec05",
+      "cohort": "dec05",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "f2000a321a8c9a7b09001f7f4ba18e5a94e4386e",
+      "mode": "stripped",
+      "judge": 65.25,
+      "measuredAt": "2026-12-05T11:54:12.057Z"
+    },
+    {
+      "id": "vtjeng-dd1b575-dec12",
+      "cohort": "dec12",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "dd1b57538cddcd3f0907210c54bcfe6c6f2ad7c6",
+      "mode": "stripped",
+      "judge": 73.875,
+      "answers": {
+        "correct": 591,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:34:03.843Z"
+    },
+    {
+      "id": "vtjeng-dd1b575-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "vtjeng",
+      "repo": "vtjeng/teleport-contest",
+      "base": "1d9090a0b2a217932c32bb0ed9bde36c33c5149b",
+      "commit": "dd1b57538cddcd3f0907210c54bcfe6c6f2ad7c6",
+      "mode": "kept",
+      "judge": 70.8,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "lockwo-e17f7bb-dec12",
+      "cohort": "dec12",
+      "owner": "lockwo",
+      "repo": "lockwo/teleport-contest",
+      "base": "5d493445a519bfd5d44eab74eff304d848026f35",
+      "commit": "e17f7bb4aa0312ecd57663eaebfc66aefcf7d615",
+      "mode": "stripped",
+      "judge": 71.375,
+      "answers": {
+        "correct": 571,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:05:36.846Z"
+    },
+    {
+      "id": "lockwo-e17f7bb-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "lockwo",
+      "repo": "lockwo/teleport-contest",
+      "base": "5d493445a519bfd5d44eab74eff304d848026f35",
+      "commit": "e17f7bb4aa0312ecd57663eaebfc66aefcf7d615",
+      "mode": "kept",
+      "judge": 66.1,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "jon-bell-1ffba79-dec12",
+      "cohort": "dec12",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "1ffba79ae7ccc7df8f2ccbdc09b1c2b58328491a",
+      "mode": "stripped",
+      "judge": 66.5,
+      "answers": {
+        "correct": 532,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T08:37:44.629Z"
+    },
+    {
+      "id": "jon-bell-1ffba79-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "jon-bell",
+      "repo": "jon-bell/teleport-contest-soln",
+      "base": "19ab5666b124e041c5d8f32974ae697bc3eb165b",
+      "commit": "1ffba79ae7ccc7df8f2ccbdc09b1c2b58328491a",
+      "mode": "kept",
+      "judge": 66.1,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "serteal-3029d70-dec12",
+      "cohort": "dec12",
+      "owner": "serteal",
+      "repo": "serteal/teleport-contest",
+      "base": "f8a96adb7fb406f50104b8a6ce7be8a1cbbf5553",
+      "commit": "3029d70f71ce2263fa849df6498ca184736fb4ff",
+      "mode": "stripped",
+      "judge": 46.125,
+      "answers": {
+        "correct": 369,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:29:07.742Z"
+    },
+    {
+      "id": "serteal-3029d70-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "serteal",
+      "repo": "serteal/teleport-contest",
+      "base": "f8a96adb7fb406f50104b8a6ce7be8a1cbbf5553",
+      "commit": "3029d70f71ce2263fa849df6498ca184736fb4ff",
+      "mode": "kept",
+      "judge": 41.5,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "NoahBPeterson-94b2967-dec12",
+      "cohort": "dec12",
+      "owner": "NoahBPeterson",
+      "repo": "NoahBPeterson/teleport-contest",
+      "base": "748bd548d025462855f717185cad12cb8ab421e5",
+      "commit": "94b29674f1381dc3f6451366fd31f1c36e215fcf",
+      "mode": "stripped",
+      "judge": 46,
+      "answers": {
+        "correct": 368,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:02:50.022Z"
+    },
+    {
+      "id": "NoahBPeterson-94b2967-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "NoahBPeterson",
+      "repo": "NoahBPeterson/teleport-contest",
+      "base": "748bd548d025462855f717185cad12cb8ab421e5",
+      "commit": "94b29674f1381dc3f6451366fd31f1c36e215fcf",
+      "mode": "kept",
+      "judge": 31.3,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "asriniva-4de6cfa-dec12",
+      "cohort": "dec12",
+      "owner": "asriniva",
+      "repo": "asriniva/teleport-contest",
+      "base": "87baf07bb45d5d94efb018ffa5d25d59640a7229",
+      "commit": "4de6cfa45d23d8f470caff068136d7d622f44157",
+      "mode": "stripped",
+      "judge": 33.875,
+      "answers": {
+        "correct": 271,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T08:31:09.159Z"
+    },
+    {
+      "id": "asriniva-4de6cfa-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "asriniva",
+      "repo": "asriniva/teleport-contest",
+      "base": "87baf07bb45d5d94efb018ffa5d25d59640a7229",
+      "commit": "4de6cfa45d23d8f470caff068136d7d622f44157",
+      "mode": "kept",
+      "judge": 32.5,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "rohitgandikota-a46426c-dec12",
+      "cohort": "dec12",
+      "owner": "rohitgandikota",
+      "repo": "rohitgandikota/teleport-contest",
+      "base": "e036e6c0350a61c5ee04d01756c0f50356e9f2e9",
+      "commit": "a46426c4631e0ad34bb5102b838f4c9775e4a4db",
+      "mode": "stripped",
+      "judge": 61,
+      "answers": {
+        "correct": 488,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:05:04.706Z"
+    },
+    {
+      "id": "rohitgandikota-a46426c-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "rohitgandikota",
+      "repo": "rohitgandikota/teleport-contest",
+      "base": "e036e6c0350a61c5ee04d01756c0f50356e9f2e9",
+      "commit": "a46426c4631e0ad34bb5102b838f4c9775e4a4db",
+      "mode": "kept",
+      "judge": 61.8,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "jrqc-b31cdca-dec12",
+      "cohort": "dec12",
+      "owner": "jrqc",
+      "repo": "jrqc/teleport-contest",
+      "base": "8e69e35b2b9c4d262c62e4c7070f360c8aeefddc",
+      "commit": "b31cdca30b5854d074854d807c4eb7f47a455c8b",
+      "mode": "stripped",
+      "judge": 37.125,
+      "answers": {
+        "correct": 297,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T08:31:52.148Z"
+    },
+    {
+      "id": "jrqc-b31cdca-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "jrqc",
+      "repo": "jrqc/teleport-contest",
+      "base": "8e69e35b2b9c4d262c62e4c7070f360c8aeefddc",
+      "commit": "b31cdca30b5854d074854d807c4eb7f47a455c8b",
+      "mode": "kept",
+      "judge": 35.3,
+      "measuredAt": "2026-12-15"
+    },
+    {
+      "id": "Teoman21-3e353cc-dec12",
+      "cohort": "dec12",
+      "owner": "Teoman21",
+      "repo": "Teoman21/teleport-contest",
+      "base": "552da2833656157b233e8243a325ae86def01457",
+      "commit": "3e353cc33660b259ba46ad9cba7ae4dd35679609",
+      "mode": "stripped",
+      "judge": 34.125,
+      "answers": {
+        "correct": 273,
+        "attempts": 800
+      },
+      "measuredAt": "2026-12-12T09:29:21.736Z"
+    },
+    {
+      "id": "Teoman21-3e353cc-dec12-kept",
+      "cohort": "dec15_kept",
+      "owner": "Teoman21",
+      "repo": "Teoman21/teleport-contest",
+      "base": "552da2833656157b233e8243a325ae86def01457",
+      "commit": "3e353cc33660b259ba46ad9cba7ae4dd35679609",
+      "mode": "kept",
+      "judge": 35.8,
+      "measuredAt": "2026-12-15"
+    }
+  ]
+}
