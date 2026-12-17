@@ -19,7 +19,7 @@ const argv = process.argv.slice(2);
 const pos = [];
 for (let i = 0; i < argv.length; i++) {
     if (argv[i].startsWith('--')) {
-        if (!['--opaque', '--allow-in', '--no-stat'].includes(argv[i])) i++;
+        if (!['--opaque', '--sealed', '--allow-in', '--no-stat'].includes(argv[i])) i++;
     } else {
         pos.push(argv[i]);
     }
@@ -44,7 +44,8 @@ const TOOL_OUT_CHARS = Number(opt('--read-chars', 6000));
 const ATTEMPTS = Number(opt('--attempts', 1));
 const CONC = Number(opt('--conc', 12));
 const MODEL = opt('--model', 'haiku');
-const OPAQUE = has('--opaque');
+const SEALED = has('--sealed');
+const OPAQUE = has('--opaque') || SEALED;
 const ALLOW_IN = has('--allow-in');
 const SHOW_STAT = !has('--no-stat');
 const MAX_STAT = Number(opt('--max-stat', 0)); // 0 = show all changed files
@@ -204,7 +205,7 @@ async function runAttempt(q) {
             model: MODEL,
             tools: '',
             maxTurns: 1,
-            budget: 0.05,
+            budget: 0.25,
         });
         totalCost += r.cost || 0;
         const raw = (r.result || '').trim();
@@ -230,7 +231,7 @@ async function runAttempt(q) {
             const fp = transcript + '\nBUDGET EXHAUSTED. Reply NOW with one line: ANSWER: <letter A-E or single number>';
             spentTok += baseSysTok + fp.length / CHARS_PER_TOKEN;
             const r2 = await runHaiku({
-                cwd: EMPTY, prompt: fp, system: SYS, model: MODEL, tools: '', maxTurns: 1, budget: 0.05,
+                cwd: EMPTY, prompt: fp, system: SYS, model: MODEL, tools: '', maxTurns: 1, budget: 0.25,
             });
             totalCost += r2.cost || 0;
             const ans = parseAnswer(r2.result);
