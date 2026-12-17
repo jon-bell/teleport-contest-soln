@@ -865,6 +865,8 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const ruleset = record.game?.manifest?.ruleset;
     if (!global || ruleset?.name !== RULESET.name || ruleset.variant !== RULESET.variant
         || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
+    const levelParts = [record.game.manifest.currentLevel, ...(record.game.manifest.levels ?? []).map(level => level.part?.partId)];
+    for (const partId of levelParts) if (!record.game.parts[partId]) refuse(`level part ${partId} is missing`);
     validatePortableWornMasks(record.game.parts, refuse);
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
