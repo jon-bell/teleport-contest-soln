@@ -4,9 +4,11 @@
 // Each path starts at game; command state, the lock attempt and repeat
 // queue name their native owners explicitly.
 import * as Makemon from './makemon.js';
-import { bounded, bool, choice, constant, countedList, derived, dualSync, fields, flag, historic, int, int64,
-    levelId, linked, moduleObjectTypeByKey, monsterKey, monsterRef, nativeText, objectKey, objectRef,
-    orNull, orderedSet, point, record, same, species, text, vocabulary, withDefault,
+import {
+    bool, bounded, choice, constant, countedList, derived, dualSync, fieldsOf, flag, historic, int,
+    int64, levelId, linked, moduleObjectTypeByKey, monsterKey, monsterRef, nativeText, objectKey,
+    objectRef, orNull, orderedSet, point, record, recordOf, same, species, text, vocabulary,
+    withDefault,
 } from './livesnap_codecs.js';
 import { migrationTraits } from './livesnap_objects.js';
 import { HUNGER } from './livesnap_hero.js';
@@ -86,7 +88,7 @@ export const resumableCommandWork = state => state.u.utotype || state.context.re
     || state.context.victual?.piece || state.context.tin?.tin || state.context.spbook?.book
     || state.xlock?.usedtime || state.context.takeoff?.mask
     || (state.context.digging?.effort && state.context.digging.level?.dlevel > 0);
-export const COMMAND_CONTEXT = fields({
+export const COMMAND_CONTEXT = fieldsOf(flag, {
     wizardCount: ["context.no_of_wizards", int],
     runMode: ["context.run", vocabulary.commandRunMode, "none"],
     startingPet: ["context.startingpet_mid", historic("monster"), null],
@@ -103,15 +105,15 @@ export const COMMAND_CONTEXT = fields({
     tipsShown: ["context.tips", tipsShown],
     jingle: ["context.jingle", text],
     lockAttempt: ["xlock", lockAttempt, null],
-    digging: ["context.digging", record({
+    digging: ["context.digging", recordOf(flag, {
         effort: ["effort", int],
         level: ["level", { enc: lev => lev?.dlevel > 0 ? levelId.enc(lev) : null, dec: levelId.dec }, null],
         position: ["pos", point],
         lastDigMove: ["lastdigtime", int64],
-        down: ["down", flag],
-        chewing: ["chew", flag],
-        warned: ["warned", flag],
-        quiet: ["quiet", flag]
+        down: "down",
+        chewing: "chew",
+        warned: "warned",
+        quiet: "quiet"
     })],
     tin: ["context.tin", record({
         object: ["tin", objectRef, null],
@@ -129,15 +131,15 @@ export const COMMAND_CONTEXT = fields({
         cancelledPuttingOn: ["cancelled_don", flag],
         verb: ["disrobing", text]
     })],
-    meal: ["context.victual", record({
+    meal: ["context.victual", recordOf(flag, {
         object: ["piece", objectRef, null],
         usedTurns: ["usedtime", int],
         requiredTurns: ["reqtime", int],
         nutritionPerTurnCode: ["nmod", int],
-        couldChoke: ["canchoke", flag],
-        fullWarningGiven: ["fullwarn", flag],
-        eating: ["eating", flag],
-        resetAtTurnEnd: ["doreset", flag]
+        couldChoke: "canchoke",
+        fullWarningGiven: "fullwarn",
+        eating: "eating",
+        resetAtTurnEnd: "doreset"
     })],
     engraving: ["context.engraving", record({
         text: ["text", nativeText],
@@ -210,11 +212,11 @@ export const COMMAND_CONTEXT = fields({
     lastPushedBoulder: ["_bldrpush_oid", historic("object"), null],
     lastBoulderPushMessageMove: ["_bldrpushtime", int64],
     lastMonsterCombatNoiseMove: ["noisetime", int64],
-    lastMonsterCombatNoiseWasFar: ["far_noise", flag],
+    lastMonsterCombatNoiseWasFar: "far_noise",
     lastWarningWailMove: ["wailmsg", int64],
     lastShopkeeperFollowMessageMove: ["followmsg", int64],
     lastShopkeeperPickComplaintMove: ["_pickmovetime", int64, "0"],
-    deferredDecorPending: ["gd.decor_fumble_override", flag],
+    deferredDecorPending: "gd.decor_fumble_override",
     monsterAlignmentCacheMove: ["", derived(state => int64.enc(alignmentCache(state)[0])), "0"],
     monsterAlignmentCacheSpecialLevel: ["", derived(state => levelId.enc(alignmentCache(state)[1]?.dlevel)), null],
     lastReportedBurden: ["u._oldcap", vocabulary.burden, "unencumbered"],
@@ -223,20 +225,20 @@ export const COMMAND_CONTEXT = fields({
     unsafeWaitWarningCount: ["gd.did_nothing_flag", int, 0],
     unsafeSearchWarningCount: ["ga.already_found_flag", int, 0],
     lastHitPosition: ["", dualSync('gb.bhitpos', 'bhitpos', point), [0,0]],
-    lastMonsterCorpseDestroyed: ["gd.disintegested", flag],
+    lastMonsterCorpseDestroyed: "gd.disintegested",
     savedMealHungerCategory: ["", {
         enc: state => state._saved_hs ? HUNGER.enc(state._save_hs | 0) : null,
         dec: (wire, ctx, state) => { state._saved_hs = wire !== null; state._save_hs = wire === null ? 0 : HUNGER.dec(wire); },
     }, null],
-    travel: ["context.travel", flag],
-    firstTravelStep: ["context.travel1", flag],
-    forceFight: ["context.forcefight", flag],
-    suppressPickup: ["context.nopick", flag],
+    travel: "context.travel",
+    firstTravelStep: "context.travel1",
+    forceFight: "context.forcefight",
+    suppressPickup: "context.nopick",
     madeAmulet: ["", dualSync('svc.context.made_amulet', 'context.made_amulet', bool), false],
     monstersMoving: ["context.mon_moving", bool],
     heroMovesThisCycle: ["", constant(true), false],
-    movementInProgress: ["context.mv", flag],
+    movementInProgress: "context.mv",
     objectBypassesPresent: ["", dualSync('context.bypasses', 'svc.context.bypasses', flag), false],
     doorOpenedThisMonsterTurn: ["context.door_opened", bool],
-    resumeWish: ["context.resume_wish", flag]
+    resumeWish: "context.resume_wish"
 });

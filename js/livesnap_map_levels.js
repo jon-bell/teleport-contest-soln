@@ -1,9 +1,10 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
-import { bounded, alignMask, bool, charCode, choice, constant, coord, coordId, countedList, decode, derived,
-    dungeonName, encode, entityId, enums, fields, firstFlag, flag, historic, int, int64, levelId, linked,
-    listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey, monsterRef, nativeText,
-    objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point, prefixed,
-    record as recordCodec, same, terrain, text, vocabulary,
+import {
+    alignMask, bool, bounded, charCode, choice, constant, coord, coordId, countedList, decode, derived,
+    dungeonName, encode, entityId, enums, fields, fieldsOf, firstFlag, flag, historic, int, int64,
+    levelId, linked, listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey,
+    monsterRef, nativeText, objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point,
+    prefixed, record, recordOf, same, terrain, text, vocabulary,
 } from './livesnap_codecs.js';
 import { remembered_glyph_cell as remember, GLYPH_OBJ_OFF, WALL_NAMES } from './display.js';
 import { bubbles_state } from './mkmaze.js';
@@ -210,40 +211,40 @@ export const drawnDescriptor = (desc, ctx) => {
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
 // Stored levels keep `stasis_until` relative to `omoves` (save.c:570): `exportLevelEntitiesAndOrdering()` adds `view.omoves`,
 // and `importPortableSave()` subtracts `stored.omoves` back on stored levels.
-export const LEVEL_FLAGS = fields({
+export const LEVEL_FLAGS = fieldsOf(bool, {
     fountainCount: ["nfountains", int],
     sinkCount: ["nsinks", int],
     temperature: ["temperature", int],
     stasisUntilMove: ["stasis_until", int64],
-    hasShop: ["has_shop", bool],
-    hasVault: ["has_vault", bool],
-    hasZoo: ["has_zoo", bool],
-    hasCourt: ["has_court", bool],
-    hasMorgue: ["has_morgue", bool],
-    hasBeehive: ["has_beehive", bool],
-    hasBarracks: ["has_barracks", bool],
-    hasTemple: ["has_temple", bool],
-    hasSwamp: ["has_swamp", bool],
-    noTeleport: ["noteleport", bool],
-    hardFloor: ["hardfloor", bool],
-    noMagicMapping: ["nommap", bool],
-    heroMemory: ["hero_memory", bool],
-    shortSightedMonsters: ["shortsighted", bool],
-    graveyard: ["graveyard", bool],
-    sokobanRules: ["sokoban_rules", bool],
-    maze: ["is_maze_lev", bool],
-    cavernous: ["is_cavernous_lev", bool],
-    arboreal: ["arboreal", bool],
-    hasTown: ["has_town", bool],
-    wizardBones: ["wizard_bones", bool],
-    corridorMaze: ["corrmaze", bool],
-    randomMonsterGeneration: ["rndmongen", bool],
-    deathDrops: ["deathdrops", bool],
-    noAutoSearch: ["noautosearch", bool],
-    fumaroles: ["fumaroles", bool],
-    stormy: ["stormy", bool]
+    hasShop: "has_shop",
+    hasVault: "has_vault",
+    hasZoo: "has_zoo",
+    hasCourt: "has_court",
+    hasMorgue: "has_morgue",
+    hasBeehive: "has_beehive",
+    hasBarracks: "has_barracks",
+    hasTemple: "has_temple",
+    hasSwamp: "has_swamp",
+    noTeleport: "noteleport",
+    hardFloor: "hardfloor",
+    noMagicMapping: "nommap",
+    heroMemory: "hero_memory",
+    shortSightedMonsters: "shortsighted",
+    graveyard: "graveyard",
+    sokobanRules: "sokoban_rules",
+    maze: "is_maze_lev",
+    cavernous: "is_cavernous_lev",
+    arboreal: "arboreal",
+    hasTown: "has_town",
+    wizardBones: "wizard_bones",
+    corridorMaze: "corrmaze",
+    randomMonsterGeneration: "rndmongen",
+    deathDrops: "deathdrops",
+    noAutoSearch: "noautosearch",
+    fumaroles: "fumaroles",
+    stormy: "stormy"
 });
-const rectangle = (prefix = '') => recordCodec({
+const rectangle = (prefix = '') => record({
     lowX: [prefix + 'lx', int],
     highX: [prefix + 'hx', int],
     lowY: [prefix + 'ly', int],
@@ -251,14 +252,14 @@ const rectangle = (prefix = '') => recordCodec({
 });
 const rect = rectangle();
 /** dest_area: where arrivals land (lx..hy) and the area they avoid (nlx..nhy). */
-const arrivalRectangles = recordCodec([['area', '', rect], ['exclusionArea', '', rectangle('n')]]);
+const arrivalRectangles = record([['area', '', rect], ['exclusionArea', '', rectangle('n')]]);
 // FIELDS 3.5: null means no arrival restriction. Keep an empty runtime area
 // (coordinate tests remain false) distinct from an explicit all-zero rectangle.
 const arrivalDestination = {
     enc: (value, ctx) => value && value.lx === undefined ? null : arrivalRectangles.enc(value, ctx),
     dec: (wire, ctx) => wire === null ? {} : arrivalRectangles.dec(wire, ctx),
 };
-export const arrivalAreas = recordCodec([
+export const arrivalAreas = record([
     ['upDestination', 'updest', arrivalDestination],
     ['downDestination', 'dndest', arrivalDestination],
 ]);
@@ -279,7 +280,7 @@ export const ROOM = fields({
 });
 // This chain can survive terrain replacement. Store only the local position
 // and the destination level, independent of the map's terrain and flags.
-export const stairs = linked(recordCodec({
+export const stairs = linked(record({
     id: ["", coordId('stair', 'sx', 'sy')],
     position: ["", coord('sx', 'sy')],
     up: ["up", flag],
@@ -304,17 +305,17 @@ export const HERO_TRACK = fields({
 
 // ── 11.1 DungeonState ──────────────────────────────────────────────────────
 const dungeonKey = { enc: dungeonName, dec: (wire, ctx) => ctx.game.dungeons.findIndex((_, dnum) => dungeonName(dnum) === wire) };
-export const DUNGEON = fields({
+export const DUNGEON = fieldsOf(int, {
     displayName: ["", derived((dungeon, ctx) => dungeonName(ctx.game.dungeons.indexOf(dungeon)))],
     prototype: ["proto", text],
     bonesKey: ["boneid", charCode],
     fillLevel: ["fill_lvl", text],
     themedRooms: ["themerms", text],
-    entryLevelNumber: ["entry_lev", int],
-    reachedLevelNumber: ["dunlev_ureached", int],
-    levelCount: ["num_dunlevs", int],
-    ledgerStart: ["ledger_start", int],
-    depthStart: ["depth_start", int],
+    entryLevelNumber: "entry_lev",
+    reachedLevelNumber: "dunlev_ureached",
+    levelCount: "num_dunlevs",
+    ledgerStart: "ledger_start",
+    depthStart: "depth_start",
     alignment: ["flags.align", alignMask],
     hellish: ["flags.hellish", bool],
     mazeLike: ["flags.maze_like", bool],
@@ -352,12 +353,12 @@ export const SPECIAL_LEVEL = fields({
     bonesKey: ["boneid", charCode],
     variantCount: ["rndlevs", int],
     alignment: ["flags.align", alignMask],
-    flags: ["", recordCodec({
-        town: ["flags.town", bool],
-        hellish: ["flags.hellish", bool],
-        mazeLike: ["flags.maze_like", bool],
-        rogueLike: ["flags.rogue_like", bool],
-        unconnected: ["flags.unconnected", bool]
+    flags: ["", recordOf(bool, {
+        town: "flags.town",
+        hellish: "flags.hellish",
+        mazeLike: "flags.maze_like",
+        rogueLike: "flags.rogue_like",
+        unconnected: "flags.unconnected"
     })]
 });
 /** The C variables that name special levels, by their levelAnchors field. */
@@ -397,32 +398,32 @@ export const DUNGEON_NUMBERS = [
 // ── 11.2 KnowledgeState ────────────────────────────────────────────────────
 const roomType = vocabulary.roomType;
 const shopType = { enc: value => value === 13 ? 'untended' : roomType.enc(value), dec: wire => wire === 'untended' ? 13 : roomType.dec(wire) };
-export const LEVEL_MEMORY_FLAGS = fields({
-    notReachable: ["unreachable", flag],
-    forgotten: ["forgot", flag],
-    knownBones: ["knownbones", flag],
-    oracle: ["oracle", flag],
-    sokobanSolved: ["sokosolved", flag],
-    bigRoom: ["bigroom", flag],
-    castle: ["castle", flag],
-    castleTuneKnown: ["castletune", flag],
-    valley: ["valley", flag],
-    sanctum: ["msanctum", flag],
-    ludios: ["ludios", flag],
-    rogueLevel: ["roguelevel", flag],
-    questSummons: ["quest_summons", flag],
-    questing: ["questing", flag],
-    vibratingSquare: ["vibrating_square", flag]
+export const LEVEL_MEMORY_FLAGS = fieldsOf(flag, {
+    notReachable: "unreachable",
+    forgotten: "forgot",
+    knownBones: "knownbones",
+    oracle: "oracle",
+    sokobanSolved: "sokosolved",
+    bigRoom: "bigroom",
+    castle: "castle",
+    castleTuneKnown: "castletune",
+    valley: "valley",
+    sanctum: "msanctum",
+    ludios: "ludios",
+    rogueLevel: "roguelevel",
+    questSummons: "quest_summons",
+    questing: "questing",
+    vibratingSquare: "vibrating_square"
 });
 /** 9.8: level.bonesinfo and level.damagelist, each a chain in C's order. */
-export const cemetery = linked(recordCodec({
+export const cemetery = linked(record({
     who: ["who", nativeText],
     deathReason: ["how", nativeText],
     deathDatetime: ["when", text],
     position: ["", coord('frpx', 'frpy')],
     known: ["bonesknown", bool]
 }));
-export const shopDamage = linked(recordCodec({
+export const shopDamage = linked(record({
     createdMove: ["when", int64],
     repairCost: ["cost", int64],
     position: ["place", point],
@@ -430,22 +431,22 @@ export const shopDamage = linked(recordCodec({
 }));
 export const LEVEL_MEMORY = fields({
     level: ["lev", levelId],
-    features: ["feat", recordCodec({
-        fountains: ["nfount", int],
-        sinks: ["nsink", int],
-        altars: ["naltar", int],
-        thrones: ["nthrone", int],
-        graves: ["ngrave", int],
-        trees: ["ntree", int],
-        water: ["water", int],
-        lava: ["lava", int],
-        ice: ["ice", int],
-        shops: ["nshop", int],
-        temples: ["ntemple", int],
+    features: ["feat", recordOf(int, {
+        fountains: "nfount",
+        sinks: "nsink",
+        altars: "naltar",
+        thrones: "nthrone",
+        graves: "ngrave",
+        trees: "ntree",
+        water: "water",
+        lava: "lava",
+        ice: "ice",
+        shops: "nshop",
+        temples: "ntemple",
         altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0), null],
         shopType: ["shoptype", orNull(shopType, 0), null]
     })],
-    flags: ["flags", recordCodec(LEVEL_MEMORY_FLAGS)],
+    flags: ["flags", record(LEVEL_MEMORY_FLAGS)],
     customName: ["custom", optionalText, null],
     rooms: ["msrooms", {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
@@ -472,23 +473,23 @@ export const OBJECT_KNOWLEDGE = fields({
 });
 
 // ── 11.3 ProgressState ─────────────────────────────────────────────────────
-export const QUEST = fields({
-    firstHomeReached: ["first_start", bool],
-    metLeader: ["met_leader", bool],
-    leaderAngry: ["pissed_off", bool],
-    questAssigned: ["got_quest", bool],
-    leaderKilled: ["killed_leader", bool],
-    firstLocateReached: ["first_locate", bool],
-    metIntermediary: ["met_intermed", bool],
-    finalQuestAssigned: ["got_final", bool],
-    metNemesis: ["met_nemesis", bool],
-    nemesisKilled: ["killed_nemesis", bool],
-    fightingNemesis: ["in_battle", bool],
-    cheatingDetected: ["cheater", bool],
-    touchedArtifact: ["touched_artifact", bool],
-    offeredArtifact: ["offered_artifact", bool],
-    receivedThanks: ["got_thanks", bool],
-    leaderDead: ["leader_is_dead", bool],
+export const QUEST = fieldsOf(bool, {
+    firstHomeReached: "first_start",
+    metLeader: "met_leader",
+    leaderAngry: "pissed_off",
+    questAssigned: "got_quest",
+    leaderKilled: "killed_leader",
+    firstLocateReached: "first_locate",
+    metIntermediary: "met_intermed",
+    finalQuestAssigned: "got_final",
+    metNemesis: "met_nemesis",
+    nemesisKilled: "killed_nemesis",
+    fightingNemesis: "in_battle",
+    cheatingDetected: "cheater",
+    touchedArtifact: "touched_artifact",
+    offeredArtifact: "offered_artifact",
+    receivedThanks: "got_thanks",
+    leaderDead: "leader_is_dead",
     readinessRejections: ["not_ready", int],
     goalVisits: ["made_goal", int],
     leaderGender: ["ldrgend", vocabulary.gender],
@@ -496,16 +497,16 @@ export const QUEST = fields({
     deityGender: ["godgend", vocabulary.gender],
     leader: ["leader_m_id", historic("monster"), null]
 });
-export const ARTIFACT = fields({
-    exists: ["exists", flag],
-    found: ["found", flag],
-    gift: ["gift", flag],
-    wish: ["wish", flag],
-    named: ["named", flag],
-    viaDip: ["viadip", flag],
-    levelDefined: ["lvldef", flag],
-    bones: ["bones", flag],
-    randomlyGenerated: ["rndm", flag]
+export const ARTIFACT = fieldsOf(flag, {
+    exists: "exists",
+    found: "found",
+    gift: "gift",
+    wish: "wish",
+    named: "named",
+    viaDip: "viadip",
+    levelDefined: "lvldef",
+    bones: "bones",
+    randomlyGenerated: "rndm"
 });
 const G_EXTINCT = 1, G_GENOD = 2;
 export const MONSTER_VITALITY = fields({
@@ -520,10 +521,10 @@ export const KILLER = fields({
     format: ["format", choice(["killed by an","killed by","no prefix"])],
     name: ["name", nativeText]
 });
-export const delayedKillers = linked(recordCodec([['property', 'id', vocabulary.property], ...KILLER]));
+export const delayedKillers = linked(record([['property', 'id', vocabulary.property], ...KILLER]));
 
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
-export const fruits = linked(recordCodec([
+export const fruits = linked(record([
     ['id', 'fid', prefixed('fruit')], ['name', 'fname', nativeText],
 ]), 'nextf');
 const DIRECTIONS = vocabulary.objectDirection.keys;
@@ -573,7 +574,7 @@ const recoverableText = (visibleSuffix, hidden) => ({
         engr[hidden + '_explicit'] = wire !== undefined && !engr[hidden];
     },
 });
-export const ENGRAVING = fields({
+export const ENGRAVING = fieldsOf(flag, {
     id: ["", coordId('engraving', 'engr_x', 'engr_y')],
     position: ["", coord('engr_x', 'engr_y')],
     type: ["engr_type", choice(["none","dust","engraving","burn","mark","blood","headstone"])],
@@ -581,10 +582,10 @@ export const ENGRAVING = fields({
     actualText: ["text", nativeText],
     rememberedText: ["remembered", nativeText],
     pristineText: ["pristine", nativeText],
-    guardsObjects: ["guardobjects", flag],
-    wipeproof: ["nowipeout", flag],
-    read: ["eread", flag],
-    revealed: ["erevealed", flag],
+    guardsObjects: "guardobjects",
+    wipeproof: "nowipeout",
+    read: "eread",
+    revealed: "erevealed",
     recoverableText: ["", recoverableText('text', 'off')],
     recoverableRememberedText: ["", recoverableText('remembered', 'remembered_off')]
 });
@@ -708,4 +709,4 @@ const exclusion = fields({
     type: ["zonetype", choice(["down stair","up stair","portal","branch","teleport","up teleport","down teleport","monster generation"])],
     rectangle: ["", rect]
 });
-export const exclusions = listOf(recordCodec(exclusion));
+export const exclusions = listOf(record(exclusion));

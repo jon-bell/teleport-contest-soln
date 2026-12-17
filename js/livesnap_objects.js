@@ -2,14 +2,14 @@
 // selects additional fields. Import placement before wornMask because
 // migrating objects use the same native bits for arrival. Decode type
 // fields before raw overrides so unusual native values survive a reload.
-import { artifactKey, bitFlags, bitNames, bool, charCode, choice, constant, decode, derived, encode,
-    fields as fieldsCodec, flag, historic, int, int64, maskBit, moduleKey, moduleObjectTypeByKey,
-    monsterKey, monsterRef, objChain, objectKey, objectRef, objectType, optionalText, orNull, prefixed,
-    record as recordCodec, species, vocabulary, withFallback,
+import {
+    artifactKey, bitFlags, bitNames, bool, charCode, choice, constant, decode, derived, encode, fields,
+    fieldsOf, flag, historic, int, int64, maskBit, moduleKey, moduleObjectTypeByKey, monsterKey,
+    monsterRef, objChain, objectKey, objectRef, objectType, optionalText, orNull, prefixed, record,
+    species, vocabulary, withFallback,
 } from './livesnap_codecs.js';
-import { levelAt, arrival, MONSTER, MONSTER_SHELL } from './livesnap_monsters.js';
+import { levelAt, arrival, MONSTER, restoreMonster } from './livesnap_monsters.js';
 import { NH, ext } from './runtime.js';
-import { permonstTemplate } from './makemon.js';
 
 const SUSPENDED_HERO_INVENTORY_KIND = 'free';
 const PLACEMENT_KINDS = [SUSPENDED_HERO_INVENTORY_KIND, 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
@@ -151,7 +151,7 @@ function unmodeledState(obj, typed, condition, ctx) {
 // Hazard, damage and lock bits belong to condition only when the type
 // gives them that meaning. Otherwise they survive in unmodeledState.
 const gatedCond = (pred, codec) => ({ enc: (value, ctx, obj) => !!value && pred(objectType(obj.otyp).conditionSemantics), dec: codec.dec });
-const OBJECT_CONDITION = fieldsCodec({
+const OBJECT_CONDITION = fields({
     primaryDamage: ["oeroded", int],
     secondaryDamage: ["oeroded2", int],
     damageProof: ["oerodeproof", flag],
@@ -167,34 +167,23 @@ const OBJECT_EXTRA = [
     ['attachedMonster', 'oextra.omonst', {
         table: MONSTER,
         enc: (mon, ctx) => mon ? encode(MONSTER, mon, ctx) : null,
-        dec: (wire, ctx) => {
-            if (!wire) return undefined;
-            const mon = decode(MONSTER, { ...MONSTER_SHELL }, wire, ctx);
-            mon.data = permonstTemplate(mon.mnum);
-            return mon;
-        },
+        dec: (wire, ctx) => wire ? restoreMonster(wire, ctx) : undefined,
     }, null],
     // Only one field has a value. A glob uses omid for its billing
     // weight. Otherwise omid is a historical monster id.
     ['associatedIdentity', 'oextra.omid', {
-        enc: (omid, ctx, obj) => {
-            if (obj.globby) return null;
-            return formerMonster.enc(omid);
-        },
+        enc: (omid, ctx, obj) => obj.globby ? null : formerMonster.enc(omid),
         dec: wire => wire ? formerMonster.dec(wire) : undefined,
     }, null],
     ['billingWeight', 'oextra.omid', {
-        enc: (omid, ctx, obj) => {
-            if (obj.globby) return omid || null;
-            return null;
-        },
+        enc: (omid, ctx, obj) => obj.globby ? omid || null : null,
         dec: wire => wire || undefined,
     }, null],
 ];
 const SADDLE = objectKey.dec('saddle');
 const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 
-export const OBJECT = fieldsCodec({
+export const OBJECT = fieldsOf(flag, {
     id: ["o_id", prefixed('object')],
     placement: ["", placement],
     position: ["", { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (wire, ctx, obj) => { if (wire) [obj.ox, obj.oy] = wire; } }, null],
@@ -207,27 +196,27 @@ export const OBJECT = fieldsCodec({
     propertiesMask: ["", constant('0')],
     nutritionRemaining: ["oeaten", int],
     timersAttached: ["timed", int],
-    condition: ["", recordCodec(OBJECT_CONDITION)],
+    condition: ["", record(OBJECT_CONDITION)],
     blessed: ["blessed", bool],
     cursed: ["cursed", bool],
-    knownExact: ["known", flag],
-    knownDescription: ["dknown", flag],
-    knownBuc: ["bknown", flag],
-    knownErosionProof: ["rknown", flag],
-    knownContents: ["cknown", flag],
-    knownLock: ["lknown", flag],
-    knownTrap: ["tknown", flag],
-    unpaid: ["unpaid", flag],
-    noCharge: ["no_charge", flag],
-    lit: ["lamplit", flag],
-    greased: ["greased", flag],
-    globby: ["globby", flag],
-    pickedUpPreviously: ["pickup_prev", flag],
-    ghostly: ["ghostly", flag],
+    knownExact: "known",
+    knownDescription: "dknown",
+    knownBuc: "bknown",
+    knownErosionProof: "rknown",
+    knownContents: "cknown",
+    knownLock: "lknown",
+    knownTrap: "tknown",
+    unpaid: "unpaid",
+    noCharge: "no_charge",
+    lit: "lamplit",
+    greased: "greased",
+    globby: "globby",
+    pickedUpPreviously: "pickup_prev",
+    ghostly: "ghostly",
     lossReason: ["how_lost", choice(vocabulary.objectLossReason.keys, [0, 5, 4, 3, 6, 2, 7, 1], 0)],
     nameSource: ["", derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player')],
     contents: ["cobj", objChain, []],
-    extra: ["", recordCodec(OBJECT_EXTRA)],
+    extra: ["", record(OBJECT_EXTRA)],
     extensions: ["", derived(obj => obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
         ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {}), {}],
     type: ["", savedObjectType]

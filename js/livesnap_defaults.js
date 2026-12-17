@@ -119,39 +119,10 @@ export const COLUMN_DEFAULTS = {
     }
 };
 
-const DISPLAY_DEFAULTS = {
-    ...defaultsFor(true, "useColor useInverse customColors customSymbols"),
-    primarySymbolSet: null,
-    rogueSymbolSet: null,
-    boulderCodePoint: 96,
-    primarySymbolOverrides: [],
-    rogueSymbolOverrides: [],
-    warningCodePoints: [48,49,50,51,52,53],
-    primaryCustomGlyphOverrides: [],
-    rogueCustomGlyphOverrides: [],
-    hitPointBar: false,
-    statusLines: "two",
-    statusHighlightTurns: 0,
-    statusHighlightRules: [],
-    statusConditions: ["blind","conf","deaf","iron","fly","foodPois","grab","hallucinat","lava","levitate","ride","slime","stone","strngl","stun","termIll"],
-    statusConditionSort: "alphabetical",
-    persistentInventory: false,
-    persistentInventoryMode: "none",
-    menuHeadingColor: "no color",
-    menuHeadingAttribute: "inverse",
-    menuObjectSymbols: "entries without headers",
-    menuOverlay: true,
-    useMenuColor: false,
-    menuColorRules: [],
-    topScoresWindow: false,
-};
-
-const MAP_WINDOW_DEFAULTS = {
-    ...defaultsFor(false, "highlightPets highlightObjectPiles useLocationMenus"),
-    coordinateDisplay: "none",
-    locationFilter: "none",
-    skipSimilarTerrain: false,
-    petHighlightAttribute: "inverse",
+// Presentation defaults are declared alongside each option's codec.
+const defaultedOptions = table => {
+    const defaults = Object.fromEntries(table.map(([key, , , initial]) => [key, initial]));
+    return defaulted(defaults, defaults);
 };
 
 const definitions = {
@@ -391,8 +362,8 @@ const definitions = {
             requiresAcknowledgement: false,
             stagedMessages: [],
         },
-        mapWindow: defaulted(MAP_WINDOW_DEFAULTS, MAP_WINDOW_DEFAULTS),
-        displayOptions: defaulted(DISPLAY_DEFAULTS, DISPLAY_DEFAULTS),
+        mapWindow: defaultedOptions(F.MAP_WINDOW),
+        displayOptions: defaultedOptions(F.DISPLAY_OPTIONS),
         drawnGlyphs: defaulted(listOf({
             glyph: nested("rememberedGlyph"),
         }), null),

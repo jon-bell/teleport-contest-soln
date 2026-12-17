@@ -46,6 +46,13 @@ export function fields(declarations, decodeFirst = []) {
     return rows;
 }
 
+// A table can share one scalar codec without repeating it in every row.
+// Strings are native paths; tuples still declare exceptions and wire defaults.
+export const fieldsOf = (codec, declarations, decodeFirst) => fields(
+    mapEntries(Object.entries(declarations), ([wire, row]) =>
+        [wire, typeof row === 'string' ? [row, codec] : row]), decodeFirst);
+export const recordOf = (codec, declarations, make) => record(fieldsOf(codec, declarations), make);
+
 // Most rows name a direct field; avoid allocating a path array for each entity.
 function readPath(owner, path) {
     if (!path) return owner;

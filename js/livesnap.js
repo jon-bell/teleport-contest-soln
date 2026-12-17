@@ -1001,10 +1001,8 @@ function restoreEntityRecords(part, ctx, parts) {
             && !ctx.global.tutorial.suspension?.hero.inventory.includes(id))
             (game.looseObjects ??= []).push(obj);
     }
-    for (const [id, rec] of entries(part.entities.monsters ?? {})) {
-        const mon = decode(F.MONSTER, ctx.resolveEntity('monster', id), rec, ctx);
-        mon.data = permonstTemplate(mon.mnum);
-    }
+    for (const [id, rec] of entries(part.entities.monsters ?? {}))
+        F.restoreMonster(rec, ctx, ctx.resolveEntity('monster', id));
 }
 
 // The invisible head helper is the last serialized segment. Reuse the
