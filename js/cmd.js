@@ -6898,6 +6898,9 @@ export function redraw_cmd(c) {
 let _randomkey_i = 0;
 let _randomkey_last_c = 0;
 stateRoot(() => [_randomkey_i, _randomkey_last_c], saved => { [_randomkey_i, _randomkey_last_c] = saved; });
+/* Observation phase only: a prefix command (F, m, g, G) was seen and no parse() has run since. */
+let nomux_prefix_pending = false;
+stateRoot(() => nomux_prefix_pending, saved => { nomux_prefix_pending = saved; });
 
 export function randomkey() {
     /* give ^A and ^P a high probability of being repeated */
@@ -14285,7 +14288,11 @@ export async function rhack(key, resuming = false) {
                 await do_death_sequence();
                 return;
             }
-            key = await parse(!prefix_seen, resuming);
+            /* The reference recorder labels the next key read by parse() a command key unless a
+             * prefix is pending, and only parse() clears that mark: a prefix replayed from the
+             * do-again queue leaves it set for the key after. */
+            key = await parse(!nomux_prefix_pending, resuming);
+            nomux_prefix_pending = false;
             resuming = false;
             g._pending_message = '';
             if (!key && cmdq_peek(CQ_CANNED)) continue;
@@ -14396,6 +14403,7 @@ export async function rhack(key, resuming = false) {
                         return;
                     }
                     prefix_seen = tlist;
+                    nomux_prefix_pending = true;
                     cmdq_ec = null;
                     if (func === 'do_reqmenu') was_m_prefix = true;
                     continue;
