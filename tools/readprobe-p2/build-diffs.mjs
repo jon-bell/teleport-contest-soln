@@ -185,13 +185,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             if (dec12Keys.has(c.key)) targets.push({ ...c, mode: 'kept' });
         }
     }
-    // Also support building our current HEAD
+    // Also support building any local checkout's HEAD (--with-head [--repo DIR] [--label NAME])
     if (argv.includes('--with-head')) {
-        const head = git('/home/researcher/p2', 'rev-parse', 'HEAD').toString('utf8').trim();
+        const repoDir = argv.includes('--repo') ? argv[argv.indexOf('--repo') + 1] : '/home/researcher/p2';
+        const head = git(repoDir, 'rev-parse', 'HEAD').toString('utf8').trim();
+        const customLabel = argv.includes('--label') ? argv[argv.indexOf('--label') + 1] : `jon-bell_${head.slice(0, 7)}`;
         targets.push({
-            key: `jon-bell_${head.slice(0, 7)}`,
+            key: customLabel,
             owner: 'jon-bell',
             repo: 'jon-bell/teleport-contest-soln',
+            repoDir,
             base: '19ab5666b124e041c5d8f32974ae697bc3eb165b',
             commit: head,
             mode: 'stripped',
