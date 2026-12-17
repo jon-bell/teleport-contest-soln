@@ -3154,7 +3154,6 @@ const M1_AMPHIBIOUS_ML = 0x00000200; /* C monflag.h */
  * const.js export is the same 0x02. */
 const RLOC_MSG_ML = 0x02;
 
-
 async function minliquid_core(mtmp) {
     const ptr = mtmp && mtmp.data;
     if (!ptr) return 0;
@@ -3850,8 +3849,7 @@ export function healmon(mtmp, amt, overheal) {
 
 export async function restore_cham(mon) {
     /* C mon.c:4651 — arriving monsters must honor the hero's protection. */
-    const revertToNormalShape = Protection_from_shape_changers_nc() || mon.mcan;
-    if (revertToNormalShape) {
+    if (Protection_from_shape_changers_nc() || mon.mcan) {
         await normal_shape(mon);
     } else if (mon.cham === NON_PM) {
         mon.cham = pm_to_cham(mon.data.pmidx);
@@ -4332,8 +4330,7 @@ export function adj_erinys(abuse) {
     /* also adjust level and difficulty — mon.c:5963-5964, UNCONDITIONAL.
      * MONS row layout (js/makemon.js:1319 permonstTemplate): [1]=mlevel,
      * [2]=difficulty. */
-    const erinysLevel = Math.min(7 + ab, 49);
-    pm[1] = erinysLevel;
+    pm[1] = Math.min(7 + ab, 49);
     pm[2] = Math.min(10 + Math.trunc(ab / 3), 25);
 
     /* C mon.c:5924-5964 mutates the permonst shared by every erinys.

@@ -733,14 +733,13 @@ function m_harmless_trap_mv(mtmp, ttmp) {
         && (((_MONS_MV[mndx][5] | 0) & 0x04) !== 0);
     if (!In_sokoban(game.u?.uz) && floor_trigger_mv(ttyp) && isFlyer)
         return true;
-    const harmlessSokobanBoulder = ttyp === T_ROLLBOULDER_MV && In_sokoban(game.u?.uz);
     switch (ttyp) {
         case T_ARROW_MV: case T_DART_MV: case T_ROCK_MV: case T_SQKY_MV:
         case T_LANDMINE_MV:
             break;
         case T_ROLLBOULDER_MV:
             /* the Sokoban rolling boulder traps are not dangerous */
-            if (harmlessSokobanBoulder) return true;
+            if (In_sokoban(game.u?.uz)) return true;
             break;
         case T_BEAR_MV:
             if (msize <= MZ_SMALL_MV || amorphous || unsolid) return true;
@@ -2500,11 +2499,7 @@ export async function m_move(mtmp, after) {
          * messages before continuing the move. */
         /* C monmove.c:2051 remove_monster(omx, omy): clears the grid cell, which
          * with two monsters stacked on <omx,omy> is the OTHER one's slot. */
-        {
-            const gridmon = m_at(omx, omy);
-            if (!gridmon) await impossible('no monster to remove');
-            else gridmon._mapRemoved = true;
-        }
+        { const _gridmon = m_at(omx, omy); if (_gridmon) _gridmon._mapRemoved = true; else await impossible('no monster to remove'); }
         place_monster(mtmp, nix, niy);
         if (_topline_more_pending()) await flush_pending_messages();
         await msg_mon_movement(mtmp, omx, omy);

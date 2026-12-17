@@ -4425,11 +4425,8 @@ async function trapeffect_landmine_u(trap, trflags) {
     await losehp(Maybe_Half_Phys_lo(damage), 'land mine', KILLED_BY_AN);
     await blow_up_landmine(trap);
     /* the blast can throw the saddle into lava, where it burns up */
-    if (steed_mid && saddle && !u.usteed) {
-        const saddleInFloorChain = o_on(saddle.o_id, game.fobj);
-        if (saddleInFloorChain)
-            await keep_saddle_with_steedcorpse(steed_mid, game.fobj, saddle);
-    }
+    if (steed_mid && saddle && !u.usteed && o_on(saddle.o_id, game.fobj))
+        await keep_saddle_with_steedcorpse(steed_mid, game.fobj, saddle);
     newsym(u.ux | 0, u.uy | 0); /* update trap symbol */
     /* fall recursively into the pit... */
     const t2 = t_at(u.ux | 0, u.uy | 0);
@@ -6698,14 +6695,13 @@ export function m_harmless_trap(mtmp, ttmp) {
     const sokoban = !!(game.level?.flags?.sokoban_rules ?? game.sokoban);
     if (!sokoban && floor_trigger_dm(ttyp) && (is_floater_dm(mtmp) || isFlyer))
         return true;
-    const harmlessSokobanBoulder = ttyp === T_ROLLBOULDER && In_sokoban(game.u.uz);
     switch (ttyp) {
         case T_ARROW: case T_DART: case T_ROCK: case T_SQKY:
         case T_LANDMINE:
             break;
         case T_ROLLBOULDER:
             /* the Sokoban rolling boulder traps are not dangerous */
-            if (harmlessSokobanBoulder)
+            if (In_sokoban(game.u.uz))
                 return true;
             break;
         case T_BEAR:
