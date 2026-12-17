@@ -1741,10 +1741,13 @@ export async function wiz_timeout_queue() {
     const lines = [`Current time = ${g.moves | 0}.`, '', 'Active timeout queue:', ''];
     lines.push(..._print_queue_lines(g.gt?.timer_base ?? null));
     let count = 0, longestlen = 0, specindx = 0;
+    /* C's one HDeaf is two words here; a drum, a faint or a magic trap times the flat one. */
+    const timed = (p) => (p === DEAF ? Math.max(u.uprops[p].intrinsic & TIMEOUT, u.HDeaf & TIMEOUT)
+        : u.uprops[p].intrinsic | 0);
     for (let i = 0; ; ++i) {
         const [p, propname] = property_by_index(i);
         if (!propname) break;
-        const intrinsic = u.uprops[p].intrinsic | 0;
+        const intrinsic = timed(p);
         if (intrinsic & TIMEOUT) {
             ++count;
             if (propname.length > longestlen) longestlen = propname.length;
@@ -1759,7 +1762,7 @@ export async function wiz_timeout_queue() {
         for (let i = 0; ; ++i) {
             const [p, propname] = property_by_index(i);
             if (!propname) break;
-            const intrinsic = u.uprops[p].intrinsic | 0;
+            const intrinsic = timed(p);
             if (intrinsic & TIMEOUT) {
                 if (specindx > 0 && i >= specindx) {
                     lines.push(' -- settable via #wizintrinsic only --');
