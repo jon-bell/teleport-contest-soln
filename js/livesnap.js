@@ -1264,6 +1264,7 @@ async function restoreAndActivateLevels({ currentLevel, levels }, parts, ctx) {
     game.level_info[current].flags &= ~NH.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
     for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
     clear_level_structures();
+    game.gx.xstart = game.gy.ystart = 0;    // mklev.c:1555 leaves the map origin zero; nhlobj.c:424 still reads it
     assign(game, pick(view, LEVEL_PIECES));
     assign(game._track, view.track);
     _engr_map.clear();
