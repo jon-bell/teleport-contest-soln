@@ -1,6 +1,6 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import {
-    alignMask, bool, bounded, charCode, choice, constant, coord, coordId, countedList, decode, derived,
+    alignMask, bool, charCode, choice, constant, coord, coordId, countedList, decode, derived,
     dungeonName, encode, entityId, enums, fields, fieldsOf, firstFlag, flag, historic, int, int64,
     levelId, linked, listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey,
     monsterRef, nativeText, objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point,
@@ -14,15 +14,14 @@ import { engr_text_prefix } from './mklev.js';
 const masked = codec => ({ enc: value => codec.enc(value) ?? null, dec: wire => wire === null ? 0 : codec.dec(wire) });
 const boolBits = (...names) => names.map((name, i) => [name, 1 << i, bool]);
 const WALL_BITS = [['wallNonDiggable', 8, bool], ['wallNonPassable', 16, bool]];
-const wallMode = bounded(same, 0, 6, 'wallMode');
-const WALL_FLAGS = [['wallMode', 7, wallMode], ...WALL_BITS];
+const WALL_FLAGS = [['wallMode', 7, same], ...WALL_BITS];
 // A door's highest set state bit wins, so test them in descending order.
 const doorState = firstFlag({ locked: 8, closed: 4, open: 2, broken: 1 }, 'doorway');
 const maskEnum = (name, bits) => [name, bits, masked(vocabulary[name])];
 const TERRAIN_FLAGS = {
     'stone': WALL_BITS, 'iron bars': WALL_BITS,
     'tree': [...boolBits('treeLooted', 'treeSwarmReleased'), ...WALL_BITS],
-    'secret door': [['wallMode', 7, wallMode], ['doorState', 8, masked(choice(['locked'], [8]))], ['doorTrapped', 16, bool]],
+    'secret door': [['wallMode', 7, same], ['doorState', 8, masked(choice(['locked'], [8]))], ['doorTrapped', 16, bool]],
     'door': [['doorState', 15, doorState], ['doorTrapped', 16, bool]],
     'drawbridge up': [maskEnum('drawbridgeDirection', 3), maskEnum('drawbridgeSubstrate', 0x1c)],
     'altar': [['altarAlignment', 7, masked(alignMask)], ['altarShrine', 8, bool], ['altarSanctum', 16, bool]],
@@ -288,16 +287,8 @@ export const stairs = linked(record({
     destinationLevel: ["tolev", levelId],
     traversedByHero: ["u_traversed", flag]
 }, () => ({ tolev: {} })));
-const HERO_TRACK_CAPACITY = 100;
 export const HERO_TRACK = fields({
-    capacity: ["utrack.length", {
-        enc: length => (length ?? HERO_TRACK_CAPACITY) | 0,
-        dec: wire => {
-            const capacity = int.dec(wire);
-            if (capacity !== HERO_TRACK_CAPACITY) throw new RangeError(`hero track capacity must be ${HERO_TRACK_CAPACITY}`);
-            return capacity;
-        },
-    }],
+    capacity: ["utrack.length", int],
     count: ["utcnt", int],
     nextIndex: ["utpnt", int],
     slots: ["utrack", listOf(point)]
@@ -557,7 +548,7 @@ export const TRAP = fields({
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
     adjacentPitMask: typed(PITS, 'conjoined', int, 0),
-    noteIndex: typed(['squeaky board'], 'tnote', bounded(int, 0, 11, 'squeaky board noteIndex'), 0),
+    noteIndex: typed(['squeaky board'], 'tnote', int, 0),
 });
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });

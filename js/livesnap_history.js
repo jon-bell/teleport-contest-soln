@@ -25,15 +25,6 @@ const gameLog = listOf(record({
     attributes: ["flags", bitNames('gameLogAttribute'), []]
 }));
 
-const MAX_WISH_HISTORY_ENTRIES = 20;
-const wishHistoryCodec = {
-    enc: (list, ctx) => listOf(nativeText).enc((list ?? []).slice(0, MAX_WISH_HISTORY_ENTRIES), ctx),
-    dec: (wire, ctx) => {
-        if (wire.length > MAX_WISH_HISTORY_ENTRIES) throw new RangeError(`wishHistory exceeds ${MAX_WISH_HISTORY_ENTRIES} entries`);
-        return listOf(nativeText).dec(wire, ctx);
-    },
-};
-
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
 export const HISTORY = fields({
     repeatSuppressionMessage: ["_prevmsg", nativeText, ""],
@@ -52,7 +43,7 @@ export const HISTORY = fields({
     lastCannibalismCheckMove: ["", moduleStatic(cannibal_check_move, int64), "0"],
     lastMentionedDecor: ["iflags.prev_decor", vocabulary.terrain, "stone"],
     gameLog: ["gamelog", gameLog, []],
-    wishHistory: ["", moduleStatic(wish_history_list, wishHistoryCodec), []]
+    wishHistory: ["", moduleStatic(wish_history_list, listOf(nativeText)), []]
 });
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */

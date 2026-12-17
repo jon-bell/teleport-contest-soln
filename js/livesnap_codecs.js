@@ -124,14 +124,6 @@ export const charCode = { enc: value => value ? String.fromCharCode(value) : '',
 export const int64 = { enc: value => String(BigInt(Math.trunc(int.enc(value)))), dec: int.enc };
 /** A value the port keeps as-is and the wire keeps as-is. */
 export const same = { enc: value => value, dec: value => value };
-export const bounded = (codec, minimum, maximum, name) => ({
-    ...codec,
-    dec: wire => {
-        const value = codec.dec(wire);
-        if (value < minimum || value > maximum) throw new RangeError(`${name} out of range ${minimum}..${maximum}`);
-        return value;
-    },
-});
 /** Derived wire fields have no independent value to restore. */
 export const derived = enc => ({ enc, dec: () => {} });
 export const constant = value => derived(() => value);

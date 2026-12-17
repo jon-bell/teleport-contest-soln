@@ -5,7 +5,7 @@
 // queue name their native owners explicitly.
 import * as Makemon from './makemon.js';
 import {
-    bool, bounded, choice, constant, countedList, derived, dualSync, fieldsOf, flag, historic, int,
+    bool, choice, constant, countedList, derived, dualSync, fieldsOf, flag, historic, int,
     int64, levelId, linked, moduleObjectTypeByKey, monsterKey, monsterRef, nativeText, objectKey,
     objectRef, orNull, orderedSet, point, record, recordOf, same, species, text, vocabulary,
     withDefault,
@@ -32,16 +32,15 @@ function prizeType(prefix, oid = prefix + '_oid') {
     };
 }
 /** lock.c xlock; picktyp is the unlocking tool's object type, or for #force 0 (a blunt weapon) or 1 (a blade). */
-const lockAttemptUsedTurns = bounded({ enc: value => value | 0, dec: int.dec }, 0, 50, 'lockAttempt.usedTurns');
 const lockAttempt = {
     enc: (xlock, ctx) => !xlock || !(xlock.box || xlock.door || xlock.usedtime) ? null : {
-        usedTurns: lockAttemptUsedTurns.enc(xlock.usedtime), successChance: xlock.chance | 0, magicKey: !!xlock.magic_key,
+        usedTurns: xlock.usedtime | 0, successChance: xlock.chance | 0, magicKey: !!xlock.magic_key,
         method: xlock.picktyp > 1 ? { kind: 'picking', tool: objectKey.enc(xlock.picktyp) }
         : { kind: 'forcing', force: xlock.picktyp ? 'blade' : 'blunt' },
         box: objectRef.enc(xlock.box, ctx), door: xlock.door ? point.enc(xlock.door) : null,
     },
     dec: (wire, ctx) => wire && {
-        usedtime: lockAttemptUsedTurns.dec(wire.usedTurns), chance: wire.successChance, magic_key: wire.magicKey,
+        usedtime: wire.usedTurns, chance: wire.successChance, magic_key: wire.magicKey,
         picktyp: wire.method.tool ? objectKey.dec(wire.method.tool) : Number(wire.method.force === 'blade'),
         box: objectRef.dec(wire.box ?? (wire.target?.kind === 'box' ? wire.target.object : null), ctx),
         door: (wire.door ?? (wire.target?.kind === 'door' ? wire.target.position : null)) && point.dec(wire.door ?? wire.target.position),
@@ -64,14 +63,9 @@ const repeatEntry = {
         intval: value, next: null,
     }),
 };
-const TIPS_SHOWN_ALLOWED_MASK = 15;
 const tipsShown = {
-    enc: tips => String(((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)) & TIPS_SHOWN_ALLOWED_MASK),
-    dec: wire => {
-        const bits = Number(wire);
-        if (bits & ~TIPS_SHOWN_ALLOWED_MASK) throw new RangeError(`tipsShown exceeds allowed mask ${TIPS_SHOWN_ALLOWED_MASK}`);
-        return Array.from({ length: 4 }, (_, tip) => !!(bits & 1 << tip));
-    },
+    enc: tips => String((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)),
+    dec: wire => Array.from({ length: 4 }, (_, tip) => !!(Number(wire) & 1 << tip)),
 };
 // Warning masks are native bitsets, but their portable ordered sets retain supplied order.
 const warningTraits = field => [field, orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`), []];
