@@ -56,19 +56,6 @@ function styledCell(ch, color, attr) {
     return cell;
 }
 
-// The colour and attributes after an SGR sequence with these parameters.
-function applySgr(params, color, attr) {
-    for (const s of params.split(';')) {
-        const code = Number(s); // An empty SGR parameter also means reset.
-        if (!code) { color = DEFAULT_COLOR; attr = 0; }
-        else if (code === 39) color = DEFAULT_COLOR;
-        else if (code >= 30 && code <= 37) color = code - 30;
-        else if (code >= 90 && code <= 97) color = code - 82;
-        else attr |= SGR_ATTR[code] ?? 0;
-    }
-    return [color, attr];
-}
-
 function decodeRow(line, input) {
     if (!line) return { line, input, cells: BLANK_ROW, out: input };
     let color = input >>> 4;
@@ -94,7 +81,14 @@ function decodeRow(line, input) {
                     if (end - col >= KIT_RUN_MIN) cells.fill(styledCell(' ', color, attr), col, end);
                     col = end;
                 }
-                else if (final === 'm') [color, attr] = applySgr(params, color, attr);
+                else if (final === 'm') for (const s of params.split(';')) {
+                    const code = Number(s); // An empty SGR parameter also means reset.
+                    if (!code) { color = DEFAULT_COLOR; attr = 0; }
+                    else if (code === 39) color = DEFAULT_COLOR;
+                    else if (code >= 30 && code <= 37) color = code - 30;
+                    else if (code >= 90 && code <= 97) color = code - 82;
+                    else attr |= SGR_ATTR[code] ?? 0;
+                }
                 i = CSI.lastIndex - 1;
                 continue;
             }

@@ -55,7 +55,11 @@ import { permute_rectangles, chain } from './ext_permute.js';
 // `id` is the name the game prints and `type` the id a module registered;
 // an object or monster of NetHack's own has its native name as both.
 function objectView(obj) {
-    const customType = ext.obj(obj), nativeName = OC_NAME[obj.otyp];
+    const customType = ext.obj(obj);
+    // Only an artifact a module defined: one of NetHack's own artifacts
+    // (Excalibur, ...) has `artifact: null`, like an ordinary object.
+    const moduleArtifact = ext.artifact(obj);
+    const nativeName = OC_NAME[obj.otyp];
     return {
         oid: obj.o_id,
         id: customType?.name ?? nativeName,
@@ -65,9 +69,7 @@ function objectView(obj) {
         material: MATERIAL_NAMES[ext.material(obj)],
         called: frameTextUtf8(obj.oextra?.oname) ?? null,
         eroded: obj.oeroded | 0,
-        // Only an artifact a module defined: one of NetHack's own artifacts
-        // (Excalibur, ...) has `artifact: null`, like an ordinary object.
-        artifact: ext.artifact(obj)?.id ?? null,
+        artifact: moduleArtifact?.id ?? null,
         locked: !!obj.olocked,
         broken: !!obj.obroken,
     };
@@ -300,8 +302,7 @@ const setSquare = (x, y, typ, flags, horizontal) => {
     assign(game.level.at(x, y), { flags, horizontal });
     recalc_block_point(x, y);
 };
-// The "x,y" key of a square in level.mapdesc and game.ext.reflect.
-const squareKey = (x, y) => `${x},${y}`;
+const mapdescKey = (x, y) => `${x},${y}`;
 
 // What api.state.set may store.  In a Livesnap global part a stored value
 // lives at depth 5: global -> extensions -> modules.v1 -> moduleState ->
@@ -327,8 +328,6 @@ function assertSavable(name, value, depth) {
 }
 
 // ── The public API (API.md Section 5) ─────────────────────────────────────
-// The groups of operations: api.des.*, api.map.*, ...
-const API_GROUPS = 'des|map|monster|selection|state';
 // Every operation is assigned under the name and signature a module calls it
 // by: api.step(mid, x, y), api.monster.remove(mid, dropInventory),
 // api.map.reveal(x1, y1, x2, y2), api.state.set(key, value).  The functions
@@ -337,12 +336,6 @@ function buildApi(mod) {
     const ownedMonster = (mid) => {
         const mon = liveMonster(mid);
         return isOwnSpecies(mod, mon) ? mon : undefined;
-    };
-    // An api.monster operation on `mid`, which answers false unless `mid` is
-    // a live monster of one of this module's species.
-    const ownMonsterOp = (operation) => async (mid, ...args) => {
-        const mon = ownedMonster(mid);
-        return mon ? operation(mon, ...args) : false;
     };
     // Reading a name this host lacks throws.  Promise resolution probes
     // "then" even on an ordinary object, so that lookup must be allowed to miss.
@@ -400,7 +393,7 @@ function buildApi(mod) {
     };
     api.hero = function hero(oid) {
         const { u } = game;
-        return {
+        const view = {
             x: u.ux,
             y: u.uy,
             blind: Blind(),
@@ -415,17 +408,20 @@ function buildApi(mod) {
             level: ext.level_id(),
             place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`,
             zone: heroZone(),
-            ...(oid != null && { carries: !!findNested(game.invent, oid) }),
         };
+        if (oid != null) view.carries = !!findNested(game.invent, oid);
+        return view;
     };
     api.monsters = function monsters() { return liveMonsters().filter(canspotmon).map(monsterView); };
     api.monsterAt = function monsterAt(x, y) {
         const mon = NH.isok(x, y) && m_at(x, y);
         return mon ? monsterView(mon) : null;
     };
-    // Oldest placed first: game.fobj lists the newest floor object first.
+    // game.fobj lists the newest floor object first.
     api.objects_at = function objects_at(x, y) {
-        return objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y).reverse().map(objectView);
+        const newestPlacedFirst = objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
+        const oldestPlacedFirst = newestPlacedFirst.reverse();
+        return oldestPlacedFirst.map(objectView);
     };
 
     // One step toward (x, y), 0 RNG: scan the neighbours in row-major order
@@ -617,7 +613,9 @@ function buildApi(mod) {
     };
     // The monster takes an object from the hero's pack or this level's floor,
     // or out of a container in either place.
-    api.monster.take = ownMonsterOp(async function take(mon, oid) {
+    api.monster.take = async function take(mid, oid) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
         const found = findNested(game.invent, oid) ?? findNested(game.fobj, oid);
         if (!found || found.obj.owornmask) return false;
         const { ox, oy, where } = found.obj;
@@ -625,8 +623,10 @@ function buildApi(mod) {
         await mpickobj(mon, found.obj);
         if (where === NH.OBJ_FLOOR) newsym(ox, oy);
         return true;
-    });
-    api.monster.stow = ownMonsterOp(async function stow(mon, oid, containerOid) {
+    };
+    api.monster.stow = async function stow(mid, oid, containerOid) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
         const pack = objChain(mon.minvent);
         const obj = pack.find((o) => o.o_id === oid), box = pack.find((o) => o.o_id === containerOid);
         if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
@@ -636,7 +636,7 @@ function buildApi(mod) {
         box.owt = Obj.weight(box);
         newsym(mon.mx, mon.my);
         return true;
-    });
+    };
     // Send the monster to (x, y) of another level via migrate_to_level(); if it
     // is already in migrating_mons, redirect its destination and exact landing
     // slot (mtrack[0].x = MIGR_EXACT_XY, mtrack[1] = { x, y }) in place.
@@ -650,28 +650,33 @@ function buildApi(mod) {
         return true;
     };
     api.monster.inventory = function inventory(mid) { return objChain(ownedMonster(mid)?.minvent).map(objectView); };
-    api.monster.name = ownMonsterOp(function name(mon, text) {
-        if (!text) return false;
+    api.monster.name = async function name(mid, text) {
+        const mon = ownedMonster(mid);
+        if (!mon || !text) return false;
         christen_monst(mon, nativeText(text, 63));
         newsym(mon.mx, mon.my);
         return true;
-    });
-    api.monster.anger = ownMonsterOp(function anger(mon) {
-        if (!mon.mpeaceful || mon.mtame) return false;
+    };
+    api.monster.anger = async function anger(mid) {
+        const mon = ownedMonster(mid);
+        if (!mon || !mon.mpeaceful || mon.mtame) return false;
         mon.mpeaceful = 0;
         Makemon.set_malign(mon);
         return true;
-    });
-    api.monster.flee = ownMonsterOp(async function flee(mon, turns) {
-        if (!ext.intRange(turns, 1, 127)) return false;
+    };
+    api.monster.flee = async function flee(mid, turns) {
+        const mon = ownedMonster(mid);
+        if (!mon || !ext.intRange(turns, 1, 127)) return false;
         await Makemon.monflee(mon, turns, true, false);
         return true;
-    });
-    api.monster.remove = ownMonsterOp(async function remove(mon, dropInventory) {
+    };
+    api.monster.remove = async function remove(mid, dropInventory) {
+        const mon = ownedMonster(mid);
+        if (!mon) return false;
         if (dropInventory === true) await relobj(mon, 1, false);
         await mongone(mon);
         return true;
-    });
+    };
 
     api.map = {};
     api.map.getmap = function getmap(x, y) {
@@ -696,7 +701,7 @@ function buildApi(mod) {
     api.map.setDescription = async function setDescription(x, y, text, color, glyph) {
         onMap(x, y);
         check(text !== null || (color == null && glyph == null), 'bad clear');
-        const all = (game.level.mapdesc ??= {}), key = squareKey(x, y);
+        const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
         const next = text === null ? undefined : mapDescription(text, color, glyph);
         if (['text', 'glyph', 'color'].every((field) => all[key]?.[field] === next?.[field])) return false;
         if (next) all[key] = next; else delete all[key];
@@ -759,7 +764,7 @@ function buildApi(mod) {
     api.map.reflect = async function reflect(sourceX, sourceY, targetX, targetY) {
         onMap(sourceX, sourceY);
         onMap(targetX, targetY);
-        game.ext.reflect[squareKey(targetX, targetY)] = [sourceX, sourceY];
+        game.ext.reflect[`${targetX},${targetY}`] = [sourceX, sourceY];
         const occupied = show_reflection(targetX, targetY, [sourceX, sourceY]);
         // The overlay was already checked; an empty source needs only the base.
         if (!occupied) native_newsym(targetX, targetY);
@@ -768,7 +773,7 @@ function buildApi(mod) {
     api.map.permuteRectangles = function permuteRectangles(rectangles, order, options) { return permute_rectangles(rectangles, order, options); };
     api.map.unreflect = async function unreflect(targetX, targetY) {
         onMap(targetX, targetY);
-        delete game.ext.reflect[squareKey(targetX, targetY)];
+        delete game.ext.reflect[`${targetX},${targetY}`];
         native_newsym(targetX, targetY);
         return true;
     };
@@ -812,7 +817,7 @@ function buildApi(mod) {
         x += inBuilder() ? game.gx.xstart : 0;
         y += inBuilder() ? game.gy.ystart : 0;
         onMap(x, y);
-        const key = squareKey(x, y);
+        const key = mapdescKey(x, y);
         if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
         game.level.mapdesc[key] = mapDescription(text, color, glyph);
     };
@@ -831,7 +836,11 @@ function buildApi(mod) {
     };
 
     // Every group and the api itself refuse names this host lacks.
-    for (const group of API_GROUPS.split('|')) api[group] = refuseUnknownNames(`api.${group}`, api[group]);
+    api.state = refuseUnknownNames('api.state', api.state);
+    api.monster = refuseUnknownNames('api.monster', api.monster);
+    api.map = refuseUnknownNames('api.map', api.map);
+    api.des = refuseUnknownNames('api.des', api.des);
+    api.selection = refuseUnknownNames('api.selection', api.selection);
     return refuseUnknownNames('api', api);
 }
 
@@ -854,6 +863,7 @@ function missingApi(id, path) {
 // Catch recognizable API references before install, including simple aliases.
 // A computed property can escape this scan. The guards in buildApi check the
 // actual name when code reads it.
+const API_GROUPS = 'des|map|monster|selection|state';
 export function check_api_uses({ id, files }) {
     const check = (key, group) => {
         const name = group ? `${group}.${key}` : key;

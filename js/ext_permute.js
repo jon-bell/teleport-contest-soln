@@ -20,12 +20,14 @@ export { chain };
 export async function permute_rectangles(rectangles, order, options = {}) {
     if (!Object.keys(options).length) options = { animationStep: 1 };
     check_arguments(rectangles, order, options);
+    const { level, u } = game;
     const moves = rectangles.map((r, i) => [
         rectangles[order[i] - 1].x - r.x,
         rectangles[order[i] - 1].y - r.y,
     ]);
     const index = new Map(rectangles.flatMap((r, i) => cells(r).map(sq => [String(sq), moves[i]])));
     const displacement = sq => index.get(String(sq)) ?? [0, 0];
+    const shift = sq => add_xy(sq, displacement(sq));
     // Different rectangles can carry parts of one structure by the same displacement.
     for (const [reason, squares] of structures()) {
         if (new Set(squares.map(sq => String(displacement(sq)))).size > 1)
@@ -33,25 +35,10 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     }
     await animateRectangles(rectangles, moves, animationOffsets(moves, options));
     Vision.vision_recalc(2);
-    const shift = sq => add_xy(sq, displacement(sq));
-    moveSquares([...index.keys()].map(parseSquare), shift);
-    relocateEntities(shift, displacement, index);
-    rekeySquares(shift);
-    fix_wall_spines(1, 0, NH.COLNO - 1, NH.ROWNO - 1);
-    Display.set_wall_state();
-    Vision.vision_reset();
-    // The final cls() pages a pending message even without animation
-    // and erases any line left visible by Esc during the slide.
-    await Display.docrt(true);
-    return { ok: true };
-}
-
-const parseSquare = key => key.split(',').map(Number);
-
-// Read the entire source grid first. Writing one square at a time
-// would overwrite a later source in the same cycle.
-function moveSquares(moved, shift) {
-    const { level } = game;
+    // Read the entire source grid first. Writing one square at a time
+    // would overwrite a later source in the same cycle.
+    const parseSquare = key => key.split(',').map(Number);
+    const moved = [...index.keys()].map(parseSquare);
     // Remembered `lastseentyp` belongs to the map coordinate, not the sliding cell.
     const lastSeen = moved.map(([x, y]) => level.locations[x][y].lastseentyp);
     for (const grid of [level.locations, level.levelObjects]) {
@@ -62,11 +49,6 @@ function moveSquares(moved, shift) {
         });
     }
     moved.forEach(([x, y], k) => { level.locations[x][y].lastseentyp = lastSeen[k]; });
-}
-
-// Move everything that stands on a square or records one.
-function relocateEntities(shift, displacement, index) {
-    const { level, u } = game;
     const relocate = (things, xKey = 'x', yKey = 'y') => {
         for (const thing of things) [thing[xKey], thing[yKey]] = shift([thing[xKey], thing[yKey]]);
     };
@@ -89,19 +71,15 @@ function relocateEntities(shift, displacement, index) {
         const [x, y] = shift([timer.arg.a_long >> 16, timer.arg.a_long & 0xffff]);
         timer.arg.a_long = (x << 16) | y;
     }
-    // Rooms and arrival regions: both corners, and an arrival's exclusion box.
     for (const area of [...(level.rooms ?? []).filter((r) => r?.hx >= 0), game.updest, game.dndest]) {
         if (!area?.lx) continue;
-        for (const box of area.nlx ? ['', 'n'] : ['']) {
-            relocate([area], `${box}lx`, `${box}ly`);
-            relocate([area], `${box}hx`, `${box}hy`);
+        relocate([area], 'lx', 'ly');
+        relocate([area], 'hx', 'hy');
+        if (area.nlx) {
+            relocate([area], 'nlx', 'nly');
+            relocate([area], 'nhx', 'nhy');
         }
     }
-}
-
-// Re-key the indexes whose keys are squares.
-function rekeySquares(shift) {
-    const { level } = game;
     // Re-key the whole engraving chain in its original order, without random relocation
     // or overwriting another engraving while swapping its square.
     const engravings = [..._engr_map];
@@ -115,6 +93,13 @@ function rekeySquares(shift) {
     // Creation and save/load must preserve the supplied rectangles intact.
     game.exclusion_zones = (game.exclusion_zones ?? []).flatMap((z) =>
         row_runs(box_cells(z).map(shift)).map((run) => ({ ...z, ...run })));
+    fix_wall_spines(1, 0, NH.COLNO - 1, NH.ROWNO - 1);
+    Display.set_wall_state();
+    Vision.vision_reset();
+    // The final cls() pages a pending message even without animation
+    // and erases any line left visible by Esc during the slide.
+    await Display.docrt(true);
+    return { ok: true };
 }
 
 // How far each rectangle has travelled after each frame: [[dx, dy] per
@@ -221,28 +206,6 @@ async function animateRectangles(rectangles, moves, offsets) {
         image.hero = image.shown.some((c) => c.hero);
         image.still = !image.hero && image.shown.every(open_ground);
     }
-    const moving = images.filter((img) => !img.still).sort((a, b) => a.hero - b.hero);
-    // Freeze landmarks and reflections into the source image. Applying the
-    // destination's overlays as well would paint them onto a passing image.
-    const descriptions = game.level.mapdesc;
-    const reflections = game.ext.reflect;
-    game.level.mapdesc = undefined;
-    game.ext.reflect = {};
-    try {
-        const paintFrame = framePainter(images, moving, descriptions);
-        for (const offset of offsets) {
-            paintFrame(offset);
-            await Display.flush_screen(1);
-            Display.nh_delay_output();
-        }
-    } finally {
-        game.level.mapdesc = descriptions;
-        game.ext.reflect = reflections;
-    }
-}
-
-// Paint the images at one frame's offsets, in the paint order API.md gives.
-function framePainter(images, moving, descriptions) {
     const footprint = new Set(images.flatMap((img) => img.from.map(String)));
     const landing = new Map(images.flatMap((img) => img.from.map((sq, k) => [String(add_xy(sq, img.move)), img.shown[k]])));
     const cover = (sq, cell) => {
@@ -256,27 +219,41 @@ function framePainter(images, moving, descriptions) {
             game.level.mapdesc = undefined;
         }
     };
-    return (offset) => {
-        // 1. clear the moving images where they were drawn last
-        for (const img of moving)
-            for (const sq of img.from.map((from) => add_xy(from, img.drawn))) {
-                const key = String(sq), lands = landing.get(key);
-                cover(sq, !footprint.has(key) ? null : lands && open_ground(lands) ? lands : BLANK);
-            }
-        // 2. images of open ground stay visible at both ends of their move
-        for (const img of images) if (img.still)
-            for (const end of [[0, 0], img.move])
-                img.from.forEach((sq, k) => cover(add_xy(sq, end), img.shown[k]));
-        // 3. the others at this frame's position: open ground first, the hero's image last
-        for (const ground of [true, false])
-            for (const img of moving) {
-                img.drawn = offset[img.index];
-                img.from.forEach((sq, k) => {
-                    if (open_ground(img.shown[k]) === ground)
-                        cover(add_xy(sq, img.drawn), img.shown[k]);
-                });
-            }
-    };
+    const moving = images.filter((img) => !img.still).sort((a, b) => a.hero - b.hero);
+    // Freeze landmarks and reflections into the source image. Applying the
+    // destination's overlays as well would paint them onto a passing image.
+    const descriptions = game.level.mapdesc;
+    const reflections = game.ext.reflect;
+    game.level.mapdesc = undefined;
+    game.ext.reflect = {};
+    try {
+        for (const offset of offsets) {
+            // 1. clear the moving images where they were drawn last
+            for (const img of moving)
+                for (const sq of img.from.map((from) => add_xy(from, img.drawn))) {
+                    const key = String(sq), lands = landing.get(key);
+                    cover(sq, !footprint.has(key) ? null : lands && open_ground(lands) ? lands : BLANK);
+                }
+            // 2. images of open ground stay visible at both ends of their move
+            for (const img of images) if (img.still)
+                for (const end of [[0, 0], img.move])
+                    img.from.forEach((sq, k) => cover(add_xy(sq, end), img.shown[k]));
+            // 3. the others at this frame's position: open ground first, the hero's image last
+            for (const ground of [true, false])
+                for (const img of moving) {
+                    img.drawn = offset[img.index];
+                    img.from.forEach((sq, k) => {
+                        if (open_ground(img.shown[k]) === ground)
+                            cover(add_xy(sq, img.drawn), img.shown[k]);
+                    });
+                }
+            await Display.flush_screen(1);
+            Display.nh_delay_output();
+        }
+    } finally {
+        game.level.mapdesc = descriptions;
+        game.ext.reflect = reflections;
+    }
 }
 
 // The squares of a moved exclusion zone as rectangles one row high: each

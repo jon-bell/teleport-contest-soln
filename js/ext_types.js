@@ -83,7 +83,8 @@ function object_type(spec) {
         invalid(`${spec.id} may not be like ${spec.like}`);
     // Is_box() and Is_container() answer `box` for this type; a type made like
     // "sack", "bag of holding" or any other template is not a container.
-    type.box = spec.like === 'large box' || spec.like === 'chest';
+    const isMadeLikeBox = spec.like === 'large box' || spec.like === 'chest';
+    type.box = isMadeLikeBox;
     if (!within(spec.weight, 0, 30000) || !within(spec.cost, 0, 30000) || !isPlain(type.name)
         || OC_NAME.includes(type.name) || Object.values(types.objects).some((other) => other.name === type.name)
         || (spec.holds === false && !type.box)
