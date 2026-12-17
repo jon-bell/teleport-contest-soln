@@ -220,7 +220,7 @@ function m_next2u(m) {
  * gm.migrating_objs / gm.mydogs / level.buriedobjlist have no
  * writers on the paths this reaches; they are scanned anyway (reading an
  * absent global as null is the same empty chain C would walk). */
-function findLiveObjectById(id) {
+function find_oid(id) {
     const g = game;
     let obj = o_on(id, g.invent);
     if (obj) return obj;
@@ -243,7 +243,7 @@ function findLiveObjectById(id) {
 function bp_to_obj(bp) {
     const id = bp.bo_id >>> 0;
     if (bp.useup) return o_on(id, game.billobjs);
-    return findLiveObjectById(id);
+    return find_oid(id);
 }
 
 /* C shk.c:4197 doinvbill(mode) — mode 0: count the used-up bill entries (so
@@ -1907,7 +1907,7 @@ export function contained_gold(obj, even_if_unknown) {
 /* C shk.c:3713 stolen_container().  This is deliberately separate from
  * contained_cost(): theft removes an existing bill entry as it transfers the
  * value into the shopkeeper's debit/robbed accounting. */
-export async function stolen_container(obj, shkp, price = 0, containerOnPerson = false) {
+export async function stolen_container(obj, shkp, price = 0, ininv = false) {
     if (!obj || !shkp) return price | 0;
     for (let otmp = obj.cobj; otmp; otmp = otmp.nobj) {
         if ((otmp.oclass | 0) === COIN_CLASS) continue;
@@ -1921,10 +1921,10 @@ export async function stolen_container(obj, shkp, price = 0, containerOnPerson =
             await sub_one_frombill(otmp, shkp);
         }
         if (billamt) price += billamt;
-        else if (containerOnPerson ? !!otmp.unpaid : !otmp.no_charge)
+        else if (ininv ? !!otmp.unpaid : !otmp.no_charge)
             price += get_pricing_units(otmp) * get_cost(otmp, shkp);
         if (Has_contents(otmp))
-            price = (await stolen_container(otmp, shkp, price, containerOnPerson));
+            price = (await stolen_container(otmp, shkp, price, ininv));
     }
     return price;
 }
@@ -1970,9 +1970,9 @@ export async function stolen_value(obj, x, y, peaceful, silent) {
         if (Has_contents(obj)) {
             // Only inventory counts as carried. A detached container (OBJ_FREE)
             // still contributes its gold to the value of the theft.
-            const containerOnPerson = (obj.where | 0) === OBJ_INVENT;
-            value += (await stolen_container(obj, shkp, 0, containerOnPerson));
-            if (!containerOnPerson) gvalue += contained_gold(obj, true);
+            const ininv = (obj.where | 0) === OBJ_INVENT;
+            value += (await stolen_container(obj, shkp, 0, ininv));
+            if (!ininv) gvalue += contained_gold(obj, true);
         }
     }
     if ((gvalue + value) === 0) return 0;
@@ -4839,13 +4839,13 @@ export async function onbill(obj, shkp, silent) {
  * used by bill_dummy_object() to preserve the pre-alteration cost. */
 export async function alter_cost(obj, amt) {
     const nextBillingShopkeeperAfter = (shkp) => next_shkp(shkp.nmon, true);
-    for (let billingShopkeeper = next_shkp(game.fmon, true); billingShopkeeper;
-         billingShopkeeper = nextBillingShopkeeperAfter(billingShopkeeper)) {
-        const bp = await onbill(obj, billingShopkeeper, true);
+    for (let shkp = next_shkp(game.fmon, true); shkp;
+         shkp = nextBillingShopkeeperAfter(shkp)) {
+        const bp = await onbill(obj, shkp, true);
         if (!bp)
             continue;
         const amount = Number(amt) || 0;
-        const newPrice = amount === 0 ? get_cost(obj, billingShopkeeper)
+        const newPrice = amount === 0 ? get_cost(obj, shkp)
             : amount < 0 ? -amount : amount;
         if (newPrice > bp.price || amount < 0) {
             bp.price = newPrice;
@@ -4860,7 +4860,7 @@ export async function alter_cost(obj, amt) {
  * and re-prices the entries whose object is of type oindx (or any gem when
  * oindx is STRANGE_OBJECT).  Called by o_init.c discover_object (:489) and
  * undiscover_object (:521).  RNG-free. */
-export function gem_learned(gemType) {
+export function gem_learned(oindx) {
     for (let shkp = next_shkp(game.fmon, true); shkp;
          shkp = next_shkp(shkp.nmon, true)) {
         const eshkp = ESHK(shkp);
@@ -4868,11 +4868,11 @@ export function gem_learned(gemType) {
         for (let billIndex = 0; billIndex < (eshkp.billct | 0); ++billIndex) {
             const bp = eshkp.bill_p[billIndex];
             // Used-up items live on billobjs. Skip them and keep scanning the bill.
-            const item = findLiveObjectById(bp.bo_id >>> 0);
+            const item = find_oid(bp.bo_id >>> 0);
             if (!item)
                 continue;
-            const matchesGem = (gemType | 0) !== STRANGE_OBJECT
-                ? (item.otyp | 0) === (gemType | 0)
+            const matchesGem = (oindx | 0) !== STRANGE_OBJECT
+                ? (item.otyp | 0) === (oindx | 0)
                 : (item.oclass | 0) === GEM_CLASS_SHK;
             if (matchesGem)
                 bp.price = get_cost(item, shkp);

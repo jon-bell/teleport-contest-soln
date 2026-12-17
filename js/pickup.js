@@ -2472,9 +2472,9 @@ export async function mbag_item_gone(held, item, silent) {
 }
 
 /* C pickup.c:2515-2533 do_boh_explosion() */
-export async function do_boh_explosion(bagOfHolding, onFloor) {
-    bagOfHolding.in_use = BAG_IN_USE_DURING_EXPLOSION;
-    for (let it = bagOfHolding.cobj; it;) {
+export async function do_boh_explosion(boh, onFloor) {
+    boh.in_use = BAG_IN_USE_DURING_EXPLOSION;
+    for (let it = boh.cobj; it;) {
         const next = it.nobj;
         if (is_boh_item_gone()) {
             obj_extract_self(it);
