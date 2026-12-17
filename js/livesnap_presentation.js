@@ -1,7 +1,7 @@
 // Display options, symbol sets, menu colors, status and map windows.
 import * as Symbols from './symbols.js';
 import { SYM_BOULDER } from './const.js';
-import { bool, choice, fields, int, nativeText, orderedSet, withDefault,
+import { bool, choice, fields, int, nativeText, orderedSet, withDefault, trueByDefault,
 } from './livesnap_codecs.js';
 import * as Colors from './coloratt.js';
 import { compileRulePattern } from './livesnap_options.js';
@@ -62,7 +62,8 @@ const symbolOverrides = (field, init) => orderedSet({
         }
     },
 }, `_livesnapSymbolOverrideOrder.${field}`, row => row.symbol);
-const DEF_WARN = [48, 49, 50, 51, 52, 53], ATTR_VALUES = [0, 1, 2, 3, 4, 5, 7];
+const DEF_WARN = [48, 49, 50, 51, 52, 53];
+const menuAttribute = withDefault(choice(["none","bold","dim","italic","underline","blink","inverse"], [0, 1, 2, 3, 4, 5, 7]), 7);
 // 14 DisplayOptionsPresentation — helper codecs:
 //   - `portableSymbolSet(0/1)`: `gs.symset[slot].name` (`load_symset` or `clear_symsetentry` + `init_*_symbols` when changed).
 //   - `boulderCodePoint`: `ov_primary_syms[BOULDER_IDX] || 96` (init both tables); `symbolOverrides`: skips BOULDER_IDX on primary.
@@ -70,10 +71,10 @@ const DEF_WARN = [48, 49, 50, 51, 52, 53], ATTR_VALUES = [0, 1, 2, 3, 4, 5, 7];
 //   - `statusConditions`: `CONDTESTS`/`cond_enabled_arr()` -> `game._condEnabled`;
 //     `statusHighlightRules`: `status_hilite_linestr_gather()` (js/botl.js) <-> `store_status_hilite()` (js/options.js).
 export const DISPLAY_OPTIONS = fields({
-    useColor: ["iflags.wc_color", withDefault(bool, true)],
-    useInverse: ["iflags.wc_inverse", withDefault(bool, true)],
-    customColors: ["iflags.customcolors", withDefault(bool, true)],
-    customSymbols: ["iflags.customsymbols", withDefault(bool, true)],
+    useColor: ["iflags.wc_color", trueByDefault],
+    useInverse: ["iflags.wc_inverse", trueByDefault],
+    customColors: ["iflags.customcolors", trueByDefault],
+    customSymbols: ["iflags.customsymbols", trueByDefault],
     primarySymbolSet: ["", portableSymbolSet(0)],
     rogueSymbolSet: ["", portableSymbolSet(1)],
     boulderCodePoint: ["", {
@@ -89,8 +90,8 @@ export const DISPLAY_OPTIONS = fields({
     warningCodePoints: ["", { enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); } }],
     primaryCustomGlyphOverrides: ["", customGlyphOverrides('_primaryCustomGlyphOverrides')],
     rogueCustomGlyphOverrides: ["", customGlyphOverrides('_rogueCustomGlyphOverrides')],
-    hitPointBar: ["iflags.wc2_hitpointbar", withDefault(bool, false)],
-    statusLines: ["iflags.wc2_statuslines", withDefault(choice(["two","three"], [2, 3]), 2)],
+    hitPointBar: ["iflags.wc2_hitpointbar", bool],
+    statusLines: ["iflags.wc2_statuslines", choice(["two","three"], [2, 3])],
     statusHighlightTurns: ["iflags.hilite_delta", int],
     statusHighlightRules: ["", {
         enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
@@ -103,14 +104,14 @@ export const DISPLAY_OPTIONS = fields({
         enc: () => Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]),
         dec: (keys, ctx, state) => { state._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0])); },
     }, '_livesnapStatusConditionOrder')],
-    statusConditionSort: ["condmenu_sortorder", withDefault(choice(["alphabetical","ranking"]), 0)],
-    persistentInventory: ["iflags.perm_invent", withDefault(bool, false)],
-    persistentInventoryMode: ["iflags.perminv_mode", withDefault(choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8]), 0)],
+    statusConditionSort: ["condmenu_sortorder", choice(["alphabetical","ranking"])],
+    persistentInventory: ["iflags.perm_invent", bool],
+    persistentInventoryMode: ["iflags.perminv_mode", choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8])],
     menuHeadingColor: ["iflags.menu_headings.color", withDefault(choice(["black","red","green","brown","blue","magenta","cyan","gray","orange","light green","yellow","light blue","light magenta","light cyan","white","no color"], [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8)],
-    menuHeadingAttribute: ["iflags.menu_headings.attr", withDefault(choice(["none","bold","dim","italic","underline","blink","inverse"], [0, 1, 2, 3, 4, 5, 7]), 7)],
+    menuHeadingAttribute: ["iflags.menu_headings.attr", menuAttribute],
     menuObjectSymbols: ["iflags.menuobjsyms", withDefault(choice(["none","headers","entries","headers and entries","entries without headers","headers or entries"]), 4)],
-    menuOverlay: ["iflags.menu_overlay", withDefault(bool, true)],
-    useMenuColor: ["iflags.use_menu_color", withDefault(bool, false)],
+    menuOverlay: ["iflags.menu_overlay", trueByDefault],
+    useMenuColor: ["iflags.use_menu_color", bool],
     menuColorRules: ["", {
         enc: state => (state.menu_colorings ?? []).toReversed().map(record => ({
             pattern: nativeText.enc(record.origstr ?? record.match.source),
@@ -125,15 +126,15 @@ export const DISPLAY_OPTIONS = fields({
             }) : null;
         },
     }],
-    topScoresWindow: ["iflags.toptenwin", withDefault(bool, false)]
+    topScoresWindow: ["iflags.toptenwin", bool]
 });
 const COORD_DISPLAY = withDefault(choice(["none","map","compass","full compass","screen"], [...'nmcfs']), "n");
 export const MAP_WINDOW = fields({
-    highlightPets: ["iflags.wc_hilite_pet", withDefault(bool, false)],
-    highlightObjectPiles: ["iflags.hilite_pile", withDefault(bool, false)],
-    useLocationMenus: ["iflags.getloc_usemenu", withDefault(bool, false)],
+    highlightPets: ["iflags.wc_hilite_pet", bool],
+    highlightObjectPiles: ["iflags.hilite_pile", bool],
+    useLocationMenus: ["iflags.getloc_usemenu", bool],
     coordinateDisplay: ["iflags.getpos_coords", { enc: value => COORD_DISPLAY.enc(value || 'n'), dec: COORD_DISPLAY.dec }],
-    locationFilter: ["iflags.getloc_filter", withDefault(choice(["none","view","area"]), 0)],
-    skipSimilarTerrain: ["iflags.getloc_moveskip", withDefault(bool, false)],
-    petHighlightAttribute: ["iflags.wc2_petattr", withDefault(choice(["none","bold","dim","italic","underline","blink","inverse"], [0, 1, 2, 3, 4, 5, 7]), 7)]
+    locationFilter: ["iflags.getloc_filter", choice(["none","view","area"])],
+    skipSimilarTerrain: ["iflags.getloc_moveskip", bool],
+    petHighlightAttribute: ["iflags.wc2_petattr", menuAttribute]
 });

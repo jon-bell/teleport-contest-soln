@@ -3,7 +3,7 @@ import { bitFlags, bitNames, bool, choice, coord, countedList, decode, encode, f
     int, int64, levelId, mapEntries, monsterKey, monsterRef, objChain, objectKey, objectRef, orderedSet,
     record, roomString, same, species, vocabulary,
 } from './livesnap_codecs.js';
-import { glyph } from './livesnap_map_levels.js';
+import { glyph as rememberedGlyph } from './livesnap_map_levels.js';
 import { appearance } from './livesnap_monsters.js';
 import * as NH from './const.js';
 import { MAXSPELL } from './spell.js';
@@ -12,21 +12,22 @@ import { MAXSPELL } from './spell.js';
 /** Base/bonus/temporary/parked arrays use status order; exercise uses C order. */
 // Display index -> C exercise index (this permutation is its own inverse).
 const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
+const ATTRIBUTE_WIRE_ORDER = EXERCISE_INDEX;
 const ATTRIBUTE_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 const ATTRIBUTE_PARTS = Object.entries({
     current: 'acurr', maximum: 'amax', bonus: 'abon',
     exercise: 'aexe', temporary: 'atemp', temporaryTimeout: 'atime',
 });
 const attributes = {
-    enc: u => mapEntries(ATTRIBUTE_NAMES, (name, i) =>
-    [name, mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
+    enc: u => mapEntries(ATTRIBUTE_WIRE_ORDER, i =>
+    [ATTRIBUTE_NAMES[i], mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
     dec: (wire, ctx, state, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
         u[field] = { a: ATTRIBUTE_NAMES.map((_, i) => wire[ATTRIBUTE_NAMES[field === 'aexe' ? EXERCISE_INDEX[i] : i]][part]) };
     }),
 };
 /** One C `struct attribs` (the values parked while polymorphed). */
 const attributeSet = {
-    enc: value => mapEntries(ATTRIBUTE_NAMES, (name, i) => [name, value?.a[i] ?? 0]),
+    enc: value => mapEntries(ATTRIBUTE_WIRE_ORDER, i => [ATTRIBUTE_NAMES[i], value?.a[i] ?? 0]),
     dec: wire => ({ a: ATTRIBUTE_NAMES.map(name => wire[name]) }),
 };
 
@@ -45,9 +46,20 @@ const PROPERTY = fields({
 });
 /** C's one HDeaf is two words in the port: u.uprops[NH.DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
-    enc: (u, ctx) => mapEntries(PROPERTY_SLOTS, ({ key, cIndex }) => [key, encode(PROPERTY,
-        cIndex === NH.DEAF ? { ...u.uprops[cIndex], intrinsic: ((u.uprops[cIndex]?.intrinsic | u.HDeaf) & ~NH.TIMEOUT)
-            | Math.max(u.uprops[cIndex]?.intrinsic & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT) } : u.uprops[cIndex] ?? {}, ctx)]),
+    enc: u => {
+        const properties = {};
+        for (let prop = 1; prop <= 68; prop++) {
+            properties[vocabulary.property.enc(prop)] = {
+                intrinsic: int64.enc(u.uprops[prop]?.intrinsic),
+                extrinsic: int64.enc(u.uprops[prop]?.extrinsic),
+                blocked: int64.enc(u.uprops[prop]?.blocked),
+            };
+        }
+        const deaf = u.uprops[NH.DEAF]?.intrinsic;
+        properties[vocabulary.property.enc(NH.DEAF)].intrinsic = int64.enc(
+            ((deaf | u.HDeaf) & ~NH.TIMEOUT) | Math.max(deaf & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT));
+        return properties;
+    },
     dec: (wire, ctx, state, u) => {
         for (const { key, cIndex } of PROPERTY_SLOTS) u.uprops[cIndex] = readSlot(PROPERTY, wire?.[key], ctx);
         u.HDeaf = u.uprops[NH.DEAF].intrinsic;
@@ -60,6 +72,7 @@ const mechanism = firstFlag({
 }, 'ordinary');
 const transitionFlags = bitFlags([['removePortal', NH.UTOTYPE_RMPORTAL], ['deferred', NH.UTOTYPE_DEFERRED]]);
 const levelTransition = {
+    wireDefaults: transitionFlags.wireDefaults,
     enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
     dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
 };
@@ -104,6 +117,14 @@ const achievements = {
 const experience = { enc: value => String(value ?? 0), dec: BigInt };
 // HP and energy use the same current, maximum and peak fields.
 const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
+const punishmentGlyph = {
+    ...rememberedGlyph,
+    enc: (value, ctx) => {
+        if (value === 0) return rememberedGlyph.enc(0, ctx);
+        return rememberedGlyph.enc(value, ctx);
+    },
+    dec: rememberedGlyph.dec,
+};
 
 // Every path is explicit and starts at the game or its hero record.
 // Conduct includes reserved1, the number of branches after Undo. The
@@ -111,21 +132,21 @@ const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 export const HERO = fields({
     position: ["u", coord('ux', 'uy')],
     previousPosition: ["u", coord('ux0', 'uy0')],
-    direction: ["u", record(fields({
+    direction: ["u", record({
         dx: ["dx", int],
         dy: ["dy", int],
         dz: ["dz", int]
-    }))],
-    travelTarget: ["", { enc: state => state.context.travel ? [state.u.tx | 0, state.u.ty | 0] : null, dec: (wire, ctx, state) => { if (wire) [state.u.tx, state.u.ty] = wire; } }],
+    })],
+    travelTarget: ["", { enc: state => state.context.travel ? [state.u.tx | 0, state.u.ty | 0] : null, dec: (wire, ctx, state) => { if (wire) [state.u.tx, state.u.ty] = wire; } }, null],
     level: ["u.uz", levelId],
     previousLevel: ["u.uz0", levelId],
-    destinationLevel: ["u.utolev", { enc: (level, ctx, state) => state.u.utotype ? levelId.enc(level) : null, dec: levelId.dec }],
+    destinationLevel: ["u.utolev", { enc: (level, ctx, state) => state.u.utotype ? levelId.enc(level) : null, dec: levelId.dec }, null],
     destinationType: ["u.utotype", levelTransition],
-    cameFromLevel: ["u.ucamefrom", levelId],
+    cameFromLevel: ["u.ucamefrom", levelId, null],
     moved: ["u.umoved", flag],
     corridorTurnBias: ["u.last_str_turn", int],
     movementPoints: ["u.umovement", int],
-    experience: ["u", record(fields({
+    experience: ["u", record({
         currentLevel: ["ulevel", int],
         highestRecoverableLevel: ["ulevelmax", int],
         highestLevelEver: ["ulevelpeak", int],
@@ -133,21 +154,21 @@ export const HERO = fields({
         scoreExperience: ["urexp", experience],
         levelHpGains: ["uhpinc", same],
         levelEnergyGains: ["ueninc", same]
-    }))],
-    health: ["u", record(fields({
+    })],
+    health: ["u", record({
         current: ["uhp", int],
         maximum: ["uhpmax", int],
         peakMaximum: ["uhppeak", int]
-    }))],
-    energy: ["u", record(fields({
+    })],
+    energy: ["u", record({
         current: ["uen", int],
         maximum: ["uenmax", int],
         peakMaximum: ["uenpeak", int]
-    }))],
-    polymorph: ["", record(fields({
+    })],
+    polymorph: ["", record({
         baseSpecies: ["u.umonster", monsterKey],
         currentSpecies: ["u.umonnum", monsterKey],
-        chameleonBaseSpecies: ["youmonst.cham", species],
+        chameleonBaseSpecies: ["youmonst.cham", species, null],
         currentHp: ["u.mh", int],
         maximumHp: ["u.mhmax", int],
         remainingTurns: ["u.mtimedone", int],
@@ -155,101 +176,101 @@ export const HERO = fields({
         savedHumanMaximumAttributes: ["u.mamax", attributeSet],
         savedHumanGender: ["u.mfemale", vocabulary.gender],
         appearance: ["youmonst", appearance]
-    }))],
+    })],
     attributes: ["u", attributes],
     properties: ["u", properties],
-    visionRanges: ["u", record(fields({
+    visionRanges: ["u", record({
         night: ["nv_range", int],
         xray: ["xray_range", int],
         unblindTelepathy: ["unblind_telepat_range", int]
-    }))],
-    hunger: ["u", record(fields({
+    })],
+    hunger: ["u", record({
         nutrition: ["uhunger", int],
-        category: ["uhs", choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"])]
-    }))],
-    alignment: ["u", record(fields({
+        category: ["uhs", HUNGER]
+    })],
+    alignment: ["u", record({
         type: ["ualign.type", vocabulary.alignment],
         record: ["ualign.record", int],
         abuse: ["ualign.abuse", int],
         baseOriginal: ["ualignbase.1", vocabulary.alignment],
         baseCurrent: ["ualignbase.0", vocabulary.alignment]
-    }))],
-    luck: ["u", record(fields({
+    })],
+    luck: ["u", record({
         base: ["uluck", int],
         carriedBonus: ["moreluck", int]
-    }))],
-    combatBonuses: ["u", record(fields({
+    })],
+    combatBonuses: ["u", record({
         toHit: ["uhitinc", int],
         damage: ["udaminc", int],
         armorClass: ["uac", int],
         spellProtection: ["uspellprot", int],
         spellProtectionRemaining: ["usptime", int],
         spellProtectionInterval: ["uspmtime", int]
-    }))],
-    prayer: ["u", record(fields({
+    })],
+    prayer: ["u", record({
         godAnger: ["ugangr", int],
         artifactGifts: ["ugifts", int],
         blessing: ["ublessed", int],
         blessingCooldown: ["ublesscnt", int],
         invulnerable: ["uinvulnerable", bool],
         demigodTurns: ["udg_cnt", int]
-    }))],
-    rooms: ["u", record(fields({
-        currentRooms: ["urooms", roomString],
-        previousRooms: ["urooms0", roomString],
-        enteredRooms: ["uentered", roomString],
-        currentShops: ["ushops", roomString],
-        previousShops: ["ushops0", roomString],
-        enteredShops: ["ushops_entered", roomString],
-        leftShops: ["ushops_left", roomString]
-    }))],
+    })],
+    rooms: ["u", record({
+        currentRooms: ["urooms", roomString, []],
+        previousRooms: ["urooms0", roomString, []],
+        enteredRooms: ["uentered", roomString, []],
+        currentShops: ["ushops", roomString, []],
+        previousShops: ["ushops0", roomString, []],
+        enteredShops: ["ushops_entered", roomString, []],
+        leftShops: ["ushops_left", roomString, []]
+    })],
     trap: ["u", heroTrap],
-    swallowing: ["u", record(fields({
+    swallowing: ["u", record({
         active: ["uswallow", flag],
         swallowedTurns: ["uswldtim", int],
-        stuckTo: ["ustuck", monsterRef]
-    }))],
-    riding: ["u", record(fields({
-        steed: ["usteed", monsterRef],
+        stuckTo: ["ustuck", monsterRef, null]
+    })],
+    riding: ["u", record({
+        steed: ["usteed", monsterRef, null],
         gallopTurns: ["ugallop", int],
         totalRidingTurns: ["urideturns", int64]
-    }))],
-    punishment: ["", record(fields({
-        ball: ["u.uball", objectRef],
-        chain: ["u.uchain", objectRef],
+    })],
+    punishment: ["", record({
+        ball: ["u.uball", objectRef, null],
+        chain: ["u.uchain", objectRef, null],
         feltMask: ["u.bc_felt", int],
-        displayOrder: ["u.bc_order", { enc: owner => BC_ORDERS[owner | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }],
-        ballUnderlyingGlyph: ["u.bglyph", glyph],
-        chainUnderlyingGlyph: ["u.cglyph", glyph]
-    }))],
-    equipment: ["", record(fields({
-        primaryWeapon: ["u.uwep", objectRef],
-        secondaryWeapon: ["u.uswapwep", objectRef],
-        quiver: ["u.uquiver", objectRef],
-        armor: ["u.uarm", objectRef],
-        cloak: ["u.uarmc", objectRef],
-        helmet: ["u.uarmh", objectRef],
-        shield: ["u.uarms", objectRef],
-        gloves: ["u.uarmg", objectRef],
-        boots: ["u.uarmf", objectRef],
-        shirt: ["u.uarmu", objectRef],
-        amulet: ["u.uamul", objectRef],
-        leftRing: ["u.uleft", objectRef],
-        rightRing: ["u.uright", objectRef],
-        facewear: ["u.ublindf", objectRef],
-        skin: ["u.uskin", objectRef],
+        displayOrder: ["u.bc_order", { enc: owner => BC_ORDERS[owner | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }, []],
+        ballUnderlyingGlyph: ["u.bglyph", punishmentGlyph],
+        chainUnderlyingGlyph: ["u.cglyph", punishmentGlyph]
+    })],
+    equipment: ["", record({
+        primaryWeapon: ["u.uwep", objectRef, null],
+        secondaryWeapon: ["u.uswapwep", objectRef, null],
+        quiver: ["u.uquiver", objectRef, null],
+        armor: ["u.uarm", objectRef, null],
+        cloak: ["u.uarmc", objectRef, null],
+        helmet: ["u.uarmh", objectRef, null],
+        shield: ["u.uarms", objectRef, null],
+        gloves: ["u.uarmg", objectRef, null],
+        boots: ["u.uarmf", objectRef, null],
+        shirt: ["u.uarmu", objectRef, null],
+        amulet: ["u.uamul", objectRef, null],
+        leftRing: ["u.uleft", objectRef, null],
+        rightRing: ["u.uright", objectRef, null],
+        facewear: ["u.ublindf", objectRef, null],
+        skin: ["u.uskin", objectRef, null],
         showBashingReminder: ["unweapon", bool]
-    }))],
-    inventory: ["invent", objChain],
-    skills: ["u", record(fields({
+    })],
+    inventory: ["invent", objChain, []],
+    skills: ["u", record({
         slots: ["weapon_slots", int],
         advances: ["skills_advanced", int],
-        advancementHistory: ["", countedList('skill_record', 'skills_advanced', vocabulary.skill)],
+        advancementHistory: ["", countedList('skill_record', 'skills_advanced', vocabulary.skill), []],
         skills: ["weapon_skills", skillMap],
         twoWeaponing: ["twoweap", flag]
-    }))],
+    })],
     spells: ["spl_book", spells],
-    conduct: ["u.uconduct", record(fields({
+    conduct: ["u.uconduct", record({
         animalFood: ["unvegetarian", int],
         animalProduct: ["unvegan", int],
         food: ["food", int],
@@ -268,8 +289,8 @@ export const HERO = fields({
         reserved2: ["reserved2", int],
         reserved3: ["reserved3", int],
         reserved4: ["reserved4", int]
-    }))],
-    roleplay: ["u.uroleplay", record(fields({
+    })],
+    roleplay: ["u.uroleplay", record({
         blind: ["blind", bool],
         nudist: ["nudist", bool],
         deaf: ["deaf", bool],
@@ -277,8 +298,8 @@ export const HERO = fields({
         rerollEnabled: ["reroll", bool],
         bonesFilesLoaded: ["numbones", int],
         rerollsUsed: ["numrerolls", int]
-    }))],
-    events: ["u.uevent", record(fields({
+    })],
+    events: ["u.uevent", record({
         minorOracle: ["minor_oracle", flag],
         majorOracle: ["major_oracle", flag],
         readTribute: ["read_tribute", flag],
@@ -294,22 +315,22 @@ export const HERO = fields({
         vibratingSquare: ["uvibrated", flag],
         ascended: ["ascended", flag],
         amuletWish: ["amulet_wish", flag]
-    }))],
-    possessions: ["u.uhave", record(fields({
+    })],
+    possessions: ["u.uhave", record({
         amulet: ["amulet", flag],
         bell: ["bell", flag],
         book: ["book", flag],
         candelabrum: ["menorah", flag],
         questArtifact: ["questart", flag]
-    }))],
-    achievements: ["u.uachieved", achievements],
+    })],
+    achievements: ["u.uachieved", achievements, []],
     mortality: ["u.umortality", int],
     moneyAtStart: ["u.umoney0", int64],
     vaultTurns: ["u.uinvault", int],
     sleepStartMove: ["u.usleep", int64],
-    sicknessKinds: ["u.usick_type", orderedSet(bitNames('sicknessKind'), '_livesnapSicknessOrder')],
-    graveAriseSpecies: ["u.ugrave_arise", species],
-    lycanthropeSpecies: ["u.ulycn", species],
+    sicknessKinds: ["u.usick_type", orderedSet(bitNames('sicknessKind'), '_livesnapSicknessOrder'), []],
+    graveAriseSpecies: ["u.ugrave_arise", species, null],
+    lycanthropeSpecies: ["u.ulycn", species, null],
     confuseMonsterCharges: ["u.umconf", int],
     creamBlindnessTurns: ["u.ucreamed", int],
     inWater: ["u.uinwater", flag],
