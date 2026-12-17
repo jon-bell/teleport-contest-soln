@@ -5417,6 +5417,10 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, _learnBegunEar
             await lookaround();
             // C allmain.c:515-526: repaint/pacing precedes the stopped-run test.
             await runmode_delay_output();
+            /* C allmain.c:584-588: a repeat lookaround stopped returns from this
+             * moveloop_core call; the next call's prefix (allmain.c:192) frees
+             * what this call's world block deleted before any key is read. */
+            if (!(g.multi | 0)) g._cmdSeq = (g._cmdSeq | 0) + 1;
         }
         // C ref: allmain.c:584-588 — if lookaround cleared multi the repeat is over;
         // C sets context.move=0 and returns BEFORE the line-594/599 body.  No domove
