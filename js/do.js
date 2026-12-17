@@ -3500,7 +3500,7 @@ export async function dodown() {
             && !(u.uevent && u.uevent.gehennom_entered)) {
             await You('are standing at the gate to Gehennom.');
             await pline('Unspeakable cruelty and harm lurk down there.');
-            if ((await yn_function('Are you sure you want to enter?', 'yn', 'n')) !== 'y') {
+            if ((await yn_function('Are you sure you want to enter?', 'yn', 'n', true)) !== 'y') {
                 // tty_yn_function leaves the prompt painted (TOPLINE_NON_EMPTY).
                 // Under query_menu the menu arm's clear_nhwindow(WIN_MESSAGE)
                 // (cmd.c:5459) empties the topline instead — no residue.

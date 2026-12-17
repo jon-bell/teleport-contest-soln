@@ -1334,7 +1334,7 @@ export async function dopray() {
             force = await _paranoid_query_yn('Force the gods to be pleased?');
             if (g.gi) g.gi.in_doagain = save_doagain;
         } else {
-            force = await _paranoid_query_yn('Force the gods to be pleased?');
+            force = (await yn_function('Force the gods to be pleased?', 'yn', 'n', true)) === 'y'; /* pray.c:2248 y_n */
         }
         if (force) {
             u.ublesscnt = 0;                 /* pray.c:2250 */
