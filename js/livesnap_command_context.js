@@ -30,7 +30,15 @@ function prizeType(prefix, oid = prefix + '_oid') {
     };
 }
 /** lock.c xlock; picktyp is the unlocking tool's object type, or for #force 0 (a blunt weapon) or 1 (a blade). */
-const lockAttemptUsedTurns = { enc: value => value | 0, dec: int.dec, minimum: 0, maximum: 50 };
+const MAX_LOCK_ATTEMPT_USED_TURNS = 50;
+const lockAttemptUsedTurns = {
+    enc: value => value | 0,
+    dec: wire => {
+        const turns = int.dec(wire);
+        if (turns < 0 || turns > MAX_LOCK_ATTEMPT_USED_TURNS) throw new RangeError(`lockAttempt.usedTurns out of range 0..${MAX_LOCK_ATTEMPT_USED_TURNS}`);
+        return turns;
+    },
+};
 const lockAttempt = {
     enc: (xlock, ctx) => !xlock || !(xlock.box || xlock.door || xlock.usedtime) ? null : {
         usedTurns: lockAttemptUsedTurns.enc(xlock.usedtime), successChance: xlock.chance | 0, magicKey: !!xlock.magic_key,
@@ -62,10 +70,14 @@ const repeatEntry = {
         intval: value, next: null,
     }),
 };
+const TIPS_SHOWN_ALLOWED_MASK = 15;
 const tipsShown = {
-    allowedMask: 15,
-    enc: tips => String((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)),
-    dec: wire => Array.from({ length: 4 }, (_, tip) => !!(Number(wire) & 1 << tip)),
+    enc: tips => String(((tips ?? []).reduce((mask, shown, tip) => mask | (shown && 1 << tip), 0)) & TIPS_SHOWN_ALLOWED_MASK),
+    dec: wire => {
+        const bits = Number(wire);
+        if (bits & ~TIPS_SHOWN_ALLOWED_MASK) throw new RangeError(`tipsShown exceeds allowed mask ${TIPS_SHOWN_ALLOWED_MASK}`);
+        return Array.from({ length: 4 }, (_, tip) => !!(bits & 1 << tip));
+    },
 };
 // Warning masks are native bitsets, but their portable ordered sets retain supplied order.
 const warningTraits = field => [field, orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`)];

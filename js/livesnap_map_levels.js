@@ -13,7 +13,14 @@ import { engr_text_prefix } from './mklev.js';
 const masked = codec => ({ enc: value => codec.enc(value) ?? null, dec: wire => wire === null ? 0 : codec.dec(wire) });
 const boolBits = (...names) => names.map((name, i) => [name, 1 << i, bool]);
 const WALL_BITS = [['wallNonDiggable', 8, bool], ['wallNonPassable', 16, bool]];
-const wallMode = { ...same, minimum: 0, maximum: 6 };
+const MAX_WALL_MODE = 6;
+const wallMode = {
+    enc: same.enc,
+    dec: wire => {
+        if (wire < 0 || wire > MAX_WALL_MODE) throw new RangeError(`wallMode out of range 0..${MAX_WALL_MODE}`);
+        return same.dec(wire);
+    },
+};
 const WALL_FLAGS = [['wallMode', 7, wallMode], ...WALL_BITS];
 // A door's highest set state bit wins, so test them in descending order.
 const doorState = firstFlag({ locked: 8, closed: 4, open: 2, broken: 1 }, 'doorway');
@@ -259,8 +266,16 @@ export const stairs = linked(recordCodec(fields({
     destinationLevel: ["tolev", levelId],
     traversedByHero: ["u_traversed", flag]
 }), () => ({ tolev: {} })));
+const HERO_TRACK_CAPACITY = 100;
 export const HERO_TRACK = fields({
-    capacity: ["utrack.length", { ...int, compiledCapacity: 100 }],
+    capacity: ["utrack.length", {
+        enc: length => (length ?? HERO_TRACK_CAPACITY) | 0,
+        dec: wire => {
+            const capacity = int.dec(wire);
+            if (capacity !== HERO_TRACK_CAPACITY) throw new RangeError(`hero track capacity must be ${HERO_TRACK_CAPACITY}`);
+            return capacity;
+        },
+    }],
     count: ["utcnt", int],
     nextIndex: ["utpnt", int],
     slots: ["utrack", listOf(point)]
@@ -506,7 +521,14 @@ export const TRAP = fields({
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
     adjacentPitMask: typed(PITS, 'conjoined', int),
-    noteIndex: typed(['squeaky board'], 'tnote', { ...int, minimum: 0, maximum: 11 }),
+    noteIndex: typed(['squeaky board'], 'tnote', {
+        enc: int.enc,
+        dec: wire => {
+            const note = int.dec(wire);
+            if (note < 0 || note > 11) throw new RangeError('squeaky board noteIndex out of range 0..11');
+            return note;
+        },
+    }),
     id: ["", coordId('trap', 'tx', 'ty')],
     position: ["", coord('tx', 'ty')],
     type: ["ttyp", trapKey],
@@ -557,14 +579,17 @@ const decodeBubbles = ({ bounds, bubbles, order }) => ({
     xmin: bounds.lowX - 1, ymin: bounds.lowY - 1, xmax: bounds.highX + 1, ymax: bounds.highY + 1,
     records: order.map(id => bubbles[id]).map(bubble => ({ x: bubble.origin[0], y: bubble.origin[1], ...bubble.velocity, bm: [bubble.width, bubble.height, ...bubble.rows] })),
 });
+const WATER_LEVEL_DEFAULT_BOUNDS = { lowX: 4, highX: 77, lowY: 2, highY: 19 };
 export const waterLevel = {
-    defaultBounds: { lowX: 4, highX: 77, lowY: 2, highY: 19 },
     enc: (water, saved = null) => {
         const { xmin, ymin, xmax, ymax, records, hero } = saved || bubbles_state();
         const id = i => `bubble:${i + 1}`;
+        const bounds = xmin != null && xmax != null
+            ? { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 }
+            : WATER_LEVEL_DEFAULT_BOUNDS;
         return {
             kind: water ? 'water bubbles' : 'air clouds',
-            bounds: { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 },
+            bounds,
             // bm is C's bitmap: width, height, then one row of bits per line
             bubbles: mapEntries(records, (bubble, i) => [id(i), { id: id(i), origin: [bubble.x, bubble.y], velocity: { dx: bubble.dx | 0, dy: bubble.dy | 0 },
                 width: bubble.bm[0], height: bubble.bm[1], rows: bubble.bm.slice(2, 2 + bubble.bm[1]) }]),
