@@ -166,7 +166,6 @@ export const GAMEPLAY_FLAGS = fieldsWithCodec(bool, {
     pickupThrown: ["flags.pickup_thrown", trueByDefault],
     pushOldWeapon: "flags.pushweapon",
     quickFarsight: "flags.quick_farsight",
-    restOnSpace: "flags.rest_on_space",
     safePet: ["flags.safe_dog", trueByDefault],
     safeWait: ["flags.safe_wait", trueByDefault],
     armorStatus: "flags.armorstatus",
@@ -235,5 +234,6 @@ export const GAMEPLAY_FLAGS = fieldsWithCodec(bool, {
     autopickupExceptions: ["apelist", listOf(record(AUTOPICKUP_EXCEPTION), { emptyAsNull: true }), []],
     messageRules: ["msgtypes", listOf(messageRule), []],
     commandBindings: ["", commandBindings, []],
-    commandAutocompletions: ["", commandAutocompletions, []]
+    commandAutocompletions: ["", commandAutocompletions, []],
+    restOnSpace: "flags.rest_on_space",
 });
