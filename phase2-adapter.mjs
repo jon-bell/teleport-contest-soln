@@ -62,20 +62,21 @@ function styledCell(ch, color, attr) {
     return cell;
 }
 
+const STYLE_COLOR_SHIFT = 4, STYLE_ATTR_SHIFT = 1, STYLE_ATTR_MASK = 7, STYLE_GRAPHICS_BIT = 1;
 function decodeRow(line, input) {
     if (!line) return { line, input, cells: BLANK_ROW, out: input };
-    let color = input >>> 4;
-    let attr = (input >>> 1) & 7, graphics = (input & 1) !== 0;
+    let color = input >>> STYLE_COLOR_SHIFT;
+    let attr = (input >>> STYLE_ATTR_SHIFT) & STYLE_ATTR_MASK, graphics = (input & STYLE_GRAPHICS_BIT) !== 0;
     const text = frameTextUtf8(line);
     const cells = Array(COLS).fill(BLANK_CELL);
     let col = 0;
     for (let i = 0; i < text.length; i++) {
-        const c = text.codePointAt(i);
-        if (c === 0x0e || c === 0x0f) {
-            graphics = c === 0x0e;
+        const codePoint = text.codePointAt(i);
+        if (codePoint === 0x0e || codePoint === 0x0f) {
+            graphics = codePoint === 0x0e;
             continue;
         }
-        if (c === 0x1b) {
+        if (codePoint === 0x1b) {
             CSI.lastIndex = i;
             const match = CSI.exec(text);
             if (match) {
@@ -87,8 +88,8 @@ function decodeRow(line, input) {
                     if (end - col >= KIT_RUN_MIN) cells.fill(styledCell(' ', color, attr), col, end);
                     col = end;
                 }
-                else if (final === 'm') for (const s of params.split(';')) {
-                    const code = Number(s); // An empty SGR parameter also means reset.
+                else if (final === 'm') for (const sgrParameter of params.split(';')) {
+                    const code = Number(sgrParameter); // An empty SGR parameter also means reset.
                     if (!code) { color = DEFAULT_COLOR; attr = 0; }
                     else if (code === 39) color = DEFAULT_COLOR;
                     else if (code >= 30 && code <= 37) color = code - 30;
@@ -101,19 +102,19 @@ function decodeRow(line, input) {
             // An incomplete escape occupies one cell like any other byte.
         }
         let shown = text[i];
-        if (c > 0xffff) shown += text[++i];
-        else if (graphics && c < 0x80) shown = DEC_TO_UNICODE[shown] ?? shown;
+        if (codePoint > 0xffff) shown += text[++i];
+        else if (graphics && codePoint < 0x80) shown = DEC_TO_UNICODE[shown] ?? shown;
         if (col < COLS) cells[col] = styledCell(shown, color, attr);
         col++;
     }
-    return { line, input, cells: Object.freeze(cells), out: (color << 4) | (attr << 1) | graphics };
+    return { line, input, cells: Object.freeze(cells), out: (color << STYLE_COLOR_SHIFT) | (attr << STYLE_ATTR_SHIFT) | graphics };
 }
 
 // Attribute and graphics state can cross a newline. A cached row must
 // match both its text and the state left by the preceding row.
 function decodeCells(text) {
     const lines = text.split('\n'), cells = Array(ROWS);
-    let state = DEFAULT_COLOR << 4;
+    let state = DEFAULT_COLOR << STYLE_COLOR_SHIFT;
     for (let r = 0; r < ROWS; r++) {
         const line = lines[r] ?? '';
         let row = rowCache[r];

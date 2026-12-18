@@ -39,7 +39,7 @@ const placementOf = (mon, ctx) => mon.mstate & NH.MON_LIMBO ? 'limbo'
 : mon.mstate & NH.MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
 : ctx.following?.has(mon) ? 'following' : 'floor';
 const hasMigrationRoute = mon => !!(mon.mstate & NH.MON_MIGRATING);
-const migrating = codec => ({
+const migrationOnly = codec => ({
     enc: (value, ctx, mon) => hasMigrationRoute(mon) ? codec.enc(value, ctx, mon) : undefined,
     dec: (wire, ctx, mon, target) => wire !== undefined && hasMigrationRoute(mon)
         ? codec.dec(wire, ctx, mon, target) : undefined,
@@ -323,10 +323,10 @@ export const MONSTER = fieldsWithCodec(int, {
         dec: record(EXTRA).dec,
     }],
     placement: ["", { enc: placementOf, dec: (wire, ctx, mon) => { mon.mstate = PLACEMENT_BITS[wire]; } }],
-    destinationLevel: ["", migrating(levelAt('mux', 'muy', levelId))],
-    arrivalMode: ["mtrack.0.x", migrating(arrival)],
-    preferredPosition: ["mtrack.1", migrating(point)],
-    originLevel: ["mtrack.2", migrating(levelAt('x', 'y'))],
+    destinationLevel: ["", migrationOnly(levelAt('mux', 'muy', levelId))],
+    arrivalMode: ["mtrack.0.x", migrationOnly(arrival)],
+    preferredPosition: ["mtrack.1", migrationOnly(point)],
+    originLevel: ["mtrack.2", migrationOnly(levelAt('x', 'y'))],
     gearRecheckPending: ["misc_worn_check", maskBit(NH.I_SPECIAL), false],
     speciesLeftovers: ["migflags", { enc: value => !!(value & NH.MIGR_LEFTOVERS), dec: wire => wire ? NH.MIGR_LEFTOVERS : 0 }, false],
     unmodeledState: ["", {
@@ -336,8 +336,8 @@ export const MONSTER = fieldsWithCodec(int, {
         },
         dec: (wire, ctx, mon) => { mon.mstate = wire.mstate ?? mon.mstate; },
     }, {}],
-    arrivingFromDeeperLevel: ["mtrack.0.y", migrating(maskBit(1)), false],
-    originWasWizardTower: ["mtrack.0.y", migrating(maskBit(2)), false],
+    arrivingFromDeeperLevel: ["mtrack.0.y", migrationOnly(maskBit(1)), false],
+    originWasWizardTower: ["mtrack.0.y", migrationOnly(maskBit(2)), false],
 }, ['placement', 'transitState', 'unmodeledState']);
 
 export { arrival };

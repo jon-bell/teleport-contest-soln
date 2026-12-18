@@ -18,10 +18,10 @@ import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import * as Makemon from './makemon.js';
 import { relobj, mpickobj } from './steal.js';
-import { mongone, minliquid } from './mon.js';
+import { mongone as removeMonsterWithInventoryResistanceRng, minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
-import { goodpos, rloc_to, teleds } from './teleport.js';
+import { goodpos, rloc_to as relocateWithApparentPositionRng, teleds } from './teleport.js';
 import { place_monster } from './steed.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import * as Obj from './mkobj.js';
@@ -45,6 +45,7 @@ import { t_at } from './trap.js';
 import { premap_detect } from './detect.js';
 import { levltyp } from './wizcmds.js';
 import * as SPLEV from './sp_lev.js';
+import { l_selection_fillrect as fillInclusiveOriginRelativeSelection } from './sp_lev.js';
 import { LuaTable } from './lua/interp.js';
 import { check_mapchr } from './nhlua.js';
 import { def_oc_syms_chars } from './drawing.js';
@@ -451,7 +452,7 @@ function buildApi(mod) {
         const mon = liveMonster(mid);
         if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my)
             || !isMapPair([x, y]) || !goodpos(x, y, mon, 0)) return false;
-        await rloc_to(mon, x, y);
+        await relocateWithApparentPositionRng(mon, x, y);
         return true;
     };
     api.moveObject = async function moveObject(oid, x, y) {
@@ -604,7 +605,7 @@ function buildApi(mod) {
         const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
-            if (!await Dog.tamedog(mon, null, false)) { await mongone(mon); return null; }
+            if (!await Dog.tamedog(mon, null, false)) { await removeMonsterWithInventoryResistanceRng(mon); return null; }
         } else if (peaceful === true) {
             mon.mpeaceful = 1;
             Makemon.set_malign(mon);
@@ -675,7 +676,7 @@ function buildApi(mod) {
         const mon = ownedMonster(mid);
         if (!mon) return false;
         if (dropInventory === true) await relobj(mon, 1, false);
-        await mongone(mon);
+        await removeMonsterWithInventoryResistanceRng(mon);
         return true;
     };
 
@@ -828,7 +829,7 @@ function buildApi(mod) {
         // Selection needs the absolute origin but no temporary des coder.
         const restore = beginRuntimeDesign(false);
         try {
-            const selection = SPLEV.l_selection_fillrect(x1, y1, x2, y2);
+            const selection = fillInclusiveOriginRelativeSelection(x1, y1, x2, y2);
             selections.add(selection);
             return selection;
         } finally {

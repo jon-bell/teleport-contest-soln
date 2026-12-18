@@ -243,11 +243,11 @@ export const LEVEL_FLAGS = fieldsWithCodec(bool, {
     fumaroles: "fumaroles",
     stormy: "stormy"
 });
-const rectangle = (prefix = '') => record({
-    lowX: [prefix + 'lx', int],
-    highX: [prefix + 'hx', int],
-    lowY: [prefix + 'ly', int],
-    highY: [prefix + 'hy', int]
+const rectangle = (prefix = '') => recordWithCodec(int, {
+    lowX: prefix + 'lx',
+    highX: prefix + 'hx',
+    lowY: prefix + 'ly',
+    highY: prefix + 'hy'
 });
 const rect = rectangle();
 /** dest_area: where arrivals land (lx..hy) and the area they avoid (nlx..nhy). */
@@ -590,7 +590,6 @@ const decodeBubbles = ({ bounds, bubbles, order }) => ({
     records: order.map(id => bubbles[id]).map(bubble => ({ x: bubble.origin[0], y: bubble.origin[1], ...bubble.velocity, bm: [bubble.width, bubble.height, ...bubble.rows] })),
 });
 const WATER_LEVEL_DEFAULT_BOUNDS = { lowX: 4, highX: 77, lowY: 2, highY: 19 };
-const NO_STEERING_BUBBLE = -1;
 export const waterLevel = {
     enc: (water, saved = null) => {
         const { xmin, ymin, xmax, ymax, records, hero } = saved || bubbles_state();

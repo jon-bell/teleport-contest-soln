@@ -107,23 +107,23 @@ function object_type(spec) {
 // `type` is the finished spec and `like` is the native template's mndx.
 // Note: pmnames uses [female, neutral, default] so monPmname() returns `name`
 // for every gender; has_weap_atk is derived from the overridden `mattk`.
-const col = (table, field) => [table, (type, like) => type[field] ?? table[like]];
+const monsterColumn = (table, field) => [table, (type, like) => type[field] ?? table[like]];
 const MONSTER_COLUMNS = [
     [MONS, (t) => t.row],
-    col(MONS_AC, 'ac'),
-    col(MONS_MR, 'magic_resistance'),
-    col(MONS_MSIZE),
-    col(MONS_MCONVEYS),
+    monsterColumn(MONS_AC, 'ac'),
+    monsterColumn(MONS_MR, 'magic_resistance'),
+    monsterColumn(MONS_MSIZE),
+    monsterColumn(MONS_MCONVEYS),
     [MONS_MATTK, (t) => t.mattk],
     [MON_HAS_WEAP_ATK, (t) => Number(t.mattk.some((a) => a.aatyp === ATTACK_TYPE.weapon))],
-    col(MONS_MSOUND, 'sound'),
+    monsterColumn(MONS_MSOUND, 'sound'),
     [MONS_PMNAMES, (t) => [null, null, t.name]],
     [corpsePack.names, (t) => t.name],
-    col(corpsePack.cwt, 'weight'),
-    col(corpsePack.cnutrit, 'nutrition'),
+    monsterColumn(corpsePack.cwt, 'weight'),
+    monsterColumn(corpsePack.cnutrit, 'nutrition'),
 ];
 const type_error = id => invalid(`${id} has a field out of range or a name in use`);
-const canonical = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
+const canonicalSpecJson = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.entries(x).sort()) : x));
 const named = (table, word, what) => {
     if (!(word in table)) invalid(`no ${what} "${word}"`);
@@ -148,10 +148,10 @@ function monster_type(spec) {
     for (const [field, index] of [['level', LEVEL], ['speed', SPEED], ['alignment', ALIGNMENT]])
         row[index] = spec[field] ?? row[index];
     row[GENO] = (row[GENO] & ~G_GENO) | G_NOGEN;
-    const set = (index, bit, on) => { if (on !== undefined) row[index] = (on ? row[index] | bit : row[index] & ~bit) >>> 0; };
-    set(GENO, G_NOCORPSE, spec.no_corpse);
-    set(FLAGS1, M1_FLY, spec.flying);
-    set(FLAGS1, M1_BREATHLESS, spec.breathless);
+    const setOptionalFlag = (index, bit, on) => { if (on !== undefined) row[index] = (on ? row[index] | bit : row[index] & ~bit) >>> 0; };
+    setOptionalFlag(GENO, G_NOCORPSE, spec.no_corpse);
+    setOptionalFlag(FLAGS1, M1_FLY, spec.flying);
+    setOptionalFlag(FLAGS1, M1_BREATHLESS, spec.breathless);
     if (spec.diet !== undefined) row[FLAGS1] = ((row[FLAGS1] & ~M1_DIET) | named(DIET, spec.diet, 'diet')) >>> 0;
     const { resistances, attacks } = spec;
     if (resistances !== undefined) {
@@ -206,7 +206,7 @@ export function ext_build_types(loaded) {
         const addAll = (specs, find, create) => {
             for (const spec of specs) {
                 if (!String(spec.id).startsWith(`${namespace}:`)) invalid(`${spec.id} outside ${namespace}`);
-                const text = canonical(spec), existing = find(spec.id);
+                const text = canonicalSpecJson(spec), existing = find(spec.id);
                 if (existing) {
                     if (existing.specText !== text) invalid(`${spec.id} conflicts across modules`);
                     existing.mods.add(mod.id);

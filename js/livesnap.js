@@ -901,11 +901,11 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     // Export includes only enabled modules. Match them as an ordered
     // subsequence of the launch listing, allowing extra disabled modules.
     // Sort file entries within a module, preserving the source text exactly.
-    const bytes = ({ id, entry, files }) => JSON.stringify([id, entry, entries(files ?? {}).sort()]);
-    const configured = (config?.jsModules ?? []).map(bytes);
+    const moduleSourceFingerprint = ({ id, entry, files }) => JSON.stringify([id, entry, entries(files ?? {}).sort()]);
+    const configuredModuleFingerprints = (config?.jsModules ?? []).map(moduleSourceFingerprint);
     let searchFrom = 0;
     for (const mod of modules ?? []) {
-        searchFrom = configured.indexOf(bytes(mod), searchFrom) + 1;
+        searchFrom = configuredModuleFingerprints.indexOf(moduleSourceFingerprint(mod), searchFrom) + 1;
         if (!searchFrom) refuse(`module ${mod.id} is not configured as the record has it`);
     }
     const modExt = global.extensions?.[MODULES];

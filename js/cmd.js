@@ -12383,9 +12383,9 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                 }
                 const _coinCount = (obj.quan | 0);
                 if (coinNode) {
-                    const _q = (coinNode.quan | 0) + _coinCount;
-                    if (_q) coinNode.age = Math.trunc(((coinNode.age ?? 0) * (coinNode.quan | 0) + (obj.age ?? 0) * _coinCount) / _q);
-                    coinNode.quan = _q;
+                    const mergedQuantity = (coinNode.quan | 0) + _coinCount;
+                    if (mergedQuantity) coinNode.age = Math.trunc(((coinNode.age ?? 0) * (coinNode.quan | 0) + (obj.age ?? 0) * _coinCount) / mergedQuantity);
+                    coinNode.quan = mergedQuantity;
                     /* C invent.c:838-839 merged(): coin weight rounds per stack. */
                     coinNode.owt = weight(coinNode);
                     _addedInvNode = coinNode;

@@ -6275,12 +6275,12 @@ export async function maybe_generate_rnd_mon() {
             : 70;
     if (!rn2(modulus)) {
         // C allmain.c:240 precedes moves++ at :245, even on a folded wield turn.
-        const preInc = !!game._ff_moves_preinc;
-        if (preInc) --game.moves;
+        const movesWerePreincremented = !!game._ff_moves_preinc;
+        if (movesWerePreincremented) --game.moves;
         try {
             await makemon(null, 0, 0, NO_MM_FLAGS);
         } finally {
-            if (preInc) ++game.moves;
+            if (movesWerePreincremented) ++game.moves;
         }
     }
 }

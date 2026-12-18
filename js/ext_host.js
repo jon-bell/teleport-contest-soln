@@ -47,7 +47,6 @@ function resetModules() {
     branchMod = undefined;
     listenersByEvent = {};
 }
-const moduleStateAtInstall = () => ({ __host_enabled: true });
 
 const NEVER_STOP           = () => false;
 const STOP_ON_FALSE        = answer => answer === false;
@@ -314,7 +313,8 @@ export async function load() {
                 if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') invalid(`bad level "${name}"`);
             // Seed state and push to `loaded` before install(api) so install can
             // call api.state.set() and api.on() synchronously.
-            game.ext.state[mod.id] = moduleStateAtInstall();
+            const initialModuleState = { __host_enabled: true };
+            game.ext.state[mod.id] = initialModuleState;
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
             mod.api = ext_api(mod);

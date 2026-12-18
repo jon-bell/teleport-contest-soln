@@ -68,10 +68,10 @@ const corpseGender = ['gender', 'spe', {
 }, 'unspecified'];
 const SPECIES_GENDER = [['species', 'corpsenm', monsterKey], corpseGender];
 const speIs = value => ({ wireDefault: false, enc: spe => spe === value, dec: (wire, ctx, obj) => wire ? value : obj.spe | 0 });
-const spe1 = speIs(1);
+const speEqualsOne = speIs(1);
 // Use the range minimum for a typed field outside 0..7. The comparison
 // in unmodeledState keeps the original spe, e.g. after a wizard wish.
-const boundedSpe = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: int.dec };
+const speInRange0To7 = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: int.dec };
 const tinPreparation = vocabulary.tinPreparation;
 /** eat.c/objnam.c: spe 1 is spinach, a negative spe -(variety + 1), corpsenm the species. */
 const tin = {
@@ -96,11 +96,11 @@ export const OBJECT_STATE_FIELDS = {
     'none': [], 'tin': [], 'enchantment': speRow('enchantment', int, 0), 'charges': speRow('charges', int, 0),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
     'statue': [...SPECIES_GENDER, ['historic', 'spe', maskBit(CORPSTAT_HISTORIC), false]],
-    'egg': [['species', 'corpsenm', species, null], ['laidByHero', 'spe', spe1], ['royalJellyUpgraded', 'spe', speIs(2)]],
+    'egg': [['species', 'corpsenm', species, null], ['laidByHero', 'spe', speEqualsOne], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', numberedIdOrNull('fruit')),
     'candy wrapper': speRow('wrapper', withFallback(vocabulary.candyWrapper, 'Apollo')),
-    'towel': speRow('wetness', boundedSpe, 0), 'candelabrum': speRow('attachedCandles', boundedSpe, 0), 'stack variant': speRow('stackVariant', boundedSpe, 0),
-    'magic lamp': speRow('djinniPresent', spe1), 'venom': speRow('createdByHero', spe1),
+    'towel': speRow('wetness', speInRange0To7, 0), 'candelabrum': speRow('attachedCandles', speInRange0To7, 0), 'stack variant': speRow('stackVariant', speInRange0To7, 0),
+    'magic lamp': speRow('djinniPresent', speEqualsOne), 'venom': speRow('createdByHero', speEqualsOne),
     'special container': speEnum('specialContents', ["ordinary", "Schrodinger's cat", "royal coffers"]), 'scare monster scroll': speEnum('pickupState', ["untouched", "picked up"]), 'mail scroll': speEnum('provenance', ["normal", "bones or wish", "written"]),
     'leash': [['leashedMonster', 'corpsenm', {
         enc: (mid, ctx) => mid > 0 ? monsterRef.enc(ctx.monsters.get(mid), ctx) : null,
@@ -152,16 +152,16 @@ function unmodeledState(obj, typedFields, condition, ctx) {
 }
 // Hazard, damage and lock bits belong to condition only when the type
 // gives them that meaning. Otherwise they survive in unmodeledState.
-const gatedCond = (pred, codec) => ({ enc: (value, ctx, obj) => !!value && pred(objectType(obj.otyp).conditionSemantics), dec: codec.dec });
+const conditionWhen = (appliesToType, codec) => ({ enc: (value, ctx, obj) => !!value && appliesToType(objectType(obj.otyp).conditionSemantics), dec: codec.dec });
 const OBJECT_CONDITION = fields({
     primaryDamage: ["oeroded", int],
     secondaryDamage: ["oeroded2", int],
     damageProof: ["oerodeproof", flag],
     rechargeCount: ["recharged", int],
     onIce: ["", derived(obj => objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged), false],
-    locked: ["olocked", gatedCond(m => m.broken === 'broken lock', bool), false],
-    broken: ["obroken", gatedCond(m => m.broken !== 'none', flag), false],
-    hazardActive: ["otrapped", gatedCond(m => m.hazard !== 'none', flag), false]
+    locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', bool), false],
+    broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', flag), false],
+    hazardActive: ["otrapped", conditionWhen(semantics => semantics.hazard !== 'none', flag), false]
 });
 const formerMonster = numberedIdOrNull('monster');
 const OBJECT_EXTRA = [
