@@ -2,8 +2,8 @@
 // boundary (phase 'command'), including the starting position: the first
 // prompt of a new game, or the restored boundary after importLivesnap.
 // UndoHistory pairs the parser checkpoint (frame) with the observed screen,
-// turn and key settings. Only a new move advances history and drops redo points.
-// The limit counts moves, so we retain up to limit + 1 points.
+// turn and key settings. Only a new move advances history and drops redo
+// points. The limit counts moves, so we retain up to limit + 1 points.
 //
 // For A -> B -> C, undo from C leaves the cursor at B with C waiting.
 //   #redo selects C, including its saved conduct, without playing it again.
@@ -17,22 +17,29 @@
 // unknown extended command leaves no request and commits like any move.
 import { game } from './gstate.js';
 
-// config.historyLimit: how many moves stay behind the current point.
+// config.historyLimit is host-chosen and never saved with a Livesnap.
 const MIN_HISTORY_LIMIT = 1, DEFAULT_HISTORY_LIMIT = 100, MAX_HISTORY_LIMIT = 250;
-// OPTIONS=!undo turns off ^Z, bare #undo/#redo and their counts. History is still recorded.
+
+// OPTIONS=!undo disables ^Z, bare #undo/#redo and their counts. History is
+// still recorded, so re-enabling later resumes seeking from that point.
 const undoEnabled = () => game.iflags.undo !== false;
-// ^Z undoes; with number_pad:-1, which swaps y and z, ^Y does and ^Z rushes.
-const CTRL_Y = 0x19, CTRL_Z = 0x1a;
-const currentUndoKey = () => !undoEnabled() ? null : game.Cmd.swap_yz ? CTRL_Y : CTRL_Z;
+
+// ^Z undoes by default. OPTIONS=number_pad:-1 swaps the y and z keys, so the
+// bindings also swap: ^Y undoes and ^Z passes through as rush.
+const ctrlY = 0x19, ctrlZ = 0x1a;
+const currentUndoKey = () =>
+    !undoEnabled() ? null : game.Cmd.swap_yz ? ctrlY : ctrlZ;
 
 // What the command just finished asks of history: a signed number of moves
 // (negative undoes, positive redoes, zero returns to the boundary), or a
 // cancelled extended-command prompt, which is not a move.
-const CANCEL = Symbol('cancel'), CANCEL_REPEAT = Symbol('cancel repeat');
+const CANCEL = Symbol('cancel-extcmd');
+const CANCEL_REPEAT = Symbol('cancel-extcmd-repeat');
 let seekRequest = null;
-// #undo N / #redo N: one space, then decimal digits worth at least 1. Leave
-// an invalid or disabled counted form intact for cmd.js to report as an
-// unknown command; bare #undo and #redo mean 1.
+
+// '#undo N' / '#redo N' with N >= 1 and Undo enabled: pull the count out of
+// the line, leaving the bare name for dispatch. Invalid or disabled counts
+// stay intact for cmd.js to report as an unknown extended command.
 let seekCount = 1;
 export function parseSeekCount(line) {
     seekCount = 1;
@@ -41,27 +48,39 @@ export function parseSeekCount(line) {
     seekCount = Number(match[2]);
     return match[1];
 }
-// With undo off, bare #undo and #redo seek zero moves: not a move, and
-// the screen returns to how it was before '#'.
+
+// Request a signed seek: negative for '#undo', positive for '#redo'.
+// With Undo disabled, bare #undo and #redo seek zero moves: not a move,
+// and the screen returns to how it was before '#'.
 export function requestSeek(func) {
     const moves = undoEnabled() ? seekCount : 0;
     seekRequest = func === 'doundo' ? -moves : moves;
     seekCount = 1;
 }
-// After e.g. 2#wait, Esc cancels just the repeated prompt. Suppress
-// callbacks for that prompt but commit the move that already spent a turn.
+
+// Esc on a '#' prompt. The repeat variant (e.g. 2#wait, Esc cancels just
+// the repeated prompt) suppresses later prompts but commits the move that
+// already spent a turn.
 export function cancelExtcmd() {
     seekRequest = game._cmdRepeatNoKey ? CANCEL_REPEAT : CANCEL;
 }
+
 export const historyRequested = () => seekRequest !== null;
 export const clearHistoryRequest = () => { seekRequest = null; };
+
+// countBuf: the count digits typed since the last command boundary.
+//   null  -> past the boundary; later keys belong to the command
+//   ''    -> at the boundary; next key may start a count or be the undo key
+//   '87' / 'n' / 'n3' -> count digits ('n' prefix under number_pad)
+const PAST_BOUNDARY = null;
+const AT_BOUNDARY = '';
 
 export class UndoHistory {
     points = [];
     cursor = -1;
-    prefix = null; // null inside a command, '' at its boundary, digits or keypad n while counting
-    keySent = false; // whether the current command has received a key
-    live = true; // false until the adapter reinstalls the selected frame
+    countBuf = PAST_BOUNDARY;
+    keySent = false;        // whether the current command has received a key
+    live = true;            // false until the adapter reinstalls the selected frame
     frame = null;
     constructor(historyLimit) {
         historyLimit ??= DEFAULT_HISTORY_LIMIT;
@@ -70,38 +89,46 @@ export class UndoHistory {
         // The starting point plus one point per retained move.
         this.maxPoints = retainedMoves + 1;
     }
-    get atCommandBoundary() { return this.prefix === ''; }
+    get atCommandBoundary() { return this.countBuf === AT_BOUNDARY; }
     get point() { return this.points[this.cursor]; }
     get hasTail() { return this.cursor < this.points.length - 1; }
+
+    // The signed seek the finished command asks for, or null for an
+    // extcmd cancel that produced no request to honour here:
+    //   CANCEL with a redo tail  -> rewind just the '#' prompt (seek 0)
+    //   CANCEL without a tail    -> replace the current point in place
+    //   CANCEL_REPEAT            -> keep the already-committed move
     get requestedSeek() {
-        // With redo waiting, undo the prompt itself. Otherwise cancellation
-        // replaces the current point, including a newly imported start.
         if (seekRequest === CANCEL) return this.hasTail ? 0 : null;
-        return seekRequest === CANCEL_REPEAT ? null : seekRequest;
+        if (seekRequest === CANCEL_REPEAT) return null;
+        return seekRequest;
     }
 
-    // Match the raw prefix starting at the boundary. Once a non-count
-    // key (including Backspace) reaches the game, later keys
-    // belong to that reader until it returns to a command boundary.
+    // Read one raw key the adapter is about to deliver. While countBuf is
+    // at or past the boundary the key may still be a count digit or the
+    // undo key; once a non-count key reaches the game, countBuf stays
+    // PAST_BOUNDARY until the next settled boundary. (So 'F' followed by
+    // ^Z passes ^Z through to the game rather than triggering undo.)
     rawUndoMoves(code) {
-        const count = this.prefix;
-        this.prefix = null;
-        if (count === null) return;
+        const digits = this.countBuf;
+        this.countBuf = PAST_BOUNDARY;
+        if (digits === PAST_BOUNDARY) return;
         const { undoKey, numberPad } = this.point;
         if (code === undoKey) {
-            const digits = numberPad ? count.slice(1) : count;
-            if (!digits) return 1; // bare undo or keypad n
-            return Number(digits) || undefined; // zeros pass the key through
+            const typed = numberPad ? digits.slice(1) : digits;
+            if (!typed) return 1;                     // bare undo or keypad 'n' alone
+            return Number(typed) || undefined;        // leading zeros pass the key through
         }
         const key = String.fromCharCode(code);
-        if (numberPad && !count) {
-            if (key === 'n') this.prefix = key;
-        } else if (/\d/.test(key)) this.prefix = count + key;
+        if (numberPad && !digits) {
+            if (key === 'n') this.countBuf = 'n';     // the keypad count prefix
+        } else if (/\d/.test(key)) this.countBuf = digits + key;
     }
 
-    // The first key of a move made with redo points waiting branches history,
-    // so it counts the undo conduct before the game reads it. Tentative until
-    // the next boundary: a seek restores the saved conduct with the hero.
+    // The first key of a move made with redo points waiting branches
+    // history, so it counts the undo conduct before the game reads it.
+    // Tentative until the next boundary: a seek restores the saved
+    // conduct with the hero.
     beforeGameKey() {
         const branchesHistory = !this.keySent && this.hasTail;
         if (branchesHistory) game.u.uconduct.reserved1++;
@@ -113,13 +140,14 @@ export class UndoHistory {
     // and a game in phase 'terminal' can no longer undo or redo.
     settle(observation, storage) {
         if (observation.phase !== 'command') return observation;
-        const moves = this.requestedSeek, cancelled = seekRequest === CANCEL;
+        const cancelled = seekRequest === CANCEL;
+        const moves = this.requestedSeek;
         clearHistoryRequest();
         if (moves !== null) return this.seek(moves);
 
-        // A cancellation at the tip replaces the point in place. Every other
-        // command commits a move, even a free redraw or an unknown command.
-        // Disabled Undo still records moves.
+        // A cancellation at the tip replaces the point in place. Every
+        // other command commits a move, even a free redraw or an unknown
+        // command. Disabled Undo still records moves.
         if (!cancelled) this.commitMove(storage);
 
         // The reached point owns its bindings. Undoing an options change
@@ -131,7 +159,7 @@ export class UndoHistory {
             undoKey: currentUndoKey(),
             numberPad: game.Cmd.num_pad,
         };
-        this.prefix = '';
+        this.countBuf = AT_BOUNDARY;
         this.keySent = false;
         return observation;
     }
@@ -157,7 +185,7 @@ export class UndoHistory {
         // Even a clamped seek must discard count digits, the # prompt and
         // any tentative undo conduct already applied on the first key.
         if (this.keySent || next !== this.cursor) this.live = false;
-        this.prefix = '';
+        this.countBuf = AT_BOUNDARY;
         this.keySent = false;
         this.cursor = next;
         const { turn, screen } = this.point;

@@ -12987,6 +12987,8 @@ async function dispatch_command(command, outcome = {}, queued = false) {
         return true;
     case "doundo":
     case "doredo": {
+        // UNDO.md: #undo / #redo (and their counts) run no gameplay and spend
+        // no turn. The adapter seeks before the next moveloop iteration.
         Undo.requestSeek(command.func);
         outcome.value = _rhack_cmd_move(ECMD_OK);
         return true;

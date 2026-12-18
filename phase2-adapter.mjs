@@ -376,6 +376,11 @@ class Session {
             else log[i] = '^';
         }
         this.rngSeen = end;
+        // 'terminal' once nh_terminate() has fired (no further input).
+        // 'command'  while the parser is parked for the first key of a
+        //            new command (readchar_core clears command_boundary
+        //            as soon as it reads that key).
+        // 'prompt'   mid-command: menu, yn, count prompt, getlin, --More--.
         const phase = this.ended ? 'terminal'
             : game.program_state?.command_boundary ? 'command' : 'prompt';
         // Livesnap move counters can exceed the signed 32-bit range.
