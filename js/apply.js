@@ -4141,13 +4141,16 @@ async function _doapply_break_wand(obj) {
             if (mon) {
                 if (otyp === WAN_LIGHT) {
                     /* C zap.c:473-478 bhitm() case WAN_LIGHT (broken wand):
-                     * flash_hits_mon(); then the shared wake/reveal tail. */
-                    let learn_it = false, reveal_invis = false;
-                    if (await flash_hits_mon(mon, obj)) {
-                        learn_it = true;
-                        reveal_invis = true;
+                     * bhitm() runs attack_monster/hero_attack_monster first
+                     * (API.md §3), then flash_hits_mon() and the wake/reveal tail. */
+                    if (!await ext.attack_refused(mon, 'magic:light')) {
+                        let learn_it = false, reveal_invis = false;
+                        if (await flash_hits_mon(mon, obj)) {
+                            learn_it = true;
+                            reveal_invis = true;
+                        }
+                        await _bhitm_wand_epilogue(mon, false, reveal_invis, learn_it, obj);
                     }
-                    await _bhitm_wand_epilogue(mon, false, reveal_invis, learn_it, obj);
                 } else {
                     await bhitm(mon, obj);
                 }
