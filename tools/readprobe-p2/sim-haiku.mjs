@@ -10,6 +10,7 @@
 //        [--max-stat 0]
 import fs from 'node:fs';
 import { join, relative } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
     runHaiku, pool, HERE, SCRATCH, readJsonl, appendJsonl,
     fmtQuestion, parseAnswer, mechGrade, summarizeResults,
@@ -115,20 +116,46 @@ function execTool(cmd) {
         raw = raw.replace(/^\/(.+)\/[gimsu]*$/, '$1');
         if (!raw) return '(empty search pattern)';
 
+        // Guard against catastrophic JS RegExp backtracking (e.g. a.*b.*c or nested quantifiers on long lines).
+        const unsafeRe = /(\([^)]*[+*][^)]*\)[+*?{])|(\.\*.*\.\*.*\.\*)|(\.\+.*\.\+.*\.\+)/.test(raw);
         let re = null;
-        try { re = new RegExp(raw, 'i'); } catch { re = null; }
+        if (!unsafeRe) {
+            try { re = new RegExp(raw, 'i'); } catch { re = null; }
+        }
         const hits = [];
         let totalHits = 0;
         const rawLow = raw.toLowerCase();
-        for (const f of sortedPaths) {
-            if (fileFilter && !f.toLowerCase().includes(fileFilter)) continue;
-            const L = files.get(f);
-            for (let i = 0; i < L.length; i++) {
-                const line = L[i];
-                if (re ? re.test(line) : line.toLowerCase().includes(rawLow)) {
+        if (unsafeRe) {
+            // Use POSIX ERE grep -E (linear-time DFA) with hard 2s timeout.
+            const g = spawnSync('grep', ['-E', '-i', '-n', '-I', '-r', '--include=*.diff', '-e', raw, treeDir], {
+                encoding: 'utf8', timeout: 2000, maxBuffer: 4 * 1024 * 1024,
+            });
+            if (g.status === 0 && g.stdout) {
+                for (const row of g.stdout.split('\n')) {
+                    if (!row) continue;
+                    const c1 = row.indexOf(':');
+                    const c2 = c1 >= 0 ? row.indexOf(':', c1 + 1) : -1;
+                    if (c2 < 0) continue;
+                    const rel = relative(treeDir, row.slice(0, c1)).replace(/\.diff$/, '');
+                    if (fileFilter && !rel.toLowerCase().includes(fileFilter)) continue;
+                    const lno = row.slice(c1 + 1, c2);
+                    const line = row.slice(c2 + 1);
                     totalHits++;
-                    if (hits.length < GREP_HITS) {
-                        hits.push(`${f}:${i + 1}: ${line.slice(0, GREP_LINE_CHARS)}`);
+                    if (hits.length < GREP_HITS) hits.push(`${rel}:${lno}: ${line.slice(0, GREP_LINE_CHARS)}`);
+                }
+            }
+        } else {
+            for (const f of sortedPaths) {
+                if (fileFilter && !f.toLowerCase().includes(fileFilter)) continue;
+                const L = files.get(f);
+                for (let i = 0; i < L.length; i++) {
+                    const line = L[i];
+                    const probe = line.length > 2000 ? line.slice(0, 2000) : line;
+                    if (re ? re.test(probe) : line.toLowerCase().includes(rawLow)) {
+                        totalHits++;
+                        if (hits.length < GREP_HITS) {
+                            hits.push(`${f}:${i + 1}: ${line.slice(0, GREP_LINE_CHARS)}`);
+                        }
                     }
                 }
             }
