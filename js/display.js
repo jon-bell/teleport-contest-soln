@@ -88,6 +88,8 @@ import { PLINE_NOREPEAT, OVERRIDE_MSGTYPE, MAX_MSG_HISTORY, def_warnsyms } from 
 // C ref: invent.c audit a2_invent_67 (loop closure: rename _delobj_useupf to delobj_core with force param in js/cmd.js; unchecked arms verified faithful)
 // C ref: invent.c audit a2_invent_68 (loop closure: _delobj_useupf already renamed to delobj_core in js/cmd.js:5177 by a2_invent_67; unchecked arms in sortloot_cmp, merged, consume_obj_charge, only_here verified faithful)
 import { game } from './gstate.js';
+import { message_started, topline_started } from './message_moves.js';
+export { matches_start, message_started, pline_started, pline_more, checkpoint_topline, topline_started } from './message_moves.js';
 import { nh_delay_output, anim_more_dismissed } from './animframes.js';
 import { utc } from './calendar.js';
 import { nextmbuf } from './do_name.js';
@@ -1109,6 +1111,16 @@ function _monster_glyph_id(mndx, female, kind) {
     return offset + (mndx | 0);
 }
 
+// display.h orders altar glyphs unaligned, chaotic, neutral, lawful, then high altar.
+const ALTAR_GLYPH_ALIGNMENTS = [null, AM_CHAOTIC, AM_NEUTRAL, AM_LAWFUL];
+const HIGH_ALTAR_GLYPH = ALTAR_GLYPH_ALIGNMENTS.length;
+function _altar_glyph_index(glyph, loc) {
+    const alignMask = glyph?.altarAlign ?? loc?.flags ?? AM_NEUTRAL;
+    if (glyph?.color === CLR_BRIGHT_MAGENTA || (alignMask & AM_SANCTUM) === AM_SANCTUM) return HIGH_ALTAR_GLYPH;
+    if (glyph?.color === CLR_RED) return 0;
+    return Math.max(0, ALTAR_GLYPH_ALIGNMENTS.indexOf(alignMask & AM_MASK));
+}
+
 export function display_glyph_number(glyph, loc = null) {
     if (!glyph && !loc) return -1;
     if (glyph?.nothing) return GLYPH_NOTHING_OFF;
@@ -1161,12 +1173,7 @@ export function display_glyph_number(glyph, loc = null) {
             ? GLYPH_CMAP_MAIN_OFF + 11 * WALL_SETS.indexOf(glyph.wallSet)
             : _wall_glyph_offset()) + (cm - 1);
         if (cm >= 12 && cm <= 32) return GLYPH_CMAP_A_OFF + (cm - 12);
-        if (cm === 33) {
-            const mask = glyph?.altarAlign ?? loc?.flags ?? AM_NEUTRAL;
-            return GLYPH_ALTAR_OFF + (glyph?.color === CLR_BRIGHT_MAGENTA || (mask & AM_SANCTUM) === AM_SANCTUM ? 4
-                : glyph?.color === CLR_RED ? 0 : (mask & AM_MASK) === AM_LAWFUL ? 3
-                : (mask & AM_MASK) === AM_NEUTRAL ? 2 : (mask & AM_MASK) === AM_CHAOTIC ? 1 : 0);
-        }
+        if (cm === 33) return GLYPH_ALTAR_OFF + _altar_glyph_index(glyph, loc);
         if (cm >= 34 && cm <= 73) return GLYPH_CMAP_B_OFF + (cm - 34);
         if (cm >= 74 && cm <= 77) return GLYPH_ZAP_OFF + (cm - 74);
         if (cm >= 78 && cm <= 87) return GLYPH_CMAP_C_OFF + (cm - 78);
@@ -4853,20 +4860,22 @@ async function _docrt_body(pageTopl, physicalScreen) {
     /* program_state.in_docrt was raised at the top of this function (C
      * display.c:1720); it stays up through the memory repaint below. */
     // Step 1: remembered terrain (mirrors C docrt_flags: show_glyph(x,y,lev->glyph))
-    const unexpSc = !rogue_graphics() ? symset_remap_cell(null, ' ', NO_COLOR, GLYPHCLS_UNEXPLORED) : null;
-    const plainUnexp = !rogue_graphics() && !game._docrtTextBackdrop && !game._getpos_frame_sel && !suppress_map_output()
-        && !(game.iflags?.customcolors !== false && glyphmap[GLYPH_UNEXPLORED_OFF]?.customcolor)
-        && (!unexpSc || (unexpSc.ch === ' ' && !unexpSc.dec && !unexpSc.utf8 && !unexpSc.ctl && unexpSc.color === undefined));
-    const unexpCell = plainUnexp ? _unexplored_cell() : null;
+    const unexploredSymbol = !rogue_graphics() ? symset_remap_cell(null, ' ', NO_COLOR, GLYPHCLS_UNEXPLORED) : null;
+    const unexploredIsBlank = !unexploredSymbol || (unexploredSymbol.ch === ' ' && !unexploredSymbol.dec
+        && !unexploredSymbol.utf8 && !unexploredSymbol.ctl && unexploredSymbol.color === undefined);
+    const unexploredCustomColor = game.iflags?.customcolors !== false && glyphmap[GLYPH_UNEXPLORED_OFF]?.customcolor;
+    const plainUnexplored = unexploredIsBlank && !unexploredCustomColor && !rogue_graphics()
+        && !game._docrtTextBackdrop && !game._getpos_frame_sel && !suppress_map_output();
+    const unexploredCell = plainUnexplored ? _unexplored_cell() : null;
     for (let y = 0; y < ROWNO; y++)
         for (let x = 1; x < COLNO; x++) {
             const loc = game.level.at(x, y);
             if (loc?.remembered_glyph) {
                 _show_remembered_glyph(x, y, loc.remembered_glyph);
             } else if (loc) {
-                if (plainUnexp) {
-                    if (loc.disp_flush_epoch !== _flush_epoch) { loc.disp_flushed_cell = unexpCell; loc.disp_flush_epoch = _flush_epoch; }
-                    loc.disp_ttychar = unexpSc ? unexpSc.ttychar : null;
+                if (plainUnexplored) {
+                    if (loc.disp_flush_epoch !== _flush_epoch) { loc.disp_flushed_cell = unexploredCell; loc.disp_flush_epoch = _flush_epoch; }
+                    loc.disp_ttychar = unexploredSymbol ? unexploredSymbol.ttychar : null;
                     loc.disp_nul_gbuf = loc.disp_framed = loc.disp_obj_pile = loc.disp_obj_female = false;
                     loc.disp_mon_pm = loc.disp_mon_female = loc.disp_mon_kind = loc.disp_trap_type = loc.disp_obj_otyp = loc.disp_obj_corpsenm = loc.disp_obj_mod_id = null;
                     continue;
@@ -4962,16 +4971,16 @@ function _capture_painted_cells() {
     const paint = _map_paint_cache(lvl);
     const ux = game.u?.ux | 0, uy = game.u?.uy | 0;
     const heroMon = lvl.at(ux, uy)?.disp_cls === GLYPHCLS_MON;
-    const heroSR = rogueClear && heroMon && rogue_hero_showrace_cell(ux, uy, null);
-    const key = (ux << 10) | (uy << 4) | (rogueClear ? 4 : 0) | (heroMon ? 2 : 0) | (heroSR ? 1 : 0);
+    const heroShowsRace = !!(rogueClear && heroMon && rogue_hero_showrace_cell(ux, uy, null));
+    const snapKey = `${ux},${uy},${rogueClear},${heroMon},${heroShowsRace}`;
     const cacheable = !game._getpos_frame_sel && !game._epyxPhys;
-    if (cacheable && paint.snap && paint.snapGen === paint.gen && paint.snapKey === key)
+    if (cacheable && paint.snap && paint.snapGen === paint.gen && paint.snapKey === snapKey)
         return paint.snap;
-    const lf = game._lastFlushFrame;
-    if (cacheable && !game._mapDirty && paint.gen === 0 && lf?.level === lvl
-        && lf.cells?.[IMMUTABLE] && lf.snapKey === key) {
-        paint.snap = lf.cells; paint.snapGen = 0; paint.snapKey = key;
-        return lf.cells;
+    const lastFlush = game._lastFlushFrame;
+    if (cacheable && !game._mapDirty && paint.gen === 0 && lastFlush?.level === lvl
+        && lastFlush.cells?.[IMMUTABLE] && lastFlush.snapKey === snapKey) {
+        paint.snap = lastFlush.cells; paint.snapGen = 0; paint.snapKey = snapKey;
+        return lastFlush.cells;
     }
     for (let y = 0; y < ROWNO; y++) {
         let row = paint.captures[y];
@@ -4987,15 +4996,15 @@ function _capture_painted_cells() {
         for (const [x, buffered] of row.entries) {
             // A control byte leaves the physical paint underneath it.
             // Resolve it at capture time, even on an unchanged buffer row.
-            const at = y * COLNO + x;
-            const cell = buffered.ch === ROGUE_HERO_CH ? game._epyxPhys?.get(at) : buffered;
+            const cellIndex = y * COLNO + x;
+            const cell = buffered.ch === ROGUE_HERO_CH ? game._epyxPhys?.get(cellIndex) : buffered;
             if (cell && _painted(cell))
-                cells.set(at, _capture_cell_rogue_color(cell, x, y, x === ux && y === uy && heroMon, rogueClear));
+                cells.set(cellIndex, _capture_cell_rogue_color(cell, x, y, x === ux && y === uy && heroMon, rogueClear));
         }
     }
     if (cacheable) {
         cells[IMMUTABLE] = true;
-        paint.snap = cells; paint.snapGen = paint.gen; paint.snapKey = key;
+        paint.snap = cells; paint.snapGen = paint.gen; paint.snapKey = snapKey;
     }
     return cells;
 }
@@ -5790,7 +5799,7 @@ const _unexplored_cell = () => (_UNEXPLORED_CELL ??= {
 // Versions belong to display buffers rather than serialized game state.
 // Every writer of the live disp_* paint invalidates its row. New/restored
 // levels have new identities and therefore start with an empty cache.
-const _mut_cells = (o) => o && (o.cells?.[IMMUTABLE] ? (o.cells = new Map(o.cells)) : o.cells);
+const _mut_cells = (frame) => frame && (frame.cells?.[IMMUTABLE] ? (frame.cells = new Map(frame.cells)) : frame.cells);
 const _MAP_PAINT_CACHE = new WeakMap();
 function _map_paint_cache(level) {
     let cache = _MAP_PAINT_CACHE.get(level);
@@ -6064,10 +6073,14 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
         return [x < xmin ? xmin - 1 : x - (loc.disp_ch === ROGUE_HERO_CH ? 1 : 0), ymax - 1];
     }
 }
+const isControlByte = (code) => (code & 0x7f) < 0x20;
 function _needs_epyx_phys() {
     if (game._epyxPhys || rogue_graphics() || generic_symset()) return true;
-    for (const k in game.symbolOverrides) { const c = game.symbolOverrides[k]?.charCodeAt?.(0); if (c >= 0 && (c & 0x7f) < 0x20) return true; }
-    return !!game.go?.ov_primary_syms?.some(b => b && (b & 0x7f) < 0x20);
+    for (const symbol of Object.values(game.symbolOverrides ?? {})) {
+        const code = symbol?.charCodeAt?.(0);
+        if (code >= 0 && isControlByte(code)) return true;
+    }
+    return !!game.go?.ov_primary_syms?.some(code => code && isControlByte(code));
 }
 function _snapCellAt(x, y, trackEpyx = _needs_epyx_phys()) {
     if (raw_map_blanked(x, y)) return _EMPTY_CAPTURE_CELL;
@@ -7264,13 +7277,16 @@ function _status_hp_crit_rule_active(cur, max, dir = 0) {
 /* Locate BL_WEAPON / BL_ARMOR / BL_TERRAIN / BL_VERS on a rendered status row
  * (row 3 in 3-line layout, row 2 in 2-line layout).  Walks backward from the
  * end of the row so a condition word like "Stone" never shadows terrain "Stone". */
-const _escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-let _dlmGoldCh = null, _dlmGoldRe = null;
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+let _levelDescGoldSymbol = null, _levelDescBeforeGold = null;
 function _locate_extra_tfields(row) {
     const plain = String(row).replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(+n)).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-    const gc = gold_status_char();
-    if (gc !== _dlmGoldCh) _dlmGoldRe = new RegExp(`^(\\S.*?)(?= +${_escRe(_dlmGoldCh = gc)}:)`);
-    const dlm = _dlmGoldRe.exec(plain);
+    const goldSymbol = gold_status_char();
+    if (goldSymbol !== _levelDescGoldSymbol) {
+        _levelDescGoldSymbol = goldSymbol;
+        _levelDescBeforeGold = new RegExp(`^(\\S.*?)(?= +${escapeRegExp(goldSymbol)}:)`);
+    }
+    const dlm = _levelDescBeforeGold.exec(plain);
     let desc = '', from = -1;
     if (dlm && !_threeStatusLines()) {
         const xpAt = plain.indexOf(' Xp:', dlm[1].length);
@@ -7309,7 +7325,7 @@ function _locate_extra_tfields(row) {
 const _labelRes = new Map();
 function status_label_match(label, row) {
     let re = _labelRes.get(label);
-    if (!re) _labelRes.set(label, re = new RegExp(`(?:^| )(${_escRe(label)}\\S*)`));
+    if (!re) _labelRes.set(label, re = new RegExp(`(?:^| )(${escapeRegExp(label)}\\S*)`));
     return re.exec(row);
 }
 function _status_field_hilites(row) {
@@ -8498,8 +8514,7 @@ export function _statusRows3(pinnedRow) {
     if (pinnedRow != null) return [row1, row2, pinnedRow];
     const extras = _statusExtras(true);
     if (extras.length || _painted_version_text()) {
-        const row3Order = ['desc', 'time', 'weapon', 'armor', 'terrain', 'conditions', 'version'];
-        return [row1, row2, _statusRow3(p, row1, row2, extras, row3Order)];
+        return [row1, row2, _statusRow3(p, row1, row2, extras)];
     }
     /* With no equipment/terrain/version fields, retain the ordinary width
      * fitting after indenting the condition field. */
@@ -8520,7 +8535,8 @@ function _shrinkConds(s, level) {
         s = s.replace(new RegExp(` ${names[0]}(?= |$)`), ` ${names[level]}`);
     return s;
 }
-function _statusRow3(p, row1, row2, extras, row3Order) {
+const STATUS_ROW3_ORDER = ['desc', 'time', 'weapon', 'armor', 'terrain', 'conditions', 'version'];
+function _statusRow3(p, row1, row2, extras) {
     const seq = game._botlPaintSeq | 0;
     const st = game._st3 ||= { fields: {}, row: '', seq: -1 };
     const reset = st.seq !== seq && !!game.disp?.botlx;
@@ -8541,7 +8557,7 @@ function _statusRow3(p, row1, row2, extras, row3Order) {
     }
     const shown = new Map([['desc', desc], ['time', p.time], ...extras,
         ['conditions', conds], ...vers]);
-    const row3Fields = row3Order.filter((id) => shown.has(id)).map((id) => [id, shown.get(id)]);
+    const row3Fields = STATUS_ROW3_ORDER.filter((id) => shown.has(id)).map((id) => [id, shown.get(id)]);
     const signature = JSON.stringify([row1, row2, row3Fields]);
     if (signature === st.signature && !reset) { st.seq = seq; return st.row; }
     const force = reset || !st.signature;
@@ -14854,7 +14870,7 @@ function _flush_screen_repaint(mode) {
         const _paint = _map_paint_cache(game.level);
         game._mapDirty = false;
         game._lastFlushFrame = { cells: _cells, moves: _painted_moves(),
-                                 snapKey: _paint.snap === _cells ? _paint.snapKey : -1,
+                                 snapKey: _paint.snap === _cells ? _paint.snapKey : null,
                                  epoch: _flush_epoch,
                                  seq: game._toplShownSeq | 0,
                                  botlSeq: game._botlPaintSeq | 0,
@@ -15146,7 +15162,7 @@ function _topl_recall_join_history(prev, joined) {
         game._topl_history_recall = joined;
     }
 }
-function _msg_history_arr() {
+export function _msg_history_arr() {
     if (!game._msg_history)
         game._msg_history = [];
     return game._msg_history;
@@ -15286,59 +15302,6 @@ export async function debugpline(filename, fmt, ...args) {
     game.iflags.last_msg = saved;
 }
 
-
-/* Deferred paint can file several logical plines after their originating turns.
- * Match the start of each filed buffer against the queued pline starts; joined
- * lines retain the first message's move. Prompts/history-only lines stay null. */
-export const matches_start = (line) => (s) => line === s.text || line.startsWith(s.text + '  ');
-export function message_started(text, move = game.moves, semanticText) {
-    (game._messageStarts ??= []).push({ text: String(text), move, ...semanticText != null && { semanticText } });
-}
-// Adapters which paint C pline output directly still own its hidden metadata.
-export function pline_started(text) {
-    message_started(text);
-    game._prevmsg = String(text);
-    game.iflags.last_msg = 0;
-}
-export async function pline_more(text, ...args) { pline_started(text); return force_more(text, ...args); }
-// Insurance saves copy gt.toplines into maxrow without advancing the ring.
-// Later plines can join that buffer while the saved copy retains its old text.
-export function checkpoint_topline() {
-    topline_started();
-    const g = game, h = _msg_history_arr(), last = h.at(-1);
-    const buf = g._pending_message || g._resultMessage || (g._toplEmptyAfterSuppress ? '' : last) || '';
-    // Deferred output may still contain several update_topl pages. C has
-    // already filed all but the last when save_currentstate copies toplines.
-    const pages = buf === last || g._getlin_hist?.has(buf) ? [buf] : _topl_more_pages(buf, _topl_joins_snapshot(buf));
-    if (pages.length > 1 && !pages.at(-1)) pages.pop();
-    const text = pages.at(-1);
-    g._ckptToplSlot = (g.flags.ins_chkpt ?? true) ? text || null : null;
-    g._ckptToplHistoryLength = h.length + (text ? pages.length - 1 - pages.lastIndexOf(last) : 0);
-    const start = (g._messageStarts ?? []).find(matches_start(text));
-    g._ckptToplMove = start ? start.move : last === text ? g._msg_moves.at(-1) : g._topl_move;
-}
-export function topline_started(move = game._topl_move) {
-    const g = game, moves = (g._msg_moves ??= []), hist = _msg_history_arr(), starts = g._messageStarts ?? [];
-    while (moves.length < hist.length) {
-        const line = hist[moves.length], i = starts.findIndex(matches_start(line));
-        if (i < 0) moves.push(g._topl_move ?? null);
-        else {
-            moves.push(starts[i].move);
-            // A joined buffer owns its first move; retire every recorded
-            // component so a later repetition cannot inherit a stale move.
-            let used = i, off = 0, sem = line;
-            for (; used < starts.length; used++) {
-                const s = starts[used], at = line.indexOf(s.text, off);
-                if (at < 0) break;
-                if (s.semanticText != null) sem = sem.replace(s.text, s.semanticText);
-                off = at + s.text.length;
-            }
-            if (sem !== line) (g._msg_semantics ??= {})[moves.length - 1] = sem;
-            starts.splice(0, used);
-        }
-    }
-    g._topl_move = move;
-}
 
 async function _pline_body(msg, alreadyFlushed, putmesg = null, ...args) {
     if (game._blockingPline) await game._blockingPline;
