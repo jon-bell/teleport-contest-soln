@@ -2472,7 +2472,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
     if (cmap != null ? cmap !== own.cmap && !(isRoom && cmap === S_DARKROOM_C)
         : ch !== own.ch && !(isRoom && ch === cmap_glyph(S_DARKROOM_C).ch)) return;
     const sym = glyph && (glyph.length === 1 ? { ch: glyph, decgfx: false }
-        : cmap_glyph(LOADSYMS.find((s) => s.range === NH.SYM_PCHAR && s.name === glyph).idx));
+        : cmap_glyph(LOADSYMS.find((entry) => entry.range === NH.SYM_PCHAR && entry.name === glyph).idx));
     return { ch: sym?.ch, decgfx: sym?.decgfx, color: color ? match_str2clr(color, true) : undefined };
 }
 
@@ -2700,20 +2700,21 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     // Imported colours use tty's class-independent customcolor path, after
     // normal/Rogue colours and before comparing buffered paint (wintty.c:3899).
     const imported = game._primaryCustomGlyphOverrides?.length || game._rogueCustomGlyphOverrides?.length;
-    const { customcolor: cc, u } = ((imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[cls === GLYPHCLS_SWALLOW
-        ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - 88
+    const glyphEntry = (imported || utf8 || objectType === BOULDER_OTYP) && glyphmap[cls === GLYPHCLS_SWALLOW
+        ? GLYPH_SWALLOW_OFF + monGlyph * 8 + cmap - S_sw_tl
         : monGlyph >= 0 ? monGlyph : display_glyph_number({
         cls, otyp: objectType, corpsenm: objectCorpsenm, objpile, objFemale,
         cmap, ttyp: trapType, isWarning, warningLevel, ch,
-    }, loc)]) || {};
+    }, loc)];
+    const { customcolor: importedColor, u: unicode } = glyphEntry || {};
     // An explicit Extension landmark colour takes precedence over glyph colours.
     if (imported && landmark?.color === undefined
         && game.iflags?.use_color !== false && game.iflags?.customcolors !== false
-        && (game.iflags?.colorcount ?? 256) >= 256 && cc)
-        color = cc & NH_BASIC_COLOR ? cc & 0xff : NO_COLOR;
+        && (game.iflags?.colorcount ?? 256) >= 256 && importedColor)
+        color = importedColor & NH_BASIC_COLOR ? importedColor & 0xff : NO_COLOR;
     // Colour-only landmarks retain the background's Unicode symbol.
-    if (u?.p && landmark?.ch === undefined) {
-        ch = u.utf8str; decgfx = utf8 = false;
+    if (unicode?.p && landmark?.ch === undefined) {
+        ch = unicode.utf8str; decgfx = utf8 = false;
     }
     /* C display.c:2033-2052 compares glyphinfo before tty_print_glyph applies
      * the live color option. Until reset_glyphmap, an unchanged glyph retains
@@ -6124,7 +6125,7 @@ function _track_physical_cell(x, y, cell) {
  * S_ghost) is a cell of the screen, not a gap (wintty.c tty_print_glyph). */
 export const painted_blank = (attr, color) => !!(attr & 1)
     || ansiColor(color ?? NO_COLOR) !== ANSI_DEFAULT;
-const _painted = (c) => c.ch && (c.ch !== ' ' || painted_blank(c.attr, c.color));
+const _painted = (cell) => cell.ch && (cell.ch !== ' ' || painted_blank(cell.attr, cell.color));
 
 // ── Serialize a map row with DEC line-drawing and ANSI colors ──
 // Exported for js/windows.js _getlin_clear_message_window: the docorner() inside
@@ -9000,8 +9001,8 @@ function _insertEncSpace(str) {
         'Parlyz','Para','Par','Zzz','Zz','Slip','Slp','Sl','Submrg','Subm','Sm','Teth','Tth','Te',
         'Trap','Trp','Tr','Out','KO','WLegs','Leg','Lg','UHold','UHld','UHd'];
     const m = new RegExp(` (?:${names.join('|')})(?= |$)`).exec(str);
-    const at = m ? m.index : str.length - _fitTail.length;
-    return `${str.slice(0, at)} ${str.slice(at)}`;
+    const insertAt = m ? m.index : str.length - _fitTail.length;
+    return `${str.slice(0, insertAt)} ${str.slice(insertAt)}`;
 }
 /* C botl.c:781-815 conditions[].text[0..2] spellings, long/medium/short (cond_shrinklvl). */
 const _COND_SPELL = [
@@ -15490,8 +15491,8 @@ async function _pline_body_now(msg, alreadyFlushed, putmesg = null, ...args) {
                 // The early-filed entry keeps its original move. Retire this
                 // joined pline too if its entry's metadata was already filed.
                 if (h.length === game._msg_moves?.length) {
-                    const starts = game._messageStarts, i = starts.findLastIndex(s => s.text === _txt);
-                    if (i >= 0) starts.splice(i, 1);
+                    const starts = game._messageStarts, filed = starts.findLastIndex(start => start.text === _txt);
+                    if (filed >= 0) starts.splice(filed, 1);
                 }
             } else if (_txt.length > 0)
                 h.push(game._topl_win_stop_buf);
@@ -16670,7 +16671,7 @@ function _cmap_to_roguecolor(cmap) {
 
 /* C display.c:2739-3092. Rebuild only the derived symbol/color/flags;
  * customcolor, color256idx, Unicode and tile metadata survive a reset. */
-let _gmSeq = 0, _gmVer = 0;
+let _glyphmapResets = 0, _glyphmapVersion = 0;
 export function reset_glyphmap(trigger) {
     const current = game.gc?.currentgraphics ?? (Is_rogue_level(game.u?.uz) ? 1 : 0);
     const symset = (game.gs?.symset ?? gs.symset)?.[current];
@@ -16813,18 +16814,18 @@ export function reset_glyphmap(trigger) {
     }
     gg.glyph_reset_timestamp = game.moves ?? 0;
     game._gm_use_color = game._gm_corner = undefined;
-    _gmVer = ++_gmSeq;
+    _glyphmapVersion = ++_glyphmapResets;
 }
-stateRoot(() => _gmVer, saved => {
-    if (saved === _gmVer) return;
+stateRoot(() => _glyphmapVersion, saved => {
+    if (saved === _glyphmapVersion) return;
     if (saved > 0) {
-        const ts = game.gg?.glyph_reset_timestamp;
-        const uc = game._gm_use_color, cr = game._gm_corner;
+        const resetTimestamp = game.gg?.glyph_reset_timestamp;
+        const useColor = game._gm_use_color, corner = game._gm_corner;
         reset_glyphmap(0);
-        if (game.gg) game.gg.glyph_reset_timestamp = ts;
-        game._gm_use_color = uc; game._gm_corner = cr;
+        if (game.gg) game.gg.glyph_reset_timestamp = resetTimestamp;
+        game._gm_use_color = useColor; game._gm_corner = corner;
     }
-    _gmVer = saved;
+    _glyphmapVersion = saved;
 });
 
 /* show_glyph(x, y, mon_to_glyph(...)) for a plain monster glyph, rendered
@@ -18303,7 +18304,10 @@ export function recorder_time_from_yyyymmddhhmmss(buf) {
     // C calendar.c:157-166 mktime(), inheriting tm_isdst=1: before
     // standardization, subtract one hour from the LMT standard offset.
     const fixed = session_tz_seconds();
-    if (fixed !== null) { const r = utcApprox + fixed; return Number.isFinite(r) && r !== -1 ? r : 0; }
+    if (fixed !== null) {
+        const seconds = utcApprox + fixed;
+        return Number.isFinite(seconds) && seconds !== -1 ? seconds : 0;
+    }
     const result = utcApprox + (utcApprox < Date.UTC(1883, 10, 18, 12, 3, 58) / 1000
         ? 17762 - 3600 : 4 * 3600);
     return Number.isFinite(result) && result !== -1 ? result : 0;
@@ -18397,7 +18401,7 @@ export function glyphid_table() {
     for (let i = 0; i < nm; i++)
         for (let j = 0; j < 8; j++) {
             cmap('swallow ' + monNames[i] + ' ' + swallowParts[j], 88 + j, MON_MCOLOR[i]);
-            if (!monMattkPack.mattk[i].some(a => a.aatyp === 11 /* AT_ENGL */))
+            if (!monMattkPack.mattk[i].some(attack => attack.aatyp === NH.AT_ENGL))
                 glyphs[glyphs.length - 1].id = null;
         }
     for (const [i, type] of ['dark', 'noxious', 'muddy', 'wet', 'magical', 'fiery', 'frosty'].entries())
