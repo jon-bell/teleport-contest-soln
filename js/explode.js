@@ -374,8 +374,10 @@ export async function explode(x, y, type, dam, olet, expltype) {
     if (olet === MON_EXPLODE && !you_exploding) {
         str = String(game.svk?.killer?.name || '');
         /* "explosion of a chameleon morphed into a gas spore" */
-        altform_name = /morphed into an? (.*)/.exec(str)?.[1];
-        do_hallu = _Halluc() && /'s explosion|s' explosion|explosion of an? /.test(str);
+        const altform = /morphed into an? (.*)/.exec(str);
+        altform_name = altform?.[1];
+        const isExplosionKiller = /'s explosion|s' explosion|explosion of an? /.test(str);
+        do_hallu = _Halluc() && isExplosionKiller;
     }
     /* the blast as messages name it; a morphed shapeshifter's by its final form */
     const blast = () => altform_name ? `${s_suffix(altform_name)} explosion` : str;

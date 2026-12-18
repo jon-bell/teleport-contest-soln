@@ -730,7 +730,8 @@ export async function newgame() {
          * flush_screen and putmesg, so it neither shows nor pages. */
         /* pline.c:282, topl.c:283: the last startup pline is gp.prevmsg, and the
          * top line it stands on was started on this move. */
-        const startupMsgs = ((noticeBeforePreamble || tutorialNoticeBeforePreamble || preambleAfterLook) ? [welcomeMsg] : [welcomeMsg, ...preambleMsgs])
+        const deferPreamble = noticeBeforePreamble || tutorialNoticeBeforePreamble || preambleAfterLook;
+        const startupMsgs = (deferPreamble ? [welcomeMsg] : [welcomeMsg, ...preambleMsgs])
             .filter(m => msgtype_type(m) !== 'hide');
         if (startupMsgs.length) {
             g._prevmsg = startupMsgs.at(-1);

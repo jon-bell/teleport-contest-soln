@@ -397,7 +397,7 @@ import { Yobjnam2, objName as _objName_full, thesimpleoname } from './objnam.js'
 import { dec_mode, generic_symset, see_monsters, see_objects, see_traps } from './display.js';
 import { Norep as _Norep } from './pline.js';
 import { PICK_NONE, PICK_ONE, PICK_ANY } from './const.js';
-import { TtyMenu, tty_menu_text, menu_heading_text, show_obj_syms } from './tty_menu.js';
+import { TtyMenu, tty_menu_text, menu_heading_text, show_obj_syms, menu_heads_tagged } from './tty_menu.js';
 import { prepare_discoveries, get_sortdisco, discovery_line, disco_output_sorted, discovery_entries, discovery_special_rows, show_special_discoveries, discovery_class_title } from './o_init.js';
 import { def_oc_syms_chars, def_char_to_objclass, MAXOCLASSES } from './drawing.js';
 import { SYM_BOULDER } from './const.js';
@@ -1243,7 +1243,7 @@ async function tty_get_ext_cmd_inner() {
     /* C getline.c:67 custompline("%s ", query) runs pline.c:282, filing "# " in
      * gp.prevmsg, so a Norep() of the previous wait/search line prints again. */
     g._prevmsg = '# ';
-    g.iflags.last_msg = 0;
+    g.iflags.last_msg = PLNMSG_UNKNOWN;
     /* C ref: win/tty/getline.c:56 `ttyDisplay->toplin = TOPLINE_SPECIAL_PROMPT;`
      * — for the whole of hooked_tty_getlin()'s read loop the topline is a
      * PROMPT, which (a) exempts it from redotoplin()'s more() (topl.c:139) and
@@ -2412,7 +2412,7 @@ export async function inventory_menu_legacy(opts) {
         // opts.headShowsym===false forces that form for this caller.
         if (opts?.headShowsym === false
             ? false
-            : (!opts?.queryObjlist || !opts?.pickNone) && (g.iflags?.menuobjsyms & 1)) {
+            : (!opts?.queryObjlist || !opts?.pickNone) && menu_heads_tagged()) {
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         }
@@ -5156,7 +5156,7 @@ const GEMSTONE_OTYP_NAME = {
 /* ── material/erosion predicates (C ref: objclass.h:193-212) ──
  * objects[otyp].oc_material comes from MKOBJ_OC_MATERIAL. */
 const _MAT_WOOD = 8, _MAT_DRAGON_HIDE = 10, _MAT_IRON = 11, _MAT_COPPER = 13,
-      _MAT_GLASS = 19, _MAT_PLASTIC = 18, _MAT_LIQUID = 1;
+      _MAT_GLASS = 19, _MAT_PLASTIC = 18, _MAT_LIQUID = 1, _MAT_MITHRIL = 17;
 function _oc_material(otyp) {
     return (otyp !== null && otyp >= 0 && otyp < MKOBJ_OC_MATERIAL.length)
         ? (MKOBJ_OC_MATERIAL[otyp] | 0) : 0;
@@ -5998,7 +5998,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
         /* C invent.c:3291-3294 let_to_name(let, FALSE, withsym), withsym = want_reply
          * && menu_head_objsym; invbuf_sympadding 8 (invent.c:4800,4825-4833). */
         let hdr = PICKINV_CLASS_HEADER[oclass];
-        if (g.iflags?.menuobjsyms & 1)
+        if (menu_heads_tagged())
             hdr += ' '.repeat(Math.max(0, 8 - hdr.length - 1))
                 + `  ('${def_oc_syms_chars[oclass]}')`;
         windowLines.push(menu_heading_text(hdr));
@@ -7097,7 +7097,7 @@ function _st_Wounded_legs() {
  * SILVER(14) GOLD(15) PLATINUM(16) MITHRIL(17), so ">= IRON" is ">= 11". */
 function is_metallic_st(obj) {
     const m = material(obj);
-    return m >= _MAT_IRON && m <= 17; /* objclass.h:194 — ">= IRON && <= MITHRIL" */
+    return m >= _MAT_IRON && m <= _MAT_MITHRIL; /* objclass.h:194 — ">= IRON && <= MITHRIL" */
 }
 /* C do_name.c:1152-1156: use the shared article and saddle-suppression wrapper. */
 function _st_a_monnam(mtmp) {
@@ -17666,7 +17666,7 @@ async function _ynq_cmd(query) {
     if (queued) cmdq_pop(); // CMDQ_USER_INPUT requests the ordinary tty read.
     const prompt = query + ' [ynq] (q)';
     g._prevmsg = prompt + ' ';
-    g.iflags.last_msg = 0;
+    g.iflags.last_msg = PLNMSG_UNKNOWN;
     /* C ref: win/tty/topl.c:390-392 tty_yn_function —
      *     if (ttyDisplay->toplin == TOPLINE_NEED_MORE
      *         && (cw->flags & (WIN_STOP | WIN_NOSTOP)) != WIN_STOP)

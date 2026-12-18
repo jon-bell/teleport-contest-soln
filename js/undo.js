@@ -27,6 +27,8 @@ const undoEnabled = () => game.iflags.undo !== false;
 // ^Z undoes by default. OPTIONS=number_pad:-1 swaps the y and z keys, so the
 // bindings also swap: ^Y undoes and ^Z passes through as rush.
 const CTRL_Y_KEY = 0x19, CTRL_Z_KEY = 0x1a;
+const PASS_THROUGH_TO_GAME = undefined;
+const BARE_UNDO_IS_ONE_MOVE = 1;
 function currentUndoKey() {
     if (!undoEnabled()) return null;
     const numberPadSwapsYZ = Boolean(game.Cmd.swap_yz);
@@ -36,8 +38,8 @@ function currentUndoKey() {
 // What the command just finished asks of history: a signed number of moves
 // (negative undoes, positive redoes, zero returns to the boundary), or a
 // cancelled extended-command prompt, which is not a move.
-const CANCEL = Symbol('cancel-extcmd');
-const CANCEL_REPEAT = Symbol('cancel-extcmd-repeat');
+const CANCEL_EXTCMD_PROMPT = Symbol('cancel-extcmd');
+const CANCEL_EXTCMD_PROMPT_DURING_REPEAT = Symbol('cancel-extcmd-repeat');
 let seekRequest = null;
 
 // '#undo N' / '#redo N' with N >= 1 and Undo enabled: pull the count out of
@@ -65,11 +67,15 @@ export function requestSeek(func) {
 // the repeated prompt) suppresses later prompts but commits the move that
 // already spent a turn.
 export function cancelExtcmd() {
-    seekRequest = game._cmdRepeatNoKey ? CANCEL_REPEAT : CANCEL;
+    seekRequest = game._cmdRepeatNoKey ? CANCEL_EXTCMD_PROMPT_DURING_REPEAT : CANCEL_EXTCMD_PROMPT;
 }
 
 export const historyRequested = () => seekRequest !== null;
 export const clearHistoryRequest = () => { seekRequest = null; };
+
+export const PHASE_COMMAND = 'command';
+const seekObservation = (turn, screen) =>
+    ({ phase: PHASE_COMMAND, turn, screen, rng: [], animationFrames: [] });
 
 // countBuf: the count digits typed since the last command boundary.
 //   null  -> past the boundary; later keys belong to the command
@@ -88,9 +94,9 @@ export class UndoHistory {
     constructor(historyLimit) {
         historyLimit ??= DEFAULT_HISTORY_LIMIT;
         if (!Number.isInteger(historyLimit)) throw new RangeError('historyLimit must be an integer');
-        const retainedMoves = Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, historyLimit));
-        // The starting point plus one point per retained move.
-        this.maxPoints = retainedMoves + 1;
+        const clampHistoryLimit = n => Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, n));
+        const START_POINT = 1;
+        this.maxPoints = clampHistoryLimit(historyLimit) + START_POINT;
     }
     get atCommandBoundary() { return this.countBuf === AT_BOUNDARY; }
     get point() { return this.points[this.cursor]; }
@@ -102,8 +108,8 @@ export class UndoHistory {
     //   CANCEL without a tail    -> replace the current point in place
     //   CANCEL_REPEAT            -> keep the already-committed move
     get requestedSeek() {
-        if (seekRequest === CANCEL) return this.hasTail ? 0 : null;
-        if (seekRequest === CANCEL_REPEAT) return null;
+        if (seekRequest === CANCEL_EXTCMD_PROMPT) return this.hasTail ? 0 : null;
+        if (seekRequest === CANCEL_EXTCMD_PROMPT_DURING_REPEAT) return null;
         return seekRequest;
     }
 
@@ -115,18 +121,19 @@ export class UndoHistory {
     rawUndoMoves(code) {
         const digits = this.countBuf;
         this.countBuf = PAST_BOUNDARY;
-        if (digits === PAST_BOUNDARY) return undefined;
+        if (digits === PAST_BOUNDARY) return PASS_THROUGH_TO_GAME;
         const { undoKey, numberPad } = this.point;
         if (code === undoKey) {
             const typedDigits = numberPad ? digits.slice(1) : digits;
-            if (!typedDigits) return 1;               // bare undo or keypad 'n' alone
+            if (!typedDigits) return BARE_UNDO_IS_ONE_MOVE;
             const count = Number(typedDigits);
-            return count > 0 ? count : undefined;     // zero count passes the key through
+            return count > 0 ? count : PASS_THROUGH_TO_GAME;
         }
-        const key = String.fromCharCode(code);
+        const nextKeyChar = String.fromCharCode(code);
+        const NUMPAD_COUNT_PREFIX = 'n';
         if (numberPad && !digits) {
-            if (key === 'n') this.countBuf = 'n';     // the keypad count prefix
-        } else if (/\d/.test(key)) this.countBuf = digits + key;
+            if (nextKeyChar === NUMPAD_COUNT_PREFIX) this.countBuf = NUMPAD_COUNT_PREFIX;
+        } else if (/\d/.test(nextKeyChar)) this.countBuf = digits + nextKeyChar;
     }
 
     // The first key of a move made with redo points waiting branches
@@ -134,8 +141,9 @@ export class UndoHistory {
     // Tentative until the next boundary: a seek restores the saved
     // conduct with the hero.
     beforeGameKey() {
+        const UNDO_CONDUCT_FIELD = 'reserved1';
         const branchesHistory = !this.keySent && this.hasTail;
-        if (branchesHistory) game.u.uconduct.reserved1++;
+        if (branchesHistory) game.u.uconduct[UNDO_CONDUCT_FIELD]++;
         this.keySent = true;
     }
 
@@ -143,8 +151,8 @@ export class UndoHistory {
     // A menu, count digit or More wait is still inside the same command,
     // and a game in phase 'terminal' can no longer undo or redo.
     settle(observation, storage) {
-        if (observation.phase !== 'command') return observation;
-        const cancelled = seekRequest === CANCEL;
+        if (observation.phase !== PHASE_COMMAND) return observation;
+        const cancelled = seekRequest === CANCEL_EXTCMD_PROMPT;
         const moves = this.requestedSeek;
         clearHistoryRequest();
         if (moves !== null) return this.seek(moves);
@@ -174,7 +182,8 @@ export class UndoHistory {
         this.cursor++;
         this.points.length = this.cursor;
         storage?.discardRedo();
-        if (this.cursor === this.maxPoints) {
+        const overLimit = this.cursor === this.maxPoints;
+        if (overLimit) {
             this.points.shift();
             this.cursor--;
         }
@@ -193,6 +202,6 @@ export class UndoHistory {
         this.keySent = false;
         this.cursor = next;
         const { turn, screen } = this.point;
-        return { phase: 'command', turn, screen, rng: [], animationFrames: [] };
+        return seekObservation(turn, screen);
     }
 }
