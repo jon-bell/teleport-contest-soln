@@ -903,6 +903,8 @@ function wc_set_window_colors(op) {
     return true;
 }
 
+const OPTIONS_NEEDING_VALUE = ['align_message', 'align_status', 'tile_height', 'tile_width', 'crash_email',
+    'crash_name', 'soundlib', 'fruit', 'pettype', 'warnings', 'vary_msgcount', 'whatis_coord', 'whatis_filter'];
 // `only` implements a deferred rcfile_only_this_option reread, including CHOOSE.
 export function parseNethackrc(rc, only = null) {
     // C startup zeros gr.rfilter before reading any options. Keep the filter
@@ -1199,16 +1201,16 @@ export function parseNethackrc(rc, only = null) {
                         = menunegated ? (wincapNum.name === 'scroll_amount' ? 1 : 5) : c_atoi(menuval);
                 continue;
             }
-            if (!menunegated && !menuval && option_state().allopt.some(r =>
-                'align_message align_status tile_height tile_width crash_email crash_name soundlib fruit pettype warnings vary_msgcount whatis_coord whatis_filter'.split(' ').includes(r.name)
-                && ((menuname.length >= r.minmatch && r.name.startsWith(menuname)) || menuname === r.alias))) {
+            if (!menunegated && !menuval && option_state().allopt.some(option =>
+                OPTIONS_NEEDING_VALUE.includes(option.name)
+                && ((menuname.length >= option.minmatch && option.name.startsWith(menuname)) || menuname === option.alias))) {
                 config_error_add("Missing parameter for '%s'", menuopts); continue;
             }
             if (menunegated && menuval && ['tile_height', 'tile_width', 'msg_window'].includes(menuname)) {
                 config_error_add('The %s option may not both have a value and be negated.', menuname);
                 continue;
             }
-            if (!menuval && menuname === 'mouse_support' && menuopts.length > 13)
+            if (!menuval && menuname === 'mouse_support' && menuopts.length > 'mouse_support'.length)
                 config_error_add("Missing parameter for '%s'", menuopts);
             /* C options.c optfn_term_cols / optfn_term_rows (do_set): atol()
              * (LP64 long, saturating) and `ltmp <= 0L || ltmp >= (long)
@@ -1707,10 +1709,10 @@ export function parseNethackrc(rc, only = null) {
                     continue;
                 }
                 if (boolDef?.addr && boolDef.setwhere !== 'set_wiznofuz' && menuval) {
-                    const op = menuval.toLowerCase(), num = /^\d/.test(op) ? c_atoi(op) : NaN;
+                    const answer = menuval.toLowerCase(), number = /^\d/.test(answer) ? c_atoi(answer) : NaN;
                     if (menunegated) { config_error_add("Negated boolean '%s' should not have a parameter", boolDef.name); continue; }
-                    if (!boolDef.valok && !['true', 'yes', 'false', 'no'].some(w => w.startsWith(op))
-                        && op !== 'on' && op !== 'off' && num !== 0 && num !== 1) {
+                    if (!boolDef.valok && !['true', 'yes', 'false', 'no'].some(word => word.startsWith(answer))
+                        && answer !== 'on' && answer !== 'off' && number !== 0 && number !== 1) {
                         config_error_add("'%s' is not valid for a boolean", menuopts);
                         continue;
                     }

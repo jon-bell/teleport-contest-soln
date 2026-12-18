@@ -2625,8 +2625,8 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
     const cmapIndex = cls === GLYPHCLS_CMAP && !rogue_graphics() && game.go?.ov_primary_syms
         ? (cmap ?? _default_cmap_at(loc, ch, loc.disp_glyph_color)) : -1;
     const cmapOverride = cmapIndex >= 0
-        && game.go.ov_primary_syms[cmapIndex === 20 && !game._symsetDarkroomPending
-            ? (_darkroom_alias_blank() ? SYM_OFFSETS.X : 19) : cmapIndex];
+        && game.go.ov_primary_syms[cmapIndex === S_DARKROOM_C && !game._symsetDarkroomPending
+            ? (_darkroom_alias_blank() ? SYM_OFFSETS.X : S_ROOM_C) : cmapIndex];
     /* C display.c:2653,2864: stomach cells use showsyms for every set,
      * including the hand-modelled IBM/DEC sets and SYMBOLS overrides. */
     const rogueOverride = rogue_graphics() && (gs.symset?.[1]?.name
@@ -10482,37 +10482,39 @@ function _status_changed_end(prevRows, last) {
         e++;
     return e;
 }
+const TTY_ROWS = 24;
 function set_status_cursor(column) {
-    ttyCursor.status = [column, 23, 1];
+    ttyCursor.status = [column, TTY_ROWS - 1, 1];
     ttyCursor.afterPline = false;
     return ttyCursor.status;
 }
 
-export function status_cursor_after_time(old) {
+export function status_cursor_after_time(oldTime) {
     const rows = _threeStatusLines() && _statusRows3().map(_status_sgr);
     if (rows && status_cursor_after_bot(String(game._screen_output).split('\n'), rows, false)?.[0])
         return;
     const row = rows ? rows.at(-1) : _statusLine2();
     const text = String(row).replace(/\x1b\[[0-9;]*m/g, '');
-    const match = /\bT:\d+/.exec(text);
-    if (match) {
+    const clock = /\bT:(\d+)/.exec(text);
+    if (clock) {
         // C check_fields: a wider clock also moves and redraws fields to its right.
-        set_status_cursor(!_painted_version_text() && String(old).length === match[0].length - 2
-            ? match.index + match[0].length : _status_plain_len(row));
+        const sameWidth = String(oldTime).length === clock[1].length;
+        set_status_cursor(!_painted_version_text() && sameWidth
+            ? clock.index + clock[0].length : _status_plain_len(row));
     }
 }
 /** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
 export function status_cursor_after_bot(prevRows, statusRows, reset) {
-    const last = statusRows.at(-1);
-    const col = reset ? _status_plain_len(last) : _status_changed_end(prevRows, last);
+    const last = statusRows.at(-1), firstStatusRow = TTY_ROWS - statusRows.length;
+    const changedEnd = reset ? _status_plain_len(last) : _status_changed_end(prevRows, last);
     // Map row 20 can cover status row 1; compare its text only when that status row is intact.
-    if (col >= 0 || statusRows.some((row, i) => (statusRows.length !== 3 || i > 0 || game._status1Whole)
-        && row !== prevRows[24 - statusRows.length + i])) {
+    const comparable = (i) => statusRows.length !== 3 || i > 0 || game._status1Whole;
+    if (changedEnd >= 0 || statusRows.some((row, i) => comparable(i) && row !== prevRows[firstStatusRow + i])) {
         // C check_fields/render_status re-indent conditions even when their text is unchanged.
         const parts = statusRows.length === 3 ? _statusLine2Parts() : null;
         const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
             > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
-        return set_status_cursor(Math.max(0, indented ? _status_plain_len(last) : col));
+        return set_status_cursor(Math.max(0, indented ? _status_plain_len(last) : changedEnd));
     }
 }
 function _status_plain_len(status1) {
@@ -13884,9 +13886,10 @@ export const DEFAULT_MENU_CMDS = '^|><.-@,\\~:';
 // wintty.c:1570-1602 uses AppendLongDigit for signed 64-bit counts. Overflow
 // leaves reset_count set, just like a leading zero. Keep all digits exact
 // until the menu needs a Number for an item count.
+const LONG_MAX = 2n ** 63n - 1n;
 export function menu_count_digit(count, key) {
-    const next = BigInt(count) * 10n + BigInt(key - 48);
-    return next > 0x7fffffffffffffffn ? 0n : next;
+    const next = BigInt(count) * 10n + BigInt(key - '0'.charCodeAt(0));
+    return next > LONG_MAX ? 0n : next;
 }
 
 export async function await_menu_key(rerender, selectors, gacc, how, onToggle, search) {

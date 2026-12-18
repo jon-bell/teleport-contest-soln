@@ -15353,9 +15353,11 @@ const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interio
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
     const text = game.level.mapdesc?.[`${x},${y}`]?.text, loc = game.level.at(x, y);
-    const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
-    return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, glyphDec: Display.map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+    const isNothing = target?.kind === 'nothing' && loc?.remembered_glyph?.cmap !== S_darkroom;
+    if (!text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind)) return target;
+    const landmark = Display.map_landmark(loc, x, y, null, loc.disp_cmap);
+    return { ...target, glyphDec: landmark?.decgfx ?? target.glyphDec,
+        firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 
 async function native_lookat(x, y) {
