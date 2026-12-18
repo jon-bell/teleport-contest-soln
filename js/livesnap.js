@@ -478,7 +478,10 @@ function tutorialSuspensionState(ctx) {
     let suspension = null;
     if (gg.gmst_stored) {
         const parked = suspendedRealGame(), inv = members(parked.invent, 'nobj');
-        for (const [mask, slot] of worn) parked.u[slot] = inv.find(owner => owner.owornmask & mask) ?? null;
+        const isEmbeddedSkin = o => (o.owornmask & (NH.W_ARM | NH.I_SPECIAL)) === (NH.W_ARM | NH.I_SPECIAL);
+        parked.u.uskin = inv.find(isEmbeddedSkin) ?? null;
+        for (const [mask, slot] of worn)
+            parked.u[slot] = inv.find(o => (o.owornmask & mask) && !(slot === 'uarm' && isEmbeddedSkin(o))) ?? null;
         suspension = { moves: int64.enc(gg.gmst_moves), hero: encode(F.HERO, parked, { ...ctx, game: parked }),
             objectDiscoveries: discoveryOrder(gg.gmst_disco), monsterVitality: vitality.enc(gg.gmst_mvitals, ctx),
             eggKnowledge: eggKnowledge(gg.gmst_mvitals) };
@@ -1583,5 +1586,6 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
     }
     classTotals.fill(0);
     probabilities.forEach((prob, otyp) => { classTotals[MKOBJ_OC_CLASS[otyp]] += prob; });
-    Objects.setWandDirection(F.ZAP_DIRECTIONS.indexOf(objectDefinitions['wand of nothing'].directionBehavior));
+    const wandDirection = objectDefinitions['wand of nothing'].directionBehavior;
+    if (wandDirection !== 'none') Objects.setWandDirection(F.ZAP_DIRECTIONS.indexOf(wandDirection));
 }
