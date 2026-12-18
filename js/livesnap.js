@@ -138,8 +138,6 @@ const SESSION_FORMAT = 'mazes-phase2-session-3';
 const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
 const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
-// Wizard switches have no core schema fields; preserve enabled switches for our own saves.
-const WIZARD_OPTIONS = 'org.mazesofmenace.wizard-options.v1';
 const pileChain = chain('object', 'nexthere');
 // Portable dictionaries follow JavaScript's own property order. Maps and
 // linked lists have independent traversal orders, recorded separately.
@@ -586,11 +584,7 @@ function globalDocument(ctx) {
             lightSources: ctx.lights.map(l => ({ $ref: `${l.part === 'global' ? '' : l.part}#/entities/lightSources/${l.record.id}` })),
         },
         scheduler: { timerQueue: ids(ctx.timers) },
-        extensions: { ...modulesExtension(),
-            ...(game.iflags.debug_hunger || game.iflags.debug_mongen) && { [WIZARD_OPTIONS]: {
-                noHunger: !!game.iflags.debug_hunger, noMonsterGeneration: !!game.iflags.debug_mongen,
-            } },
-        },
+        extensions: { ...modulesExtension() },
     };
 }
 
@@ -668,6 +662,11 @@ function presentationDocument(level, topline, history, ctx) {
             // Slot names give import order, not the last applied colour state.
             ...colorSlot != null && colorSlot !== (game.gs.symset[1].name ? 1 : 0)
                 && { colorSlot },
+            // Wizard no-hunger / no-monster-generation have no schema field;
+            // carry them in the private tty part for our own reload.
+            ...(game.iflags.debug_hunger || game.iflags.debug_mongen) && { wizardOptions: {
+                noHunger: !!game.iflags.debug_hunger, noMonsterGeneration: !!game.iflags.debug_mongen,
+            } },
             // Tutorial exit rewinds moves, making an older alignment cache live again.
             ...game.gg.gmst_stored && { tutorialAlignment: [alignmentMove, alignmentLevel && `level:${ledger_no(alignmentLevel.dlevel)}`] },
             ...visionClear.length && { visionClear },
@@ -1200,7 +1199,7 @@ function validateLoadedModuleIdentity(modules) {
 }
 
 function restoreGlobalGameState(record, { gameId }, global, savedTty, ctx) {
-    const { commandContext: commands, extensions } = global;
+    const { commandContext: commands } = global;
     game._livesnapGameId = gameId;
     game.iflags.undo = record.settings?.historyEnabled !== false;
     restoreDungeonMetadata(ctx);
@@ -1214,7 +1213,7 @@ function restoreGlobalGameState(record, { gameId }, global, savedTty, ctx) {
     // to preserve any post-polymorph sex-change name.
     role_init();   // restore.c rebuilds the role/race and borrowed pantheon from the saved flags
     game.pl_character = global.player.characterCode;
-    const wiz = extensions?.[WIZARD_OPTIONS];
+    const wiz = savedTty?.wizardOptions;
     if (wiz) assign(iflags, { debug_hunger: wiz.noHunger, debug_mongen: wiz.noMonsterGeneration });
     // zap.c makewish defers only after getlin reports a gone terminal.
     if (game.context.resume_wish) iflags.term_gone = 1;
