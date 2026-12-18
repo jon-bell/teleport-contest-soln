@@ -72,10 +72,10 @@ const levelTransition = {
     enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
     dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
 };
-const TRAP_KINDS = ["none", "bear trap", "pit", "web", "lava", "embedded in floor", "buried ball"];
+const HERO_TRAP_KINDS = ["none", "bear trap", "pit", "web", "lava", "embedded in floor", "buried ball"];
 const heroTrap = {
-    enc: u => ({ kind: u.utrap ? TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
-    dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = Math.max(TRAP_KINDS.indexOf(wire.kind), 0); },
+    enc: u => ({ kind: u.utrap ? HERO_TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
+    dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = Math.max(HERO_TRAP_KINDS.indexOf(wire.kind), 0); },
 };
 const HUNGER = choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
 const SKILL = fields({

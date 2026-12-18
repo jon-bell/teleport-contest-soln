@@ -73,6 +73,15 @@ const G_UNIQ = 0x1000, G_NOGEN = 0x0200, G_GENO = 0x0020, G_NOCORPSE = 0x0010;
 const M1_FLY = 0x1, M1_BREATHLESS = 0x400, M1_DIET = 0xe0000000;
 const DIET = { none: 0, carnivore: 0x20000000, herbivore: 0x40000000, omnivore: 0x60000000, metal: 0x80000000 };
 const LEVEL = 1, DIFFICULTY = 2, GENO = 3, ALIGNMENT = 4, RESISTS = 5, FLAGS1 = 6, SPEED = 9;
+const isPlain = isString(/^[ -9;-~]{1,40}$/);   // 1 to 40 printable characters, no ':'
+const within = (value, low, high) => value === undefined || intRange(value, low, high);
+const SPEC_RANGES = {
+    object: [['weight', 0, 30000], ['cost', 0, 30000]],
+    artifact: [['cost', 0, 100000]],
+    monster: [['level', 0, 49], ['speed', 0, 60], ['ac', -40, 10],
+        ['magic_resistance', 0, 100], ['alignment', -20, 20], ['weight', 0, 30000], ['nutrition', 0, 30000]],
+};
+const inSpecRanges = (spec, kind) => SPEC_RANGES[kind].every(([field, low, high]) => within(spec[field], low, high));
 
 function object_type(spec) {
     const like = find_objtype(spec.like, 0) || named({}, spec.like, 'object');
@@ -85,7 +94,7 @@ function object_type(spec) {
     // "sack", "bag of holding" or any other template is not a container.
     const isMadeLikeBox = spec.like === 'large box' || spec.like === 'chest';
     type.box = isMadeLikeBox;
-    if (!within(spec.weight, 0, 30000) || !within(spec.cost, 0, 30000) || !isPlain(type.name)
+    if (!inSpecRanges(spec, 'object') || !isPlain(type.name)
         || OC_NAME.includes(type.name) || Object.values(types.objects).some((other) => other.name === type.name)
         || (spec.holds === false && !type.box)
         || (spec.fixed !== undefined && !isString(/^[ -~]{1,80}$/)(spec.fixed)))
@@ -113,10 +122,6 @@ const MONSTER_COLUMNS = [
     col(corpsePack.cwt, 'weight'),
     col(corpsePack.cnutrit, 'nutrition'),
 ];
-const isPlain = isString(/^[ -9;-~]{1,40}$/);   // 1 to 40 printable characters, no ':'
-const within = (value, low, high) => value === undefined || intRange(value, low, high);
-const MONSTER_RANGES = [['level', 0, 49], ['speed', 0, 60], ['ac', -40, 10],
-    ['magic_resistance', 0, 100], ['alignment', -20, 20], ['weight', 0, 30000], ['nutrition', 0, 30000]];
 const type_error = id => invalid(`${id} has a field out of range or a name in use`);
 const canonical = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.entries(x).sort()) : x));
@@ -136,7 +141,7 @@ function monster_type(spec) {
     const row = [...(MONS[like] ?? named({}, spec.like, 'monster'))];
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id), row };
     if (row[GENO] & G_UNIQ) invalid(`${spec.id} is like a unique monster`);
-    if (!MONSTER_RANGES.every(([field, low, high]) => within(spec[field], low, high))
+    if (!inSpecRanges(spec, 'monster')
         || !isPlain(type.name) || (spec.killer !== undefined && !isPlain(spec.killer))
         || MONS_PMNAMES.some((names) => names.includes(type.name)))
         type_error(spec.id);
@@ -180,7 +185,7 @@ function registerArtifact(mod, spec) {
     const object = types.objects[objectId];
     if (!object?.mods.has(mod)) named({}, objectId, 'object type of the module');
     const type = { ...spec, identified: Boolean(identified), object, index: ARTILIST.length + 1 };
-    if (!isPlain(name) || !within(cost, 0, 100000)
+    if (!isPlain(name) || !inSpecRanges(spec, 'artifact')
         || ARTILIST.some((other) => other.name.toLowerCase() === name.toLowerCase()))
         type_error(id);
     ARTILIST.push({ name, otyp: object.like, mod_id: object.id,

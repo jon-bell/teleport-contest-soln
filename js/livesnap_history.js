@@ -66,16 +66,16 @@ function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(te
     return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
 }
 const decodeLine = line => ({ ...line, text: nativeText.dec(line.text) });
-const recallLine = (text, move, semantic) => ({ text: recallText(text, semantic), move: nullableInt64.enc(move) });
+const toMessageEntry = (text, move, semantic) => ({ text: recallText(text, semantic), move: nullableInt64.enc(move) });
 
 // A suppressed line may still be waiting to enter history. Put it last
 // before separating the standing message from the bounded ring.
 export function exportMessageHistory(ctx) {
     Display.topline_started();
     const filed = game._msg_history.map((text, i) =>
-    recallLine(text, game._msg_moves[i], game._msg_semantics?.[i] ?? text));
+    toMessageEntry(text, game._msg_moves[i], game._msg_semantics?.[i] ?? text));
     const hidden = game._topl_unfiled;
-    if (hidden) filed.push(recallLine(hidden, game._messageStarts?.find(Display.matches_start(hidden))?.move));
+    if (hidden) filed.push(toMessageEntry(hidden, game._messageStarts?.find(Display.matches_start(hidden))?.move));
     const standing = !hidden && game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
@@ -86,7 +86,7 @@ export function exportMessageHistory(ctx) {
         // The port still retains the displaced line in its append-only array.
         // A full wire ring cannot distinguish that copy from an ordinary entry.
         if (messages.length >= capacity - 1) ctx.checkpointDisplaced = full ? decodeLine(messages[0]) : null;
-        messages.splice(0, full ? 1 : 0, recallLine(game._ckptToplSlot, game._ckptToplMove));
+        messages.splice(0, full ? 1 : 0, toMessageEntry(game._ckptToplSlot, game._ckptToplMove));
     }
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0

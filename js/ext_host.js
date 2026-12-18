@@ -47,6 +47,7 @@ function resetModules() {
     branchMod = undefined;
     listenersByEvent = {};
 }
+const moduleStateAtInstall = () => ({ __host_enabled: true });
 
 const NEVER_STOP           = () => false;
 const STOP_ON_FALSE        = answer => answer === false;
@@ -58,6 +59,7 @@ const CMD_BEFORE_STOP      = answer => answer === false || answer === 'handled';
 const ADMISSION_HOOKS   = 'cmd_before hero_step hero_kick hero_climb pick_lock '
                         + 'monster_action monster_attack_hero attack_monster hero_attack_monster';
 const OBSERVATION_HOOKS = 'hero_bump pickup monster_killed level_leave level_travel end_turn';
+const OBSERVATION_ONLY_USES = ['loot', 'broken'];
 
 const hookGroup = (names, rule) => fromEntries(names.split(' ').map((n) => [n, rule]));
 const HOOK_STOP_RULES = {
@@ -65,7 +67,7 @@ const HOOK_STOP_RULES = {
     cmd_before:   CMD_BEFORE_STOP,
     ...hookGroup('monster_lifesave chat', STOP_ON_TRUE),
     object_used:  (answer, { how }) =>
-        how !== 'loot' && how !== 'broken' && (answer === true || answer === 'used_up'),
+        !OBSERVATION_ONLY_USES.includes(how) && (answer === true || answer === 'used_up'),
     door_message: STOP_ON_NONEMPTY_STR,
     ...hookGroup(OBSERVATION_HOOKS, NEVER_STOP),
 };
@@ -312,7 +314,7 @@ export async function load() {
                 if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') invalid(`bad level "${name}"`);
             // Seed state and push to `loaded` before install(api) so install can
             // call api.state.set() and api.on() synchronously.
-            game.ext.state[mod.id] = { __host_enabled: true };
+            game.ext.state[mod.id] = moduleStateAtInstall();
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
             mod.api = ext_api(mod);
@@ -425,8 +427,9 @@ export const branch_name = (beforeNoun) =>
 // The conduct disclosure of the branch: the name of its boulder rules, and the
 // module's own conducts that are still kept.
 export const rules_name = () => branchMod?.definition.rulesName;
+const conductStillKept = ({ state }) => branch_state(state) !== true;
 export const conducts = () => (branchMod?.definition.conducts ?? [])
-    .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
+    .filter(conductStillKept).map(({ text }) => text);
 // Resolve each level's stashState container (API.md Section 2, level.stashState):
 // checks floor (`fobj`) and buried (`buriedobjlist`) on that level (live or in
 // levelStore), plus `migrating_objs` tagged with `(ox=dnum, oy=dlevel)` after

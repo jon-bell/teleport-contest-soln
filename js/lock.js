@@ -1318,19 +1318,19 @@ export async function pick_lock(pick, rx, ry, container) {
             if (autounlock && !await _touch_lock_pick(pick)) return PICKLOCK_DID_SOMETHING;
             if (await ext.pick_lock(dummypick ? null : pick, cx, cy, otmp) === false) return PICKLOCK_DID_NOTHING;
             /* C lock.c:520-532 — chance computation (faithful constants). */
-            let ch;
+            let successChance;
             const dex = acurr(u, A_DEX);
             switch (picktyp) {
-                case CREDIT_CARD_OTYP: ch = dex + 20 * (_Role_if_rogue() ? 1 : 0); break;
-                case LOCK_PICK_OTYP:   ch = 4 * dex + 25 * (_Role_if_rogue() ? 1 : 0); break;
-                case SKELETON_KEY_OTYP: ch = 75 + dex; break;
-                default: ch = 0;
+                case CREDIT_CARD_OTYP: successChance = dex + 20 * (_Role_if_rogue() ? 1 : 0); break;
+                case LOCK_PICK_OTYP:   successChance = 4 * dex + 25 * (_Role_if_rogue() ? 1 : 0); break;
+                case SKELETON_KEY_OTYP: successChance = 75 + dex; break;
+                default: successChance = 0;
             }
-            if (otmp.cursed) ch = Math.trunc(ch / 2);
+            if (otmp.cursed) successChance = Math.trunc(successChance / 2);
             x.box = otmp;
             forget_door_from_earlier_attempt(x);
             x.picktyp = picktyp;
-            x.chance = ch;
+            x.chance = successChance;
             x.usedtime = 0;
             x.magic_key = is_magic_key_hero(pick);
             c = 'y';
@@ -1424,17 +1424,17 @@ export async function pick_lock(pick, rx, ry, container) {
     if (await ext.pick_lock(dummypick ? null : pick, cx, cy) === false) return PICKLOCK_DID_NOTHING;
     /* C lock.c:638-657 — chance computation. */
     const dex = acurr(u, A_DEX);
-    let ch;
+    let successChance;
     switch (picktyp) {
-        case CREDIT_CARD_OTYP: ch = 2 * dex + 20 * (_Role_if_rogue() ? 1 : 0); break;
-        case LOCK_PICK_OTYP:   ch = 3 * dex + 30 * (_Role_if_rogue() ? 1 : 0); break;
-        case SKELETON_KEY_OTYP: ch = 70 + dex; break;
-        default: ch = 0;
+        case CREDIT_CARD_OTYP: successChance = 2 * dex + 20 * (_Role_if_rogue() ? 1 : 0); break;
+        case LOCK_PICK_OTYP:   successChance = 3 * dex + 30 * (_Role_if_rogue() ? 1 : 0); break;
+        case SKELETON_KEY_OTYP: successChance = 70 + dex; break;
+        default: successChance = 0;
     }
     x.box = null;
     x.door = { x: cx, y: cy };
     x.picktyp = picktyp;
-    x.chance = ch;
+    x.chance = successChance;
     /* C lock.c:651 — gx.xlock.magic_key = is_magic_key(&gy.youmonst, pick);
      * picklock() reads it to decide whether a trapped lock is DETECTED
      * (lock.c:103) rather than sprung. */

@@ -29,7 +29,7 @@
 // Enabled modules travel in launch order. The receiving host sets historyLimit.
 function portableLaunchConfig(config) {
     return {
-        tzOffset: 0, ...definedFields(config, CONFIG_KEYS),
+        tzOffset: 0, ...definedFields(config, PORTABLE_LAUNCH_CONFIG_KEYS),
         ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
     };
 }
@@ -135,7 +135,7 @@ import * as History from './livesnap_history.js';
 
 const RULESET = registry.ruleset;
 const SESSION_FORMAT = 'mazes-phase2-session-3';
-const CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
+const PORTABLE_LAUNCH_CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 /** The two kit extensions (FIELDS.md 4.1.1): a game's modules, a level's farlook descriptions. */
 const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 const pileChain = chain('object', 'nexthere');
@@ -148,6 +148,7 @@ const keyRecordsById = records => mapEntries(records, record => [record.id, reco
 // All five documents use the same format version. Only some carry a ruleset.
 const header = kind => ({ format: `nethack-livesnap-${kind}-1`, schemaVersion: 1 });
 const partRef = part => ({ partId: part.partId, format: part.format });
+const upstreamSpecialLevelState = () => ({ kind: 'none', data: {} });
 const GLOBAL_TABLES = [
     ['identity', F.IDENTITY], ['time', F.TIME], ['player', F.PLAYER],
     ['gameplayFlags', F.GAMEPLAY_FLAGS], ['hero', F.HERO], ['commandContext', F.COMMAND_CONTEXT],
@@ -321,7 +322,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         heroTrack: encode(F.HERO_TRACK, view.track, ctx),
         waterLevel: (NH.Is_waterlevel(uz) || NH.Is_airlevel(uz)) && (!view.stored || view.bubbles)
             ? F.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
-        specialState: { kind: 'none', data: {} },
+        specialState: upstreamSpecialLevelState(),
         extensions: mapDescriptions(level),
     };
 }
@@ -353,7 +354,7 @@ function modulesExtension() {
 /** The port keeps a level's #annotate text in game._level_custom["dnum:dlevel"] (dungeon.js). */
 const annotationKey = ledger => values(ledgerLevel(ledger)).join(':');
 const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' };
-// Export counterpart of `restoreDungeonMetadata()` (and `knowledgeState()`, which merges `_mapseen_entries`,
+// Export counterpart of `restoreDungeonMetadata()` (and `exportKnowledgeState()`, which merges `_mapseen_entries`,
 // `_mapseen_features`, `_level_msrooms`, and `OVERVIEW_FLAGS` into `levelOverview`):
 //   - Export: keys `dungeons` by `dungeonName(dnum)` (keeping 'Sokoban' for a replaced branch),
 //     emits `themedRoomsAlignmentOrder` when `_luathemes_loaded[dnum]`, sorts unplaced-endpoint branches
@@ -364,7 +365,7 @@ const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' }
 //     `bubbles_up(planeBubbleTraversal === 'forward')`, rebuilds `game.level_info` with
 //     `(level.visited && VISITED) | (level.partExists && LFILE_EXISTS)` (then `importPortableSave()` clears
 //     `LFILE_EXISTS` on current level), and populates `game._level_custom` from non-null annotations.
-function generatedDungeonState(ctx) {
+function exportDungeonState(ctx) {
     const branches = game._dungeon_branches.map(right => encode(F.BRANCH, right, ctx));
     // The dictionary's insertion order can differ from the traversal order (floating branches).
     const traversal = ids(branches);
@@ -422,7 +423,7 @@ function overviewEntry(seen, ctx) {
 // `objectTypeKnowledge`: `objectRow(cIndex)` is a `new Proxy(game, { get: (g, col) => g[col]?.[cIndex] })`
 // reading per-type columns + `{ encountered: true, nameKnown: true }` for `types.objects`;
 // `eggKnowledge`) and `restoreDungeonMetadata()` (`levelOverview` via `overviewEntry()`).
-function knowledgeState(ctx) {
+function exportKnowledgeState(ctx) {
     return {
         // o_init.c disco[]: discoveries grouped by class, in discovery order within a class
         objectDiscoveries: discoveryOrder(game._disco),
@@ -473,7 +474,7 @@ const eggKnowledge = vitals => mapEntries(monsterKey.all().filter(([, mndx]) => 
 /** The suspended ordinary game shares the active game's entity registry. */
 const suspendedRealGame = () => ({ ...game, u: copy_you(game.gg.gmst_ubak ?? game.u), invent: game.gg.gmst_invent,
     spl_book: game.gg.gmst_spl_book, context: { travel: false }, unweapon: false, youmonst: { cham: -1 } });
-function tutorialSuspensionState(ctx) {
+function exportTutorialState(ctx) {
     const gg = game.gg;
     let suspension = null;
     if (gg.gmst_stored) {
@@ -499,7 +500,7 @@ function restoreTutorialSuspension(tutorial, ctx) {
         gmst_mvitals: vitality.dec(saved.monsterVitality ?? {}, ctx, saved.eggKnowledge) });
 }
 
-function progressState(ctx) {
+function exportProgressState(ctx) {
     const killer = game.svk?.killer;
     return {
         quest: encode(F.QUEST, game.quest_status, ctx),
@@ -533,7 +534,7 @@ function objectDefinition({ cIndex, class: oclass }) {
 // classTotals, and calls `setWandDirection()` in js/o_init.js).
 // `appearanceDefinitions` encodes `enums.objectAppearance` via `objectDefinition(e)`
 // omitting `generationProbability` and `directionBehavior`.
-function staticOverlays() {
+function exportStaticOverlays() {
     return {
         fruits: F.fruits.enc(game.ffruit),
         objectDefinitions: fromEntries([
@@ -557,7 +558,7 @@ function staticOverlays() {
 
 const TUTORIAL_LUA_CALLBACKS = ['commandBefore', 'levelEnter', 'levelLeave', 'endTurn'];
 const firstTutorialHandler = name => enums[`${name}Handler`][0];
-const scriptState = () => ({
+const upstreamScriptState = () => ({
     kind: 'upstream-5.0.0',
     data: {
         callbacks: mapEntries(TUTORIAL_LUA_CALLBACKS, (name, i) => [name, game.nhcb_counts?.[i] ? [firstTutorialHandler(name).key] : []]),
@@ -569,14 +570,14 @@ const scriptState = () => ({
 // Preserve an imported gameId across exports. A new game derives one
 // from the launch seed and time. Lua has a reserved stream on the wire,
 // while only core and display consume random numbers during play.
-function globalDocument(ctx) {
+function exportGlobalDocument(ctx) {
     const tables = mapEntries(GLOBAL_TABLES, ([key, tbl]) => [key, encode(tbl, game, ctx)]);
     return {
         ...header('global'), ruleset: RULESET, partId: 'global',
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: exportPortablePrngStreams(),
-        tutorial: tutorialSuspensionState(ctx), dungeon: generatedDungeonState(ctx), knowledge: knowledgeState(ctx),
-        progress: progressState(ctx), staticOverlays: staticOverlays(), scriptState: scriptState(), history: History.exportMessageHistory(ctx),
+        tutorial: exportTutorialState(ctx), dungeon: exportDungeonState(ctx), knowledge: exportKnowledgeState(ctx),
+        progress: exportProgressState(ctx), staticOverlays: exportStaticOverlays(), scriptState: upstreamScriptState(), history: History.exportMessageHistory(ctx),
         entities: {
             ...ownedEntities(ctx),
             timers: keyRecordsById(ctx.timers), lightSources: keyRecordsById(partLights(ctx)),
@@ -766,7 +767,7 @@ function activeThenStoredLevels(views, current) {
 export function exportPortableSave(config, topline) {
     const current = ledger_no(game.u.uz), currentLevel = `level:${current}`;
     const ctx = exportContext(config, current);
-    const parts = { global: globalDocument(ctx) }, levels = [];
+    const parts = { global: exportGlobalDocument(ctx) }, levels = [];
     for (const [ledger, view] of ctx.views) {
         const part = parts[`level:${ledger}`] = exportLevelEntitiesAndOrdering(ledger, view, ctx);
         levels.push({ levelId: part.partId, part: partRef(part), roomOrder: part.roomOrder });
@@ -894,7 +895,7 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     }
     const withDefaultTzOffset = config => ({ ...config, tzOffset: config?.tzOffset ?? 0 });
     const launchConfig = withDefaultTzOffset(config), savedConfig = withDefaultTzOffset(record.config);
-    for (const key of CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
+    for (const key of PORTABLE_LAUNCH_CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
     const modules = record.config?.jsModules;
     if (Array.isArray(modules) && !modules.length) refuse('empty jsModules must be omitted');
     // Export includes only enabled modules. Match them as an ordered

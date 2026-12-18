@@ -10,9 +10,9 @@ import { remembered_glyph_cell as remember, GLYPH_OBJ_OFF, WALL_NAMES } from './
 import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
+import { NH } from './runtime.js';
 
 const zeroAsNull = codec => ({ enc: value => codec.enc(value) ?? null, dec: wire => wire === null ? 0 : codec.dec(wire) });
-const lowBitBooleans = (...names) => names.map((name, i) => [name, 1 << i, bool]);
 const WALL_BITS = [['wallNonDiggable', 8, bool], ['wallNonPassable', 16, bool]];
 const WALL_FLAGS = [['wallMode', 7, same], ...WALL_BITS];
 // A door's highest set state bit wins, so test them in descending order.
@@ -20,15 +20,15 @@ const doorState = firstSetBitName({ locked: 8, closed: 4, open: 2, broken: 1 }, 
 const maskEnum = (name, bits) => [name, bits, zeroAsNull(vocabulary[name])];
 const TERRAIN_FLAGS = {
     'stone': WALL_BITS, 'iron bars': WALL_BITS,
-    'tree': [...lowBitBooleans('treeLooted', 'treeSwarmReleased'), ...WALL_BITS],
+    'tree': [['treeLooted', 1, bool], ['treeSwarmReleased', 2, bool], ...WALL_BITS],
     'secret door': [['wallMode', 7, same], ['doorState', 8, zeroAsNull(choice(['locked'], [8]))], ['doorTrapped', 16, bool]],
     'door': [['doorState', 15, doorState], ['doorTrapped', 16, bool]],
     'drawbridge up': [maskEnum('drawbridgeDirection', 3), maskEnum('drawbridgeSubstrate', 0x1c)],
     'altar': [['altarAlignment', 7, zeroAsNull(alignMask)], ['altarShrine', 8, bool], ['altarSanctum', 16, bool]],
-    'sink': lowBitBooleans('sinkLootedPudding', 'sinkLootedDishwasher', 'sinkLootedRing'),
-    'fountain': lowBitBooleans('fountainLooted', 'fountainWarned'),
+    'sink': [['sinkLootedPudding', 1, bool], ['sinkLootedDishwasher', 2, bool], ['sinkLootedRing', 4, bool]],
+    'fountain': [['fountainLooted', 1, bool], ['fountainWarned', 2, bool]],
     'ladder': [maskEnum('ladderDirection', 3)], 'ice': [maskEnum('iceOrigin', 0x18)],
-    'throne': lowBitBooleans('throneLooted'), 'grave': lowBitBooleans('graveEmpty'),
+    'throne': [['throneLooted', 1, bool]], 'grave': [['graveEmpty', 1, bool]],
 };
 TERRAIN_FLAGS['drawbridge down'] = TERRAIN_FLAGS['drawbridge up'];
 for (const key of vocabulary.terrain.keys) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
@@ -448,10 +448,11 @@ export const LEVEL_MEMORY = fields({
     knownBranch: ["br.id", orNull(prefixedNumber('branch')), null]
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
-const UNQUOTED = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
+const REVERSED_PRICE_SENTINEL = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
+const pricesQuoted = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`];
 const priceBound = (side, end) => ['_oc_price_seen', {
-    enc: q => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`] ? String(q[`oc_${side}_${end}seen`]) : null,
-    dec: (wire, ctx, row, q) => (wire === null ? q : { ...UNQUOTED, ...q, [`oc_${side}_${end}seen`]: BigInt(wire) }),
+    enc: q => pricesQuoted(q, side) ? String(q[`oc_${side}_${end}seen`]) : null,
+    dec: (wire, ctx, row, q) => (wire === null ? q : { ...REVERSED_PRICE_SENTINEL, ...q, [`oc_${side}_${end}seen`]: BigInt(wire) }),
 }, null];
 export const OBJECT_KNOWLEDGE = fields({
     nameKnown: ["_oc_name_known", flag],
@@ -508,9 +509,9 @@ export const MONSTER_VITALITY = fields({
     seenClose: ["seen_close", flag],
     photographed: ["photographed", flag]
 });
-const KILLER_FORMATS = ["killed by an", "killed by", "no prefix"];
+const KILLER_FORMAT = choice(["killed by an", "killed by", "no prefix"], [NH.KILLED_BY_AN, NH.KILLED_BY, NH.NO_KILLER_PREFIX]);
 export const KILLER = fields({
-    format: ["format", choice(KILLER_FORMATS)],
+    format: ["format", KILLER_FORMAT],
     name: ["name", nativeText]
 });
 export const delayedKillers = linked(record([['property', 'id', vocabulary.property], ...KILLER]));
@@ -519,7 +520,7 @@ export const delayedKillers = linked(record([['property', 'id', vocabulary.prope
 export const fruits = linked(record([
     ['id', 'fid', prefixedNumber('fruit')], ['name', 'fname', nativeText],
 ]), 'nextf');
-const DIRECTIONS = vocabulary.objectDirection.keys;
+const DIRECTIONS = vocabulary.directionBehavior.keys;
 export const ZAP_DIRECTIONS = DIRECTIONS.slice(1, 5);
 /** oc_dir is a zap direction for wands/spellbooks, otherwise a strike mask. */
 export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] : dir ? DIRECTIONS[dir + 4] : 'none' };

@@ -302,7 +302,7 @@ export const vocabulary = {
     alignment: choice(["lawful", "neutral", "chaotic", "unaligned"], [1, 0, -1, -128], 0),
     gender: choice(["male", "female", "neuter", "unspecified"]),
     commandRunMode: choice(["none", "run past interest", "rush straight", "rush to interest", "automatic travel"], [0, 1, 2, 3, 8], 0),
-    migrationArrival: choice([
+    arrivalMode: choice([
         "random location", "approximate coordinates", "exact coordinates", "up stairs", "down stairs",
         "up ladder", "down ladder", "branch stairs", "magic portal", "with hero",
     ]),
@@ -351,7 +351,7 @@ export const vocabulary = {
         "no weapon wanted", "need weapon", "need ranged weapon", "need melee weapon", "need pick-axe",
         "need axe", "need pick-axe or axe",
     ]),
-    objectDirection: choice([
+    directionBehavior: choice([
         "none", "not applicable", "non-directional", "immediate", "ray", "piercing", "slashing",
         "piercing and slashing", "whacking", "piercing and whacking", "slashing and whacking",
         "piercing, slashing, and whacking",

@@ -50,7 +50,7 @@ const migrating = codec => ({
 *   - Migrating (`hasMigrationRoute`): `believedHeroPosition` emits `[0, 0]`, `track` emits `[]` (initing 4 `{x:0,y:0}` slots on decode),
 *     while the route uses `mux`/`muy` for `destinationLevel` and `mtrack[0..2]` for `arrivalMode`, flags, `preferredPosition`, `originLevel`.
 */
-const arrival = vocabulary.migrationArrival;
+const arrival = vocabulary.arrivalMode;
 const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 // The native track has four slots even when only a shorter trail was recorded.
 const track = {
