@@ -597,7 +597,7 @@ export const waterLevel = {
         const bounds = xmin != null && xmax != null
             ? { lowX: xmin + 1, highX: xmax - 1, lowY: ymin + 1, highY: ymax - 1 }
             : WATER_LEVEL_DEFAULT_BOUNDS;
-        const hasSteeringBubble = !saved && hero >= 0;
+        const hasSteeringBubble = water && !saved && hero >= 0;
         return {
             kind: water ? 'water bubbles' : 'air clouds',
             bounds,
