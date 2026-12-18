@@ -33,7 +33,7 @@ const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
 // engine logs rn1 as its inner rn2, d(n,x) as one roll, and rne/rnl/rnz
 // after their inner draws; display-only draws (rn2_on_display_rng) are
 // never logged. Anything else in the log is a trace annotation.
-const RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
+const GAMEPLAY_RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
 const CSI = /\x1b\[([\d;]*)(.)/y;
 const SGR_ATTR = { 1: 2, 4: 4, 7: 1 }; // bold, underline, inverse
 // Pack the 16 ANSI colours and the default in the same numeric slot
@@ -382,7 +382,7 @@ class Session {
         const end = Math.max(this.rngSeen, deferredPagingBound);
         // Discard trace payloads after observation; keep canonical calls for direct readers.
         for (let i = this.rngSeen; i < end; i++) {
-            if (RNG_CALL.test(log[i])) rng.push(log[i]);
+            if (GAMEPLAY_RNG_CALL.test(log[i])) rng.push(log[i]);
             else log[i] = FILTERED_TRACE_MARKER;
         }
         this.rngSeen = end;
@@ -391,8 +391,9 @@ class Session {
         //            new command (readchar_core clears command_boundary
         //            as soon as it reads that key).
         // 'prompt'   mid-command: menu, yn, count prompt, getlin, --More--.
+        const awaitingFirstKeyOfCommand = game.program_state?.command_boundary;
         const phase = this.ended ? PHASE_TERMINAL
-            : game.program_state?.command_boundary ? PHASE_COMMAND : PHASE_PROMPT;
+            : awaitingFirstKeyOfCommand ? PHASE_COMMAND : PHASE_PROMPT;
         // Livesnap move counters can exceed the signed 32-bit range.
         const turn = Math.max(game._moreMoves ?? game.moves ?? 0, 0);
         return { phase, turn, screen: decodeScreen(text, cursor), rng, animationFrames };

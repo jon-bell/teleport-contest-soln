@@ -19869,8 +19869,8 @@ export function parseautocomplete(autocomplete, condition) {
     for (const efp of EXTCMDLIST) {
         if (autocomplete === efp.name) {
             // UNDO.md: history commands never participate in autocompletion.
-            const isUndoHistoryCmd = efp.name === 'undo' || efp.name === 'redo';
-            if (isUndoHistoryCmd) condition = false;
+            const undoRedoNeverAutocomplete = efp.name === 'undo' || efp.name === 'redo';
+            if (undoRedoNeverAutocomplete) condition = false;
             if (condition === !(efp.flags & AUTOCOMPLETE)) {
                 if (efp.flags & AUTOCOMP_ADJ)
                     efp.flags &= ~AUTOCOMP_ADJ;
