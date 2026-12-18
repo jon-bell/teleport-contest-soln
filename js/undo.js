@@ -26,9 +26,12 @@ const undoEnabled = () => game.iflags.undo !== false;
 
 // ^Z undoes by default. OPTIONS=number_pad:-1 swaps the y and z keys, so the
 // bindings also swap: ^Y undoes and ^Z passes through as rush.
-const ctrlY = 0x19, ctrlZ = 0x1a;
-const currentUndoKey = () =>
-    !undoEnabled() ? null : game.Cmd.swap_yz ? ctrlY : ctrlZ;
+const CTRL_Y_KEY = 0x19, CTRL_Z_KEY = 0x1a;
+function currentUndoKey() {
+    if (!undoEnabled()) return null;
+    const numberPadSwapsYZ = Boolean(game.Cmd.swap_yz);
+    return numberPadSwapsYZ ? CTRL_Y_KEY : CTRL_Z_KEY;
+}
 
 // What the command just finished asks of history: a signed number of moves
 // (negative undoes, positive redoes, zero returns to the boundary), or a
@@ -112,12 +115,13 @@ export class UndoHistory {
     rawUndoMoves(code) {
         const digits = this.countBuf;
         this.countBuf = PAST_BOUNDARY;
-        if (digits === PAST_BOUNDARY) return;
+        if (digits === PAST_BOUNDARY) return undefined;
         const { undoKey, numberPad } = this.point;
         if (code === undoKey) {
-            const typed = numberPad ? digits.slice(1) : digits;
-            if (!typed) return 1;                     // bare undo or keypad 'n' alone
-            return Number(typed) || undefined;        // leading zeros pass the key through
+            const typedDigits = numberPad ? digits.slice(1) : digits;
+            if (!typedDigits) return 1;               // bare undo or keypad 'n' alone
+            const count = Number(typedDigits);
+            return count > 0 ? count : undefined;     // zero count passes the key through
         }
         const key = String.fromCharCode(code);
         if (numberPad && !digits) {

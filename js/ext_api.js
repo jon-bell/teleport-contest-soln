@@ -823,11 +823,11 @@ function buildApi(mod) {
     };
 
     api.selection = {};
-    api.selection.area = function area(...x1y1x2y2) {
+    api.selection.area = function area(x1, y1, x2, y2) {
         // Selection needs the absolute origin but no temporary des coder.
         const restore = beginRuntimeDesign(false);
         try {
-            const selection = SPLEV.l_selection_fillrect(...x1y1x2y2);
+            const selection = SPLEV.l_selection_fillrect(x1, y1, x2, y2);
             selections.add(selection);
             return selection;
         } finally {
