@@ -5670,7 +5670,8 @@ export function txt2key(txt) {
     if (txt === '<space>') return 32;
     if (txt === '<esc>') return 27;
     // Accept the same Delete spelling that key2txt writes in a BIND line.
-    if (txt === '<del>') return 127;
+    const DEL_KEY_CODE = 127;
+    if (txt === '<del>') return DEL_KEY_CODE;
     if (txt[0] === '\\') return at(escapes(txt.slice(0, 127)), 0); // QBUFSZ - 1
     if (highc(at(txt, 0)) === 77) {
         txt = txt.slice(1);

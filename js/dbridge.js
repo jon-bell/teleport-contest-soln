@@ -583,11 +583,12 @@ async function db_do_entity(etmp) {
     }
     if (relocates && !db_e_at(newx, newy)) {
         const isWormTail = etmp.edata.pmidx === PM_LONG_WORM_TAIL;
+        const movingWormHead = !isWormTail && etmp.emon.wormno;
         if (db_is_u(etmp)) {
             game.u.ux = newx; game.u.uy = newy;
         } else if (!isWormTail) {
             // Only the head can move the worm. rloc_to places the tail too.
-            if (etmp.emon.wormno) {
+            if (movingWormHead) {
                 await rloc_to(etmp.emon, newx, newy);
             } else {
                 place_monster(etmp.emon, newx, newy);
