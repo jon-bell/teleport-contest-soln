@@ -723,7 +723,7 @@ function buildApi(mod) {
         const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
         setSquare(x, y, typ, doormask, typ === NH.HWALL
             || ((typ === NH.DOOR || typ === NH.SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
-        vision_recalc(0);
+        await vision_recalc(0);
         newsym(x, y);
         return true;
     };
@@ -747,13 +747,13 @@ function buildApi(mod) {
         if (typ !== NH.ROOM) await floodSquareWithWaterEffectsRng(x, y, typ, t_at(x, y), null);
         else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
-        vision_recalc(0);
+        await vision_recalc(0);
         newsym(x, y);
         return true;
     };
     api.map.canSee = async function canSee(x, y) {
         onMap(x, y);
-        if (game.vision_full_recalc) vision_recalc(0);
+        if (game.vision_full_recalc) await vision_recalc(0);
         return !!cansee(x, y);
     };
     // A reflection overlay: the target square shows whoever or whatever is on
