@@ -13,14 +13,13 @@ import { MAXSPELL } from './spell.js';
 /** Base/bonus/temporary/parked arrays use status order; exercise uses C order. */
 // Display index -> C exercise index (this permutation is its own inverse).
 const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
-const ATTRIBUTE_WIRE_ORDER = EXERCISE_INDEX;
 const ATTRIBUTE_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 const ATTRIBUTE_PARTS = Object.entries({
     current: 'acurr', maximum: 'amax', bonus: 'abon',
     exercise: 'aexe', temporary: 'atemp', temporaryTimeout: 'atime',
 });
 const attributes = {
-    enc: u => mapEntries(ATTRIBUTE_WIRE_ORDER, i =>
+    enc: u => mapEntries(EXERCISE_INDEX, i =>
     [ATTRIBUTE_NAMES[i], mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
     dec: (wire, ctx, state, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
         u[field] = { a: ATTRIBUTE_NAMES.map((_, i) => wire[ATTRIBUTE_NAMES[field === 'aexe' ? EXERCISE_INDEX[i] : i]][part]) };
@@ -28,7 +27,7 @@ const attributes = {
 };
 /** One C `struct attribs` (the values parked while polymorphed). */
 const attributeSet = {
-    enc: value => mapEntries(ATTRIBUTE_WIRE_ORDER, i => [ATTRIBUTE_NAMES[i], value?.a[i] ?? 0]),
+    enc: value => mapEntries(EXERCISE_INDEX, i => [ATTRIBUTE_NAMES[i], value?.a[i] ?? 0]),
     dec: wire => ({ a: ATTRIBUTE_NAMES.map(name => wire[name]) }),
 };
 
@@ -48,9 +47,7 @@ const PROPERTY = fieldsWithCodec(int64, {
 /** C's one HDeaf is two words in the port: u.uprops[NH.DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
     enc: (u, ctx) => {
-        const properties = {};
-        for (let prop = 1; prop <= 68; prop++)
-            properties[vocabulary.property.enc(prop)] = encode(PROPERTY, u.uprops[prop], ctx);
+        const properties = mapEntries(PROPERTY_SLOTS, ([key, index]) => [key, encode(PROPERTY, u.uprops[index], ctx)]);
         const deafIntrinsic = u.uprops[NH.DEAF]?.intrinsic;
         const deafnessSources = (deafIntrinsic | u.HDeaf) & ~NH.TIMEOUT;
         const deafnessTimeout = Math.max(deafIntrinsic & NH.TIMEOUT, u.HDeaf & NH.TIMEOUT);
@@ -113,8 +110,7 @@ const achievements = {
 // The experience system keeps both C longs as BigInts, including after resume.
 const experience = { enc: value => String(value ?? 0), dec: BigInt };
 // HP and energy use the same current, maximum and peak fields.
-const BC_ORDER_UNUSED = [], BC_ORDER_BALL_FIRST = ['ball', 'chain'], BC_ORDER_CHAIN_FIRST = ['chain', 'ball'];
-const BC_ORDERS = [BC_ORDER_UNUSED, BC_ORDER_BALL_FIRST, BC_ORDER_CHAIN_FIRST];
+const BC_ORDERS = [[], ['ball', 'chain'], ['chain', 'ball']];
 
 // Every path is explicit and starts at the game or its hero record.
 // Conduct includes reserved1, the number of branches after Undo. The

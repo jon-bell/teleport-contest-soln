@@ -1,6 +1,6 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import {
-    alignMask, bool, charCode, choice, constant, coord, coordId, countedList, decode, derived,
+    idNum, alignMask, bool, charCode, choice, constant, coord, coordId, countedList, decode, derived,
     dungeonName, encode, entityId, enums, fields, fieldsWithCodec, firstSetBitName, flag, numberedIdOrNull, int, int64,
     levelId, linked, listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey,
     monsterRef, nativeText, objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point,
@@ -113,7 +113,7 @@ export const mapCell = {
         horizontal: wire.orientation === 'horizontal' || !!wire.fountainBlessed || !!wire.graveDisturbed,
         candig: !!wire.digDownAllowed || !!wire.arborealSecretDoor,
         lit: !!wire.lit, waslit: !!wire.wasLit, seenv: wire.seenDirections ?? 0,
-        roomno: wire.room ? Number(wire.room.slice(5)) + 3 : neighborSearch.dec(wire.roomMembershipSearch ?? null),
+        roomno: wire.room ? idNum(wire.room) + 3 : neighborSearch.dec(wire.roomMembershipSearch ?? null),
         edge: !!wire.roomEdge,
     }),
 };
@@ -180,14 +180,15 @@ export const glyph = {
             }
             case 'trap': return remember({ cls: 'trap', ttyp: trapKey.dec(wire.trap) });
             case 'object': {
-                const { detail } = wire, modObj = detail.object && moduleObjectTypeByKey(detail.object);
-                const otyp = modObj ? modObj.like : detail.kind === 'statue' ? STATUE : detail.kind === 'corpse' ? CORPSE
-                : detail.kind === 'object class' ? enums.object.find(e => e.class === detail.objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex
-                : objectSlot.dec(detail.object ?? detail.appearance);
-                return remember({ cls: 'obj', otyp, objpile: wire.pileTop, female: detail.gender === 'female',
+                const { detail, pileTop } = wire, { kind, object, appearance, objectClass, gender, species } = detail;
+                const modObj = object && moduleObjectTypeByKey(object);
+                const otyp = modObj ? modObj.like : kind === 'statue' ? STATUE : kind === 'corpse' ? CORPSE
+                : kind === 'object class' ? enums.object.find(e => e.class === objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex
+                : objectSlot.dec(object ?? appearance);
+                return remember({ cls: 'obj', otyp, objpile: pileTop, female: gender === 'female',
                     ...(modObj || (otyp > 0 && otyp < FIRST_OBJECT)) && { savedDetail: { ...detail } },
-                    ...(otyp === STATUE || otyp === CORPSE) && detail.kind === 'object' && { glyph: GLYPH_OBJ_OFF + otyp },
-                    ...modObj && { mod_id: modObj.id }, ...detail.species && { corpsenm: monsterKey.dec(detail.species) } });
+                    ...(otyp === STATUE || otyp === CORPSE) && kind === 'object' && { glyph: GLYPH_OBJ_OFF + otyp },
+                    ...modObj && { mod_id: modObj.id }, ...species && { corpsenm: monsterKey.dec(species) } });
             }
             case 'monster': return { cls: 'mon', pm: monsterKey.dec(wire.species), female: wire.gender === 'female', kind: wire.presentation };
             case 'invisible monster': return remember({ cls: 'invis' });
@@ -442,7 +443,7 @@ export const LEVEL_MEMORY = fields({
     rooms: ["msrooms", {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
-        dec: wire => wire.reduce((rooms, { room, seen, untended }) => { rooms[Number(room.slice(5))] = { seen, untended }; return rooms; }, []),
+        dec: wire => wire.reduce((rooms, { room, seen, untended }) => { rooms[idNum(room)] = { seen, untended }; return rooms; }, []),
     }, []],
     finalRestingPlaces: ["final_resting_place", cemetery, []],
     knownBranch: ["br.id", orNull(prefixedNumber('branch')), null]
@@ -532,7 +533,7 @@ const onlyForTrapTypes = (types, path, codec, wireDefault) => [path, {
     dec: (wire, ctx, trap) => wire === undefined ? undefined : codec.dec(wire, ctx, trap),
 }, wireDefault];
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
-export const TRAP = fields({
+export const TRAP = fieldsWithCodec(flag, {
     id: ["", coordId('trap', 'tx', 'ty')],
     position: ["", coord('tx', 'ty')],
     type: ["ttyp", trapKey],
@@ -542,9 +543,9 @@ export const TRAP = fields({
         enc: trap => DESTINATIONS.includes(trapKey.enc(trap.ttyp)) && trap.dst?.dlevel > 0 ? levelId.enc(trap.dst) : null,
         dec: (wire, ctx, trap) => { trap.dst = wire ? levelId.dec(wire) : { dnum: -1, dlevel: -1 }; },
     }, null],
-    seen: ["tseen", flag],
-    triggeredOnce: ["once", flag],
-    madeByHero: ["madeby_u", flag],
+    seen: "tseen",
+    triggeredOnce: "once",
+    madeByHero: "madeby_u",
     destinationPosition: onlyForTrapTypes(['teleportation trap'], '', {
         enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
@@ -587,7 +588,10 @@ export const ENGRAVING = fieldsWithCodec(flag, {
 // Expand by one when restoring the runtime rectangle, including stored levels.
 const decodeBubbles = ({ bounds, bubbles, order }) => ({
     xmin: bounds.lowX - 1, ymin: bounds.lowY - 1, xmax: bounds.highX + 1, ymax: bounds.highY + 1,
-    records: order.map(id => bubbles[id]).map(bubble => ({ x: bubble.origin[0], y: bubble.origin[1], ...bubble.velocity, bm: [bubble.width, bubble.height, ...bubble.rows] })),
+    records: order.map(id => {
+        const { origin: [x, y], velocity, width, height, rows } = bubbles[id];
+        return { x, y, ...velocity, bm: [width, height, ...rows] };
+    }),
 });
 const WATER_LEVEL_DEFAULT_BOUNDS = { lowX: 4, highX: 77, lowY: 2, highY: 19 };
 export const waterLevel = {
@@ -662,7 +666,7 @@ const REGION = fields({
         : record.attach_2_m ? { kind: 'monster', monster: monsterRef.enc(ctx.monsters.get(record.attach_2_m), ctx) } : { kind: 'none' },
         dec: (wire, ctx, record) => {
             record.attach_2_u = wire.kind === 'hero';
-            record.attach_2_m = wire.monster ? Number(wire.monster.$ref.split(':').pop()) : 0;
+            record.attach_2_m = wire.monster ? idNum(wire.monster.$ref) : 0;
         },
     }],
     enterMessage: ["enter_msg", orNull(nativeText, null)],

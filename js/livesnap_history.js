@@ -66,27 +66,27 @@ function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(te
     return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
 }
 const decodeLine = line => ({ ...line, text: nativeText.dec(line.text) });
-const toMessageEntry = (text, move, semantic) => ({ text: recallText(text, semantic), move: nullableInt64.enc(move) });
+const messageEntry = (text, move, semantic) => ({ text: recallText(text, semantic), move: nullableInt64.enc(move) });
 
 // A suppressed line may still be waiting to enter history. Put it last
 // before separating the standing message from the bounded ring.
 export function exportMessageHistory(ctx) {
     Display.topline_started();
     const filed = game._msg_history.map((text, i) =>
-    toMessageEntry(text, game._msg_moves[i], game._msg_semantics?.[i] ?? text));
+        messageEntry(text, game._msg_moves[i], game._msg_semantics?.[i] ?? text));
     const hidden = game._topl_unfiled;
-    if (hidden) filed.push(toMessageEntry(hidden, game._messageStarts?.find(Display.matches_start(hidden))?.move));
+    if (hidden) filed.push(messageEntry(hidden, game._messageStarts?.find(Display.matches_start(hidden))?.move));
     const pendingMessage = !hidden && game._toplEmptyAfterSuppress ? null : filed.pop() ?? null;
     const capacity = game.iflags.msg_history | 0, messages = capacity ? filed.slice(-capacity) : [];
     // topl.c:186 remember_topl() under a level change's checkpoint copies the standing line into the ring's
     // next slot without advancing (_ckptToplSlot): until the next ring write, that copy is the oldest
-    const checkpointToplineCopied = capacity > 0 && !!pendingMessage && !!game._ckptToplSlot && game._ckptToplHistoryLength === game._msg_history.length;
+    const checkpointCopied = capacity > 0 && !!pendingMessage && !!game._ckptToplSlot && game._ckptToplHistoryLength === game._msg_history.length;
     const ringFull = messages.length === capacity;
-    if (checkpointToplineCopied) {
+    if (checkpointCopied) {
         // The port still retains the displaced line in its append-only array.
         // A full wire ring cannot distinguish that copy from an ordinary entry.
         if (messages.length >= capacity - 1) ctx.checkpointDisplaced = ringFull ? decodeLine(messages[0]) : null;
-        messages.splice(0, ringFull ? 1 : 0, toMessageEntry(game._ckptToplSlot, game._ckptToplMove));
+        messages.splice(0, ringFull ? 1 : 0, messageEntry(game._ckptToplSlot, game._ckptToplMove));
     }
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === game._msg_history.length;
     const offset = !recalling || game._prevmsg_next === -1 ? 0
@@ -95,7 +95,7 @@ export function exportMessageHistory(ctx) {
     return {
         messages, pendingMessage,
         messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),
-        oldestAtNextWrite: checkpointToplineCopied || ringFull,
+        oldestAtNextWrite: checkpointCopied || ringFull,
         ...encode(HISTORY, game, ctx),
     };
 }
@@ -109,23 +109,23 @@ export function restoreMessageHistory(history, messageWindow, checkpointDisplace
     const shown = messageWindow?.currentMessages?.join('\n').replace(/ +(?=\n|$)/g, '') ?? '';
     // Partial rings identify the checkpoint copy directly. Own saves also
     // retain the displaced native line (or null for the last empty slot).
-    const checkpointToplineCopied = history.oldestAtNextWrite
+    const checkpointCopied = history.oldestAtNextWrite
         && (savedMessages.length < game.iflags.msg_history || checkpointDisplaced !== undefined);
     // As after ^P, the window is paint only. Restore the logical buffer
     // from HistoryState even when the same text happens to be visible.
-    const lines = savedMessages.slice(checkpointToplineCopied ? 1 : 0);
+    const lines = savedMessages.slice(checkpointCopied ? 1 : 0);
     if (checkpointDisplaced) lines.unshift(checkpointDisplaced);
     if (pendingMessage) lines.push(pendingMessage);
     // Hard wrapping is keyed by text. Flattening a newline onto a verbatim
     // long line would give both entries the same recall and export behavior.
-    const longLines = new Set([...checkpointToplineCopied ? [savedMessages[0]] : [], ...lines].map(l => l.text).filter(t => t.length >= 80));
+    const longLines = new Set([...checkpointCopied ? [savedMessages[0]] : [], ...lines].map(l => l.text).filter(t => t.length >= 80));
     const unwrap = s => {
         const flat = s.replace(/\n/g, ' ');
         return !longLines.has(flat) && String(recallText(flat, flat, false)) === String(nativeText.enc(s)) ? flat : s;
     };
     Object.assign(game, {
-        _ckptToplSlot: checkpointToplineCopied ? unwrap(savedMessages[0].text) : null,
-        _ckptToplMove: checkpointToplineCopied ? nullableInt64.dec(savedMessages[0].move) : null,
+        _ckptToplSlot: checkpointCopied ? unwrap(savedMessages[0].text) : null,
+        _ckptToplMove: checkpointCopied ? nullableInt64.dec(savedMessages[0].move) : null,
         _msg_history: lines.map(l => l === checkpointDisplaced ? l.text : unwrap(l.text)),
         _getlin_hist: new Set([...longLines].filter(t => unwrap(t) === t)),
         _ckptToplHistoryLength: lines.length,

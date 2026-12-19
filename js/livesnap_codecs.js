@@ -13,7 +13,7 @@
 
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
-import { game, listNodes as members, ext } from './runtime.js';
+import { NH, game, listNodes as members, ext } from './runtime.js';
 import { ledger_no } from './dungeon.js';
 
 export { registry };
@@ -34,6 +34,20 @@ export const objectType = index => enums.object.find(entry => entry.cIndex === i
 export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
 
 export const mapEntries = (items, transform) => Object.fromEntries(items.map(transform));
+export const idNum = id => Number(id.slice(id.lastIndexOf(':') + 1));
+export const refPart = (ref, current = 'global') => ref?.$ref?.split('#')[0] || current;
+export const cellXY = index => [index % NH.COLNO, Math.floor(index / NH.COLNO)];
+export const pick = (source, fields) => mapEntries(fields, key => [key, source[key]]);
+export const definedFields = (source, fields) => pick(source, fields.filter(key => source[key] !== undefined));
+export const jsonEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export function forEachCell(grid, startX, visit, afterRow) {
+    for (let y = 0; y < NH.ROWNO; y++) {
+        for (let x = startX; x < NH.COLNO; x++)
+            visit(grid[x][y], y * NH.COLNO + x, x, y);
+        afterRow?.(y);
+    }
+}
 
 // Each declaration supplies its wire name, native path, codec and optional
 // wire default. A wire default is omitted on export and restored before decode;
@@ -419,7 +433,7 @@ export const coordId = (p, x, y) => derived(owner => `${p}:${owner[x]}:${owner[y
 /** A d_level; a level that was never set (dlevel 0) is null. */
 export const levelId = {
     enc: value => value?.dlevel ? `level:${ledger_no(value)}` : null,
-    dec: wire => wire === null ? { dnum: 0, dlevel: 0 } : ledgerLevel(Number(wire.slice(6))),
+    dec: wire => wire === null ? { dnum: 0, dlevel: 0 } : ledgerLevel(idNum(wire)),
 };
 export function ledgerLevel(ledger) {
     const dnum = game.dungeons.findLastIndex(dgn => dgn.ledger_start < ledger);
@@ -464,9 +478,9 @@ export const chain = (kind, next) => linked({
 }, next);
 export const objChain = chain('object', 'nobj'), monChain = chain('monster', 'nmon');
 /** A room number biased by C's ROOMOFFSET, or an unbiased one. */
-export const roomId = (offset = 3) => ({ enc: value => `room:${value - offset}`, dec: wire => Number(wire.slice(5)) + offset });
+export const roomId = (offset = 3) => ({ enc: value => `room:${value - offset}`, dec: wire => idNum(wire) + offset });
 /** urooms-style strings: one character per room, code = room number + ROOMOFFSET. */
 export const roomString = {
     enc: value => [...(value ?? '')].map(ch => `room:${ch.charCodeAt(0) - 3}`),
-    dec: wire => wire.map(id => String.fromCharCode(Number(id.slice(5)) + 3)).join(''),
+    dec: wire => wire.map(id => String.fromCharCode(idNum(id) + 3)).join(''),
 };
