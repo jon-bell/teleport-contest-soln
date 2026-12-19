@@ -1032,19 +1032,14 @@ function importWorms(part) {
 function restoreMonsterOccupancy(fmon) {
     const grid = new Map();
     for (const mon of members(fmon, 'nmon')) {
-        if (mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) {
+        if (mon === game.u.usteed || mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) {
             mon._mapRemoved = true;
             continue;
         }
         const cellIndex = (mon.mx | 0) * 256 + (mon.my | 0);
         const previousOccupant = grid.get(cellIndex);
         if (previousOccupant) previousOccupant._mapRemoved = true;
-        if (mon === game.u.usteed) {
-            mon._mapRemoved = true;
-            grid.delete(cellIndex);
-        } else {
-            grid.set(cellIndex, mon);
-        }
+        grid.set(cellIndex, mon);
     }
 }
 
