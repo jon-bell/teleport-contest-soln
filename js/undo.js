@@ -31,8 +31,8 @@ const PASS_THROUGH_TO_GAME = undefined;
 const BARE_UNDO_IS_ONE_MOVE = 1;
 function currentUndoKey() {
     if (!undoEnabled()) return null;
-    const numberPadMinusOneSwapsYZ = Boolean(game.Cmd.swap_yz);
-    return numberPadMinusOneSwapsYZ ? CTRL_Y_KEY : CTRL_Z_KEY;
+    const number_padMinusOneKeepsCtrlZRush = Boolean(game.Cmd.swap_yz);
+    return number_padMinusOneKeepsCtrlZRush ? CTRL_Y_KEY : CTRL_Z_KEY;
 }
 
 // What the command just finished asks of history: a signed number of moves
@@ -153,7 +153,7 @@ export class UndoHistory {
     // and a game in phase 'terminal' can no longer undo or redo.
     settle(observation, storage) {
         if (observation.phase !== PHASE_COMMAND) return observation;
-        const cancelled = seekRequest === CANCEL_EXTCMD_PROMPT;
+        const cancelledExtcmdNotAMove = seekRequest === CANCEL_EXTCMD_PROMPT;
         const moves = this.requestedSeek;
         clearHistoryRequest();
         if (moves !== null) return this.seek(moves);
@@ -161,7 +161,7 @@ export class UndoHistory {
         // A cancellation at the tip replaces the point in place. Every
         // other command commits a move, even a free redraw or an unknown
         // command. Disabled Undo still records moves.
-        if (!cancelled) this.commitMove(storage);
+        if (!cancelledExtcmdNotAMove) this.commitMove(storage);
 
         // The reached point owns its bindings. Undoing an options change
         // can disable seeking again. With number_pad -1, ^Y undoes and

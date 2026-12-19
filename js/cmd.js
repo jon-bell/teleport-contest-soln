@@ -7005,7 +7005,8 @@ async function readchar_core(cc) {
     g._redrawClean = sym === C('r') && g.program_state.command_boundary && g._redrawClean
         && g._screen_output?.startsWith('\n')
         ? g._screen_output : false;
-    g.program_state.command_boundary = false;
+    const commandBoundaryAfterKeyOrCountPrefix = false;
+    g.program_state.command_boundary = commandBoundaryAfterKeyOrCountPrefix;
     if (sym === -1)
         throw new Error('readchar: end_of_input/hangup is not ported');
     if (sym === 27 && g.iflags?.altmeta && g.program_state.input_state !== 0) {
@@ -9840,7 +9841,8 @@ function _mapseen_feat(dnum, dlevel) {
                 if (Is_knox_level({ dnum: dnum | 0, dlevel: dlevel | 0 })) {
                     const fortLudiosThrone = (tx, ty) => isok(tx, ty) && IS_THRONE(map.at(tx, ty).typ);
                     for (let ty = y - 1; ty <= y + 1; ++ty) {
-                        if (fortLudiosThrone(x - 4, ty) || fortLudiosThrone(x + 4, ty)) {
+                        const overviewRecognizesFlippedFortLudios = fortLudiosThrone(x - 4, ty) || fortLudiosThrone(x + 4, ty);
+                        if (overviewRecognizesFlippedFortLudios) {
                             (g._level_ludios ||= {})[`${dnum | 0}:${dlevel | 0}`] = 1;
                             break;
                         }
@@ -12749,7 +12751,7 @@ async function doborn_cmd() {
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
-    let totalBorn = 0, totalDied = 0;
+    let wizbornTotalBorn = 0, wizbornTotalDied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
         const mv = g.mvitals?.[i];
         if (!mv) continue;
@@ -12758,11 +12760,11 @@ async function doborn_cmd() {
             lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
-            totalBorn += mv.born | 0;
-            totalDied += mv.died | 0;
+            wizbornTotalBorn += mv.born | 0;
+            wizbornTotalDied += mv.died | 0;
         }
     }
-    lines.push('', fmt(totalDied, totalBorn, ' ', ''));
+    lines.push('', fmt(wizbornTotalDied, wizbornTotalBorn, ' ', ''));
     await display_text_window(lines);
     return ECMD_OK;
 }
@@ -17759,6 +17761,9 @@ async function _ynq_cmd(query) {
  * context menu for the hero's own square, in C's order.  An entry names a C
  * `act`, or carries the `command` or `key` to queue when it is picked. */
 const HERECMDMENU_ALWAYS_OFFERED = [
+    { act: 'REST', txt: 'Rest one turn' },
+    { act: 'SEARCH', txt: 'Search around you' },
+    { act: 'LOOK_HERE', txt: 'Look at what is here' },
     { command: 'dopray', txt: 'Pray here' },
     { command: 'doengrave', txt: 'Engrave here' },
     { command: 'doattributes', txt: 'View attributes' },
@@ -17775,7 +17780,8 @@ async function there_cmd_menu_self(x, y) {
         items.push({ act: 'QUAFF', txt: `Drink from the ${IS_FOUNTAIN(typ) ? 'fountain' : 'sink'}` });
     if (IS_FOUNTAIN(typ) && can_reach_floor(false))
         items.push({ act: 'DIP', txt: 'Dip something into the fountain' });
-    if (IS_THRONE(typ))
+    const hereMenuHasThrone = IS_THRONE(typ);
+    if (hereMenuHasThrone)
         items.push({ act: 'SIT', txt: 'Sit on the throne' });
     if (IS_ALTAR(typ))
         items.push({ act: 'OFFER', txt: 'Sacrifice something on the altar' });
@@ -17803,13 +17809,11 @@ async function there_cmd_menu_self(x, y) {
             items.push({ act: 'EAT', txt: `Eat ${(await doname(pileTop))}` });
     }
 
-    if (g.invent) {
+    const hereMenuHasInventory = g.invent;
+    if (hereMenuHasInventory) {
         items.push({ act: 'INVENTORY', txt: 'Inventory' });
         items.push({ act: 'DROP', txt: 'Drop items' });
     }
-    items.push({ act: 'REST', txt: 'Rest one turn' });
-    items.push({ act: 'SEARCH', txt: 'Search around you' });
-    items.push({ act: 'LOOK_HERE', txt: 'Look at what is here' });
     items.push(...HERECMDMENU_ALWAYS_OFFERED);
 
     if (num_spells() > 0)
@@ -19349,10 +19353,11 @@ async function pooleffects_burn_away_slime() {
 /* C trap.c:6832-6850/6910-6920 — flag and consume lava-destroyed inventory. */
 function pooleffects_lava_flag_inventory() {
     const g = game;
-    const protect = []; /* items a caller still expects to hold */
+    const MAX_PROTECTED_IN_USE_ITEMS = 4;
+    const inUseProtectedFromBurn = [];
     for (let obj = g.invent; obj; obj = obj.nobj) {
         if (obj.in_use) {
-            if (protect.length < 4) { protect.push(obj.o_id | 0); obj.in_use = 0; }
+            if (inUseProtectedFromBurn.length < MAX_PROTECTED_IN_USE_ITEMS) { inUseProtectedFromBurn.push(obj.o_id | 0); obj.in_use = 0; }
             continue;
         }
         const organic = material(obj) <= 8;
@@ -19363,7 +19368,7 @@ function pooleffects_lava_flag_inventory() {
             && !obj_resists(obj, 0, 0))
             obj.in_use = 1;
     }
-    return protect;
+    return inUseProtectedFromBurn;
 }
 
 async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned = 0) {

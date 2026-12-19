@@ -692,7 +692,7 @@ const PICK_SUCCESS_BY_VERB = { locking: 'locked', unlocking: 'unlocked', picking
 // Arm door_message for the next picklock() line when the lock is a door's.
 const pick_door = (action) => ext.door(game.xlock.door?.x, game.xlock.door?.y, action, 'lock');
 
-const forget_door_from_earlier_attempt = (x) => { x.door = null; };
+const forgetInterruptedForcelockDoor = (forcelockState) => { forcelockState.door = null; };
 
 function lock_action() {
     const x = game.xlock || {};
@@ -1128,7 +1128,7 @@ export async function doforce() {
         g._forceMsgs = [];
         g._forceMsgBotls = [];
         x.box = otmp;
-        forget_door_from_earlier_attempt(x);
+        forgetInterruptedForcelockDoor(x);
         x.chance = (WEAPON_WLDAM[uwep.otyp | 0] | 0) * 2; /* objects[uwep].oc_wldam * 2 */
         x.picktyp = picktyp;
         x.magic_key = false;
@@ -1328,7 +1328,7 @@ export async function pick_lock(pick, rx, ry, container) {
             }
             if (otmp.cursed) successChance = Math.trunc(successChance / 2);
             x.box = otmp;
-            forget_door_from_earlier_attempt(x);
+            forgetInterruptedForcelockDoor(x);
             x.picktyp = picktyp;
             x.chance = successChance;
             x.usedtime = 0;
