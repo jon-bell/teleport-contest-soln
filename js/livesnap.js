@@ -72,7 +72,8 @@ export function exportPortableSave(config, topline) {
         currentLevel, global: partRef(parts.global), levels,
         requirements: [
             ...values(parts).some(p => p.extensions?.[MAP_DESCRIPTIONS]) ? [MAP_DESCRIPTIONS] : [],
-            ...keys(parts.global.extensions),
+            // An opaque optional extension must not become a required capability.
+            ...keys(parts.global.extensions).filter(key => key === MODULES || game._livesnapRequirements?.includes(key)),
         ].sort(),
         presentation: partRef(parts.presentation),
     };
@@ -124,10 +125,12 @@ export async function importPortableSave(record) {
     if (saved.length !== loaded.length || saved.some((mod, i) =>
         keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
         throw new Error('livesnap: saved module identity or order differs');
-    const ctx = importContext(global, savedTty);
+    const ctx = importContext(global);
 
     // Restore global state and fill shared entity shells before relinking levels.
     game._livesnapGameId = gameId;
+    game._livesnapRequirements = manifest.requirements;
+    game._livesnapExtensions = structuredClone(fromEntries(entries(extensions ?? {}).filter(([key]) => key !== MODULES)));
     game.iflags.undo = record.settings?.historyEnabled !== false;
     restoreDungeonMetadata(ctx);
     for (const [key, tbl] of GLOBAL_TABLES) decode(tbl, game, global[key], ctx);
@@ -762,7 +765,7 @@ function exportGlobalDocument(ctx) {
             lightSources: ctx.lights.map(l => ({ $ref: `${l.part === 'global' ? '' : l.part}#/entities/lightSources/${l.record.id}` })),
         },
         scheduler: { timerQueue: ids(ctx.timers) },
-        extensions: { ...modulesExtension() },
+        extensions: { ...game._livesnapExtensions, ...modulesExtension() },
     };
 }
 
@@ -871,10 +874,10 @@ function validatePortableWornMasks(parts, refuse) {
 // Allocate once on first mention, then fill that same object when its part
 // arrives. All paths to a given id must still alias after import.
 const OBJECT_SHELL = { nobj: null, nexthere: null, cobj: null, oextra: null, lua_ref_cnt: 0, in_use: 0, nomerge: 0, named_how: 0, usecount: 0, ox: 0, oy: 0 };
-function importContext(global, savedTty) {
+function importContext(global) {
     const made = new Map();
     return {
-        game, global, referenceGnuErePatterns: !savedTty,
+        game, global,
         owners: new Map(), made,
         resolveEntity(kind, id) {
             return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...MONSTER_SHELL }).get(id);
@@ -1125,10 +1128,9 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
 function validatePortableSettings(record, config, global, presentation, refuse) {
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
     const flags = global.gameplayFlags;
-    const ctx = { referenceGnuErePatterns: !presentation?.extensions?.[TTY_EXTENSION] };
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules,
         presentation?.displayOptions?.menuColorRules])
-        for (const { pattern } of rules ?? []) compileRulePattern(nativeText.dec(pattern), ctx);
+        for (const { pattern } of rules ?? []) compileRulePattern(nativeText.dec(pattern));
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     for (const { command } of flags?.commandBindings ?? []) {
         if (command === 'nothing' || Commands.spkeys_binds.some(binding => binding.name === command)) continue;

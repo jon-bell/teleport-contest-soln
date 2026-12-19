@@ -247,6 +247,8 @@ class Session {
             const screen = finishImport();
             const screens = this.nhGame._screens;
             if (screen !== undefined) screens[screens.length - 1] = screen.replace(/[\x80-\xff]/g, '\x1b[1C');
+            if (game._rawCursorFrozen)
+                this.nhGame._cursors[this.nhGame._cursors.length - 1] = game._rawCursorFrozen.slice();
             this.rngSeen = getRngLog().length;
         };
         this.building = false;

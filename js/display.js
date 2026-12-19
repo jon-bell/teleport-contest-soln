@@ -8988,6 +8988,13 @@ const _COND_SPELL = [
 let _fitMemo = null; /* repeated identical renders of one frame must not re-run the shrink state */
 stateRoot(() => [_dlvlField, _encSpace, _encCapLast, _fitMemo],
     saved => { [_dlvlField, _encSpace, _encCapLast, _fitMemo] = saved; });
+// Livesnap keeps tty shrink history; frame numbers are relative to the checkpoint.
+export function status_fit_state(saved) {
+    if (saved) {
+        [_dlvlField, _encSpace, _encCapLast, _fitMemo] = saved;
+        if (_dlvlField) _dlvlField.at += game._ff_last_input_frame | 0;
+    } else return [_dlvlField && { ..._dlvlField, at: _dlvlField.at - (game._ff_last_input_frame | 0) }, _encSpace, _encCapLast, _fitMemo];
+}
 export function fit_status_line_width(s, width = 79, tail = '') {
     _fitTail = tail;
     /* wintty.c:4591-4626,4995: fitting belongs to a status paint. A deferred
