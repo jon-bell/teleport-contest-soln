@@ -74,14 +74,14 @@ const M1_FLY = 0x1, M1_BREATHLESS = 0x400, M1_DIET = 0xe0000000;
 const DIET = { none: 0, carnivore: 0x20000000, herbivore: 0x40000000, omnivore: 0x60000000, metal: 0x80000000 };
 const LEVEL = 1, DIFFICULTY = 2, GENO = 3, ALIGNMENT = 4, RESISTS = 5, FLAGS1 = 6, SPEED = 9;
 const isPlain = isString(/^[ -9;-~]{1,40}$/);   // 1 to 40 printable characters, no ':'
-const within = (value, low, high) => value === undefined || intRange(value, low, high);
 const SPEC_RANGES = {
     object: [['weight', 0, 30000], ['cost', 0, 30000]],
     artifact: [['cost', 0, 100000]],
     monster: [['level', 0, 49], ['speed', 0, 60], ['ac', -40, 10],
         ['magic_resistance', 0, 100], ['alignment', -20, 20], ['weight', 0, 30000], ['nutrition', 0, 30000]],
 };
-const inSpecRanges = (spec, kind) => SPEC_RANGES[kind].every(([field, low, high]) => within(spec[field], low, high));
+const inSpecRanges = (spec, kind) => SPEC_RANGES[kind].every(([field, low, high]) =>
+    spec[field] === undefined || intRange(spec[field], low, high));
 
 function object_type(spec) {
     const like = find_objtype(spec.like, 0) || named({}, spec.like, 'object');
@@ -92,8 +92,7 @@ function object_type(spec) {
         invalid(`${spec.id} may not be like ${spec.like}`);
     // Is_box() and Is_container() answer `box` for this type; a type made like
     // "sack", "bag of holding" or any other template is not a container.
-    const isMadeLikeBox = spec.like === 'large box' || spec.like === 'chest';
-    type.box = isMadeLikeBox;
+    type.box = spec.like === 'large box' || spec.like === 'chest';
     if (!inSpecRanges(spec, 'object') || !isPlain(type.name)
         || OC_NAME.includes(type.name) || Object.values(types.objects).some((other) => other.name === type.name)
         || (spec.holds === false && !type.box)
@@ -148,10 +147,9 @@ function monster_type(spec) {
     for (const [field, index] of [['level', LEVEL], ['speed', SPEED], ['alignment', ALIGNMENT]])
         row[index] = spec[field] ?? row[index];
     row[GENO] = (row[GENO] & ~G_GENO) | G_NOGEN;
-    const setOptionalFlag = (index, bit, on) => { if (on !== undefined) row[index] = (on ? row[index] | bit : row[index] & ~bit) >>> 0; };
-    setOptionalFlag(GENO, G_NOCORPSE, spec.no_corpse);
-    setOptionalFlag(FLAGS1, M1_FLY, spec.flying);
-    setOptionalFlag(FLAGS1, M1_BREATHLESS, spec.breathless);
+    for (const [index, bit, on] of [[GENO, G_NOCORPSE, spec.no_corpse],
+        [FLAGS1, M1_FLY, spec.flying], [FLAGS1, M1_BREATHLESS, spec.breathless]])
+        if (on !== undefined) row[index] = (on ? row[index] | bit : row[index] & ~bit) >>> 0;
     if (spec.diet !== undefined) row[FLAGS1] = ((row[FLAGS1] & ~M1_DIET) | named(DIET, spec.diet, 'diet')) >>> 0;
     const { resistances, attacks } = spec;
     if (resistances !== undefined) {

@@ -73,11 +73,9 @@ export async function permute_rectangles(rectangles, order, options = {}) {
     }
     for (const area of [...(level.rooms ?? []).filter((r) => r?.hx >= 0), game.updest, game.dndest]) {
         if (!area?.lx) continue;
-        relocate([area], 'lx', 'ly');
-        relocate([area], 'hx', 'hy');
-        if (area.nlx) {
-            relocate([area], 'nlx', 'nly');
-            relocate([area], 'nhx', 'nhy');
+        for (const prefix of area.nlx ? ['', 'n'] : ['']) {
+            relocate([area], prefix + 'lx', prefix + 'ly');
+            relocate([area], prefix + 'hx', prefix + 'hy');
         }
     }
     // Re-key the whole engraving chain in its original order, without random relocation
@@ -187,10 +185,9 @@ const BLANK = { ch: ' ', cls: Display.GLYPHCLS_CMAP, cmap: Display.S_STONE_C };
 // Show the slide.  An image is what a moving rectangle displays now; it is
 // drawn unchanged at each step of the way, in the paint order API.md gives.
 async function animateRectangles(rectangles, displacements, offsets) {
-    const drawable = ({ from, move }) => (move[0] || move[1]) && from.some(([x, y]) => game.level.at(x, y).typ !== NH.STONE);
     const images = rectangles.map((r, index) => ({
         index, from: cells(r), move: displacements[index], drawn: [0, 0],
-    })).filter(drawable);
+    })).filter(({ from, move }) => (move[0] || move[1]) && from.some(([x, y]) => game.level.at(x, y).typ !== NH.STONE));
     if (!images.length) {
         // No pre-animation flush. Leave the command's line for the final cls().
         Display.restore_command_topline();

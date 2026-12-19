@@ -21,8 +21,8 @@ import { relobj, mpickobj } from './steal.js';
 import { mongone as removeMonsterWithInventoryResistanceRng, minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
-import { goodpos, rloc_to as relocateWithApparentPositionRng, teleds } from './teleport.js';
-import { place_monster } from './steed.js';
+import { goodpos, rloc_to as relocateWithApparentPositionRng, teleds as teleportHeroWithRng } from './teleport.js';
+import { place_monster as placeMonsterWithoutWakingOrRng } from './steed.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import * as Obj from './mkobj.js';
 import * as Invent from './invent.js';
@@ -32,8 +32,8 @@ import { _artiexist, The, aobjnam, OC_NAME } from './objnam.js';
 import { obfree } from './shk.js';
 import { place_lregion, set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
-import { liquid_flow_ } from './dig.js';
-import * as Dog from './dog.js';
+import { liquid_flow_ as floodSquareWithWaterEffectsRng } from './dig.js';
+import { tamedog, migrate_to_level as migrateMonsterExactZeroRng } from './dog.js';
 import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
 import { canspotmon, Hallucination, newsym, native_newsym, show_reflection, display_glyph_number, restore_command_topline } from './display.js';
 import { LOADSYMS } from './symbols.js';
@@ -59,7 +59,6 @@ function objectView(obj) {
     const customType = ext.obj(obj);
     // Only an artifact a module defined: one of NetHack's own artifacts
     // (Excalibur, ...) has `artifact: null`, like an ordinary object.
-    const moduleArtifact = ext.artifact(obj);
     const nativeName = OC_NAME[obj.otyp];
     return {
         oid: obj.o_id,
@@ -70,7 +69,7 @@ function objectView(obj) {
         material: MATERIAL_NAMES[ext.material(obj)],
         called: frameTextUtf8(obj.oextra?.oname) ?? null,
         eroded: obj.oeroded | 0,
-        artifact: moduleArtifact?.id ?? null,
+        artifact: ext.artifact(obj)?.id ?? null,
         locked: !!obj.olocked,
         broken: !!obj.obroken,
     };
@@ -374,8 +373,7 @@ function buildApi(mod) {
         // JSON.stringify throws a TypeError for a cycle or a BigInt, drops
         // undefined members and turns array holes into null.
         const json = JSON.stringify(value);
-        const isBareFunctionOrSymbol = json === undefined;
-        if (isBareFunctionOrSymbol) throw new SyntaxError('"undefined" is not valid JSON');
+        if (json === undefined) throw new SyntaxError('"undefined" is not valid JSON');
         const jsonClone = JSON.parse(json);
         assertSavable(key, jsonClone, STATE_VALUE_DEPTH_IN_GLOBAL_PART);
         store(jsonClone);
@@ -421,8 +419,7 @@ function buildApi(mod) {
     // game.fobj lists the newest floor object first.
     api.objects_at = function objects_at(x, y) {
         const newestPlacedFirst = objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y);
-        const oldestPlacedFirst = newestPlacedFirst.reverse();
-        return oldestPlacedFirst.map(objectView);
+        return newestPlacedFirst.reverse().map(objectView);
     };
 
     // One step toward (x, y), 0 RNG: scan the neighbours in row-major order
@@ -442,7 +439,7 @@ function buildApi(mod) {
         }
         if (!best) return false;
         const old = [mon.mx, mon.my];
-        place_monster(mon, ...best);
+        placeMonsterWithoutWakingOrRng(mon, ...best);
         newsym(...old);
         newsym(...best);
         return true;
@@ -484,7 +481,7 @@ function buildApi(mod) {
             const typ = onMap(x, y).typ;
             if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
-        await teleds(x, y, 0);
+        await teleportHeroWithRng(x, y, 0);
         return true;
     };
     // The hero goes to another level at the end of the command, as a level
@@ -605,7 +602,7 @@ function buildApi(mod) {
         const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
-            if (!await Dog.tamedog(mon, null, false)) { await removeMonsterWithInventoryResistanceRng(mon); return null; }
+            if (!await tamedog(mon, null, false)) { await removeMonsterWithInventoryResistanceRng(mon); return null; }
         } else if (peaceful === true) {
             mon.mpeaceful = 1;
             Makemon.set_malign(mon);
@@ -646,7 +643,7 @@ function buildApi(mod) {
         const level = levelNamed(mod, levelId), mon = ownedMonster(mid);
         const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && isOwnSpecies(mod, m));
         if (!isMapPair([x, y]) || !(mon ?? migrating)) return false;
-        if (mon) await Dog.migrate_to_level(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
+        if (mon) await migrateMonsterExactZeroRng(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else assign(migrating, { mux: level.dnum, muy: level.dlevel,
             mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
         return true;
@@ -747,7 +744,7 @@ function buildApi(mod) {
         if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
         setSquare(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
-        if (typ !== NH.ROOM) await liquid_flow_(x, y, typ, t_at(x, y), null);
+        if (typ !== NH.ROOM) await floodSquareWithWaterEffectsRng(x, y, typ, t_at(x, y), null);
         else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
         vision_recalc(0);
@@ -855,9 +852,6 @@ function apiNames(members, prefix = '') {
 }
 const PROVIDED_NAMES = new Set(apiNames(buildApi({})));
 
-// Whether `name` is an operation, or a group of operations (api.map).
-const ext_provides = (name) => PROVIDED_NAMES.has(name);
-
 function missingApi(id, path) {
     throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
 }
@@ -869,7 +863,7 @@ const API_GROUPS = 'des|map|monster|selection|state';
 export function check_api_uses({ id, files }) {
     const requireProvided = (key, group) => {
         const name = group ? `${group}.${key}` : key;
-        if (!ext_provides(name)) missingApi(id, `api.${name}`);
+        if (!PROVIDED_NAMES.has(name)) missingApi(id, `api.${name}`);
     };
     for (const [path, src] of entries(files)) {
         if (path === 'module.json' || typeof src !== 'string') continue;

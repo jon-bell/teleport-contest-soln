@@ -48,12 +48,9 @@ function resetModules() {
     listenersByEvent = {};
 }
 
-const NEVER_STOP           = () => false;
 const STOP_ON_FALSE        = answer => answer === false;
 const STOP_ON_TRUE         = answer => answer === true;
-const STOP_ON_NONEMPTY_STR = answer => typeof answer === 'string' && answer !== '';
 // cmd_before: false vetoes the command (0 turns); 'handled' replaces it (1 turn).
-const CMD_BEFORE_STOP      = answer => answer === false || answer === 'handled';
 
 const ADMISSION_HOOKS   = 'cmd_before hero_step hero_kick hero_climb pick_lock '
                         + 'monster_action monster_attack_hero attack_monster hero_attack_monster';
@@ -63,12 +60,12 @@ const OBSERVATION_ONLY_USES = ['loot', 'broken'];
 const hookGroup = (names, rule) => fromEntries(names.split(' ').map((n) => [n, rule]));
 const HOOK_STOP_RULES = {
     ...hookGroup(ADMISSION_HOOKS, STOP_ON_FALSE),
-    cmd_before:   CMD_BEFORE_STOP,
+    cmd_before:   answer => answer === false || answer === 'handled',
     ...hookGroup('monster_lifesave chat', STOP_ON_TRUE),
     object_used:  (answer, { how }) =>
         !OBSERVATION_ONLY_USES.includes(how) && (answer === true || answer === 'used_up'),
-    door_message: STOP_ON_NONEMPTY_STR,
-    ...hookGroup(OBSERVATION_HOOKS, NEVER_STOP),
+    door_message: answer => typeof answer === 'string' && answer !== '',
+    ...hookGroup(OBSERVATION_HOOKS, () => false),
 };
 
 export function listen(mod, event, listener) {
@@ -313,8 +310,7 @@ export async function load() {
                 if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') invalid(`bad level "${name}"`);
             // Seed state and push to `loaded` before install(api) so install can
             // call api.state.set() and api.on() synchronously.
-            const initialModuleState = { __host_enabled: true };
-            game.ext.state[mod.id] = initialModuleState;
+            game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
             mod.api = ext_api(mod);
@@ -395,15 +391,12 @@ export function builder(file) {
 // is the entry at dungeon level n and levels[n - 1] the top at dungeon level
 // 1.  A level's ledger number, the N of its save id `level:N`, is its
 // dungeon's ledger_start plus its dungeon level.
-const dlevelOfBranchLevel = (levels, index) => levels.length - index;
-const branchLevelAt = (levels, dlevel) => levels[levels.length - dlevel];
-const ledgerNumber = (dnum, dlevel) => game.dungeons[dnum].ledger_start + dlevel;
 
 function here() {
     const levels = branchLevels();
     if (!levels) return;
     const { dnum, dlevel } = game.u.uz;
-    if (dnum === game.sokoban_dnum) return branchLevelAt(levels, dlevel);
+    if (dnum === game.sokoban_dnum) return levels[levels.length - dlevel];
 }
 
 export const level_id = () => here()?.id || null;
@@ -427,9 +420,8 @@ export const branch_name = (beforeNoun) =>
 // The conduct disclosure of the branch: the name of its boulder rules, and the
 // module's own conducts that are still kept.
 export const rules_name = () => branchMod?.definition.rulesName;
-const conductStillKept = ({ state }) => branch_state(state) !== true;
 export const conducts = () => (branchMod?.definition.conducts ?? [])
-    .filter(conductStillKept).map(({ text }) => text);
+    .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
 // Resolve each level's stashState container (API.md Section 2, level.stashState):
 // checks floor (`fobj`) and buried (`buriedobjlist`) on that level (live or in
 // levelStore), plus `migrating_objs` tagged with `(ox=dnum, oy=dlevel)` after
@@ -437,10 +429,10 @@ export const conducts = () => (branchMod?.definition.conducts ?? [])
 export function stashes() {
     const result = [], levels = branchLevels() ?? [], dnum = game.sokoban_dnum;
     for (const [i, level] of levels.entries()) {
-        const oid = branch_state(level.stashState), dlevel = dlevelOfBranchLevel(levels, i);
+        const oid = branch_state(level.stashState), dlevel = levels.length - i;
         if (!Number.isSafeInteger(oid) || oid < 1) continue;
         const current = game.u.uz.dnum === dnum && game.u.uz.dlevel === dlevel;
-        const owner = current ? game : game.levelStore?.get(ledgerNumber(dnum, dlevel));
+        const owner = current ? game : game.levelStore?.get(game.dungeons[dnum].ledger_start + dlevel);
         for (const [root, field] of [[owner, 'fobj'], [owner?.level, 'buriedobjlist'], [game, 'migrating_objs']])
             for (let obj = root?.[field]; obj; obj = obj.nobj)
                 if (obj.o_id === oid && Is_container(obj)
@@ -452,7 +444,7 @@ export function stashes() {
 // Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
 export function level_solved(dlevel) {
     const levels = branchLevels();
-    return levels && branch_state(branchLevelAt(levels, dlevel)?.completionState) === true;
+    return levels && branch_state(levels[levels.length - dlevel]?.completionState) === true;
 }
 
 // A special level's name in the wizard's level lists and the overview.
@@ -468,11 +460,10 @@ export const level_name = (id) =>
 export function dungeon_table(table) {
     const levels = branchLevels();
     if (!levels) return table;
-    const placed = levels.map((level, index) => ({ name: level.id, base: dlevelOfBranchLevel(levels, index) }));
-    const topLevelFirst = placed.toSorted((a, b) => a.base - b.base);
+    const placed = levels.map((level, index) => ({ name: level.id, base: levels.length - index }));
     return table.map((dungeon) => (dungeon.name !== 'Sokoban' ? dungeon : {
         name: 'Sokoban', base: levels.length, alignment: 'neutral', flags: ['mazelike'], entry: -1, branches: [],
-        levels: topLevelFirst,
+        levels: placed.toSorted((a, b) => a.base - b.base),
     }));
 }
 
@@ -497,7 +488,7 @@ function replaceInstalledState(loaded, moduleState) {
 // Reads and event payloads already contain data values.
 export function cloneData(v) {
     if (v == null || typeof v !== 'object') return v;
-    if (isArray(v)) return v.length ? v.map(cloneData) : [];
+    if (isArray(v)) return v.map(cloneData);
     const copy = { ...v };
     for (const k of keys(copy)) copy[k] = cloneData(copy[k]);
     return copy;
