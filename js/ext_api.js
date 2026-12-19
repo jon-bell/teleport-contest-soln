@@ -176,7 +176,9 @@ function levelNamed(mod, id, branchOnly) {
     const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
     const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: levels.length - at }
         : { dnum: Number(dnum), dlevel: Number(dlevel) };
-    throwTypeErrorUnless(level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level), `no level "${id}"`);
+    throwTypeErrorUnless(Number.isSafeInteger(level.dnum) && level.dnum >= 0 && level.dnum < (game._n_dgns ?? game.dungeons.length)
+        && Number.isSafeInteger(level.dlevel) && level.dlevel >= 1
+        && level.dlevel <= dunlevs_in_dungeon(level), `no level "${id}"`);
     return level;
 }
 const isMapPair = (at) => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && NH.isok(...at);
