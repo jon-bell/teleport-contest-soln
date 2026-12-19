@@ -501,11 +501,13 @@ export const ARTIFACT = fieldsWithCodec(flag, {
     bones: "bones",
     randomlyGenerated: "rndm"
 });
-const G_EXTINCT = 1, G_GENOD = 2;
+const G_EXTINCT = 1, G_GENOD = 2, G_NOCORPSE = 16;
 export const MONSTER_VITALITY = fields({
     born: ["born", int],
     died: ["died", int],
-    genocided: ["mvflags", maskBit(G_GENOD), false],
+    genocided: ["mvflags", { ...maskBit(G_GENOD),
+        dec: (wire, ctx, row, mask) => mask | (wire ? G_GENOD | G_NOCORPSE : 0),
+    }, false],
     extinct: ["mvflags", maskBit(G_EXTINCT), false],
     seenClose: ["seen_close", flag],
     photographed: ["photographed", flag]

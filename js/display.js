@@ -3788,7 +3788,8 @@ function _render_monster_glyph(x, y, mon, loc, tg, map_memory, worm_tail, detect
             const _g = cmap_to_glyph_disp(_sym);
             if (_g) {
                 loc.remembered_glyph = { ch: _g.ch, color: _g.color, bwspec: _g.bwspec,
-                                         decgfx: _g.dec, cls: GLYPHCLS_CMAP, cmap: _sym };
+                                         decgfx: _g.dec, cls: GLYPHCLS_CMAP, cmap: _sym,
+                                         ...(_sym === S_ALTAR_C && { altarAlign: AM_NEUTRAL }) };
                 if (!sensed) {
                     show_glyph_cell(x, y, _g.ch, _g.color, _g.dec,
                                     _glyph_attr(loc.remembered_glyph),
