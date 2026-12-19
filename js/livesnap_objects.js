@@ -92,7 +92,7 @@ const speRow = (wire, codec = int, wireDefault) => [[wire, 'spe', codec, wireDef
 const speEnum = (wire, keys) => {
     return speRow(wire, withFallback(choice(keys), keys[0]), keys[0]);
 };
-export const OBJECT_STATE_FIELDS = {
+const OBJECT_STATE_FIELDS = {
     'none': [], 'tin': [], 'enchantment': speRow('enchantment', int, 0), 'charges': speRow('charges', int, 0),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
     'statue': [...SPECIES_GENDER, ['historic', 'spe', maskBit(CORPSTAT_HISTORIC), false]],

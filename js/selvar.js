@@ -86,16 +86,6 @@ export function selection_clone(sel) {
     };
 }
 
-/* C ref: selvar.c:168-185 — selection_getpoint */
-export function selection_getpoint(x, y, sel) {
-    if (!sel || !sel.map)
-        return 0;
-    if (x < 0 || y < 0 || x >= sel.wid || y >= sel.hei)
-        return 0;
-    const encodedPoint = sel.map[sel.wid * y + x];
-    return encodedPoint - 1;
-}
-
 /* set a point in a selection */
 export function selection_setpoint(x, y, sel, c) {
     if (!sel || !sel.map)
@@ -188,6 +178,16 @@ export function selection_force_newsyms(sel) {
         for (let y = 0; y < sel.hei; y++)
             if (selection_getpoint(x, y, sel))
                 newsym_force(x, y);
+}
+
+/* C ref: selvar.c:168-185 — selection_getpoint */
+export function selection_getpoint(x, y, sel) {
+    if (!sel || !sel.map)
+        return 0;
+    if (x < 0 || y < 0 || x >= sel.wid || y >= sel.hei)
+        return 0;
+    const encodedPoint = sel.map[sel.wid * y + x];
+    return encodedPoint - 1;
 }
 
 export function selection_recalc_bounds(sel) {

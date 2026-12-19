@@ -229,7 +229,7 @@ export function ext_build_types(loaded) {
 }
 
 // Back to NetHack's own species, for the next game of this process.
-export function ext_forget_types() {
+function ext_forget_types() {
     for (const [table] of MONSTER_COLUMNS) table.length = NUMMONS;
     while (ARTILIST.length > NROFARTIFACTS) ARTI_NOGEN.delete(ARTILIST.length), ARTILIST.pop();
     Object.assign(types, emptyTypes());

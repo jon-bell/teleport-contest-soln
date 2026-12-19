@@ -856,7 +856,7 @@ function apiNames(members, prefix = '') {
 const PROVIDED_NAMES = new Set(apiNames(buildApi({})));
 
 // Whether `name` is an operation, or a group of operations (api.map).
-export const ext_provides = (name) => PROVIDED_NAMES.has(name);
+const ext_provides = (name) => PROVIDED_NAMES.has(name);
 
 function missingApi(id, path) {
     throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);

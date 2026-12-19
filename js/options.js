@@ -2982,7 +2982,7 @@ const PAGES = [
 // displayed value is game.flags[flag] if defined, else its default.
 let simpleStorage;
 // Exact menu names and defaults are also used by the Livesnap option codecs.
-export function getSimpleStorage() {
+function getSimpleStorage() {
     return simpleStorage ??= new Map(DOSET_BOOLS.map((r) => [r.name, r]));
 }
 

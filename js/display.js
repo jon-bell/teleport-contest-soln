@@ -8516,9 +8516,8 @@ export function _statusRows3(pinnedRow) {
      * row-3 layout again: its snapshot already holds that physical row. */
     if (pinnedRow != null) return [row1, row2, pinnedRow];
     const extras = _statusExtras(true);
-    if (extras.length || _painted_version_text()) {
+    if (extras.length || _painted_version_text())
         return [row1, row2, _statusRow3(p, row1, row2, extras)];
-    }
     /* With no equipment/terrain/version fields, retain the ordinary width
      * fitting after indenting the condition field. */
     const front = `${p.desc}${p.time}`;
@@ -16237,7 +16236,6 @@ function _disp_Blind() {
 /* C ref: hack.c m_at(x, y). */
 function _m_at(x, y) {
     for (let m = game.fmon; m != null; m = m.nmon) {
-        if (m.mx !== x || m.my !== y) continue;
         // C steed.c:379 removes the mount from the monster grid, not fmon.
         if (m === game.u?.usteed) continue;
         if (m._mapRemoved) continue;
@@ -16246,7 +16244,8 @@ function _m_at(x, y) {
          * lifesaved_monster (mon.c:2839), mondead's cloud creation
          * (mon.c:3103-3104), and mongone's inventory teardown. */
         if ((m.mhp | 0) < 1 && !m._zeroHpOnGrid && !m._dyingInGrid) continue;
-        return m;
+        if (m.mx === x && m.my === y)
+            return m;
     }
     return worm_seg_at(x, y);
 }

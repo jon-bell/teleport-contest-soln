@@ -485,7 +485,7 @@ export const notices = () => loaded.flatMap((mod) => mod.notices ?? [])
 // The host creates each map before install. Livesnap replaces the installed
 // maps and Undo restores them with game.
 
-export function replaceInstalledState(loaded, moduleState) {
+function replaceInstalledState(loaded, moduleState) {
     for (const { id, version } of loaded) {
         const saved = moduleState[id];
         if ('schema_version' in saved && saved.schema_version !== version)
