@@ -4864,26 +4864,12 @@ async function _docrt_body(pageTopl, physicalScreen) {
     /* program_state.in_docrt was raised at the top of this function (C
      * display.c:1720); it stays up through the memory repaint below. */
     // Step 1: remembered terrain (mirrors C docrt_flags: show_glyph(x,y,lev->glyph))
-    const unexploredSymbol = !rogue_graphics() ? symset_remap_cell(null, ' ', NO_COLOR, GLYPHCLS_UNEXPLORED) : null;
-    const unexploredIsBlank = !unexploredSymbol || (unexploredSymbol.ch === ' ' && !unexploredSymbol.dec
-        && !unexploredSymbol.utf8 && !unexploredSymbol.ctl && unexploredSymbol.color === undefined);
-    const unexploredCustomColor = game.iflags?.customcolors !== false && glyphmap[GLYPH_UNEXPLORED_OFF]?.customcolor;
-    const plainUnexplored = unexploredIsBlank && !unexploredCustomColor && !rogue_graphics()
-        && !game._docrtTextBackdrop && !game._getpos_frame_sel && !suppress_map_output();
-    const unexploredCell = plainUnexplored ? _unexplored_cell() : null;
     for (let y = 0; y < ROWNO; y++)
         for (let x = 1; x < COLNO; x++) {
             const loc = game.level.at(x, y);
             if (loc?.remembered_glyph) {
                 _show_remembered_glyph(x, y, loc.remembered_glyph);
             } else if (loc) {
-                if (plainUnexplored) {
-                    if (loc.disp_flush_epoch !== _flush_epoch) { loc.disp_flushed_cell = unexploredCell; loc.disp_flush_epoch = _flush_epoch; }
-                    loc.disp_ttychar = unexploredSymbol ? unexploredSymbol.ttychar : null;
-                    loc.disp_nul_gbuf = loc.disp_framed = loc.disp_obj_pile = loc.disp_obj_female = false;
-                    loc.disp_mon_pm = loc.disp_mon_female = loc.disp_mon_kind = loc.disp_trap_type = loc.disp_obj_otyp = loc.disp_obj_corpsenm = loc.disp_obj_mod_id = null;
-                    continue;
-                }
                 /* C docrt_flags show_glyph(x,y,lev->glyph): GLYPH_UNEXPLORED
                  * repaints when its symbol differs from the cleared gbuf. */
                 show_glyph_cell(x, y, ' ', NO_COLOR, false, 0, GLYPHCLS_UNEXPLORED);
@@ -7281,15 +7267,9 @@ function _status_hp_crit_rule_active(cur, max, dir = 0) {
  * (row 3 in 3-line layout, row 2 in 2-line layout).  Walks backward from the
  * end of the row so a condition word like "Stone" never shadows terrain "Stone". */
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-let _levelDescGoldSymbol = null, _levelDescBeforeGold = null;
 function _locate_extra_tfields(row) {
     const plain = String(row).replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(+n)).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
-    const goldSymbol = gold_status_char();
-    if (goldSymbol !== _levelDescGoldSymbol) {
-        _levelDescGoldSymbol = goldSymbol;
-        _levelDescBeforeGold = new RegExp(`^(\\S.*?)(?= +${escapeRegExp(goldSymbol)}:)`);
-    }
-    const dlm = _levelDescBeforeGold.exec(plain);
+    const dlm = new RegExp(`^(\\S.*?)(?= +${escapeRegExp(gold_status_char())}:)`).exec(plain);
     let desc = '', from = -1;
     if (dlm && !_threeStatusLines()) {
         const xpAt = plain.indexOf(' Xp:', dlm[1].length);
@@ -7325,10 +7305,8 @@ function _locate_extra_tfields(row) {
     found.reverse();
     return { dlm, desc, plain, extras: found };
 }
-const _labelRes = new Map();
 function status_label_match(label, row) {
-    let re = _labelRes.get(label);
-    if (!re) _labelRes.set(label, re = new RegExp(`(?:^| )(${escapeRegExp(label)}\\S*)`));
+    const re = new RegExp(`(?:^| )(${escapeRegExp(label)}\\S*)`);
     return re.exec(row);
 }
 function _status_field_hilites(row) {
@@ -9706,13 +9684,9 @@ export function serialize_terminal_grid(display) {
 }
 // Reconcile complete desired rows with the terminal's current cells. Reading
 // the current grid also accounts for menus and other direct terminal writers.
-const _GRID_ROW_CACHE = new WeakMap();
 function _paint_grid_row(display, row, mapCells, text = '', hilites = null) {
     if (row >= display.rows) return;
     const current = display.grid[row];
-    // Map-only rows stay settled until a glyph or another terminal writer changes them.
-    const cacheable = !text && !hilites, cached = _GRID_ROW_CACHE.get(current);
-    if (cacheable && cached && cached.cells === mapCells && cached.version === current.paintVersion) return;
     const cols = display.cols;
     for (let c = 0; c < cols; c++) {
         let ch = ' ', color = CLR_GRAY, attr = 0;
@@ -9734,7 +9708,6 @@ function _paint_grid_row(display, row, mapCells, text = '', hilites = null) {
         if (old.ch !== ch || old.color !== color || old.attr !== attr)
             display.setCell(c, row, ch, color, attr);
     }
-    if (cacheable) _GRID_ROW_CACHE.set(current, { cells: mapCells, version: current.paintVersion });
 }
 function _live_grid_map_row(y) {
     const level = game.level;

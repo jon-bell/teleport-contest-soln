@@ -7436,7 +7436,6 @@ function _Blind_cmd() {
  * property not present in u.uprops is inactive — exactly the C reality for a
  * fresh hero, which has none of these conditions set. */
 import * as _PROPIDS from './const.js';
-const _propertyIds = Object.create(null);
 function _uprop_active(name) {
     if (name === 'HALLUC') return _cmd_Hallucination(); // youprop.h:120
     if (name === 'DEAF') return _Deaf(); // youprop.h:125 includes roleplay deafness
@@ -7445,7 +7444,7 @@ function _uprop_active(name) {
     /* youprop.h:110 `#define Strangled u.uprops[STRANGLED].intrinsic` —
      * intrinsic only; the worn amulet's extrinsic bit does not count. */
     if (name === 'STRANGLED') return !!(u.uprops[STRANGLED]?.intrinsic | 0);
-    const id = _propertyIds[name] ??= _PROPIDS[name];
+    const id = _PROPIDS[name];
     const p = (typeof id === 'number') ? u.uprops[id] : u.uprops[name];
     if (!p) return false;
     /* youprop.h:103/182/198/210/240 — every property that can carry a
@@ -20971,10 +20970,8 @@ export function commands_init() {
     bind_key(M('N'), 'name', false);
 }
 
-// Insert aliases in reverse so the first listed command wins each lookup.
-const _extFuncTabMap = new Map(EXTCMDLIST.toReversed().map(entry => [entry.func, entry]));
 export function ext_func_tab_from_func(fn) {
-    return _extFuncTabMap.get(fn) ?? null;
+    return EXTCMDLIST.find(entry => entry.func === fn) ?? null;
 }
 
 export function cmd_from_func(fn) {
