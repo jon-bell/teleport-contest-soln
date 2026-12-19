@@ -28,7 +28,8 @@ export const createSession = (config, context = {}) =>
 // launch settings must match (config.historyLimit is never saved).
 export async function importLivesnap(record, config = record?.config, context = {}) {
     (await loadLivesnap()).validatePortableSaveBeforeSessionClose(record, config);
-    return openSession(config, context, record);
+    const { session, observation } = await openSession(config, context, record);
+    return { session, observation: { ...observation, rng: [], animationFrames: [] } };
 }
 
 async function openSession(config, context, record = null) {
