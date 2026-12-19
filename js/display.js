@@ -4961,17 +4961,6 @@ function _capture_painted_cells() {
     const paint = _map_paint_cache(lvl);
     const ux = game.u?.ux | 0, uy = game.u?.uy | 0;
     const heroMon = lvl.at(ux, uy)?.disp_cls === GLYPHCLS_MON;
-    const heroShowsRace = !!(rogueClear && heroMon && rogue_hero_showrace_cell(ux, uy, null));
-    const snapKey = `${ux},${uy},${rogueClear},${heroMon},${heroShowsRace}`;
-    const cacheable = !game._getpos_frame_sel && !game._epyxPhys;
-    if (cacheable && paint.snap && paint.snapGen === paint.gen && paint.snapKey === snapKey)
-        return paint.snap;
-    const lastFlush = game._lastFlushFrame;
-    if (cacheable && !game._mapDirty && paint.gen === 0 && lastFlush?.level === lvl
-        && lastFlush.cells?.[IMMUTABLE] && lastFlush.snapKey === snapKey) {
-        paint.snap = lastFlush.cells; paint.snapGen = 0; paint.snapKey = snapKey;
-        return lastFlush.cells;
-    }
     for (let y = 0; y < ROWNO; y++) {
         let row = paint.captures[y];
         if (!row || row.version !== paint.versions[y]) {
@@ -4992,10 +4981,7 @@ function _capture_painted_cells() {
                 cells.set(cellIndex, _capture_cell_rogue_color(cell, x, y, x === ux && y === uy && heroMon, rogueClear));
         }
     }
-    if (cacheable) {
-        cells[IMMUTABLE] = true;
-        paint.snap = cells; paint.snapGen = paint.gen; paint.snapKey = snapKey;
-    }
+    if (!game._getpos_frame_sel && !game._epyxPhys) cells[IMMUTABLE] = true;
     return cells;
 }
 // ── The `time' status field is NOT repainted while the hero is running ──────
@@ -5794,16 +5780,15 @@ const _MAP_PAINT_CACHE = new WeakMap();
 function _map_paint_cache(level) {
     let cache = _MAP_PAINT_CACHE.get(level);
     if (!cache) {
-        cache = { versions: Array(ROWNO).fill(0), captures: [], gen: 0, snap: null };
+        cache = { versions: Array(ROWNO).fill(0), captures: [] };
         _MAP_PAINT_CACHE.set(level, cache);
     }
     return cache;
 }
 export function invalidate_map_row(y) {
     game._redrawClean = false;
-    game._mapDirty = true;
     const cache = game.level && _MAP_PAINT_CACHE.get(game.level);
-    if (cache) { cache.versions[y]++; cache.gen++; }
+    if (cache) { cache.versions[y]++; }
 }
 /** Semantic glyph identity retained with each immutable physical map cell. */
 export function displayed_glyph_descriptor(loc) {
@@ -14847,10 +14832,7 @@ function _flush_screen_repaint(mode) {
         if (game._lastFlushFrame && game._lastFlushFrame.level !== game.level)
             game._prevLevelFlushFrame = game._lastFlushFrame;
         const _cells = _capture_painted_cells();
-        const _paint = _map_paint_cache(game.level);
-        game._mapDirty = false;
         game._lastFlushFrame = { cells: _cells, moves: _painted_moves(),
-                                 snapKey: _paint.snap === _cells ? _paint.snapKey : null,
                                  epoch: _flush_epoch,
                                  seq: game._toplShownSeq | 0,
                                  botlSeq: game._botlPaintSeq | 0,
