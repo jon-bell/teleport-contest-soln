@@ -47,7 +47,7 @@ import * as Objects from './o_init.js';
 // A settled command boundary becomes a portable bundle; Undo remains owned by the session.
 const RULESET = registry.ruleset;
 const SESSION_FORMAT = 'mazes-phase2-session-3';
-const PORTABLE_LAUNCH_CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
+const portableConfigKeysWithoutHistoryLimit = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
 const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
 
 // Export owns entities first, writes parts in traversal order, then omits wire defaults.
@@ -80,7 +80,7 @@ export function exportPortableSave(config, topline) {
     const record = {
         format: SESSION_FORMAT,
         config: {
-            tzOffset: 0, ...definedFields(config, PORTABLE_LAUNCH_CONFIG_KEYS),
+            tzOffset: 0, ...definedFields(config, portableConfigKeysWithoutHistoryLimit),
             ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
         },
         settings: { historyEnabled: game.iflags.undo !== false },
@@ -1146,7 +1146,7 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
     }
     const withDefaultTzOffset = config => ({ ...config, tzOffset: config?.tzOffset ?? 0 });
     const launchConfig = withDefaultTzOffset(config), savedConfig = withDefaultTzOffset(record.config);
-    for (const key of PORTABLE_LAUNCH_CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
+    for (const key of portableConfigKeysWithoutHistoryLimit) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
     const modules = record.config?.jsModules;
     if (Array.isArray(modules) && !modules.length) refuse('empty jsModules must be omitted');
     // Export includes only enabled modules. Match them as an ordered

@@ -450,9 +450,9 @@ export const LEVEL_MEMORY = fields({
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const REVERSED_PRICE_SENTINEL = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
-const pricesQuoted = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`];
+const priceBoundsAreOrdered = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`];
 const priceBound = (side, end) => ['_oc_price_seen', {
-    enc: q => pricesQuoted(q, side) ? String(q[`oc_${side}_${end}seen`]) : null,
+    enc: q => priceBoundsAreOrdered(q, side) ? String(q[`oc_${side}_${end}seen`]) : null,
     dec: (wire, ctx, row, q) => (wire === null ? q : { ...REVERSED_PRICE_SENTINEL, ...q, [`oc_${side}_${end}seen`]: BigInt(wire) }),
 }, null];
 export const OBJECT_KNOWLEDGE = fields({
