@@ -3550,12 +3550,12 @@ export async function flash_glyph_at(x, y, glyph, repeatcount) {
  * including for pets and mimics, with one display draw while hallucinating.
  * colorMon is the monster at the destination when reflecting elsewhere. */
 export function mon_to_glyph(mon, colorMon = mon) {
-    const hallu = _hallucinating_dsp(), raw = mon.data?.pmidx ?? mon.mnum ?? mon.mndx;
-    const modType = hallu ? undefined : ext.mon(raw);
-    const mndx = hallu ? random_monster() : (modType ? modType.like : raw);
-    const colorType = !hallu && ext.mon(colorMon?.data?.pmidx ?? colorMon?.mnum ?? colorMon?.mndx);
+    const hallucinating = _hallucinating_dsp(), raw = mon.data?.pmidx ?? mon.mnum ?? mon.mndx;
+    const modType = hallucinating ? undefined : ext.mon(raw);
+    const mndx = hallucinating ? random_monster() : (modType ? modType.like : raw);
+    const moduleMonsterColor = !hallucinating && ext.mon(colorMon?.data?.pmidx ?? colorMon?.mnum ?? colorMon?.mndx);
     const color = rogue_ibm_color() ? (mon.female ? NO_COLOR : CLR_YELLOW)
-        : ((colorType?.like === mndx ? colorType.mcolor : undefined) ?? MON_MCOLOR[mndx]);
+        : ((moduleMonsterColor?.like === mndx ? moduleMonsterColor.mcolor : undefined) ?? MON_MCOLOR[mndx]);
     return { ch: monster_symbol(MON_MLET[mndx]), color, decgfx: false,
              cls: GLYPHCLS_MON, attr: _wizmgender_attr(mon.female),
              glyph: mndx + (mon.female ? GLYPH_MON_FEM_OFF : GLYPH_MON_MALE_OFF) };
@@ -4151,7 +4151,8 @@ export function show_reflection(x, y, [sx, sy]) {
         cell = { ch: hg.ch, color: rogue_ibm_color() ? (fem ? NO_COLOR : CLR_YELLOW) : hg.color, decgfx: false,
             cls: GLYPHCLS_MON, attr: _wizmgender_attr(fem), glyph: _monster_glyph_id(hg.mndx, fem, 'normal') };
     } else if (isHero || mon) {
-        cell = mon_to_glyph(mon || { ...game.youmonst, female: fem }, u_at(x, y) ? null : _m_at(x, y));
+        const isHeroSquare = u_at(x, y);
+        cell = mon_to_glyph(mon || { ...game.youmonst, female: fem }, isHeroSquare ? null : _m_at(x, y));
     } else if (obj) cell = _obj_to_glyph(obj);
     if (cell) {
         // Carry the selected identity into gbuf without rerolling hallucinations.

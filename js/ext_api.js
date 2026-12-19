@@ -18,11 +18,11 @@ import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
 import * as Makemon from './makemon.js';
 import { relobj, mpickobj } from './steal.js';
-import { mongone as removeMonsterWithInventoryResistanceRng, minliquid } from './mon.js';
+import { mongone as removeWithInventoryResistancePRNG, minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
-import { goodpos, rloc_to as relocateWithApparentPositionRng, teleds as teleportHeroWithRng } from './teleport.js';
-import { place_monster as placeMonsterWithoutWakingOrRng } from './steed.js';
+import { goodpos, rloc_to as relocateWithSetApparxyPRNG, teleds as teleportHeroWithPRNG } from './teleport.js';
+import { place_monster as placeMonsterWithoutWakingOrPRNG } from './steed.js';
 import { In_W_tower_wz as In_W_tower } from './dochug.js';
 import * as Obj from './mkobj.js';
 import * as Invent from './invent.js';
@@ -32,8 +32,8 @@ import { _artiexist, The, aobjnam, OC_NAME } from './objnam.js';
 import { obfree } from './shk.js';
 import { place_lregion, set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
-import { liquid_flow_ as floodSquareWithWaterEffectsRng } from './dig.js';
-import { tamedog, migrate_to_level as migrateMonsterExactZeroRng } from './dog.js';
+import { liquid_flow_ as floodSquareWithWaterEffectsPRNG } from './dig.js';
+import { tamedog, migrate_to_level as migrateMonsterExactZeroPRNG } from './dog.js';
 import { dunlevs_in_dungeon, ledger_no, on_level } from './dungeon.js';
 import { canspotmon, Hallucination, newsym, native_newsym, show_reflection, display_glyph_number, restore_command_topline } from './display.js';
 import { LOADSYMS } from './symbols.js';
@@ -59,7 +59,7 @@ function objectView(obj) {
     const customType = ext.obj(obj);
     // Only an artifact a module defined: one of NetHack's own artifacts
     // (Excalibur, ...) has `artifact: null`, like an ordinary object.
-    const nativeName = OC_NAME[obj.otyp];
+    const nativeName = OC_NAME[obj.otyp], moduleArtifact = ext.artifact(obj);
     return {
         oid: obj.o_id,
         id: customType?.name ?? nativeName,
@@ -69,7 +69,7 @@ function objectView(obj) {
         material: MATERIAL_NAMES[ext.material(obj)],
         called: frameTextUtf8(obj.oextra?.oname) ?? null,
         eroded: obj.oeroded | 0,
-        artifact: ext.artifact(obj)?.id ?? null,
+        artifact: moduleArtifact?.id ?? null,
         locked: !!obj.olocked,
         broken: !!obj.obroken,
     };
@@ -390,7 +390,8 @@ function buildApi(mod) {
     api.yn = function yn(question) {
         restore_command_topline();
         // Modules ask again on repeat. Skip reading and recording queued replies.
-        return Cmd.yn_function(nativeText(question), 'yn', 'n', false);
+        const useQueuedReplies = false;
+        return Cmd.yn_function(nativeText(question), 'yn', 'n', useQueuedReplies);
     };
     api.hero = function hero(oid) {
         const { u } = game;
@@ -441,7 +442,7 @@ function buildApi(mod) {
         }
         if (!best) return false;
         const old = [mon.mx, mon.my];
-        placeMonsterWithoutWakingOrRng(mon, ...best);
+        placeMonsterWithoutWakingOrPRNG(mon, ...best);
         newsym(...old);
         newsym(...best);
         return true;
@@ -451,7 +452,7 @@ function buildApi(mod) {
         const mon = liveMonster(mid);
         if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my)
             || !isMapPair([x, y]) || !goodpos(x, y, mon, 0)) return false;
-        await relocateWithApparentPositionRng(mon, x, y);
+        await relocateWithSetApparxyPRNG(mon, x, y);
         return true;
     };
     api.moveObject = async function moveObject(oid, x, y) {
@@ -483,7 +484,7 @@ function buildApi(mod) {
             const typ = onMap(x, y).typ;
             if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
-        await teleportHeroWithRng(x, y, 0);
+        await teleportHeroWithPRNG(x, y, 0);
         return true;
     };
     // The hero goes to another level at the end of the command, as a level
@@ -553,7 +554,8 @@ function buildApi(mod) {
         return true;
     };
     api.setLock = async function setLock(oid, lock, known) {
-        throwTypeErrorUnless(setLockStates.includes(lock) && [undefined, null, true, false].includes(known), `bad lock "${lock}"`);
+        if (!setLockStates.includes(lock) || ![undefined, null, true, false].includes(known))
+            throw new TypeError(`bad lock "${lock}"`);
         const obj = levelObject(oid)?.obj, type = ext.obj(obj);
         if (!type?.box || !type.mods.has(mod.id)) return false;
         obj.olocked = Number(lock === 'locked');
@@ -604,7 +606,7 @@ function buildApi(mod) {
         const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
-            if (!await tamedog(mon, null, false)) { await removeMonsterWithInventoryResistanceRng(mon); return null; }
+            if (!await tamedog(mon, null, false)) { await removeWithInventoryResistancePRNG(mon); return null; }
         } else if (peaceful === true) {
             mon.mpeaceful = 1;
             Makemon.set_malign(mon);
@@ -645,7 +647,7 @@ function buildApi(mod) {
         const level = levelNamed(mod, levelId), mon = ownedMonster(mid);
         const migrating = chain(game.migrating_mons, 'nmon').find((m) => m.m_id === mid && isOwnSpecies(mod, m));
         if (!isMapPair([x, y]) || !(mon ?? migrating)) return false;
-        if (mon) await migrateMonsterExactZeroRng(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
+        if (mon) await migrateMonsterExactZeroPRNG(mon, ledger_no(level), NH.MIGR_EXACT_XY, { x, y });
         else assign(migrating, { mux: level.dnum, muy: level.dlevel,
             mtrack: [{ x: NH.MIGR_EXACT_XY, y: migrating.mtrack[0].y }, { x, y }, ...migrating.mtrack.slice(2)] });
         return true;
@@ -675,7 +677,7 @@ function buildApi(mod) {
         const mon = ownedMonster(mid);
         if (!mon) return false;
         if (dropInventory === true) await relobj(mon, 1, false);
-        await removeMonsterWithInventoryResistanceRng(mon);
+        await removeWithInventoryResistancePRNG(mon);
         return true;
     };
 
@@ -746,7 +748,7 @@ function buildApi(mod) {
         if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
         setSquare(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
-        if (typ !== NH.ROOM) await floodSquareWithWaterEffectsRng(x, y, typ, t_at(x, y), null);
+        if (typ !== NH.ROOM) await floodSquareWithWaterEffectsPRNG(x, y, typ, t_at(x, y), null);
         else if (NH.u_at(x, y)) await Cmd.pooleffects(false);
         else if (m_at(x, y)) await minliquid(m_at(x, y));
         await vision_recalc(0);
