@@ -104,7 +104,7 @@ const liveMonster = (mid) => liveMonsters().find((m) => m.m_id === mid);
 // Whether a monster is of a species the module `mod` defined.
 const isOwnSpecies = (mod, mon) => ext.mon(mon?.mnum)?.mods.has(mod.id);
 const canMoveMonster = (mon) => mon && !mon.wormno && !mon.mtrapped && mon !== game.u.usteed && mon !== game.u.ustuck;
-const onMap = (x, y) => {
+const mapSquareOrThrowTypeError = (x, y) => {
     throwTypeErrorUnless(isMapPair([x, y]), `(${x}, ${y}) off map`);
     return game.level.at(x, y);
 };
@@ -481,7 +481,7 @@ function buildApi(mod) {
             [u.ux, u.uy] = from;
             if (!placed) return false;
         } else {
-            const typ = onMap(x, y).typ;
+            const typ = mapSquareOrThrowTypeError(x, y).typ;
             if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
         await teleportHeroWithPRNG(x, y, 0);
@@ -506,7 +506,7 @@ function buildApi(mod) {
     };
 
     api.createObject = async function createObject(spec, x, y) {
-        if (x !== undefined) onMap(x, y);
+        if (x !== undefined) mapSquareOrThrowTypeError(x, y);
         const artifact = ext.types.artifacts[spec.artifact];
         throwTypeErrorUnless(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
         // API.md Section 5: allocate via mksobj() BEFORE checking exist_artifact
@@ -598,7 +598,7 @@ function buildApi(mod) {
     api.monster.create = async function create({ id, peaceful, tame, inventory = [] }, x, y) {
         const mndx = monster_named(id)?.mndx;
         throwTypeErrorUnless(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
-        onMap(x, y);
+        mapSquareOrThrowTypeError(x, y);
         throwTypeErrorUnless(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) objectOtyp(spec);
         if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
@@ -683,7 +683,7 @@ function buildApi(mod) {
 
     api.map = {};
     api.map.getmap = function getmap(x, y) {
-        const loc = onMap(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
+        const loc = mapSquareOrThrowTypeError(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
         for (const [k, bit] of entries(getmapFlagBits[typ] ?? {})) flags[k] = !!(bits & bit);
         if (typ === NH.DOOR) flags.nodoor = bits === NH.D_NODOOR;
         const stair = (typ === NH.STAIRS || typ === NH.LADDER) && Makemon.stairway_at(x, y);
@@ -695,14 +695,14 @@ function buildApi(mod) {
             edge: !!loc.edge, candig: !!loc.candig, has_trap: !!t_at(x, y), flags,
         };
     };
-    api.map.isLit = function isLit(x, y) { return !!onMap(x, y).lit || !!(game.viz_array[y][x] & NH.TEMP_LIT); };
+    api.map.isLit = function isLit(x, y) { return !!mapSquareOrThrowTypeError(x, y).lit || !!(game.viz_array[y][x] & NH.TEMP_LIT); };
     // Set, replace, or clear (text === null) the farlook/landmark description
     // of absolute (x, y) in game.level.mapdesc["x,y"], then redraw (0 RNG).
     // Readers: display.js show_glyph_cell()/map_landmark() (glyph and color),
     // cmd.js _do_look_lookat() (farlook text), and ext_permute.js (hides the
     // descriptions during a slide and shifts their keys on commit).
     api.map.setDescription = async function setDescription(x, y, text, color, glyph) {
-        onMap(x, y);
+        mapSquareOrThrowTypeError(x, y);
         throwTypeErrorUnless(text !== null || (color == null && glyph == null), 'bad clear');
         const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
         const next = text === null ? undefined : mapDescription(text, color, glyph);
@@ -716,7 +716,7 @@ function buildApi(mod) {
     // that holds anything, a square already of this kind, and (unless
     // opening a door) a square the hero or anything else obstructs.
     api.map.setStructure = async function setStructure(x, y, kind) {
-        const loc = onMap(x, y);
+        const loc = mapSquareOrThrowTypeError(x, y);
         const [typ, doormask] = mapKind(setStructureKinds, kind);
         const occupied = !!m_at(x, y) || !!game.level.levelObjects[x]?.[y];
         const here = NH.u_at(x, y);
@@ -733,8 +733,8 @@ function buildApi(mod) {
     };
     // Map a rectangle into the hero's memory, as premap_detect() maps a level.
     api.map.reveal = async function reveal(x1, y1, x2, y2) {
-        onMap(x1, y1);
-        onMap(x2, y2);
+        mapSquareOrThrowTypeError(x1, y1);
+        mapSquareOrThrowTypeError(x2, y2);
         throwTypeErrorUnless(x1 <= x2 && y1 <= y2, 'bad rect');
         premap_detect([x1, y1, x2, y2]);
         for (let x = x1; x <= x2; x++) for (let y = y1; y <= y2; y++)
@@ -744,7 +744,7 @@ function buildApi(mod) {
     // operation that can draw from the gameplay PRNG: NetHack's own water
     // handling runs for whoever and whatever is there.
     api.map.setTerrain = async function setTerrain(x, y, kind) {
-        const loc = onMap(x, y), typ = mapKind(setTerrainKinds, kind);
+        const loc = mapSquareOrThrowTypeError(x, y), typ = mapKind(setTerrainKinds, kind);
         if (!EDITABLE_TERRAIN.includes(loc.typ) || loc.typ === typ) return false;
         setSquare(x, y, typ, 0, 0);
         game.vision_full_recalc = 1;
@@ -756,7 +756,7 @@ function buildApi(mod) {
         return true;
     };
     api.map.canSee = async function canSee(x, y) {
-        onMap(x, y);
+        mapSquareOrThrowTypeError(x, y);
         if (game.vision_full_recalc) await vision_recalc(0);
         return !!cansee(x, y);
     };
@@ -765,8 +765,8 @@ function buildApi(mod) {
     // do.js goto_level() clears the overlays right after the `level_leave`
     // hooks; ext_host.js restore() rebuilds them from `level.reflectionState`.
     api.map.reflect = async function reflect(sourceX, sourceY, targetX, targetY) {
-        onMap(sourceX, sourceY);
-        onMap(targetX, targetY);
+        mapSquareOrThrowTypeError(sourceX, sourceY);
+        mapSquareOrThrowTypeError(targetX, targetY);
         game.ext.reflect[`${targetX},${targetY}`] = [sourceX, sourceY];
         const occupied = show_reflection(targetX, targetY, [sourceX, sourceY]);
         // The overlay was already checked; an empty source needs only the base.
@@ -775,7 +775,7 @@ function buildApi(mod) {
     };
     api.map.permuteRectangles = function permuteRectangles(rectangles, order, options) { return permute_rectangles(rectangles, order, options); };
     api.map.unreflect = async function unreflect(targetX, targetY) {
-        onMap(targetX, targetY);
+        mapSquareOrThrowTypeError(targetX, targetY);
         delete game.ext.reflect[`${targetX},${targetY}`];
         native_newsym(targetX, targetY);
         return true;
@@ -819,7 +819,7 @@ function buildApi(mod) {
     api.des.map_description = function map_description({ x, y, text, glyph, color }) {
         x += inBuilder() ? game.gx.xstart : 0;
         y += inBuilder() ? game.gy.ystart : 0;
-        onMap(x, y);
+        mapSquareOrThrowTypeError(x, y);
         const key = mapdescKey(x, y);
         if ((game.level.mapdesc ??= {})[key]) throw new Error(`map_description: ${key} exists`);
         game.level.mapdesc[key] = mapDescription(text, color, glyph);

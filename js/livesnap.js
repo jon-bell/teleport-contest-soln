@@ -106,6 +106,12 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     validatePortableSettings(record, config, global, presentation, refuse);
 }
 
+function validateLaunchConfig(record, config, refuse) {
+    const withDefaultTzOffset = config => ({ ...config, tzOffset: config?.tzOffset ?? 0 });
+    const launchConfig = withDefaultTzOffset(config), savedConfig = withDefaultTzOffset(record.config);
+    for (const key of portableConfigKeysWithoutHistoryLimit) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
+}
+
 // Decode over the bootstrap game; finish RNG, recall and tty state at its first prompt.
 export async function importPortableSave(record) {
     const { manifest, parts } = bundleDefaults(record.game, 'restore');
@@ -1144,9 +1150,7 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
         if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
         commands.add(command);
     }
-    const withDefaultTzOffset = config => ({ ...config, tzOffset: config?.tzOffset ?? 0 });
-    const launchConfig = withDefaultTzOffset(config), savedConfig = withDefaultTzOffset(record.config);
-    for (const key of portableConfigKeysWithoutHistoryLimit) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
+    validateLaunchConfig(record, config, refuse);
     const modules = record.config?.jsModules;
     if (Array.isArray(modules) && !modules.length) refuse('empty jsModules must be omitted');
     // Export includes only enabled modules. Match them as an ordered
