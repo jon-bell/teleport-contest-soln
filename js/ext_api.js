@@ -849,37 +849,49 @@ function buildApi(mod) {
 
 export const ext_api = buildApi;
 
-// Every name a module may read: "step", "map", "map.reveal", ...
-function apiNames(members, prefix = '') {
-    return entries(members).flatMap(([name, member]) => (typeof member === 'function'
-        ? [prefix + name] : [prefix + name, ...apiNames(member, `${prefix}${name}.`)]));
-}
-const PROVIDED_NAMES = new Set(apiNames(buildApi({})));
-
 function missingApi(id, path) {
     throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
 }
 
-// Catch recognizable API references before install, including simple aliases.
-// A computed property can escape this scan. The guards in buildApi check the
-// actual name when code reads it.
-const API_GROUPS = 'des|map|monster|selection|state';
+// Catch recognizable references before install; dynamic names still use the API proxies.
+function lexApi(src) {
+    const token = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\+\+|--|\s+|./gy;
+    const stack = [], parens = [], out = [];
+    let prev = '', depth = 0, i = 0;
+    while (i < src.length) {
+        token.lastIndex = i;
+        let t = token.exec(src)[0];
+        if (t === '`' || t === '}' && stack.at(-1) === depth) {
+            // Consume template text up to its next expression or closing backtick.
+            t = /^[`}](?:\\[\s\S]|[^\\`$]|\$(?!\{))*(?:`|\$\{)/.exec(src.slice(i))[0];
+            if (t[0] === '}') stack.pop();
+            if (t.endsWith('${')) stack.push(depth);
+        } else if (t === '/' && (!/[\w$'")\]]$/.test(prev)
+            || /^(return|throw|case|delete|void|typeof|yield|await|in|of|else|do)$/.test(prev)))
+            t = /^\/(?:\\[^\r\n]|\[(?:\\.|[^\]\\])*\]|[^/\\[\r\n])+\/[a-z]*/.exec(src.slice(i))?.[0] || t;
+        i += t.length;
+        if (/^\s|^\/[/*]/.test(t)) continue;
+        if (t.length > 1 && !/^\w|^['"]\w+['"]$/.test(t)) t = t.endsWith('${') ? ';' : '0';
+        if (t === '{') depth++;
+        if (t === '}') depth--;
+        if (t === '(') parens.push(/^(if|while|for|with|switch|catch)$/.test(prev));
+        prev = t === ')' && parens.pop() ? ';' : t;
+        out.push(t);
+    }
+    return out;
+}
 export function check_api_uses({ id, files }) {
-    const requireProvided = (key, group) => {
-        const name = group ? `${group}.${key}` : key;
-        if (!PROVIDED_NAMES.has(name)) missingApi(id, `api.${name}`);
-    };
+    const provided = buildApi({ id });
     for (const [path, src] of entries(files)) {
         if (path === 'module.json' || typeof src !== 'string') continue;
-        const matches = pattern => src.matchAll(new RegExp(pattern.replaceAll('$G', API_GROUPS), 'g'));
-        for (const [, name] of matches('\\bapi\\.((?:(?:$G)\\.)?\\w+)')) requireProvided(name);
-        for (const [, grp, key] of matches('\\bapi(?:\\.($G))?\\[[\'"](\\w+)[\'"]\\]')) requireProvided(key, grp);
-        for (const [, list, grp] of matches('\\{([^{}]*)\\}\\s*=\\s*api(?:\\.($G))?(?![.\\w])'))
-            for (const item of list.split(',')) {
-                const key = item.trim().split(/[:=\s]/)[0];
-                if (/^\w+$/.test(key)) requireProvided(key, grp);
-            }
-        for (const [, alias, grp] of matches('\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*api(?:\\.($G))?(?![.\\w])'))
-            for (const [, op] of matches(`\\b${alias}\\.((?:(?:$G)\\.)?\\w+)`)) requireProvided(op, grp);
+        let code = lexApi(src).join(' ').replace(/\s*([.\[\]])\s*/g, '$1')
+            .replace(/\[['"](\w+)['"]\]/g, '.$1');
+        for (const [, alias, group] of code.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*api((?:\.\w+)*)(?!\w)/g))
+            code = code.replace(new RegExp(`(?<!\\.)\\b${alias}(?=\\.)`, 'g'), `api${group}`);
+        for (const [, list, group] of code.matchAll(/\{([^{}]*)\}\s*=\s*api((?:\.\w+)*)(?!\w)/g))
+            code += ' ' + list.split(',').map(item => `api${group}.${item.trim().split(/[:=\s]/)[0]}`).join(' ');
+        // Use the same property guards as runtime reads, stopping at API functions.
+        for (const [, name] of code.matchAll(/\bapi\.(\w[\w.]*)/g))
+            name.split('.').reduce((value, key) => typeof value === 'function' ? value : value[key], provided);
     }
 }
