@@ -844,6 +844,7 @@ function reset_cmd_vars(reset_cmdq) {
         cmdq_clear(CQ_REPEAT);
     }
 }
+export { can_do_extcmd };
 async function can_do_extcmd(extcmd) {
     // History requests run no gameplay and cannot be vetoed or handled by hooks.
     if (extcmd.func === 'doundo' || extcmd.func === 'doredo') return true;
