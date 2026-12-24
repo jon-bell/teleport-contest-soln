@@ -10,7 +10,7 @@ import {
 } from './livesnap_map_levels.js';
 import { Commands, EXTCMDLIST, GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME, compileRulePattern, txt2key } from './livesnap_options.js';
 import { COMMAND_CONTEXT, PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
-import { DISPLAY_OPTIONS, MAP_WINDOW } from './livesnap_presentation.js';
+import { DISPLAY_OPTIONS, MAP_WINDOW, symbolNames } from './livesnap_presentation.js';
 import { MODULES, COLUMN_DEFAULTS, bundleDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import * as Tty from './livesnap_tty.js';
@@ -1104,9 +1104,10 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
 function validatePortableSettings(record, config, global, presentation, refuse) {
     // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
     const flags = global.gameplayFlags;
-    for (const rules of [flags?.autopickupExceptions, flags?.messageRules,
-        presentation?.displayOptions?.menuColorRules])
+    const { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] } = presentation?.displayOptions ?? {};
+    for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
         for (const { pattern } of rules ?? []) compileRulePattern(nativeText.dec(pattern));
+    for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     const boundKeys = new Set();
     for (const { key, command } of flags.commandBindings ?? []) {
@@ -1145,6 +1146,14 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
         const modIds = new Set(ids(modExt.modules ?? []));
         if (!modIds.size) refuse('modules extension cannot be empty');
         for (const id of keys(modExt.moduleState ?? {})) if (!modIds.has(id)) refuse(`moduleState names unlisted module ${id}`);
+        const configured = (config?.jsModules ?? []).map(mod => JSON.parse(mod.files['module.json']));
+        for (const { id, version } of modExt.modules) {
+            // Each match uses up the listing before it, so the saved order must agree.
+            while (configured[0] && configured[0].id !== id) configured.shift();
+            if (configured.shift()?.version !== version) refuse('saved module identity or order differs');
+            const { schema_version = version } = modExt.moduleState?.[id] ?? {};
+            if (schema_version !== version) throw new TypeError(`extension ${id}: version ${schema_version} != ${version}`);
+        }
     }
     const nextLight = Number(global.identity?.nextLightSource ?? 0);
     for (const { $ref } of global.ordering?.lightSources ?? []) {

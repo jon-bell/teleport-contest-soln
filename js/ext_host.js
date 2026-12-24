@@ -541,17 +541,13 @@ export const reflections = () => (!loaded.length ? []
 
 // ── Restoring (API.md Section 1, "On import" / "Versioning", & reflectionState)
 // Put back the module state of a saved game whose modules load() has just
-// loaded: each saved api.state map replaces the installed one wholesale (keys
-// install(api) wrote that are absent from `saved` do not survive; no default
-// merging), and the active level's transient reflection overlays are rebuilt
-// directly from its `reflectionState` ([sx, sy, tx, ty] -> "tx,ty": [sx, sy]).
+// loaded, at versions Livesnap's preflight has checked: each saved api.state
+// map replaces the installed one wholesale (keys install(api) wrote that are
+// absent from `saved` do not survive; no default merging), and the active
+// level's transient reflection overlays are rebuilt directly from its
+// `reflectionState` ([sx, sy, tx, ty] -> "tx,ty": [sx, sy]).
 export function restore(moduleState) {
-    for (const { id, version } of loaded) {
-        const saved = moduleState[id];
-        if ('schema_version' in saved && saved.schema_version !== version)
-            throw new TypeError(`extension ${id}: version ${saved.schema_version} != ${version}`);
-        game.ext.state[id] = cloneData(saved);
-    }
+    for (const { id } of loaded) game.ext.state[id] = cloneData(moduleState?.[id] ?? { __host_enabled: true });
     const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = fromEntries((isArray(targets) ? targets : [])
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));

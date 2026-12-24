@@ -46,7 +46,7 @@ const customGlyphOverrides = slot => ({
 const BOULDER_IDX = Symbols.SYM_OFFSETS.X + SYM_BOULDER, BOULDER_DEFAULT = 96;
 const boulderCodePoint = state => state._livesnapBoulderCodePoint ?? (state.go?.ov_primary_syms?.[BOULDER_IDX] || BOULDER_DEFAULT);
 const symbols = Symbols.LOADSYMS.filter(sp => sp.range !== 1);
-const symbolNames = choice(symbols.map(sp => sp.name), symbols.map(sp => sp.idx));
+export const symbolNames = choice(symbols.map(sp => sp.name), symbols.map(sp => sp.idx));
 const symbolOverrides = (field, init) => orderedSet({
     enc: (state, supplied) => {
         const ov = state.go?.[field] ?? [], boulder = boulderCodePoint(state), out = [];
@@ -67,11 +67,7 @@ const symbolOverrides = (field, init) => orderedSet({
         const boulder = state.go?.[field]?.[BOULDER_IDX] || 0;
         init();
         if (boulder) state.go[field][BOULDER_IDX] = boulder;
-        for (const { symbol, codePoint } of wire) {
-            const idx = symbolNames.toValue.get(symbol);
-            if (idx === undefined) throw new Error(`livesnap: unknown symbol override ${symbol}`);
-            state.go[field][idx] = codePoint;
-        }
+        for (const { symbol, codePoint } of wire) state.go[field][symbolNames.dec(symbol)] = codePoint;
     },
 }, `_livesnapSymbolOverrideOrder.${field}`, row => row.symbol);
 const DEF_WARN = [48, 49, 50, 51, 52, 53];
