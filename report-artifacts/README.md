@@ -7,6 +7,10 @@ This directory archives secret-scrubbed human–agent interaction histories, cle
 
 > **Submission exclusion:** `package.json` sets `"phase2": { "sources": ["js"] }`, so `report-artifacts/` is completely excluded from Phase II `codeDelta` and readability scoring (verified `0` added normalized bytes via `node phase2/score-diff.mjs`).
 
+- **[`REFLECTION.md`](REFLECTION.md)** — Substantiated 8-month reflection essay grounded in verbatim human steering quotes, measured outcomes, and combined two-VM cadence/leverage appendices.
+- **[`steering-explorer.html`](steering-explorer.html)** — Self-contained offline interactive calendar heatmap & episode explorer (`237` days, `568` substantive steering episodes, `1,549` verbatim messages, `18` curated landmark turning points, monthly leverage chart, and day×hour rhythm heatmap).
+- **[`combined-steering-episodes.json`](combined-steering-episodes.json)** — Unified machine-readable episode & daily dataset backing `steering-explorer.html`.
+
 ## Combined Eight-Month Human Steering Summary (`May 2 – Dec 24, 2026`)
 
 | VM / Scope | Window | Substantive / Total Human Inputs | Human Sessions | Typed Words | Key Autonomous Output |
