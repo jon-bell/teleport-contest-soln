@@ -5790,7 +5790,7 @@ function _map_paint_cache(level) {
 export function invalidate_map_row(y) {
     game._redrawClean = false;
     const cache = game.level && _MAP_PAINT_CACHE.get(game.level);
-    if (cache) { cache.versions[y]++; }
+    if (cache) cache.versions[y]++;
 }
 /** Semantic glyph identity retained with each immutable physical map cell. */
 export function displayed_glyph_descriptor(loc) {

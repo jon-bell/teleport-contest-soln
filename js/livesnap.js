@@ -1141,7 +1141,14 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
         presentation?.displayOptions?.menuColorRules])
         for (const { pattern } of rules ?? []) compileRulePattern(nativeText.dec(pattern));
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
-    for (const { command } of flags?.commandBindings ?? []) {
+    const boundKeys = new Set();
+    for (const { key, command } of flags.commandBindings ?? []) {
+        const code = txt2key(key);
+        // Portable spellings can alias one byte (^J and <enter>, for example).
+        if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
+            || !code || boundKeys.has(code))
+            refuse('invalid or duplicate command binding key');
+        boundKeys.add(code);
         if (command === 'nothing' || Commands.spkeys_binds.some(binding => binding.name === command)) continue;
         const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
         const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
@@ -1176,17 +1183,5 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
     for (const { $ref } of global.ordering?.lightSources ?? []) {
         const m = /\/light:(\d+)$/.exec($ref);
         if (m && Number(m[1]) >= nextLight) refuse('nextLightSource not above live light');
-    }
-    const bindings = flags.commandBindings;
-    if (bindings?.length) {
-        const codes = new Set();
-        for (const { key } of bindings) {
-            const code = txt2key(key);
-            // Portable spellings can alias one byte (^J and <enter>, for example).
-            if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
-                || !code || codes.has(code))
-                refuse('invalid or duplicate command binding key');
-            codes.add(code);
-        }
     }
 }
