@@ -1,7 +1,7 @@
 // Display options, symbol sets, menu colors, status and map windows.
 import * as Symbols from './symbols.js';
 import { SYM_BOULDER } from './const.js';
-import { bool, choice, fieldsWithCodec, int, nativeText, orderedSet, withDefault, trueByDefault,
+import { bool, choice, fieldsOf, int, nativeText, orderedSet, withDefault, trueByDefault,
 } from './livesnap_codecs.js';
 import * as Colors from './coloratt.js';
 import { compileRulePattern } from './livesnap_options.js';
@@ -82,74 +82,78 @@ const menuAttribute = withDefault(choice(["none","bold","dim","italic","underlin
 //   - `warningCodePoints`: `gw.warnsyms ?? DEF_WARN` (6); `menuColorRules`: reversed `menu_colorings` + `color_attr_parse_str` + `regcomp`.
 //   - `statusConditions`: `CONDTESTS`/`cond_enabled_arr()` -> `game._condEnabled`;
 //     `statusHighlightRules`: `status_hilite_linestr_gather()` (js/botl.js) <-> `store_status_hilite()` (js/options.js).
-export const DISPLAY_OPTIONS = fieldsWithCodec(bool, {
-    useColor: ["iflags.wc_color", trueByDefault],
-    useInverse: ["iflags.wc_inverse", trueByDefault],
-    customColors: ["iflags.customcolors", trueByDefault],
-    customSymbols: ["iflags.customsymbols", trueByDefault],
-    primarySymbolSet: ["", portableSymbolSet(0)],
-    rogueSymbolSet: ["", portableSymbolSet(1)],
-    boulderCodePoint: ["", {
-        enc: boulderCodePoint,
-        dec: (wire, ctx, state) => {
-            state._livesnapBoulderCodePoint = wire;
-            Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
-            if (wire !== BOULDER_DEFAULT) state.go.ov_primary_syms[BOULDER_IDX] = state.go.ov_rogue_syms[BOULDER_IDX] = wire;
-        },
-    }],
-    primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols)],
-    rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols)],
-    warningCodePoints: ["", { enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); } }],
-    primaryCustomGlyphOverrides: ["", customGlyphOverrides(0)],
-    rogueCustomGlyphOverrides: ["", customGlyphOverrides(1)],
-    hitPointBar: "iflags.wc2_hitpointbar",
-    statusLines: ["iflags.wc2_statuslines", choice(["two","three"], [2, 3])],
-    statusHighlightTurns: ["iflags.hilite_delta", int],
-    statusHighlightRules: ["", {
-        enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
-        dec: (rules, ctx, game) => {
-            game.status_field_hilites = []; game.status_condition_hilites = [];
-            for (const rule of rules) Options.store_status_hilite(nativeText.dec(rule));
-        },
-    }],
-    statusConditions: ["", orderedSet({
-        enc: () => Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]),
-        dec: (keys, ctx, state) => {
-            state._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0]));
-            for (const [name] of Options.CONDTESTS) state.flags[`cond_${name}`] = keys.includes(name);    // the word the status line reads
-        },
-    }, '_livesnapStatusConditionOrder')],
-    statusConditionSort: ["condmenu_sortorder", choice(["alphabetical","ranking"])],
-    persistentInventory: "iflags.perm_invent",
-    persistentInventoryMode: ["iflags.perminv_mode", choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8])],
-    menuHeadingColor: ["iflags.menu_headings.color", withDefault(choice(["black","red","green","brown","blue","magenta","cyan","gray","orange","light green","yellow","light blue","light magenta","light cyan","white","no color"], [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8)],
-    menuHeadingAttribute: ["iflags.menu_headings.attr", menuAttribute],
-    menuObjectSymbols: ["iflags.menuobjsyms", withDefault(choice(["none","headers","entries","headers and entries","entries without headers","headers or entries"]), 4)],
-    menuOverlay: ["iflags.menu_overlay", trueByDefault],
-    useMenuColor: "iflags.use_menu_color",
-    menuColorRules: ["", {
-        enc: state => (state.menu_colorings ?? []).toReversed().map(record => ({
-            pattern: nativeText.enc(record.origstr ?? record.match.source),
-            colorSpec: Colors.clr2colorname(record.color) + (record.attr ? `&${Colors.attr2attrname(record.attr)}` : ''),
-        })),
-        dec: (wire, ctx, state) => {
-            state.menu_colorings = wire.length ? wire.toReversed().map(({ pattern, colorSpec }) => {
-                const ca = {};
-                if (!Colors.color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
-                const p = nativeText.dec(pattern);
-                return { match: compileRulePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
-            }) : null;
-        },
-    }],
-    topScoresWindow: "iflags.toptenwin",
-});
+export const DISPLAY_OPTIONS = [
+    ...fieldsOf(bool, {
+        useColor: ["wc_color", trueByDefault],
+        useInverse: ["wc_inverse", trueByDefault],
+        customColors: ["customcolors", trueByDefault],
+        customSymbols: ["customsymbols", trueByDefault],
+        primarySymbolSet: ["", portableSymbolSet(0)],
+        rogueSymbolSet: ["", portableSymbolSet(1)],
+        boulderCodePoint: ["", {
+            enc: boulderCodePoint,
+            dec: (wire, ctx, state) => {
+                state._livesnapBoulderCodePoint = wire;
+                Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
+                if (wire !== BOULDER_DEFAULT) state.go.ov_primary_syms[BOULDER_IDX] = state.go.ov_rogue_syms[BOULDER_IDX] = wire;
+            },
+        }],
+        primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols)],
+        rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols)],
+        warningCodePoints: ["", { enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); } }],
+        primaryCustomGlyphOverrides: ["", customGlyphOverrides(0)],
+        rogueCustomGlyphOverrides: ["", customGlyphOverrides(1)],
+        hitPointBar: "wc2_hitpointbar",
+        statusLines: ["wc2_statuslines", choice(["two","three"], [2, 3])],
+        statusHighlightTurns: ["hilite_delta", int],
+        statusHighlightRules: ["", {
+            enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
+            dec: (rules, ctx, game) => {
+                game.status_field_hilites = []; game.status_condition_hilites = [];
+                for (const rule of rules) Options.store_status_hilite(nativeText.dec(rule));
+            },
+        }],
+        statusConditions: ["", orderedSet({
+            enc: () => Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]),
+            dec: (keys, ctx, state) => {
+                state._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0]));
+                for (const [name] of Options.CONDTESTS) state.flags[`cond_${name}`] = keys.includes(name);    // the word the status line reads
+            },
+        }, '_livesnapStatusConditionOrder')],
+    }, 'iflags'),
+    ['statusConditionSort', 'condmenu_sortorder', choice(["alphabetical","ranking"])],
+    ...fieldsOf(bool, {
+        persistentInventory: "perm_invent",
+        persistentInventoryMode: ["perminv_mode", choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8])],
+        menuHeadingColor: ["menu_headings.color", withDefault(choice(["black","red","green","brown","blue","magenta","cyan","gray","orange","light green","yellow","light blue","light magenta","light cyan","white","no color"], [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8)],
+        menuHeadingAttribute: ["menu_headings.attr", menuAttribute],
+        menuObjectSymbols: ["menuobjsyms", withDefault(choice(["none","headers","entries","headers and entries","entries without headers","headers or entries"]), 4)],
+        menuOverlay: ["menu_overlay", trueByDefault],
+        useMenuColor: "use_menu_color",
+        menuColorRules: ["", {
+            enc: state => (state.menu_colorings ?? []).toReversed().map(record => ({
+                pattern: nativeText.enc(record.origstr ?? record.match.source),
+                colorSpec: Colors.clr2colorname(record.color) + (record.attr ? `&${Colors.attr2attrname(record.attr)}` : ''),
+            })),
+            dec: (wire, ctx, state) => {
+                state.menu_colorings = wire.length ? wire.toReversed().map(({ pattern, colorSpec }) => {
+                    const ca = {};
+                    if (!Colors.color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
+                    const p = nativeText.dec(pattern);
+                    return { match: compileRulePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
+                }) : null;
+            },
+        }],
+        topScoresWindow: "toptenwin",
+    }, 'iflags'),
+];
 const COORD_DISPLAY = withDefault(choice(["none","map","compass","full compass","screen"], [...'nmcfs']), "n");
-export const MAP_WINDOW = fieldsWithCodec(bool, {
-    highlightPets: "iflags.wc_hilite_pet",
-    highlightObjectPiles: "iflags.hilite_pile",
-    useLocationMenus: "iflags.getloc_usemenu",
-    coordinateDisplay: ["iflags.getpos_coords", { enc: value => COORD_DISPLAY.enc(value || 'n'), dec: COORD_DISPLAY.dec }],
-    locationFilter: ["iflags.getloc_filter", choice(["none","view","area"])],
-    skipSimilarTerrain: "iflags.getloc_moveskip",
-    petHighlightAttribute: ["iflags.wc2_petattr", menuAttribute],
-});
+export const MAP_WINDOW = fieldsOf(bool, {
+    highlightPets: "wc_hilite_pet",
+    highlightObjectPiles: "hilite_pile",
+    useLocationMenus: "getloc_usemenu",
+    coordinateDisplay: ["getpos_coords", { enc: value => COORD_DISPLAY.enc(value || 'n'), dec: COORD_DISPLAY.dec }],
+    locationFilter: ["getloc_filter", choice(["none","view","area"])],
+    skipSimilarTerrain: "getloc_moveskip",
+    petHighlightAttribute: ["wc2_petattr", menuAttribute],
+}, 'iflags');
