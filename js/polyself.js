@@ -1963,8 +1963,9 @@ export async function polyself(psflags) {
     // sex_change_ok and all target selection.  The current JS rehumanize body
     // performs the state and display work itself; returning preserves that
     // control flow and, crucially, avoids drawing RNG for a second transform.
-    if (directRevert)
+    if (directRevert) {
         return;
+    }
 
     // C polyself.c:698-706 — random "ordinary" monster pick loop (only if no form yet).
     if (mntmp < LOW_PM) {

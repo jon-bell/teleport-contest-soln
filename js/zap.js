@@ -1324,7 +1324,8 @@ export async function revive(corpse, by_hero) {
     if (gender === CORPSTAT_MALE) mmflags |= MM_MALE;
     else if (gender === CORPSTAT_FEMALE) mmflags |= MM_FEMALE;
     const mtype = { value: corpse.corpsenm };
-    let mon, use_corpse_name = true;
+    let mon;
+    let use_corpse_name = true;
     if (cant_revive(mtype, true, corpse)) {
         mon = await makemon(permonstTemplate(mtype.value), x, y, mmflags);
         if (mon) {

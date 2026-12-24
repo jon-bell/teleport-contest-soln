@@ -3950,7 +3950,8 @@ async function gulpmu(mtmp, mattk) {
     const mndx = (mtmp.mnum ?? mtmp.mndx ?? -1) | 0;
     /* C mhitu.c:1292 — evaluated at declaration, BEFORE the !u.uswallow test. */
     let tmp = d((mattk.damn | 0), (mattk.damd | 0));
-    let physical_damage = false, total_digestion = false;
+    let physical_damage = false;
+    let total_digestion = false;
 
     if (!(u.uswallow | 0)) { /* swallows you */
         const omx = mtmp.mx | 0, omy = mtmp.my | 0;

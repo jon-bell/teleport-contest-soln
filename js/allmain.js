@@ -4776,7 +4776,8 @@ async function moveloop_command_faithful(preMoveUz, _preRhackMsg, _learnBegunEar
                 const frame = g._eatPreEffectFrame;
                 let committed = segs[0];
                 let committedEnd = committed.length;
-                let ownerAfterEsc = false, stoppedTopline;
+                let ownerAfterEsc = false;
+                let stoppedTopline;
                 for (const seg of segs.slice(1)) {
                     /* topl.c:257-300: the owner of an ESC'd more() turned WIN_STOP
                      * live, so every later pline of this rhack is swallowed. */

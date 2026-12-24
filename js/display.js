@@ -7239,7 +7239,8 @@ const _escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function _locate_extra_tfields(row) {
     const plain = String(row).replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(+n)).replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
     const dlm = new RegExp(`^(\\S.*?)(?= +${_escRe(gold_status_char())}:)`).exec(plain);
-    let desc = '', from = -1;
+    let desc = '';
+    let from = -1;
     if (dlm && !_threeStatusLines()) {
         const xpAt = plain.indexOf(' Xp:', dlm[1].length);
         const hdAt = plain.indexOf(' HD:', dlm[1].length);
@@ -14814,8 +14815,7 @@ function _flush_screen_repaint(mode) {
     if (game?.level) {
         if (game._lastFlushFrame && game._lastFlushFrame.level !== game.level)
             game._prevLevelFlushFrame = game._lastFlushFrame;
-        const _cells = _capture_painted_cells();
-        game._lastFlushFrame = { cells: _cells, moves: _painted_moves(),
+        game._lastFlushFrame = { cells: _capture_painted_cells(), moves: _painted_moves(),
                                  epoch: _flush_epoch,
                                  seq: game._toplShownSeq | 0,
                                  botlSeq: game._botlPaintSeq | 0,

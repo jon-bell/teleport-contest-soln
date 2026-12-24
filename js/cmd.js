@@ -20238,16 +20238,12 @@ async function handler_rebind_keys_add(keyfirst) {
         /* Save the old command before bind_key overwrites or frees
            the binding returned by cmdbind_get. */
         const binding = cmdbind_get(key);
-        const previousBinding = binding && { cmd: binding.cmd };
+        const prevcmd = binding && { cmd: binding.cmd };
         if (bind_key(key, cmdstr, true)) {
-            const rebinding = previousBinding && previousBinding.cmd !== ec;
-            if (rebinding) {
-                flushed = true;
-                await pline(`Changed key '${key2txt(key)}' from "${previousBinding.cmd.name}" to "${cmdstr}".`);
-            } else if (!previousBinding) {
-                flushed = true;
-                await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
-            }
+            if (prevcmd && prevcmd.cmd !== ec)
+                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.cmd.name}" to "${cmdstr}".`);
+            else if (!prevcmd)
+                flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
         } else {
             await pline('Key binding failed?!');
             flushed = true;

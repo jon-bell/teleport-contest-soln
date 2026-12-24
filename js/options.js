@@ -926,7 +926,7 @@ export function parseNethackrc(rc, only = null) {
      * parseoptions() call clears after it has recursed on the rest of the
      * line, so complain_about_duplicate() prints " (via alias: %s)" only for
      * an element that was itself matched through an alias. */
-    let currentOptionUsedAlias = false;
+    let lineAliasSticky = false;
     const viaAlias = (opts) => {
         const allopt = option_state().allopt;
         for (const r of allopt) {
@@ -939,7 +939,7 @@ export function parseNethackrc(rc, only = null) {
         if (lineDupDone) return;
         lineDupDone = true;
         lineIsDup = compoundSeen.has(name);
-        if (!alias && currentOptionUsedAlias)
+        if (!alias && lineAliasSticky)
             alias = option_state().allopt.find(r => r.name === name)?.alias ?? '(null)';
         if (compoundSeen.has(name))
             config_error_add('compound option specified multiple times: %s%s', name, alias ? ` (via alias: ${alias})` : '');
@@ -1087,7 +1087,7 @@ export function parseNethackrc(rc, only = null) {
         // parseoptions() handles the suffix recursively before the first
         // entry. Across RC lines, the ordinary file order is retained.
         for (const optText of optMatch[1].split(',').reverse()) {
-            currentOptionUsedAlias = false;   /* options.c:521: reset after the recursion */
+            lineAliasSticky = false;   /* options.c:521: reset after the recursion */
             /* C cfgfiles.c read_config_file -> parseoptions(): the option text is
              * the FILE's bytes, so every handler below (and every config_error_add
              * quoting a value: "Unknown role 'caf\xc3\xa9'", a packorder class per
@@ -1116,11 +1116,11 @@ export function parseNethackrc(rc, only = null) {
             let menuname = (menusep < 0 ? menuopts : menuopts.slice(0, menusep)).replace(C_SPACE_EDGES, '').toLowerCase();
             if (only && !(menuname.length >= 3 && only.startsWith(menuname))) continue;
             const menuval = menusep < 0 ? '' : menuopts.slice(menusep + 1);
-            if (viaAlias(menuopts)) currentOptionUsedAlias = true;   /* C options.c:610 */
+            if (viaAlias(menuopts)) lineAliasSticky = true;   /* C options.c:610 */
             const compoundAlias = option_state().allopt.find(r => r.type === 'C'
                 && r.alias === menuname && r.name !== 'paranoid_confirmation');
             if (compoundAlias) menuname = compoundAlias.name;
-            const boolAlias = currentOptionUsedAlias && OPTION_DEFINITIONS.find(d => d.type === 'B'
+            const boolAlias = lineAliasSticky && OPTION_DEFINITIONS.find(d => d.type === 'B'
                 && d.name !== 'female' && d.alias && match_optname(menuopts, d.alias, d.alias.length, true));
             if (boolAlias) menuname = boolAlias.name;
             /* C options.c:620-628: duplicate_opt_detection() + complain_about_duplicate()
@@ -1262,7 +1262,7 @@ export function parseNethackrc(rc, only = null) {
             }
             if (menuname.length >= 3 && ('female'.startsWith(menuname) || 'male'.startsWith(menuname))) {
                 if (bool_dup_seen.has('female'))
-                    config_error_add(`boolean option specified multiple times: female${('male'.startsWith(menuname) || currentOptionUsedAlias) ? ' (via alias: male)' : ''}`);
+                    config_error_add(`boolean option specified multiple times: female${('male'.startsWith(menuname) || lineAliasSticky) ? ' (via alias: male)' : ''}`);
                 bool_dup_seen.add('female');
                 let isFemale = 'female'.startsWith(menuname) ? !menunegated : menunegated;
                 const op = menuval.toLowerCase();
@@ -5758,16 +5758,16 @@ export function parsebindings(bindings) {
     bind = bindings.indexOf(':');
     if (bind < 0) return false;
     const command = trimspaces(bindings.slice(bind + 1));
-    const keyText = bindings.slice(0, bind);
+    bindings = bindings.slice(0, bind);
     const mousebtn_names = ['mouse1', 'mouse2'];
     for (let i = 0; i < mousebtn_names.length; i++) {
-        if (keyText !== mousebtn_names[i]) continue;
+        if (bindings !== mousebtn_names[i]) continue;
         if (!bind_mousebtn(i + 1, command)) config_error_add('Error binding mouse button %i', i + 1);
         else return ret;
     }
-    const key = txt2key(keyText);
+    const key = txt2key(bindings);
     if (!key) {
-        config_error_add("Unknown key binding key '%s'", keyText);
+        config_error_add("Unknown key binding key '%s'", bindings);
         return false;
     }
     if (bind_specialkey(key, command)) return ret;

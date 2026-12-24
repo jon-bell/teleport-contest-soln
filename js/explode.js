@@ -297,7 +297,8 @@ export async function explode(x, y, type, dam, olet, expltype) {
     let starting = true;
     let visible = false, any_shield = false;
     let uhurt = 0; /* 0=unhurt, 1=items damaged, 2=you and items damaged */
-    let str = null, unmorphed_str;
+    let str = null;
+    let unmorphed_str;
     let mtmp, mdef = null;
     let adtyp;
     const explmask = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
