@@ -256,6 +256,7 @@ export async function importPortableSave(record) {
     // and the later restoration of the private buffer.
     paintWithoutTerrainAnnouncements(() => restoreMapMemoryAndDrawnGlyphs(game.level, activePart.map,
         drawnGlyphs, { ...ctx, wallSet: wallSet(game.u.uz) }));
+    const heroCell = game.level.at(game.u.ux, game.u.uy), heroMemory = heroCell?.remembered_glyph;
     // Public object glyphs name the prototype; own saves retain module memory separately.
     for (const [part, cellIndex, id] of savedTty?.moduleMemory ?? []) {
         const level = part === currentLevel ? game.level : game.levelStore.get(idNum(part))?.level;
@@ -292,6 +293,8 @@ export async function importPortableSave(record) {
             delete game._pendingDeleted;
         }
         if (reflections) game.ext.reflect = structuredClone(reflections);
+        // An underwater redraw leaves vision pending; its look re-rolls a hallucinated memory here.
+        if (heroCell) heroCell.remembered_glyph = heroMemory;
         const pending = history.pendingMessage, len = game._msg_history.length, off = history.messageRecallOffset;
         const PREVMSG_OLDEST_BEYOND_RING = -2;
         if (off) assign(game, {

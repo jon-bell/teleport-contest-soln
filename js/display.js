@@ -14483,7 +14483,7 @@ async function _flush_screen_body(mode, repaint = true) {
                  * incoming owner was drawn (skip sampled before more()); each
                  * later message either joins the buffer (:266-272) or
                  * replaces it, filing the old one (:280/:290). */
-                if (_rel > 0 && pageHasIncomingOwner) {
+                if (_rel > 0) {
                     const _js = remainderJoins || [];
                     let _buf = null;
                     for (let _i = 0; _i <= _js.length; _i++) {
