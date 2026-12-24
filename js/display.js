@@ -3532,6 +3532,10 @@ export async function flash_glyph_at(x, y, glyph, repeatcount) {
         if (i & 1) {
             _show_remembered_glyph(x, y, background);
         } else {
+            if (glyph.cls === GLYPHCLS_MON && Number.isInteger(glyph.glyph))
+                _pendingMonGlyph = glyph.glyph;
+            if (glyph.cls === GLYPHCLS_OBJ && glyph.otyp === STATUE)
+                _pendingObjFemale = !!glyph.female;
             show_glyph_cell(x, y, glyph.ch, glyph.color, !!(glyph.decgfx ?? glyph.dec),
                             _glyph_attr(glyph), glyph.cls ?? GLYPHCLS_CMAP, !!glyph.isWarning,
                             glyph.otyp, glyph.corpsenm, glyph.ttyp, glyph.cmap, !!glyph.objpile, glyph.warningLevel);
@@ -17651,6 +17655,8 @@ function _boom_glyph_cell(glyph) {
  * show_glyph note): objects pass a resolved cell, zap/boom glyphs are numbers. */
 function _tmp_show(x, y, glyph) {
     if (glyph && typeof glyph === 'object' && glyph.ch !== undefined) {
+        if (glyph.cls === GLYPHCLS_MON && Number.isInteger(glyph.glyph))
+            _pendingMonGlyph = glyph.glyph;
         show_glyph_cell(x, y, glyph.ch, glyph.color, glyph.decgfx,
                         _glyph_attr(glyph), glyph.cls, !!glyph.isWarning, glyph.otyp,
                         glyph.corpsenm, glyph.ttyp, null, glyph.objpile, glyph.warningLevel);
