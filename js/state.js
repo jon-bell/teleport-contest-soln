@@ -176,11 +176,6 @@ export function immutableCopy(value) {
 }
 
 export function captureState() {
-    // Display owns this Map and copies it before writing. Imported paint
-    // can contain mutable records, which still need the normal graph walk.
-    const phys = game._epyxPhys;
-    if (phys && !phys[IMMUTABLE] && phys.values().every(cell => cell?.[IMMUTABLE]))
-        phys[IMMUTABLE] = true;
     const copies = startPass();
     // Pre-register an empty replacement Map for `levelStore` so the main pass
     // does not walk stored levels; copy them afterwards, once
