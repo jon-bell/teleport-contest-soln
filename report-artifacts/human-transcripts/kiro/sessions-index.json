@@ -1,0 +1,46 @@
+[
+  {
+    "file": "2026-05-02_53fe2bcd.md",
+    "raw_gz": "raw/2026-05-02_53fe2bcd.jsonl.gz",
+    "session_id": "53fe2bcd-2c2a-42de-897e-c0932aaf4636",
+    "created_at": "2026-05-02T22:20:03.021094915Z",
+    "cwd": "/home/researcher/teleport-contest",
+    "human_prompts": 17,
+    "assistant_messages": 387,
+    "tool_results": 369,
+    "title_preview": "check out our docs and esp <attached_file path=\"PLAN.md\">"
+  },
+  {
+    "file": "2026-05-02_8eb7cee9.md",
+    "raw_gz": "raw/2026-05-02_8eb7cee9.jsonl.gz",
+    "session_id": "8eb7cee9-4ab9-4323-8f8e-0ad2dc1edb87",
+    "created_at": "2026-05-02T12:45:19.554619315Z",
+    "cwd": "/home/researcher/contest-linked",
+    "human_prompts": 11,
+    "assistant_messages": 286,
+    "tool_results": 275,
+    "title_preview": "Please examine our project. We need to implement the linked crossover mutators. Read this:"
+  },
+  {
+    "file": "2026-05-02_a8f40975.md",
+    "raw_gz": "raw/2026-05-02_a8f40975.jsonl.gz",
+    "session_id": "a8f40975-b12e-4400-9743-e51e8847a064",
+    "created_at": "2026-05-02T15:38:25.948887136Z",
+    "cwd": "/home/researcher/teleport-contest",
+    "human_prompts": 20,
+    "assistant_messages": 284,
+    "tool_results": 264,
+    "title_preview": "examine our harness and project atatus, confirm you can connext to redis, and then assume the role of orechestrator, lau"
+  },
+  {
+    "file": "2026-05-02_f06fb532.md",
+    "raw_gz": "raw/2026-05-02_f06fb532.jsonl.gz",
+    "session_id": "f06fb532-be35-448c-9312-5977cd3c5764",
+    "created_at": "2026-05-02T12:42:52.294615960Z",
+    "cwd": "/home/researcher/contest-linked",
+    "human_prompts": 1,
+    "assistant_messages": 3,
+    "tool_results": 2,
+    "title_preview": "Please examine our project. We need to implement the linked crossover mutators. Read this: https://www.jonbell.net/prepr"
+  }
+]

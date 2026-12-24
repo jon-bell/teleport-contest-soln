@@ -1,0 +1,120 @@
+{
+  "generated_at_utc": "2026-12-24T01:30:26Z",
+  "source_host": "coder-mazes",
+  "coverage_note": "Interactive human prompt logs on this VM cover 2026-05-02 through 2026-08-12 (plus a 2026-09-03 Codex trial); after Aug 12 primary interactive steering moved to another machine.",
+  "human_interactions": {
+    "total_inputs": 950,
+    "substantive_inputs": 766,
+    "control_slash_commands": 183,
+    "redacted_pastes": 1,
+    "total_typed_words": 10937,
+    "by_tool": {
+      "kiro": {
+        "total": 49,
+        "substantive": 49,
+        "sessions": 4,
+        "active_days": 1,
+        "typed_words": 722
+      },
+      "cursor": {
+        "total": 33,
+        "substantive": 33,
+        "sessions": 10,
+        "active_days": 3,
+        "typed_words": 380
+      },
+      "claude": {
+        "total": 844,
+        "substantive": 661,
+        "sessions": 74,
+        "active_days": 86,
+        "typed_words": 9192
+      },
+      "codex": {
+        "total": 24,
+        "substantive": 23,
+        "sessions": 9,
+        "active_days": 1,
+        "typed_words": 643
+      }
+    },
+    "claude_episodes_30m_gap": {
+      "total_episodes": 344,
+      "single_message_checkins": 170,
+      "multi_message_bursts": 174,
+      "multi_burst_median_min": 9.2,
+      "multi_burst_mean_min": 18.43,
+      "estimated_total_keyboard_hours": 59.1
+    }
+  },
+  "automated_runs_logged_on_vm": {
+    "kiro_workers": 84,
+    "cursor_workers": 509,
+    "hermes_workers": 498,
+    "codex_sep3_subagents": 18,
+    "antigravity_nov_workers": 729,
+    "antigravity_readprobe_evals": 109894
+  },
+  "archived_claude_memories": {
+    "teleport-contest": 339,
+    "tp-infra": 13
+  },
+  "archived_key_docs": [
+    "ROUND_4_RETROSPECTIVE.md",
+    "PORTER_ROUND_POST_INFRA_REPORT.md",
+    "RETROSPECTIVE-frontier-sweep-seed0002.md",
+    "RETROSPECTIVE-umovement-keystone.md",
+    "handoff-2026-05-28-fuzzer-keystone.md",
+    "SESSION-STATUS-2026-07-12.md",
+    "SCORE-FRONTIER-2026-07-13.md",
+    "PLAN-10X-THROUGHPUT-2026-07-13.md",
+    "HANDOFF-2026-09-02-FINAL.md",
+    "PLAN-PORTING-ACCELERATION-2026-09-05.md",
+    "PORT-COMPLETION-LEDGER.md",
+    "INCIDENT_CATALOG.md",
+    "ARCHITECTURE.md",
+    "BANDIT.md",
+    "CONTEXT_INJECTION_METRICS.md"
+  ],
+  "monthly_leverage": [
+    {
+      "window": "2026-05 (May 2\u201331)",
+      "commits_teleport_contest": 873,
+      "substantive_prompts_all_tools": 387,
+      "substantive_prompts_claude": 305,
+      "commits_per_substantive_prompt_all": "2.26",
+      "commits_per_substantive_prompt_claude": "2.86"
+    },
+    {
+      "window": "2026-06 (Jun 1\u201330)",
+      "commits_teleport_contest": 1477,
+      "substantive_prompts_all_tools": 223,
+      "substantive_prompts_claude": 223,
+      "commits_per_substantive_prompt_all": "6.62",
+      "commits_per_substantive_prompt_claude": "6.62"
+    },
+    {
+      "window": "2026-07 (Jul 1\u201331)",
+      "commits_teleport_contest": 1934,
+      "substantive_prompts_all_tools": 78,
+      "substantive_prompts_claude": 78,
+      "commits_per_substantive_prompt_all": "24.79",
+      "commits_per_substantive_prompt_claude": "24.79"
+    },
+    {
+      "window": "2026-08 (Aug 1\u201312, pre-migration to other machine)",
+      "commits_teleport_contest": 559,
+      "substantive_prompts_all_tools": 55,
+      "substantive_prompts_claude": 55,
+      "commits_per_substantive_prompt_all": "10.16",
+      "commits_per_substantive_prompt_claude": "10.16"
+    }
+  ],
+  "redactions_applied": {
+    "openai_key": 8,
+    "env_secret": 10,
+    "private_key": 5,
+    "codex_pasted_token": 1,
+    "hf_token": 1
+  }
+}

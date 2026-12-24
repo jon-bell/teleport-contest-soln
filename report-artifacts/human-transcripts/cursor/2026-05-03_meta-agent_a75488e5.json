@@ -1,0 +1,48 @@
+{
+  "agent_id": "a75488e5-8942-46de-a60d-4d689e06ccc9",
+  "name": "Meta Agent",
+  "created_at": "2026-05-03T15:04:22Z",
+  "human_prompts": 1,
+  "assistant_messages": 4,
+  "tool_messages": 11,
+  "turns": [
+    {
+      "role": "user",
+      "text": "/meta"
+    },
+    {
+      "role": "assistant",
+      "text": "Running the meta workflow: reading required project files and gathering available local evidence for a fleet-health report.",
+      "tools": [
+        "Read",
+        "Glob",
+        "Glob"
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "tools": [
+        "Read",
+        "Read",
+        "Shell",
+        "Grep"
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "tools": [
+        "Read",
+        "Read",
+        "Read",
+        "Read"
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "## Meta report — `meta:reports:2026-05-03`\n\n**Invocation mode:** treated as **daily** (no `focus` / `window` / `context` task payload).\n\n**Charter coherence:** `docs/CARDINAL_RULES.md` and all seven role skills under `.claude/skills/` remain aligned on precedence (cardinals → `CLAUDE.md` → role skills) and on division of labor (porter/triage/harness/orchestrator/meta). The orchestrator skill’s **v0 wiring** note (`tools/orchestrator/index.js`, `@cursor/sdk` vs `agent` CLI) matches the current `CLAUDE.md` bullets, which reduces doc/process drift once the in-flight edits land.\n\n---\n\n### Telemetry summary (repository-visible only)\n\n**Live fleet telemetry:** Not pulled. This environment did not authenticate to Prometheus, Redis (`tasks:*`, `bandit:*`, `corpus:*`), or a PR archive, so **per-role success rates, token/cost distributions, gate-failure histograms, bug-board age, and lineage Parquet** are unavailable here. A full meta daily run should attach those sources before inferring patterns.\n\n**Local proxy signals:**\n\n| Signal | Observation |\n|--------|-------------|\n| Recent commits | Harness/mutator/bandit/lineage work (`89299de`, `e70b29a`), IR/oracle/orchestrator pipeline (`65c8810`), recorder boundary fix (`fbbdddc`). |\n| Working tree (`cursor` branch) | Substantial updates to `tools/orchestrator/index.js`, orchestrator README, `CLAUDE.md`, `package.json` / lockfile — likely Cursor SDK + orchestrator v0 alignment. |\n| Meta artifacts in repo | No `meta/proposals/` or `meta/experiments/` tree yet; only `.claude/skills/meta/SKILL.md` describes those paths. |\n\n**Weekly campaign-efficacy cadence (seven lineage plots):** Today is **Sunday, 2026-05-03**. Per the meta charter, the next **Monday** slot should recompute plots from the prior 7 days of lineage Parquet and post to `meta:reports:campaign:<date>`. That rerun was **not** executed here (no Parquet / no corruption checks).\n\n---\n\n### Patterns and proposals\n\n**Evidence-backed fleet patterns:** **None filed.** Meta requires **≥3 concrete artifacts** (task IDs, divergence hashes, PRs with links) per pattern before a `proposal_id` or charter change. Repository history alone does not substitute for task/gate/Redis evidence.\n\n**Operational note (not a formal proposal):** When orchestrator + `CLAUDE.md` changes merge, verify READMEs and skills still agree on env vars (`CURSOR_API_KEY`, `CURSOR_ORCHESTRATOR_BACKEND`, `agent login`). That is a coherence check, not a behavior experiment.\n\n---\n\n### Actions taken vs meta hard rules\n\n- **No edits** to `.claude/skills/`, `docs/`, or new `meta/proposals/*` — meta **proposes via human-reviewed PRs**, not direct enactment from this chat.\n- **No behavioral A/B** designed without metrics baseline.\n\n---\n\n### What a complete next daily run should add\n\n1. Snapshot from Prometheus + Redis + PR metadata for the chosen `window`.  \n2. If any pattern emerges, attach **≥3 artifacts** and draft **one proposal per pattern** (`meta/proposals/<id>.md` + optional `meta/experiments/<id>.yaml`) on a branch for human review.  \n3. On **2026-05-04 (Monday)**, run the **lineage Parquet** pipeline and post `meta:reports:campaign:2026-05-04` with the seven plots and CIs only.\n\nIf you want this keyed as **investigate** or **experiment_review**, send the YAML task block (with `focus`, `window`, `context`) so the report can target a specific role or an open experiment.",
+      "tools": []
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+[
+  {
+    "file": "2026-05-03_plan-migrator_829be25c.md",
+    "raw_gz": "raw/2026-05-03_plan-migrator_829be25c.jsonl.gz",
+    "agent_id": "829be25c-19de-4b74-adec-483f22abcc98",
+    "name": "Plan Migrator",
+    "created_at": "2026-05-03T14:47:58Z",
+    "human_prompts": 4,
+    "assistant_messages": 59,
+    "tool_messages": 113,
+    "first_prompt": "Examine the plans in this project. Perform necessary migrations to go from claude code \\agents to cursor agents. We will"
+  },
+  {
+    "file": "2026-05-03_meta-agent_a75488e5.md",
+    "raw_gz": "raw/2026-05-03_meta-agent_a75488e5.jsonl.gz",
+    "agent_id": "a75488e5-8942-46de-a60d-4d689e06ccc9",
+    "name": "Meta Agent",
+    "created_at": "2026-05-03T15:04:22Z",
+    "human_prompts": 1,
+    "assistant_messages": 4,
+    "tool_messages": 11,
+    "first_prompt": "/meta"
+  },
+  {
+    "file": "2026-05-03_master-orchestrator_ada114d5.md",
+    "raw_gz": "raw/2026-05-03_master-orchestrator_ada114d5.jsonl.gz",
+    "agent_id": "ada114d5-af30-4570-91c0-1b6bde9d1f6a",
+    "name": "Master Orchestrator",
+    "created_at": "2026-05-03T15:05:32Z",
+    "human_prompts": 3,
+    "assistant_messages": 28,
+    "tool_messages": 42,
+    "first_prompt": "/orchestrator"
+  },
+  {
+    "file": "2026-05-03_orchestration-debugger_276bfc51.md",
+    "raw_gz": "raw/2026-05-03_orchestration-debugger_276bfc51.jsonl.gz",
+    "agent_id": "276bfc51-2e26-4716-b95b-4402eb64e8ee",
+    "name": "Orchestration Debugger",
+    "created_at": "2026-05-03T16:39:54Z",
+    "human_prompts": 1,
+    "assistant_messages": 10,
+    "tool_messages": 16,
+    "first_prompt": "We are still finalizing our orchestration agent loop. Please update our script to have better debug output and help us u"
+  },
+  {
+    "file": "2026-05-03_orchestrator-debug_6b0feb88.md",
+    "raw_gz": "raw/2026-05-03_orchestrator-debug_6b0feb88.jsonl.gz",
+    "agent_id": "6b0feb88-3f82-4eac-97af-8008ad86996e",
+    "name": "Orchestrator Debug",
+    "created_at": "2026-05-03T19:19:45Z",
+    "human_prompts": 3,
+    "assistant_messages": 27,
+    "tool_messages": 36,
+    "first_prompt": "Give us orchestrator-debug: a new skill that does orchestrtor, but a max of 2 agents concurrently and logs all output, p"
+  },
+  {
+    "file": "2026-05-03_orchestrator-debug_0f345102.md",
+    "raw_gz": "raw/2026-05-03_orchestrator-debug_0f345102.jsonl.gz",
+    "agent_id": "0f345102-8618-4c01-800f-d0a549f228c4",
+    "name": "Orchestrator Debug",
+    "created_at": "2026-05-03T19:21:49Z",
+    "human_prompts": 1,
+    "assistant_messages": 3,
+    "tool_messages": 5,
+    "first_prompt": "/orchestrator-debug"
+  },
+  {
+    "file": "2026-05-03_orchestrator-debug_cb1b334e.md",
+    "raw_gz": "raw/2026-05-03_orchestrator-debug_cb1b334e.jsonl.gz",
+    "agent_id": "cb1b334e-b2d7-4192-9cce-95ba768d5f6a",
+    "name": "Orchestrator Debug",
+    "created_at": "2026-05-03T19:24:47Z",
+    "human_prompts": 13,
+    "assistant_messages": 154,
+    "tool_messages": 200,
+    "first_prompt": "/orchestrator-debug"
+  },
+  {
+    "file": "2026-05-03_the-orchestrator_4f80ee1f.md",
+    "raw_gz": "raw/2026-05-03_the-orchestrator_4f80ee1f.jsonl.gz",
+    "agent_id": "4f80ee1f-14eb-49c9-9508-a0439507a43b",
+    "name": "The Orchestrator",
+    "created_at": "2026-05-03T22:53:20Z",
+    "human_prompts": 5,
+    "assistant_messages": 31,
+    "tool_messages": 38,
+    "first_prompt": "/orchestrator"
+  },
+  {
+    "file": "2026-05-04_meta-agent_75c36b48.md",
+    "raw_gz": "raw/2026-05-04_meta-agent_75c36b48.jsonl.gz",
+    "agent_id": "75c36b48-3653-459f-bdc9-a9aa48ed16fa",
+    "name": "Meta Agent",
+    "created_at": "2026-05-04T00:23:37Z",
+    "human_prompts": 1,
+    "assistant_messages": 3,
+    "tool_messages": 7,
+    "first_prompt": "/meta"
+  },
+  {
+    "file": "2026-05-09_hello-there_26cb195c.md",
+    "raw_gz": "raw/2026-05-09_hello-there_26cb195c.jsonl.gz",
+    "agent_id": "26cb195c-76a3-4705-bfa2-2d6fe38e7272",
+    "name": "Hello There",
+    "created_at": "2026-05-09T18:52:10Z",
+    "human_prompts": 1,
+    "assistant_messages": 1,
+    "tool_messages": 0,
+    "first_prompt": "hello"
+  }
+]

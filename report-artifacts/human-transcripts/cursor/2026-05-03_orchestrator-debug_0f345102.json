@@ -1,0 +1,37 @@
+{
+  "agent_id": "0f345102-8618-4c01-800f-d0a549f228c4",
+  "name": "Orchestrator Debug",
+  "created_at": "2026-05-03T19:21:49Z",
+  "human_prompts": 1,
+  "assistant_messages": 3,
+  "tool_messages": 5,
+  "turns": [
+    {
+      "role": "user",
+      "text": "/orchestrator-debug"
+    },
+    {
+      "role": "assistant",
+      "text": "Acting as orchestrator-debug: reading the orchestrator charter and tooling, then observing bug-board/orchestrator state to propose one gated next step.",
+      "tools": [
+        "Read",
+        "Read"
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "Observing orchestrator / bug-board state (dry-run + oracle JSON if Redis is reachable).",
+      "tools": [
+        "Shell",
+        "Read"
+      ]
+    },
+    {
+      "role": "assistant",
+      "text": "",
+      "tools": [
+        "Read"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+episode_id,start_utc,end_utc,duration_min,total_inputs,substantive_inputs,projects,first_input_preview
+1,2026-05-02T01:09:07Z,2026-05-02T02:37:11Z,88.1,22,20,teleport-contest,We are finalizing this project. We have some... not yet finalized files staged to launch our project to solve this conte
+2,2026-05-02T11:32:06Z,2026-05-02T11:32:06Z,0.0,1,1,teleport-contest,"ok please run a few 10 minute campaigns in this vm to generate corpus, then analyze corpus, see if there are any obvious"
+3,2026-05-02T12:10:03Z,2026-05-02T12:16:13Z,6.2,2,0,teleport-contest,/usage
+4,2026-05-02T13:10:05Z,2026-05-02T13:37:34Z,27.5,3,3,teleport-contest,i want redis working next- should be up!
+5,2026-05-02T14:52:08Z,2026-05-02T14:52:08Z,0.0,1,1,teleport-contest,ok great let us begin porting
+6,2026-05-02T15:29:19Z,2026-05-02T15:29:19Z,0.0,1,0,teleport-contest,/rate-limit-options
+7,2026-05-03T02:30:50Z,2026-05-03T02:32:32Z,1.7,6,2,teleport-contest,what model is this
+8,2026-05-03T10:51:06Z,2026-05-03T13:26:57Z,155.8,18,15,teleport-contest,test
+9,2026-05-03T14:19:56Z,2026-05-03T14:29:47Z,9.8,2,1,teleport-contest,please check they are not atuck
+10,2026-05-03T15:23:16Z,2026-05-03T15:23:16Z,0.0,1,0,teleport-contest,/rate-limit-options
+11,2026-05-03T16:04:23Z,2026-05-03T16:19:43Z,15.3,2,2,teleport-contest,resume
+12,2026-05-04T11:35:13Z,2026-05-04T11:44:12Z,9.0,4,3,teleport-contest,/model
+13,2026-05-04T12:21:36Z,2026-05-04T12:24:17Z,2.7,2,2,teleport-contest,ok now we need to modularize our harness - need to support hermes agent in addition to cursor
+14,2026-05-04T14:13:19Z,2026-05-04T14:20:17Z,7.0,5,4,teleport-contest,/quit
+15,2026-05-04T15:46:12Z,2026-05-04T15:52:15Z,6.1,7,6,teleport-contest,/quit
+16,2026-05-04T17:06:20Z,2026-05-04T19:26:22Z,140.0,23,22,teleport-contest,please save key for me = [REDACTED:openai_key]
+17,2026-05-05T00:27:45Z,2026-05-05T01:16:35Z,48.8,8,8,teleport-contest,"I think that we need to take a totally new approach that just does a divide and conquer to do a bulk port first pass, so"
+18,2026-05-05T01:52:20Z,2026-05-05T01:59:52Z,7.5,2,2,teleport-contest,"Let us do this: Re-port those three files using Sonnet. The rest uses sonnet, no haiku. Fix the prompt bug."
+19,2026-05-05T12:01:54Z,2026-05-05T12:01:54Z,0.0,1,1,teleport-contest,perfext please make these dixes and do the targeted exrea codegen then we send fonmore agents
+20,2026-05-05T14:05:17Z,2026-05-05T14:16:26Z,11.1,2,1,teleport-contest,yes do a
+21,2026-05-05T15:55:08Z,2026-05-05T15:55:08Z,0.0,1,0,teleport-contest,/rate-limit-options
+22,2026-05-05T17:11:53Z,2026-05-05T17:17:00Z,5.1,2,2,teleport-contest,We hit a usage limit but are back in business
+23,2026-05-05T18:57:48Z,2026-05-05T19:00:48Z,3.0,6,1,teleport-contest,/status
+24,2026-05-05T23:45:04Z,2026-05-05T23:46:24Z,1.3,2,1,teleport-contest,/usage
+25,2026-05-06T12:00:13Z,2026-05-06T12:00:13Z,0.0,1,1,teleport-contest,do b please
+26,2026-05-06T17:56:40Z,2026-05-06T18:12:56Z,16.3,4,2,teleport-contest,/usage
+27,2026-05-07T00:55:03Z,2026-05-07T00:55:03Z,0.0,1,1,teleport-contest,yes do a rhen b
+28,2026-05-07T11:26:16Z,2026-05-07T11:26:16Z,0.0,1,1,teleport-contest,"yes. commit ans push. then start up our differential oracle, run just 2 max sonnwt agents concurrently to work on tbe bu"
+29,2026-05-07T12:26:56Z,2026-05-07T12:26:56Z,0.0,1,1,teleport-contest,use flaude code for sonnet NOT hermes. we should test using hermes with deepseek v4 pro (mich xheaper). do a shootout
+30,2026-05-07T15:34:56Z,2026-05-07T15:34:56Z,0.0,1,1,teleport-contest,yes
+31,2026-05-07T18:04:35Z,2026-05-07T18:04:35Z,0.0,1,1,teleport-contest,in obe wave we will: 1) run a super long timeout flaude code trial with sonnet to debug the watchdog and 2) kick off 4x 
+32,2026-05-07T19:26:14Z,2026-05-07T19:26:14Z,0.0,1,1,teleport-contest,let us work on the claude code streaming next
+33,2026-05-07T20:25:47Z,2026-05-07T20:53:49Z,28.0,2,2,teleport-contest,both
+34,2026-05-07T23:38:05Z,2026-05-07T23:45:37Z,7.5,2,2,teleport-contest,openrouter should have plwnty of quota left please prove
+35,2026-05-09T17:55:33Z,2026-05-09T18:15:51Z,20.3,3,3,teleport-contest,better - use hermes with deepseek api directly - out new deepseek api key is [REDACTED:openai_key]
+36,2026-05-09T18:52:31Z,2026-05-09T18:58:05Z,5.6,2,2,teleport-contest,sorry prody died but fixed now
+37,2026-05-09T19:33:49Z,2026-05-09T19:33:49Z,0.0,1,1,teleport-contest,retry - theashing was due to my bad network xondig
+38,2026-05-09T20:45:29Z,2026-05-09T20:45:29Z,0.0,1,1,teleport-contest,"yes. i will be unavailable for aeveral hours, please proceed at max concurrency of 2 per provider, iterating as necessar"
+39,2026-05-10T00:46:31Z,2026-05-10T00:46:31Z,0.0,1,1,teleport-contest,ok and our bulk port is on main too then?
+40,2026-05-10T16:20:16Z,2026-05-10T16:55:49Z,35.6,6,6,teleport-contest,ok between cursor and deepseek which should we doxus on? why still only 1/64 sessions?
+41,2026-05-11T00:55:58Z,2026-05-11T01:00:32Z,4.6,4,4,teleport-contest,good news composer is $0.50/M input and $2.50/M output tokens
+42,2026-05-11T12:30:23Z,2026-05-11T12:30:23Z,0.0,1,1,teleport-contest,Please propose a plan to make a dramatic improvement in our efficacy
+43,2026-05-11T13:07:35Z,2026-05-11T13:07:35Z,0.0,1,1,teleport-contest,"Please send out agents to improve 1-3, each of them."
+44,2026-05-11T13:53:25Z,2026-05-11T15:30:06Z,96.7,9,9,teleport-contest,"`OK great, however, dashboard shows we are using composer2 fast. must invoke `agent --model composer-2` to get composer-"
+45,2026-05-11T16:21:56Z,2026-05-11T16:21:56Z,0.0,1,1,teleport-contest,"Let's do B. But, RE wall-budget pressure: we ahve 100's of CPUs available dont carea bout wall-clock time, just care abo"
+46,2026-05-11T17:52:53Z,2026-05-11T17:52:53Z,0.0,1,1,teleport-contest,yes and yes
+47,2026-05-11T18:38:07Z,2026-05-11T19:11:08Z,33.0,3,2,teleport-contest,"Can we continue, but using claude code w/ sonnet?"
+48,2026-05-11T19:43:09Z,2026-05-11T19:43:09Z,0.0,1,0,teleport-contest,/usage
+49,2026-05-12T01:10:46Z,2026-05-12T01:10:46Z,0.0,1,1,teleport-contest,yes keep going
+50,2026-05-12T01:41:31Z,2026-05-12T01:41:31Z,0.0,1,0,teleport-contest,/usage
+51,2026-05-12T12:07:26Z,2026-05-12T12:12:12Z,4.8,3,1,teleport-contest,/usage
+52,2026-05-12T23:41:25Z,2026-05-12T23:41:25Z,0.0,1,1,teleport-contest,yes plan to do both in parallel
+53,2026-05-13T02:18:08Z,2026-05-13T02:35:25Z,17.3,3,3,teleport-contest,"let us make our own version of the frozen files to use for our own evaluation, as long as they are compatible with real "
+54,2026-05-13T16:46:10Z,2026-05-13T16:46:10Z,0.0,1,1,teleport-contest,"yes, do it"
+55,2026-05-13T19:40:43Z,2026-05-13T19:40:43Z,0.0,1,1,teleport-contest,"Sound out one porter for B now (validates framework), while at same time send out other agent for A and C"
+56,2026-05-13T23:38:06Z,2026-05-13T23:38:06Z,0.0,1,1,teleport-contest,yes do it all
+57,2026-05-14T02:05:42Z,2026-05-14T02:14:29Z,8.8,8,6,teleport-contest,/quit
+58,2026-05-14T02:53:51Z,2026-05-14T03:19:04Z,25.2,8,7,teleport-contest,First we update project context: we have had a LOT of important findings about HOW to run this project - the importance 
+59,2026-05-14T14:47:09Z,2026-05-14T14:47:09Z,0.0,1,1,teleport-contest,Yes do all fixes and then push
+60,2026-05-14T15:20:40Z,2026-05-14T15:21:51Z,1.2,2,1,teleport-contest,/quit
+61,2026-05-14T16:19:37Z,2026-05-14T16:19:37Z,0.0,1,1,teleport-contest,"OK, do it"
+62,2026-05-14T18:56:48Z,2026-05-14T20:04:02Z,67.2,4,3,teleport-contest,/quit
+63,2026-05-15T00:39:30Z,2026-05-15T00:51:30Z,12.0,3,3,teleport-contest,"OK Yes let us now go through 4 generations of 4 concurrent sonnet porters working through bug board, then pause, analyze"
+64,2026-05-15T02:12:36Z,2026-05-15T02:32:38Z,20.0,2,0,teleport-contest,/usage
+65,2026-05-15T12:58:34Z,2026-05-15T13:17:27Z,18.9,4,4,teleport-contest,What do we thinka bout just dropping fastforward and using our fine-grained state diff so that we implement as we go (in
+66,2026-05-15T13:48:36Z,2026-05-15T13:48:36Z,0.0,1,1,teleport-contest,yes
+67,2026-05-15T14:55:08Z,2026-05-15T15:16:34Z,21.4,4,4,teleport-contest,"Before we move on to 1+2, are there ANY other levers we should push harder on to make forward progress faster once we sc"
+68,2026-05-15T15:48:48Z,2026-05-15T15:56:53Z,8.1,4,4,teleport-contest,Yes do all fixes.
+69,2026-05-15T16:31:23Z,2026-05-15T17:08:05Z,36.7,3,2,teleport-contest,Yes add the follow-up!
+70,2026-05-15T17:53:11Z,2026-05-15T18:22:40Z,29.5,2,2,teleport-contest,rate limit is back
+71,2026-05-15T19:16:48Z,2026-05-15T20:04:54Z,48.1,3,3,teleport-contest,wait why has C's source changed!?!?! it shoudl be frozen right???
+72,2026-05-15T23:16:09Z,2026-05-15T23:24:25Z,8.3,3,3,teleport-contest,"echo ""Want to get to the point where we have a reliable snapshot of return value and side effect of every function in ne"
+73,2026-05-16T02:09:00Z,2026-05-16T02:09:00Z,0.0,1,1,teleport-contest,OK. commit and push. do 5 waves of 4 concurrent porters then pause for meta-analysis and my feedback.
+74,2026-05-16T11:44:07Z,2026-05-16T11:44:07Z,0.0,1,1,teleport-contest,usage reset continue
+75,2026-05-16T12:32:32Z,2026-05-16T12:38:00Z,5.5,4,3,teleport-contest,/login
+76,2026-05-16T17:47:11Z,2026-05-16T18:25:24Z,38.2,5,4,teleport-contest,/usage
+77,2026-05-16T23:31:35Z,2026-05-16T23:36:09Z,4.6,2,1,teleport-contest,"do that, PLUS send out agent to find other booleqn vs int and aimilar bugs"
+78,2026-05-17T02:19:03Z,2026-05-17T02:19:03Z,0.0,1,1,teleport-contest,let us do this: send out opus agent to find other similar fixes bsaed on common fix patterns from this wave. then anothe
+79,2026-05-17T11:28:27Z,2026-05-17T11:28:27Z,0.0,1,1,teleport-contest,"Ok sounds good. Do another loop of 5 rounds structured like the last, choose the targets as you feel appropriate"
+80,2026-05-17T15:14:27Z,2026-05-17T15:14:27Z,0.0,1,1,teleport-contest,"great fan we increase concurrency to 8 and try to let each agent do a little more work, ideally nob co flictong? if we g"
+81,2026-05-18T14:12:52Z,2026-05-18T14:12:52Z,0.0,1,1,teleport-contest,Why did we stop?
+82,2026-05-18T18:48:35Z,2026-05-18T18:48:35Z,0.0,1,0,teleport-contest,/usage
+83,2026-05-18T23:17:55Z,2026-05-18T23:31:39Z,13.7,3,3,teleport-contest,send out 3 meta abalysis opus agents to propose next dramatic multi wave inftasturdture project. must prevent cheating b
+84,2026-05-19T01:26:58Z,2026-05-19T02:35:09Z,68.2,8,5,teleport-contest,Great. Now what we need is the proposal of how to most efficiently and correctly implement all 3 proposals in full.
+85,2026-05-19T13:12:10Z,2026-05-19T13:31:20Z,19.2,2,2,teleport-contest,W4
+86,2026-05-19T14:28:53Z,2026-05-19T14:57:07Z,28.2,2,1,teleport-contest,"ok looks good. please document a suggestion to revisit anchor-commit to improve predictive power, and continue to W6"
+87,2026-05-19T15:33:17Z,2026-05-19T16:10:56Z,37.6,3,3,teleport-contest,"OK great, proceed to W7"
+88,2026-05-19T17:02:50Z,2026-05-19T17:05:13Z,2.4,2,2,teleport-contest,"Would it be better to do round 5, or do a wave of porters to collect data to validate round 4??"
+89,2026-05-19T18:00:21Z,2026-05-19T18:00:21Z,0.0,1,1,teleport-contest,perfect do these 3 fixes then another validation wade?
+90,2026-05-19T18:44:20Z,2026-05-19T18:44:20Z,0.0,1,1,teleport-contest,"perfect, do what is suggested"
+91,2026-05-19T19:15:35Z,2026-05-19T19:49:07Z,33.5,7,3,teleport-contest,"let us finish our infrastracture plan, and document these issues as part of our later infrastructur ework, in particular"
+92,2026-05-19T20:29:39Z,2026-05-19T20:29:39Z,0.0,1,1,teleport-contest,do it - PU-F
+93,2026-05-19T22:08:43Z,2026-05-19T22:08:43Z,0.0,1,1,teleport-contest,ok what is next
+94,2026-05-19T23:19:54Z,2026-05-19T23:19:54Z,0.0,1,1,teleport-contest,allow longer timeouts now that qe are intentionally onceeasingly cpu bound
+95,2026-05-20T11:33:32Z,2026-05-20T11:33:32Z,0.0,1,1,teleport-contest,do remaining followup
+96,2026-05-20T14:26:50Z,2026-05-20T15:10:23Z,43.5,5,5,teleport-contest,OK is our entire infra plan complete now?
+97,2026-05-20T18:52:43Z,2026-05-20T18:52:43Z,0.0,1,1,teleport-contest,"OK, please perform an audit of what has been accomplished since we wrote out that plan"
+98,2026-05-20T19:32:09Z,2026-05-20T19:32:34Z,0.4,2,1,teleport-contest,/context
+99,2026-05-20T22:23:58Z,2026-05-20T22:23:58Z,0.0,1,1,teleport-contest,"wire it all in. validate on several small porter runs, iterate independently"
+100,2026-05-21T00:58:14Z,2026-05-21T01:00:06Z,1.9,3,2,teleport-contest,/context
+101,2026-05-21T01:35:07Z,2026-05-21T02:27:16Z,52.2,6,6,teleport-contest,/orchestrator
+102,2026-05-21T11:25:56Z,2026-05-21T11:25:56Z,0.0,1,1,teleport-contest,ok this time do 6 waves of 3 agents
+103,2026-05-21T12:57:32Z,2026-05-21T12:57:32Z,0.0,1,1,teleport-contest,status?
+104,2026-05-21T16:25:36Z,2026-05-21T16:25:36Z,0.0,1,1,teleport-contest,Why is this wqave taking sooooo long to fnish
+105,2026-05-21T19:05:56Z,2026-05-21T20:20:56Z,75.0,10,8,teleport-contest,OK please take a look at how it's been going
+106,2026-05-21T22:42:19Z,2026-05-21T22:42:19Z,0.0,1,1,teleport-contest,ok begin 3 waves then analyze
+107,2026-05-22T01:33:48Z,2026-05-22T01:33:48Z,0.0,1,0,teleport-contest,/status
+108,2026-05-22T13:44:15Z,2026-05-22T13:44:15Z,0.0,1,1,teleport-contest,"Please design a tooling and agent workflow for the most efficeint project_perturn_stub_root fix, then implement"
+109,2026-05-22T15:03:02Z,2026-05-22T15:03:02Z,0.0,1,1,teleport-contest,ok what is next high-leverage step
+110,2026-05-22T15:36:08Z,2026-05-22T15:36:08Z,0.0,1,1,teleport-contest,can't we fix htis by giving porters MULTIPLE i/o pairs they need to satisfy?
+111,2026-05-22T16:37:19Z,2026-05-22T16:37:19Z,0.0,1,1,teleport-contest,ok what are next 3 rounds
+112,2026-05-22T19:47:31Z,2026-05-22T19:47:31Z,0.0,1,1,teleport-contest,do it
+113,2026-05-23T16:53:49Z,2026-05-23T16:53:49Z,0.0,1,1,teleport-contest,ok great! what are the next 5 rounds?
+114,2026-05-23T22:57:22Z,2026-05-23T22:57:22Z,0.0,1,1,teleport-contest,ok great next up continue using same steategy for sonnet agents but ALSO you can run 2 opus agents to work on big pictur
+115,2026-05-24T02:18:38Z,2026-05-24T02:18:38Z,0.0,1,0,teleport-contest,/rate-limit-options
+116,2026-05-24T11:32:33Z,2026-05-24T11:32:33Z,0.0,1,1,teleport-contest,continue
+117,2026-05-24T16:48:19Z,2026-05-24T16:48:38Z,0.3,2,1,teleport-contest,/usage
+118,2026-05-26T02:45:18Z,2026-05-26T02:46:31Z,1.2,3,2,teleport-contest,commit and push
+119,2026-05-27T13:54:07Z,2026-05-27T13:54:46Z,0.6,2,1,teleport-contest,/status
+120,2026-05-28T19:14:16Z,2026-05-28T19:44:23Z,30.1,6,5,teleport-contest,Are you able to connect to Redis?
+121,2026-05-28T20:14:25Z,2026-05-28T20:22:27Z,8.0,3,2,teleport-contest,Why not resolve our Redis backed alarms to improve our corpus and potentially help future porters??
+122,2026-05-29T13:59:21Z,2026-05-29T14:21:42Z,22.4,5,5,tp-infra,/meta
+123,2026-05-29T14:57:53Z,2026-05-29T14:57:53Z,0.0,1,1,tp-infra,"You are authorized to make as many CI triggers as you like, although it may be ideal to do development in a separate bra"
+124,2026-05-29T15:37:29Z,2026-05-29T17:15:33Z,98.1,12,12,teleport-contest+tp-infra,Please merge these two branches and then focus on fixing CI + rest of backlog
+125,2026-05-29T20:02:23Z,2026-05-29T20:05:09Z,2.8,4,3,teleport-contest,"Commit, push and sign off"
+126,2026-06-02T14:22:38Z,2026-06-02T14:35:13Z,12.6,5,2,teleport-contest+tp-infra,/quit
+127,2026-06-02T15:24:10Z,2026-06-02T15:36:51Z,12.7,3,3,teleport-contest,"I merged PR1, please go ahead and implement the actual gate for PR2."
+128,2026-06-02T16:13:07Z,2026-06-02T16:29:52Z,16.8,6,4,teleport-contest,Please merge all PRs
+129,2026-06-03T12:59:44Z,2026-06-03T12:59:44Z,0.0,1,1,teleport-contest,Please continue autonomously without pause
+130,2026-06-03T19:30:21Z,2026-06-03T19:37:55Z,7.6,2,2,teleport-contest,commit and push. run fuzzer for 10 mins with a goal of collecting many render-related bugs that we can solve all at once
+131,2026-06-04T00:14:02Z,2026-06-04T00:18:29Z,4.4,3,3,teleport-contest,yes do all 3
+132,2026-06-04T01:18:41Z,2026-06-04T01:18:41Z,0.0,1,1,teleport-contest,status??
+133,2026-06-04T13:51:34Z,2026-06-04T13:51:34Z,0.0,1,1,teleport-contest,status???
+134,2026-06-04T19:07:18Z,2026-06-04T19:08:09Z,0.9,3,1,teleport-contest,/status
+135,2026-06-04T19:46:30Z,2026-06-04T20:06:22Z,19.9,4,4,teleport-contest+tp-infra,"Yes, we should now return to proceeding automatically as per the standing directive."
+136,2026-06-04T23:22:42Z,2026-06-04T23:22:42Z,0.0,1,1,teleport-contest,do git pull - ahouos find new instrumenta! lets use then
+137,2026-06-05T15:43:35Z,2026-06-05T16:04:50Z,21.2,5,2,teleport-contest+tp-infra,/quit
+138,2026-06-05T16:53:02Z,2026-06-05T16:55:30Z,2.5,2,2,teleport-contest,"Once this is complete, what is left before we are ready to pound orcehstrators"
+139,2026-06-05T17:48:45Z,2026-06-05T17:49:09Z,0.4,2,1,teleport-contest,/quit
+140,2026-06-05T19:47:59Z,2026-06-05T20:06:49Z,18.8,2,2,teleport-contest+tp-infra,continue autonomously repeating through cycles without stopping. If you reach a point where you feel the task is too lar
+141,2026-06-06T12:10:35Z,2026-06-06T12:10:35Z,0.0,1,1,teleport-contest,continue indefinitely
+142,2026-06-06T18:08:25Z,2026-06-06T18:43:36Z,35.2,5,5,tp-infra,so ibthrory we ahouls use THIS to drive porting right
+143,2026-06-06T20:27:41Z,2026-06-06T20:32:25Z,4.7,2,2,tp-infra,sostatus?
+144,2026-06-06T23:42:11Z,2026-06-06T23:42:11Z,0.0,1,1,tp-infra,push through - full funxtuon coverage
+145,2026-06-07T00:37:31Z,2026-06-07T00:37:31Z,0.0,1,1,tp-infra,check campaign progress and show corpus growth
+146,2026-06-07T16:34:07Z,2026-06-07T16:44:34Z,10.4,4,3,teleport-contest+tp-infra,anaylze reaults
+147,2026-06-07T17:39:08Z,2026-06-07T17:45:46Z,6.6,2,2,teleport-contest+tp-infra,is it still running? or has some crashed?
+148,2026-06-07T20:08:54Z,2026-06-07T20:08:54Z,0.0,1,1,tp-infra,we must use AFLGO style direction to take afl where we need it
+149,2026-06-07T22:57:31Z,2026-06-07T23:10:32Z,13.0,2,1,tp-infra,/compact focus on remaining atepa to finalize fuZing loop
+150,2026-06-07T23:43:43Z,2026-06-07T23:43:43Z,0.0,1,0,teleport-contest,/compact
+151,2026-06-08T00:51:53Z,2026-06-08T00:51:53Z,0.0,1,1,teleport-contest,/orchestrator
+152,2026-06-08T20:27:46Z,2026-06-08T20:35:05Z,7.3,4,3,tp-infra,"We need to pick upw here thigns were left off here, butnote this important: /tmp is on ceph. we hammered it with divscan"
+153,2026-06-08T22:31:15Z,2026-06-08T22:31:15Z,0.0,1,1,tp-infra,close gap commit and then continue our researxh project
+154,2026-06-08T23:20:09Z,2026-06-08T23:20:09Z,0.0,1,1,tp-infra,/plan givr me a comprehensice plan for you to manage a fleet of opus agents to do this all
+155,2026-06-09T00:33:55Z,2026-06-09T00:33:55Z,0.0,1,1,teleport-contest,please fix merge
+156,2026-06-09T01:29:29Z,2026-06-09T01:33:52Z,4.4,2,1,teleport-contest,/quit
+157,2026-06-09T11:34:04Z,2026-06-09T11:34:04Z,0.0,1,1,tp-infra,b
+158,2026-06-09T14:32:52Z,2026-06-09T14:44:53Z,12.0,2,2,tp-infra,round-2 instrument denoise
+159,2026-06-09T17:01:40Z,2026-06-09T17:01:40Z,0.0,1,1,tp-infra,"let's try to point a *sonnet* fleat at sp_lev first, see what it does before pulling more opus arms"
+160,2026-06-09T18:09:38Z,2026-06-09T18:19:03Z,9.4,7,4,teleport-contest+tp-infra,yes fix build pipeline - let us concsolitaed on JS only (does the TS stuff get us anything)?
+161,2026-06-09T19:09:10Z,2026-06-09T19:30:23Z,21.2,3,1,tp-infra,/rate-limit-options
+162,2026-06-09T21:06:00Z,2026-06-09T21:06:00Z,0.0,1,1,tp-infra,"/plan plug all remaining gaps, auto gen test suites for unported functions allowing us to ise cheaper models to get high"
+163,2026-06-09T22:22:34Z,2026-06-09T22:22:34Z,0.0,1,1,tp-infra,"do that all, and then the next question is: how to scope each porter task to maximize quality ports per token - can we d"
+164,2026-06-10T00:26:20Z,2026-06-10T01:19:11Z,52.9,15,9,tp-infra,/usage
+165,2026-06-10T02:33:47Z,2026-06-10T02:38:04Z,4.3,2,2,tp-infra,auto merge all of your own PRs once confirmed OK
+166,2026-06-10T11:38:58Z,2026-06-10T11:43:15Z,4.3,3,3,tp-infra,/plan extract per functiok oracles
+167,2026-06-10T14:21:47Z,2026-06-10T14:21:47Z,0.0,1,1,tp-infra,status?
+168,2026-06-10T15:50:20Z,2026-06-10T16:05:31Z,15.2,2,2,tp-infra,"node crashed, we ar eback up. /scratch needs to be rebuilt as a ramdisk. we now have more RAM and are off of kata so sho"
+169,2026-06-10T17:16:35Z,2026-06-10T17:16:35Z,0.0,1,1,tp-infra,status?
+170,2026-06-10T18:07:37Z,2026-06-10T18:29:23Z,21.8,3,3,tp-infra,still going?
+171,2026-06-10T20:01:38Z,2026-06-10T20:17:14Z,15.6,2,2,tp-infra,still working?
+172,2026-06-10T23:43:52Z,2026-06-10T23:43:52Z,0.0,1,1,tp-infra,do the single-session chain grind on seed4200
+173,2026-06-11T12:24:07Z,2026-06-11T12:27:24Z,3.3,3,1,tp-infra,/clear
+174,2026-06-11T16:08:49Z,2026-06-11T16:33:39Z,24.8,4,3,tp-infra,/wave-supervisor
+175,2026-06-11T17:06:43Z,2026-06-11T17:09:24Z,2.7,4,4,tp-infra,please update docs. i would like you to autonomoously determine to do harness-unpark. you have exclusvie use of all CPUs
+176,2026-06-11T19:38:46Z,2026-06-11T19:41:36Z,2.8,5,1,tp-infra,"/compact retain everythign related to infra work so we can port mondata mflags-predicate family, side-channels, etc"
+177,2026-06-12T01:14:09Z,2026-06-12T01:14:09Z,0.0,1,1,tp-infra,/loop /wave-supervisor
+178,2026-06-14T12:45:15Z,2026-06-14T12:45:15Z,0.0,1,1,tp-infra,continue
+179,2026-06-14T16:18:56Z,2026-06-14T16:18:56Z,0.0,1,1,tp-infra,status?
+180,2026-06-15T01:35:06Z,2026-06-15T01:35:09Z,0.0,2,1,tp-infra,/clear
+181,2026-06-15T14:40:59Z,2026-06-15T14:40:59Z,0.0,1,1,tp-infra,keep going
+182,2026-06-18T14:22:39Z,2026-06-18T14:38:49Z,16.2,3,3,tp-infra,"Check that our infra is set up correct to resuem this project - redis, etc."
+183,2026-06-18T15:09:37Z,2026-06-18T15:09:37Z,0.0,1,1,tp-infra,/loop /wave-supervisor
+184,2026-06-18T22:14:19Z,2026-06-18T22:17:00Z,2.7,2,1,tp-infra,/quit
+185,2026-06-18T22:47:23Z,2026-06-18T22:47:23Z,0.0,1,0,tp-infra,/usage
+186,2026-06-19T02:08:20Z,2026-06-19T02:08:20Z,0.0,1,1,tp-infra,"in future, you must set a 20 minute feedback timout. if you are unsure how to proceed, but i don't respond for 20 mins, "
+187,2026-06-19T11:52:47Z,2026-06-19T11:52:47Z,0.0,1,1,tp-infra,continue
+188,2026-06-20T11:18:13Z,2026-06-20T11:59:20Z,41.1,6,6,teleport-contest+tp-infra,examine our process thus far for porting bethack. what is working best? pur plan to finish it is to set it up with a cla
+189,2026-06-20T14:18:26Z,2026-06-20T14:18:26Z,0.0,1,1,teleport-contest,"/plan Let us proceed through the end of the plan, wire fleet (redis in cluster with plenty of RAM and a solid PVC for pe"
+190,2026-06-20T15:02:49Z,2026-06-20T15:56:32Z,53.7,6,4,teleport-contest,/context
+191,2026-06-20T16:38:40Z,2026-06-20T16:38:40Z,0.0,1,1,teleport-contest,build these remaining roles and smoke test. then next objective will be to study our design for getting glm 5.2 to gener
+192,2026-06-20T17:21:02Z,2026-06-20T17:21:02Z,0.0,1,1,teleport-contest,i wanr ro be able ro use thinking model too - can we make that work in strands as part of instrumentation push
+193,2026-06-20T19:03:54Z,2026-06-20T19:40:40Z,36.8,4,3,teleport-contest,bake it
+194,2026-06-20T22:15:52Z,2026-06-20T22:15:52Z,0.0,1,1,tp-infra,wind down once in flight os done
+195,2026-06-20T22:57:27Z,2026-06-20T22:57:27Z,0.0,1,0,tp-infra,/context
+196,2026-06-20T23:56:02Z,2026-06-20T23:56:02Z,0.0,1,1,teleport-contest,/plan plan a comprehensive set of fixes with built in validation
+197,2026-06-21T01:19:10Z,2026-06-21T01:19:10Z,0.0,1,1,teleport-contest,"do another 2-tick smoke, performing a validation mid-tick to get a go/no-go on conitnuing the multi-turn smoke"
+198,2026-06-21T12:24:54Z,2026-06-21T12:25:38Z,0.7,2,1,teleport-contest,/clear
+199,2026-06-22T00:38:39Z,2026-06-22T00:41:53Z,3.2,5,2,teleport-contest,/status
+200,2026-06-22T02:04:22Z,2026-06-22T02:07:21Z,3.0,2,2,teleport-contest,ok. so OK to let this keep going. but: our long-term strategy that you must follow is... rely on the FLEET in-cluster to
+201,2026-06-22T12:40:54Z,2026-06-22T12:40:54Z,0.0,1,1,teleport-contest,"yes continue. you have complete authority to pull fleet up and down, etc as needed to innovate"
+202,2026-06-22T17:48:00Z,2026-06-22T17:48:00Z,0.0,1,1,teleport-contest,status?
+203,2026-06-22T18:21:07Z,2026-06-22T18:21:07Z,0.0,1,1,teleport-contest,"yes you must do this autonomously: build the live sync nwo, make pipeline flow, monitor pipeline, improve, etc."
+204,2026-06-22T22:55:47Z,2026-06-22T22:56:25Z,0.6,3,1,teleport-contest+tp-infra,status? been a while...
+205,2026-06-23T00:26:27Z,2026-06-23T00:26:27Z,0.0,1,1,teleport-contest,dispatch 3 opus agents to review our progress and identify ways to 10x output
+206,2026-06-23T00:57:21Z,2026-06-23T01:08:26Z,11.1,3,3,teleport-contest,ok but remember that REAL WIN is not from you supervising opus agents one by one in worktree. it's by dispatching indpee
+207,2026-06-23T01:48:01Z,2026-06-23T01:48:01Z,0.0,1,1,teleport-contest,do 1
+208,2026-06-23T02:38:50Z,2026-06-23T02:38:50Z,0.0,1,1,teleport-contest,can we make it so we can dynamically prioritize w/o a rebuild? Then we can have much faster optimization + steering
+209,2026-06-23T11:51:26Z,2026-06-23T11:51:26Z,0.0,1,1,teleport-contest,yes!!
+210,2026-06-23T13:04:55Z,2026-06-23T13:04:55Z,0.0,1,1,teleport-contest,it matters do it now
+211,2026-06-23T14:06:16Z,2026-06-23T14:26:52Z,20.6,2,2,teleport-contest,/loop steer the cluster autonomously
+212,2026-06-23T16:51:00Z,2026-06-23T16:51:00Z,0.0,1,1,teleport-contest,/loop steer the cluster autonomously
+213,2026-06-23T22:37:40Z,2026-06-23T22:45:13Z,7.5,2,2,teleport-contest,status?
+214,2026-06-24T00:12:13Z,2026-06-24T00:12:13Z,0.0,1,1,teleport-contest,shy camt fleet self triage miscalls and redirect?
+215,2026-06-24T00:53:02Z,2026-06-24T00:53:02Z,0.0,1,1,teleport-contest,check it now
+216,2026-06-24T01:25:57Z,2026-06-24T01:25:57Z,0.0,1,1,teleport-contest,did it work?
+217,2026-06-24T02:22:53Z,2026-06-24T02:58:15Z,35.4,3,3,teleport-contest,status?
+218,2026-06-24T11:46:35Z,2026-06-24T11:56:30Z,9.9,2,2,teleport-contest,how much were tou driving vs cluster?
+219,2026-06-24T18:42:27Z,2026-06-24T18:42:27Z,0.0,1,1,teleport-contest,status?
+220,2026-06-24T20:14:01Z,2026-06-24T20:14:01Z,0.0,1,1,teleport-contest,why not fix it now
+221,2026-06-24T23:10:19Z,2026-06-24T23:10:19Z,0.0,1,1,teleport-contest,ststus?
+222,2026-06-25T01:38:51Z,2026-06-25T01:38:51Z,0.0,1,1,teleport-contest,"yes if this works, the NEXT STEP is to try to present the EXACT same prompt and context that we gave sonnet to a bake-of"
+223,2026-06-25T16:40:23Z,2026-06-25T16:40:23Z,0.0,1,1,teleport-contest,status?
+224,2026-06-25T19:56:14Z,2026-06-25T19:57:02Z,0.8,2,1,teleport-contest,/clear
+225,2026-06-26T15:28:33Z,2026-06-26T15:28:33Z,0.0,1,1,teleport-contest,status?
+226,2026-06-26T16:01:31Z,2026-06-26T16:02:02Z,0.5,2,2,teleport-contest,"yes proceed, GO for cluster deployment scale up"
+227,2026-06-26T19:23:47Z,2026-06-26T19:23:47Z,0.0,1,1,teleport-contest,invest in extending this to capture properly. test it lcoally (Before going to cluster) - can't we test it by recording 
+228,2026-06-27T01:01:15Z,2026-06-27T01:03:51Z,2.6,3,1,teleport-contest,/status
+229,2026-06-27T01:55:13Z,2026-06-27T02:13:38Z,18.4,2,2,teleport-contest,soem of our agent pods are OOM'ing - increase the requirement
+230,2026-06-27T12:45:22Z,2026-06-27T13:12:04Z,26.7,3,3,teleport-contest,ok what is our merge queue like rn
+231,2026-06-27T15:19:31Z,2026-06-27T15:19:31Z,0.0,1,1,teleport-contest,"why cant we integrate in parallel? try to land all at once and gate, then bisect if dailures?"
+232,2026-06-27T18:19:17Z,2026-06-27T18:21:40Z,2.4,2,2,teleport-contest,ok how to re steer the reds? why dont we force the harness to have a built in deterministic validation
+233,2026-06-28T00:42:14Z,2026-06-28T00:42:14Z,0.0,1,1,teleport-contest,"can you build me an ASCII art architecture of our agent swarm, plsu the role of this agent (and our claude -p calls)"
+234,2026-06-28T01:55:15Z,2026-06-28T02:56:06Z,60.8,6,6,teleport-contest,status?
+235,2026-06-28T11:42:26Z,2026-06-28T11:42:26Z,0.0,1,1,teleport-contest,was there any incremenral progresw? can we force the cheap model to make an at least partial fix and then iterate new se
+236,2026-06-28T12:12:51Z,2026-06-28T12:24:49Z,12.0,3,3,teleport-contest,any uodate?
+237,2026-06-28T12:56:55Z,2026-06-28T12:56:55Z,0.0,1,1,teleport-contest,"/plan we are aure it is possivle that given tbe rifht instrument and prompt we can get deepseek v4pro to do this task, s"
+238,2026-06-28T15:21:53Z,2026-06-28T16:32:17Z,70.4,5,5,teleport-contest,do b noelw
+239,2026-06-28T17:17:25Z,2026-06-28T17:45:07Z,27.7,4,4,teleport-contest,dispatch opus agent ro analyze deepseek and glm trajectoriee. churn? bad guidance? thrashing? must be some viaible patte
+240,2026-06-28T19:25:42Z,2026-06-28T20:21:06Z,55.4,6,4,teleport-contest,did wave 8 finally crack it? also we have red ci on this push now
+241,2026-06-28T22:29:42Z,2026-06-28T22:35:15Z,5.5,2,2,teleport-contest,what is fhe cost per attempt? my guess is we can ise more concurrent models to manage context and multiole hypotheses - 
+242,2026-06-29T01:01:09Z,2026-06-29T01:01:09Z,0.0,1,1,teleport-contest,"disaptch an opus agent to trace down the GPT 5.2 max-token instability, resolve it."
+243,2026-06-29T01:32:47Z,2026-06-29T01:57:34Z,24.8,2,2,teleport-contest,/code-review max PR 21
+244,2026-06-29T18:12:49Z,2026-06-29T18:37:48Z,25.0,4,3,teleport-contest,why didn't the fleet build the instrument sooner?
+245,2026-06-29T20:43:21Z,2026-06-29T20:49:58Z,6.6,4,3,teleport-contest,/plan we will build a new fleet capability that is designed to succeed on porting dopickup using deepseek and our custom
+246,2026-06-30T00:09:25Z,2026-06-30T00:09:25Z,0.0,1,1,teleport-contest,/loop build and validate the plan
+247,2026-06-30T02:04:02Z,2026-06-30T02:04:02Z,0.0,1,1,teleport-contest,"commit, push, route invent to architect, monitor, do meta-improvmeents"
+248,2026-06-30T11:48:01Z,2026-06-30T11:48:01Z,0.0,1,1,teleport-contest,"i want ONLY DEEPSEEK AND GLM 5.2 in fleet, claude models are ONLY claude -p for local work got it?"
+249,2026-06-30T14:56:45Z,2026-06-30T15:01:53Z,5.1,2,1,teleport-contest,/compact prepare to wire deepseek/GLM fleet to invent coordination lane
+250,2026-06-30T17:06:42Z,2026-06-30T17:07:15Z,0.6,2,1,teleport-contest,/context
+251,2026-06-30T20:53:03Z,2026-06-30T20:53:03Z,0.0,1,1,teleport-contest,"/loop continue autonomously drving the fleet towards sustaining success, consider approaches that are even more token he"
+252,2026-06-30T22:47:16Z,2026-06-30T23:09:17Z,22.0,2,2,teleport-contest,send out an agent to gather the info to write the report: why cant our deepseek fleet crack it? opus!!
+253,2026-07-01T02:19:47Z,2026-07-01T02:19:47Z,0.0,1,1,teleport-contest,confinue?
+254,2026-07-01T15:41:55Z,2026-07-01T15:41:55Z,0.0,1,1,teleport-contest,ok fine use claude -p to swr up an opus agent to crack this
+255,2026-07-02T01:06:05Z,2026-07-02T01:12:40Z,6.6,2,0,teleport-contest,/usage
+256,2026-07-02T11:01:04Z,2026-07-02T11:01:04Z,0.0,1,1,teleport-contest,continue
+257,2026-07-03T11:25:51Z,2026-07-03T11:25:51Z,0.0,1,0,teleport-contest,/exit
+258,2026-07-07T17:48:48Z,2026-07-07T17:50:59Z,2.2,4,1,teleport-contest,/quit
+259,2026-07-07T19:51:02Z,2026-07-07T19:51:02Z,0.0,1,1,teleport-contest,"/loop 30m check on the system and nudge it along towards an efficient, complete port of nethack, prioritizing porting wh"
+260,2026-07-08T00:46:12Z,2026-07-08T00:46:12Z,0.0,1,1,teleport-contest,can we avoid these CI failures: ⚠️ c-function-inventory drift detected
+261,2026-07-08T02:47:29Z,2026-07-08T02:47:29Z,0.0,1,1,teleport-contest,i am still getting CI warnings
+262,2026-07-08T12:34:10Z,2026-07-08T12:35:42Z,1.5,4,1,teleport-contest,/compact
+263,2026-07-08T21:33:16Z,2026-07-08T21:33:16Z,0.0,1,1,teleport-contest,how much port per dollar are we getting from cheap fleet? is it worth continuing with it?
+264,2026-07-08T23:25:29Z,2026-07-08T23:32:48Z,7.3,2,2,teleport-contest,ok so how to get more parallelism from cheap fleet??? are there no more tasks we can hand it??
+265,2026-07-09T13:42:16Z,2026-07-09T13:42:16Z,0.0,1,1,teleport-contest,any adjustments we should consdier for our plan?
+266,2026-07-10T13:35:06Z,2026-07-10T14:05:43Z,30.6,5,2,teleport-contest,/status
+267,2026-07-10T16:45:36Z,2026-07-10T17:06:33Z,21.0,3,3,teleport-contest,why do we even bother with flash? why not just use pro?
+268,2026-07-10T19:23:07Z,2026-07-10T19:23:07Z,0.0,1,0,teleport-contest,/usage
+269,2026-07-11T12:47:49Z,2026-07-11T12:47:49Z,0.0,1,1,teleport-contest,s
+270,2026-07-12T14:56:09Z,2026-07-12T14:56:09Z,0.0,1,0,teleport-contest,/remote-control
+271,2026-07-13T02:00:20Z,2026-07-13T02:01:03Z,0.7,6,1,teleport-contest,/context
+272,2026-07-13T15:14:03Z,2026-07-13T15:14:03Z,0.0,1,1,teleport-contest,can we start to concurrently push on score flips?
+273,2026-07-13T20:27:26Z,2026-07-13T20:28:58Z,1.5,2,1,teleport-contest,/context
+274,2026-07-13T21:49:46Z,2026-07-13T21:50:35Z,0.8,2,1,teleport-contest,/clear
+275,2026-07-13T22:58:31Z,2026-07-13T22:58:31Z,0.0,1,1,teleport-contest,how many more instruments to build before full coverage? seems like it is worth investing in in parallel
+276,2026-07-14T11:35:51Z,2026-07-14T12:08:23Z,32.5,6,5,teleport-contest,machinr ceashed we are back
+277,2026-07-14T13:02:39Z,2026-07-14T13:07:13Z,4.6,2,2,teleport-contest,early feedback?
+278,2026-07-14T18:31:49Z,2026-07-14T18:46:47Z,15.0,4,2,teleport-contest,status?
+279,2026-07-14T22:14:51Z,2026-07-14T22:14:57Z,0.1,2,1,teleport-contest,/model opus
+280,2026-07-14T23:03:07Z,2026-07-14T23:03:07Z,0.0,1,1,teleport-contest,/plan effect channel - need solid oracles for all functions. plan this out.
+281,2026-07-15T00:41:10Z,2026-07-15T00:41:10Z,0.0,1,1,teleport-contest,we need to build instruments for everything eventually
+282,2026-07-15T12:06:07Z,2026-07-15T12:06:07Z,0.0,1,1,teleport-contest,why cant we drife refapture??
+283,2026-07-16T11:49:41Z,2026-07-16T12:05:13Z,15.5,4,2,teleport-contest,status??
+284,2026-07-17T00:43:54Z,2026-07-17T00:43:54Z,0.0,1,0,teleport-contest,/status
+285,2026-07-17T01:37:46Z,2026-07-17T01:38:20Z,0.6,2,2,teleport-contest,now?
+286,2026-07-17T11:52:36Z,2026-07-17T11:52:36Z,0.0,1,1,teleport-contest,What effect has this all had? Another audit.
+287,2026-07-17T19:27:10Z,2026-07-17T19:27:22Z,0.2,2,1,teleport-contest,/clear
+288,2026-07-17T23:15:21Z,2026-07-17T23:15:24Z,0.1,2,1,teleport-contest,/clear
+289,2026-07-18T00:01:19Z,2026-07-18T00:01:19Z,0.0,1,1,teleport-contest,/plan we need a major rescoping/diagnostic lane to auto-unblock us
+290,2026-07-18T01:56:31Z,2026-07-18T02:12:40Z,16.1,3,3,teleport-contest,ok how is this looking so far? btw is it claude -p or deepseek/glm?
+291,2026-07-18T17:44:52Z,2026-07-18T17:45:48Z,0.9,2,2,teleport-contest,what hapepned? did we close the cpatur egap?
+292,2026-07-18T23:09:38Z,2026-07-18T23:09:38Z,0.0,1,1,teleport-contest,/plan plan ghe next 10x perf improvement
+293,2026-07-20T23:22:38Z,2026-07-20T23:27:31Z,4.9,4,1,teleport-contest,/model
+294,2026-07-21T19:29:24Z,2026-07-21T19:29:53Z,0.5,4,1,teleport-contest,/clear
+295,2026-07-21T20:08:45Z,2026-07-21T20:08:45Z,0.0,1,1,teleport-contest,plZ just try the dtill again
+296,2026-07-22T03:12:11Z,2026-07-22T03:12:11Z,0.0,1,1,teleport-contest,open an issue (or issues) on our GH repo for the next keystone(s)
+297,2026-07-22T13:37:42Z,2026-07-22T13:38:02Z,0.3,3,1,teleport-contest,/clear
+298,2026-07-22T15:08:09Z,2026-07-22T15:08:09Z,0.0,1,1,teleport-contest,"Once confirmed, push directly to main, then follow to make sure that the cheap fleet is doing what we were hoping here"
+299,2026-07-23T02:10:46Z,2026-07-23T02:10:59Z,0.2,2,1,teleport-contest,/usage
+300,2026-07-23T15:02:09Z,2026-07-23T15:03:32Z,1.4,2,2,teleport-contest,status?
+301,2026-07-23T19:34:24Z,2026-07-23T19:34:24Z,0.0,1,1,teleport-contest,"Create a new issue for the new instrument with the note on what we need it to do, then we'll start a new session for tha"
+302,2026-07-24T00:27:42Z,2026-07-24T00:28:05Z,0.4,2,1,teleport-contest,/clear
+303,2026-07-24T03:34:48Z,2026-07-24T03:36:35Z,1.8,2,2,teleport-contest,"/loop drive teh entire machien forwrds, you are authorized to port with claude -p as needed when cheep fleet is stuck, e"
+304,2026-07-24T13:48:31Z,2026-07-24T13:49:37Z,1.1,3,1,teleport-contest,/usage
+305,2026-07-24T14:27:03Z,2026-07-24T14:27:03Z,0.0,1,0,teleport-contest,/exit
+306,2026-07-25T12:51:32Z,2026-07-25T13:16:43Z,25.2,10,4,teleport-contest,/model
+307,2026-07-25T15:59:03Z,2026-07-25T16:07:20Z,8.3,2,2,teleport-contest,status?
+308,2026-07-25T17:30:38Z,2026-07-25T17:30:38Z,0.0,1,1,teleport-contest,status?
+309,2026-07-26T01:28:59Z,2026-07-26T01:32:41Z,3.7,2,1,teleport-contest,/compact focus on what we improve moving forward
+310,2026-07-26T15:37:28Z,2026-07-26T15:38:12Z,0.7,3,1,teleport-contest,/exit
+311,2026-07-27T01:59:23Z,2026-07-27T01:59:23Z,0.0,1,1,teleport-contest,ok how did it go
+312,2026-07-27T15:53:22Z,2026-07-27T16:06:09Z,12.8,4,2,teleport-contest,build both
+313,2026-07-30T19:18:24Z,2026-07-30T19:18:24Z,0.0,1,1,teleport-contest,"rebuild for cleanliness, then keep pushing forward"
+314,2026-07-30T23:21:11Z,2026-07-30T23:21:11Z,0.0,1,1,teleport-contest,status
+315,2026-08-01T01:54:28Z,2026-08-01T01:54:28Z,0.0,1,0,teleport-contest,/compact
+316,2026-08-02T17:49:16Z,2026-08-02T17:50:50Z,1.6,3,2,teleport-contest,what happened
+317,2026-08-03T00:51:09Z,2026-08-03T01:49:33Z,58.4,7,7,teleport-contest,so where do we stand on our goal
+318,2026-08-03T13:45:18Z,2026-08-03T15:03:08Z,77.8,7,7,teleport-contest+tp2,"A clean slate approach to generate high coverage inputs for net hack, possibly utilizing Andreas Zeller's recent. Result"
+319,2026-08-03T16:05:04Z,2026-08-03T16:05:04Z,0.0,1,1,tp2,How to effectively integrate this all in order to ALSO reach the deep/complex ones?
+320,2026-08-03T16:56:16Z,2026-08-03T16:56:16Z,0.0,1,1,tp2,status?
+321,2026-08-03T17:41:38Z,2026-08-03T17:52:13Z,10.6,2,2,tp2,yes give me the global state capture
+322,2026-08-03T22:42:15Z,2026-08-03T22:42:15Z,0.0,1,0,tp2,/remote-control
+323,2026-08-04T00:47:53Z,2026-08-04T00:47:53Z,0.0,1,0,tp2,/compact
+324,2026-08-04T14:39:21Z,2026-08-04T14:54:47Z,15.4,4,4,teleport-contest+tp2,status?
+325,2026-08-04T15:29:11Z,2026-08-04T15:29:11Z,0.0,1,1,tp2,can we build a machien that uses e.g. KLEE to solve constraints/generate state that will let us reach + execute these br
+326,2026-08-04T16:21:10Z,2026-08-04T16:22:17Z,1.1,2,2,teleport-contest+tp2,status?
+327,2026-08-04T18:08:23Z,2026-08-04T18:09:24Z,1.0,2,2,teleport-contest+tp2,ok re-measure
+328,2026-08-05T00:15:09Z,2026-08-05T00:15:21Z,0.2,2,2,teleport-contest+tp2,status?
+329,2026-08-05T00:54:57Z,2026-08-05T00:55:21Z,0.4,2,2,teleport-contest+tp2,"/goal successfully capture complete coverage for unported functions by deploying, debugging, validating, and improving o"
+330,2026-08-09T17:16:28Z,2026-08-09T17:42:47Z,26.3,4,4,teleport-contest,OK I think disk is fixed?
+331,2026-08-09T18:32:41Z,2026-08-09T18:32:41Z,0.0,1,1,teleport-contest,ok. another session is running on another box in main. we keep pushign on capture-replay-fix.
+332,2026-08-09T19:21:58Z,2026-08-09T19:21:58Z,0.0,1,1,teleport-contest,Rescue is now on cephfs at /coder/shared/teleport-rescue-16973e64
+333,2026-08-09T19:55:01Z,2026-08-09T20:24:57Z,29.9,3,3,teleport-contest,apply the 20 and push
+334,2026-08-09T21:07:23Z,2026-08-09T21:07:23Z,0.0,1,1,teleport-contest,how to drive coverage??
+335,2026-08-09T22:37:03Z,2026-08-09T23:33:06Z,56.1,6,6,teleport-contest,"what about: audit failing sessione, collect covetage of c code. then generate diverse inphts for those functuone, target"
+336,2026-08-10T00:50:46Z,2026-08-10T00:50:46Z,0.0,1,1,teleport-contest,ok. next step: run the test suite. have sub agents triage some small but stratified sample to find bugs in porting vs in
+337,2026-08-10T01:35:31Z,2026-08-10T01:35:31Z,0.0,1,1,teleport-contest,/goal improve the capture replay fidelity such that at least 90% of the captured functions with divergences can be conve
+338,2026-08-10T02:15:51Z,2026-08-10T02:15:51Z,0.0,1,1,teleport-contest,"please continue these then wind down, commit and push"
+339,2026-08-10T12:56:57Z,2026-08-10T12:56:57Z,0.0,1,1,teleport-contest,"add a session note, commit and push"
+340,2026-08-10T14:23:27Z,2026-08-10T14:24:36Z,1.2,2,1,teleport-contest,/clear
+341,2026-08-12T12:16:14Z,2026-08-12T12:16:14Z,0.0,1,1,teleport-contest,More updates to origin/mian. I think the migration is almost done? Please take a look and let's decide next steps for ca
+342,2026-09-03T00:43:47Z,2026-09-03T00:43:47Z,0.0,1,0,teleport-contest,/quit
+343,2026-09-03T12:40:20Z,2026-09-03T12:40:20Z,0.0,1,0,teleport-contest,/quit
+344,2026-09-05T12:22:02Z,2026-09-05T12:22:02Z,0.0,1,0,teleport-contest,/quit
