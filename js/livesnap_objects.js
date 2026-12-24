@@ -7,12 +7,15 @@ import { NH, ext } from './runtime.js';
 
 export const OBJECT = C.fieldsOf(C.flag, {
     id: ["o_id", C.prefixed('object')],
-    placement: ["", C.derived(encodeObjectPlacement)],
-    position: ["", { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (wire, ctx, obj) => { if (wire) [obj.ox, obj.oy] = wire; } }],
+    placement: ["", {
+        ...C.derived(encodeObjectPlacement),
+        wireDefaults: wire => wire.kind === 'migrating' ? { destination: null, ...migrationFlags.wireDefaults, migrationTraits: [] } : {},
+    }],
+    position: ["", { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (wire, ctx, obj) => { if (wire) [obj.ox, obj.oy] = wire; } }, null],
     quantity: ["quan", C.int64],
     weight: ["owt", C.int],
     inventoryLetter: ["invlet", C.charCode],
-    artifact: ["oartifact", C.orNull(C.artifactKey, 0)],
+    artifact: ["oartifact", C.orNull(C.artifactKey, 0), null],
     age: C.int64,
     wornMask: ["", C.derived(obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask))],
     propertiesMask: ["", C.constant('0')],
@@ -37,10 +40,10 @@ export const OBJECT = C.fieldsOf(C.flag, {
     ghostly: true,
     lossReason: ["how_lost", C.choice(C.vocabulary.objectLossReason.keys, [0, 5, 4, 3, 6, 2, 7, 1], 0)],
     nameSource: ["", C.derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player')],
-    contents: ["cobj", C.objChain],
+    contents: ["cobj", C.objChain, []],
     extra: ["", objectExtraCodec()],
     extensions: ["", C.derived(obj => obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
-        ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {})],
+        ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {}), {}],
     type: ["", C.derived(encodeObjectType)],
 });
 
@@ -87,9 +90,9 @@ const gender = C.choice(C.vocabulary.gender.keys, [2, 1, 3, 0], 0);
 const corpseGender = ['gender', 'spe', {
     enc: spe => gender.enc(spe & CORPSTAT_GENDER),
     dec: (wire, ctx, obj, spe) => spe | gender.dec(wire),
-}];
+}, 'unspecified'];
 const SPECIES_GENDER = [['species', 'corpsenm', C.monsterKey], corpseGender];
-const speIs = value => ({ enc: spe => spe === value, dec: (wire, ctx, obj) => wire ? value : obj.spe | 0 });
+const speIs = value => ({ wireDefault: false, enc: spe => spe === value, dec: (wire, ctx, obj) => wire ? value : obj.spe | 0 });
 const speEqualsOne = speIs(1);
 // Use the range minimum for a typed field outside 0..7. The comparison
 // in unmodeledState keeps the original spe, e.g. after a wizard wish.
@@ -110,26 +113,26 @@ const tin = {
         obj.spe = wire.tinContents === 'spinach' ? SPINACH : wire.preparation ? -tinPreparation.dec(wire.preparation) - 1 : 0;
     },
 };
-const speRow = (wire, codec = C.int) => [[wire, 'spe', codec]];
-const speEnum = (wire, keys) => speRow(wire, C.withFallback(C.choice(keys), keys[0]));
+const speRow = (wire, codec = C.int, wireDefault) => [[wire, 'spe', codec, wireDefault]];
+const speEnum = (wire, keys) => speRow(wire, C.withFallback(C.choice(keys), keys[0]), keys[0]);
 const OBJECT_STATE_FIELDS = {
-    'none': [], 'tin': [], 'enchantment': speRow('enchantment'), 'charges': speRow('charges'),
+    'none': [], 'tin': [], 'enchantment': speRow('enchantment', C.int, 0), 'charges': speRow('charges', C.int, 0),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
-    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC)]],
-    'egg': [['species', 'corpsenm', C.species], ['laidByHero', 'spe', speEqualsOne], ['royalJellyUpgraded', 'spe', speIs(2)]],
+    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC), false]],
+    'egg': [['species', 'corpsenm', C.species, null], ['laidByHero', 'spe', speEqualsOne], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', C.idOrNull('fruit')),
     'candy wrapper': speRow('wrapper', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')),
-    'towel': speRow('wetness', speInRange0To7), 'candelabrum': speRow('attachedCandles', speInRange0To7), 'stack variant': speRow('stackVariant', speInRange0To7),
+    'towel': speRow('wetness', speInRange0To7, 0), 'candelabrum': speRow('attachedCandles', speInRange0To7, 0), 'stack variant': speRow('stackVariant', speInRange0To7, 0),
     'magic lamp': speRow('djinniPresent', speEqualsOne), 'venom': speRow('createdByHero', speEqualsOne),
     'special container': speEnum('specialContents', ["ordinary", "Schrodinger's cat", "royal coffers"]), 'scare monster scroll': speEnum('pickupState', ["untouched", "picked up"]), 'mail scroll': speEnum('provenance', ["normal", "bones or wish", "written"]),
     'leash': [['leashedMonster', 'corpsenm', {
         enc: (mid, ctx) => mid > 0 ? C.monsterRef.enc(ctx.monsters.get(mid), ctx) : null,
         dec: wire => wire ? C.idNum(wire.$ref) : 0,
-    }]],
-    'potion origin': [['fromSink', 'corpsenm', { enc: value => value === 1, dec: Number }]],
-    'spellbook study': [['studyCount', 'usecount', C.int]],
-    'novel': [['novelIndex', 'corpsenm', C.int], ['studyCount', 'usecount', C.int]],
-    'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: wire => wire ? 0 : 1 }),
+    }, null]],
+    'potion origin': [['fromSink', 'corpsenm', { enc: value => value === 1, dec: Number }, false]],
+    'spellbook study': [['studyCount', 'usecount', C.int, 0]],
+    'novel': [['novelIndex', 'corpsenm', C.int, 0], ['studyCount', 'usecount', C.int, 0]],
+    'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: wire => wire ? 0 : 1 }, false),
 };
 
 const migratingToSpecies = obj => obj.where === NH.OBJ_MIGRATING && (obj.owornmask & NH.MIGR_TO_SPECIES);
@@ -222,16 +225,17 @@ function objectConditionFields() {
         secondaryDamage: ["oeroded2", C.int],
         damageProof: ["oerodeproof", C.flag],
         rechargeCount: ["recharged", C.int],
-        onIce: ["", C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged)],
-        locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', C.bool)],
-        broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', C.flag)],
-        hazardActive: ["otrapped", conditionWhen(semantics => semantics.hazard !== 'none', C.flag)],
+        onIce: ["", C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged), false],
+        locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', C.bool), false],
+        broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', C.flag), false],
+        hazardActive: ["otrapped", conditionWhen(semantics => semantics.hazard !== 'none', C.flag), false],
     });
 }
 
 // A glob uses oextra.omid for its billing weight; other objects store a historical monster id.
 function objectExtraCodec() {
     return {
+        wireDefaults: { givenName: null, attachedMonster: null, associatedIdentity: null, billingWeight: null },
         enc: (obj, ctx) => {
             const extra = obj.oextra;
             return {

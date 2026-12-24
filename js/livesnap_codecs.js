@@ -49,24 +49,25 @@ export function forEachCell(grid, startX, visit, afterRow) {
     }
 }
 
-// Each declaration pairs a wire key with [nativePath, codec], or a bare codec
-// when the wire key equals the native field name. An optional prefix prepends
-// `${prefix}.` to every non-empty native path.
+// Each declaration pairs a wire key with [nativePath, codec, wireDefault?], or a bare codec
+// when the wire key equals the native field name. A wire default is omitted on export and
+// restored before decode (livesnap_defaults.js); withDefault separately supplies a native
+// value when the game has none. An optional prefix prepends `${prefix}.` to non-empty paths.
 export function fields(declarations, prefix = '') {
     return Object.entries(declarations).map(([wire, spec]) => {
-        const [raw, codec] = Array.isArray(spec) ? spec : [wire, spec];
-        return [wire, prefix && raw ? `${prefix}.${raw}` : raw, codec];
+        const [raw, codec, wireDefault = codec.wireDefault] = Array.isArray(spec) ? spec : [wire, spec];
+        return [wire, prefix && raw ? `${prefix}.${raw}` : raw, codec, wireDefault];
     });
 }
 
-// A table can share one scalar codec without repeating it in every row:
+// A table can share one scalar codec (and optional wire default) without repeating it:
 // `true` uses the wire key as the native path; strings name another path;
 // tuples or bare codecs override the shared codec.
-export const fieldsOf = (codec, declarations, prefix = '') => fields(
+export const fieldsOf = (codec, declarations, prefix = '', wireDefault = codec.wireDefault) => fields(
     mapEntries(Object.entries(declarations), ([wire, spec]) =>
-        [wire, spec === true ? [wire, codec] : typeof spec === 'string' ? [spec, codec] : spec]),
+        [wire, spec === true ? [wire, codec, wireDefault] : typeof spec === 'string' ? [spec, codec, wireDefault] : spec]),
     prefix);
-export const recordOf = (codec, declarations, prefix = '') => record(fieldsOf(codec, declarations, prefix));
+export const recordOf = (codec, declarations, prefix = '', wireDefault) => record(fieldsOf(codec, declarations, prefix, wireDefault));
 
 // Most rows name a direct field; avoid allocating a path array for each entity.
 function readPath(owner, path) {
@@ -123,10 +124,11 @@ export function decode(table, owner, wire, ctx) {
 
 // ── scalars ──────────────────────────────────────────────────────────────
 export const int = { enc: value => Number(value ?? 0), dec: value => value };
-/** A C bitfield stays numeric on decode (native code compares it with 0 or 1). */
-export const flag = { enc: value => !!value, dec: Number };
+/** Portable booleans default to false. A row can override that wire default.
+ * A C bitfield stays numeric on decode (native code compares it with 0 or 1). */
+export const flag = { wireDefault: false, enc: value => !!value, dec: Number };
 /** An option or flag the port keeps as true or false. */
-export const bool = { enc: value => !!value, dec: wire => wire };
+export const bool = { wireDefault: false, enc: value => !!value, dec: wire => wire };
 /** A JS string, already in the form used on the wire. */
 export const text = { enc: value => value ?? '', dec: value => value };
 /** A single ASCII code (0 when absent) encoded as a 0-or-1-character string. */
@@ -184,6 +186,7 @@ export const maskBit = (bit, whenSet = true) => ({
 });
 /** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
 export const bitFlags = pairs => ({
+    wireDefaults: Object.fromEntries(pairs.map(([key]) => [key, false])),
     enc: mask => mapEntries(pairs, ([key, bit]) => [key, !!(mask & bit)]),
     dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
 });

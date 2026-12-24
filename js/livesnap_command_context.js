@@ -64,7 +64,7 @@ const tipsShown = {
     dec: wire => Array.from({ length: 4 }, (_, tip) => !!(Number(wire) & 1 << tip)),
 };
 // Warning masks are native bitsets, but their portable ordered sets retain supplied order.
-const warningTraits = field => [field, C.orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`)];
+const warningTraits = field => [field, C.orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`), []];
 // A free end_turn hook can leave a transfer pending. The kit extension
 // carries the landing. Our private extensions retain its before/after text
 // and the fallback message clock for later paging. That clock is independent
@@ -81,11 +81,11 @@ export const resumableCommandWork = state => state.u.utotype || state.context.re
 export const COMMAND_CONTEXT = [
     ...C.fields({
         wizardCount: ["no_of_wizards", C.int],
-        runMode: ["run", C.vocabulary.commandRunMode],
-        startingPet: ["startingpet_mid", C.idOrNull("monster")],
-        startingPetSpecies: ["startingpet_typ", C.species],
+        runMode: ["run", C.vocabulary.commandRunMode, "none"],
+        startingPet: ["startingpet_mid", C.idOrNull("monster"), null],
+        startingPetSpecies: ["startingpet_typ", C.species, null],
     }, 'context'),
-    ['currentFruit', 'svc.context.current_fruit', C.idOrNull('fruit')],
+    ['currentFruit', 'svc.context.current_fruit', C.idOrNull('fruit'), null],
     ...C.fields({
         mysteriousForceCounter: ["mysteryforce", C.int],
         randomizedEscapeIntroducer: ["rndencode", C.int],
@@ -98,11 +98,11 @@ export const COMMAND_CONTEXT = [
     ['makeObjectTrapWarningCount', 'mkot_trap_warn_count', C.int],
     ['tipsShown', 'context.tips', tipsShown],
     ['jingle', 'context.jingle', C.text],
-    ['lockAttempt', 'xlock', lockAttempt],
+    ['lockAttempt', 'xlock', lockAttempt, null],
     ...C.fields({
         digging: C.recordOf(C.flag, {
             effort: C.int,
-            level: ["level", { enc: lev => lev?.dlevel > 0 ? C.levelId.enc(lev) : null, dec: C.levelId.dec }],
+            level: ["level", { enc: lev => lev?.dlevel > 0 ? C.levelId.enc(lev) : null, dec: C.levelId.dec }, null],
             position: ["pos", C.point],
             lastDigMove: ["lastdigtime", C.int64],
             down: true,
@@ -111,12 +111,12 @@ export const COMMAND_CONTEXT = [
             quiet: true,
         }),
         tin: C.record({
-            object: ["tin", C.objectRef],
+            object: ["tin", C.objectRef, null],
             usedTurns: ["usedtime", C.int],
             requiredTurns: ["reqtime", C.int],
         }),
         spellbook: ["spbook", C.record({
-            object: ["book", C.objectRef],
+            object: ["book", C.objectRef, null],
             remainingDelay: ["delay", C.int],
         })],
         takeoff: C.record({
@@ -127,7 +127,7 @@ export const COMMAND_CONTEXT = [
             verb: ["disrobing", C.text],
         }),
         meal: ["victual", C.recordOf(C.flag, {
-            object: ["piece", C.objectRef],
+            object: ["piece", C.objectRef, null],
             usedTurns: ["usedtime", C.int],
             requiredTurns: ["reqtime", C.int],
             nutritionPerTurnCode: ["nmod", C.int],
@@ -145,7 +145,7 @@ export const COMMAND_CONTEXT = [
                 enc: (value, ctx) => value?.hands ? null : C.objectRef.enc(value, ctx),
                 dec: (wire, ctx, eng) => (!wire && (eng.text || eng.type)) || wire?.$ref === '#/entities/objects/object:0'
                     ? { hands: true } : C.objectRef.dec(wire, ctx),
-            }],
+            }, null],
             position: ["pos", C.point],
             actionCount: ["actionct", C.int],
         }),
@@ -155,14 +155,14 @@ export const COMMAND_CONTEXT = [
             species: ["", {
                 enc: wire => wire.species ? C.monsterKey.enc(wire.speciesidx) : null,
                 dec: (wire, ctx, warn) => { warn.speciesidx = C.species.dec(wire); warn.species = wire ? Makemon.permonstTemplate(warn.speciesidx) : null; },
-            }],
+            }, null],
         })],
     }, 'context'),
-    ['polearm', 'svc.context.polearm', C.record({ lastTarget: ["hitmon", C.monsterRef] })],
+    ['polearm', 'svc.context.polearm', C.record({ lastTarget: ["hitmon", C.monsterRef, null] })],
     ...C.fields({
         splitObjects: ["objsplit", C.record({
-            parent: ["parent_oid", C.idOrNull("object")],
-            child: ["child_oid", C.idOrNull("object")],
+            parent: ["parent_oid", C.idOrNull("object"), null],
+            child: ["child_oid", C.idOrNull("object"), null],
         })],
         tribute: C.record({
             enabled: C.bool,
@@ -170,18 +170,18 @@ export const COMMAND_CONTEXT = [
             deathNoticed: ["Deathnotice", C.flag],
         }),
         novel: C.record({
-            object: ["id", C.idOrNull("object")],
+            object: ["id", C.idOrNull("object"), null],
             passageCount: ["count", C.int],
-            passageIndices: ["", C.countedList('pasg', 'count', C.same)],
+            passageIndices: ["", C.countedList('pasg', 'count', C.same), []],
         }),
         achievementTracking: ["achieveo", C.record({
-            minesPrize: ["mines_prize_oid", C.idOrNull("object")],
-            sokobanPrize: ["soko_prize_oid", C.idOrNull("object")],
-            castlePrize: ["castle_prize_old", C.idOrNull("object")],
-            minesPrizeType: ["", prizeType('mines_prize')],
-            sokobanPrizeType: ["", prizeType('soko_prize')],
-            castlePrizeType: ["", prizeType('castle_prize', 'castle_prize_old')],
-            minetownReached: ["", C.dualSync('minetn_reached', 'svc.context.achieveo.minetn_reached', { enc: Boolean, dec: Boolean })],
+            minesPrize: ["mines_prize_oid", C.idOrNull("object"), null],
+            sokobanPrize: ["soko_prize_oid", C.idOrNull("object"), null],
+            castlePrize: ["castle_prize_old", C.idOrNull("object"), null],
+            minesPrizeType: ["", prizeType('mines_prize'), null],
+            sokobanPrizeType: ["", prizeType('soko_prize'), null],
+            castlePrizeType: ["", prizeType('castle_prize', 'castle_prize_old'), null],
+            minetownReached: ["", C.dualSync('minetn_reached', 'svc.context.achieveo.minetn_reached', { enc: Boolean, dec: Boolean }), false],
         })],
         lifeLists: ["lifelist", C.record({
             seenUpClose: ["total_seen_upclose", C.int64],
@@ -189,7 +189,7 @@ export const COMMAND_CONTEXT = [
         })],
     }, 'context'),
     ...C.fieldsOf(C.flag, {
-        repeatCommand: ["gc.command_queue.1", C.linked(repeatEntry)],
+        repeatCommand: ["gc.command_queue.1", C.linked(repeatEntry), []],
         extensions: ["", {
             enc: state => ({
                 // Paging the next command can still file a line using this fallback clock.
@@ -205,39 +205,39 @@ export const COMMAND_CONTEXT = [
                 state._dfr_pre_msg = C.nativeText.dec(wire?.[GOTO_MESSAGES]?.before);
                 state._dfr_post_msg = C.nativeText.dec(wire?.[GOTO_MESSAGES]?.after);
             },
-        }],
-        lastPushedBoulder: ["_bldrpush_oid", C.idOrNull("object")],
+        }, {}],
+        lastPushedBoulder: ["_bldrpush_oid", C.idOrNull("object"), null],
         lastBoulderPushMessageMove: ["_bldrpushtime", C.int64],
         lastMonsterCombatNoiseMove: ["noisetime", C.int64],
         lastMonsterCombatNoiseWasFar: "far_noise",
         lastWarningWailMove: ["wailmsg", C.int64],
         lastShopkeeperFollowMessageMove: ["followmsg", C.int64],
-        lastShopkeeperPickComplaintMove: ["_pickmovetime", C.int64],
+        lastShopkeeperPickComplaintMove: ["_pickmovetime", C.int64, "0"],
         deferredDecorPending: "gd.decor_fumble_override",
-        monsterAlignmentCacheMove: ["", C.derived(state => C.int64.enc(alignShiftCacheForThisMove(state)[0]))],
-        monsterAlignmentCacheSpecialLevel: ["", C.derived(state => C.levelId.enc(alignShiftCacheForThisMove(state)[1]?.dlevel))],
-        lastReportedBurden: ["u._oldcap", C.vocabulary.burden],
-        inventoryLetterCursor: ["_lastinvnr", C.int],
-        rememberedTravelTarget: ["iflags.travelcc", { enc: cc => cc && cc.x > 0 ? C.point.enc(cc) : null, dec: wire => wire ? C.point.dec(wire) : { x: 0, y: 0 } }],
-        unsafeWaitWarningCount: ["gd.did_nothing_flag", C.int],
-        unsafeSearchWarningCount: ["ga.already_found_flag", C.int],
-        lastHitPosition: ["", C.dualSync('gb.bhitpos', 'bhitpos', C.point)],
+        monsterAlignmentCacheMove: ["", C.derived(state => C.int64.enc(alignShiftCacheForThisMove(state)[0])), "0"],
+        monsterAlignmentCacheSpecialLevel: ["", C.derived(state => C.levelId.enc(alignShiftCacheForThisMove(state)[1]?.dlevel)), null],
+        lastReportedBurden: ["u._oldcap", C.vocabulary.burden, "unencumbered"],
+        inventoryLetterCursor: ["_lastinvnr", C.int, 51],
+        rememberedTravelTarget: ["iflags.travelcc", { enc: cc => cc && cc.x > 0 ? C.point.enc(cc) : null, dec: wire => wire ? C.point.dec(wire) : { x: 0, y: 0 } }, null],
+        unsafeWaitWarningCount: ["gd.did_nothing_flag", C.int, 0],
+        unsafeSearchWarningCount: ["ga.already_found_flag", C.int, 0],
+        lastHitPosition: ["", C.dualSync('gb.bhitpos', 'bhitpos', C.point), [0, 0]],
         lastMonsterCorpseDestroyed: "gd.disintegested",
         savedMealHungerCategory: ["", {
             enc: state => state._saved_hs ? HUNGER.enc(state._save_hs | 0) : null,
             dec: (wire, ctx, state) => { state._saved_hs = wire !== null; state._save_hs = wire === null ? 0 : HUNGER.dec(wire); },
-        }],
+        }, null],
     }),
     ...C.fieldsOf(C.flag, {
         travel: true,
         firstTravelStep: "travel1",
         forceFight: "forcefight",
         suppressPickup: "nopick",
-        madeAmulet: ["", C.dualSync('svc.context.made_amulet', 'context.made_amulet', C.bool)],
+        madeAmulet: ["", C.dualSync('svc.context.made_amulet', 'context.made_amulet', C.bool), false],
         monstersMoving: ["mon_moving", C.bool],
-        heroMovesThisCycle: ["", C.constant(true)],
+        heroMovesThisCycle: ["", C.constant(true), false],
         movementInProgress: "mv",
-        objectBypassesPresent: ["", C.dualSync('context.bypasses', 'svc.context.bypasses', C.flag)],
+        objectBypassesPresent: ["", C.dualSync('context.bypasses', 'svc.context.bypasses', C.flag), false],
         doorOpenedThisMonsterTurn: ["door_opened", C.bool],
         resumeWish: "resume_wish",
     }, 'context'),

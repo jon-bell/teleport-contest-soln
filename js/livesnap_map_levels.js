@@ -50,8 +50,34 @@ const terrainFlags = {
     }, wire.terrainTransitionResidue ?? 0),
 };
 /** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
+const TERRAIN_DEFAULTS = {
+    wallMode: null,
+    wallNonDiggable: false,
+    wallNonPassable: false,
+    doorState: null,
+    doorTrapped: false,
+    terrainTransitionResidue: 0,
+    drawbridgeDirection: null,
+    drawbridgeSubstrate: null,
+    sinkLootedPudding: false,
+    sinkLootedDishwasher: false,
+    sinkLootedRing: false,
+    treeLooted: false,
+    treeSwarmReleased: false,
+    throneLooted: false,
+    fountainLooted: false,
+    fountainWarned: false,
+    ladderDirection: null,
+    iceOrigin: null,
+    graveEmpty: false,
+    altarAlignment: null,
+    altarShrine: false,
+    altarSanctum: false,
+};
+
 export function savedTerrain(typ) {
     return {
+        wireDefaults: TERRAIN_DEFAULTS,
         enc: owner => Object.fromEntries(Object.entries(terrainFlags.enc(owner[typ], owner.flags))
             .filter(([, value]) => value !== null && value !== false)),
         dec: (wire, ctx, owner) => { owner[typ] = terrain.dec(wire.terrain); owner.flags = terrainFlags.dec(wire); },
@@ -116,6 +142,8 @@ const objectDetail = state => state.savedDetail ?? (state.otyp === STATUE && sta
 // Module objects use their prototype's glyph. Their entity records
 // retain module identity separately from the remembered appearance.
 export const glyph = {
+    wireDefaults: wire => wire.kind === 'terrain' ? { wallSet: null, altarAlignment: null }
+        : wire.kind === 'object' ? { pileTop: false } : {},
     enc: (desc, ctx) => {
         if (desc?.nothing) return { kind: 'nothing' };
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
@@ -240,14 +268,14 @@ const ROOM = fields({
     type: ["rtype", vocabulary.roomType],
     originalType: ["orig_rtype", vocabulary.roomType],
     lit: ["rlit", flag],
-    needsFilling: ["", derived(room => !!room.needfill)],
+    needsFilling: ["", derived(room => !!room.needfill), false],
     needsJoining: ["needjoining", bool],
     firstDoorIndex: ["fdoor", int],
     doorCount: ["doorct", int],
     irregular: bool,
     roomNumberIndex: ["", { enc: room => room.madeAs ?? room.roomnoidx, dec: (wire, ctx, room) => { room.madeAs = wire; } }],
-    subrooms: ["sbrooms", listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (wire, ctx) => ctx.room(wire) })],
-    resident: monsterRef,
+    subrooms: ["sbrooms", listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (wire, ctx) => ctx.room(wire) }), []],
+    resident: ["resident", monsterRef, null],
     fillingMode: ["", derived(room => room.needfill === 2 ? 'level flags only' : undefined)],
 });
 export const levelRoom = {
@@ -300,6 +328,7 @@ export const DUNGEON = [
 ];
 /** A branch end that was never attached to a level has dlevel 0. */
 const endpoint = {
+    wireDefaults: wire => wire.kind === 'unplaced' ? {} : { position: null },
     enc: lev => lev.dlevel ? { kind: 'level', level: levelId.enc(lev), position: null } : { kind: 'unplaced' },
     dec: wire => levelId.dec(wire.level ?? null),
 };
@@ -364,7 +393,7 @@ export const LEVEL_ANCHORS = fieldsOf(levelId, {
     questHome: "qstart_level",
     questLocate: "qlocate_level",
     questGoal: "nemesis_level",
-});
+}, '', null);
 export const DUNGEON_NUMBERS = [
     ['mainDungeon', '', constant('The Dungeons of Doom')],
     ...['mines', 'quest', 'sokoban', 'tutorial', 'tower'].map(name => [`${name}Dungeon`, `${name}_dnum`, dungeonKey]),
@@ -418,23 +447,28 @@ export const LEVEL_MEMORY = fields({
         ice: true,
         shops: "nshop",
         temples: "ntemple",
-        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0)],
-        shopType: ["shoptype", orNull(shopType, 0)],
+        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0), null],
+        shopType: ["shoptype", orNull(shopType, 0), null],
     })],
     flags: record(LEVEL_MEMORY_FLAGS),
-    customName: ["custom", optionalText],
+    customName: ["custom", optionalText, null],
     rooms: ["msrooms", {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
         dec: wire => wire.reduce((rooms, { room, seen, untended }) => { rooms[idNum(room)] = { seen, untended }; return rooms; }, []),
-    }],
-    finalRestingPlaces: ["final_resting_place", cemetery],
-    knownBranch: ["br.id", orNull(prefixed('branch'))],
+    }, []],
+    finalRestingPlaces: ["final_resting_place", cemetery, []],
+    knownBranch: ["br.id", orNull(prefixed('branch')), null],
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const REVERSED_PRICE_SENTINEL = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
 const priceOrdered = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`];
 export const objectTypeKnowledge = {
+    wireDefaults: {
+        nameKnown: false, encountered: false, userName: null,
+        sellPriceMinimumSeen: null, sellPriceMaximumSeen: null,
+        buyPriceMinimumSeen: null, buyPriceMaximumSeen: null,
+    },
     enc(cIndex) {
         const q = game._oc_price_seen?.[cIndex];
         const bound = (side, end) => priceOrdered(q, side) ? String(q[`oc_${side}_${end}seen`]) : null;
@@ -487,7 +521,7 @@ export const QUEST = fieldsOf(bool, {
     leaderGender: ["ldrgend", vocabulary.gender],
     nemesisGender: ["nemgend", vocabulary.gender],
     deityGender: ["godgend", vocabulary.gender],
-    leader: ["leader_m_id", idOrNull("monster")],
+    leader: ["leader_m_id", idOrNull("monster"), null],
 });
 export const ARTIFACT = fieldsOf(flag, {
     exists: true,
@@ -506,8 +540,8 @@ export const MONSTER_VITALITY = fields({
     died: int,
     genocided: ["mvflags", { ...maskBit(G_GENOD),
         dec: (wire, ctx, row, mask) => mask | (wire ? G_GENOD | G_NOCORPSE : 0),
-    }],
-    extinct: ["mvflags", maskBit(G_EXTINCT)],
+    }, false],
+    extinct: ["mvflags", maskBit(G_EXTINCT), false],
     seenClose: ["seen_close", flag],
     photographed: flag,
 });
@@ -529,10 +563,10 @@ export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] 
 
 // Trap fields depend on type. Only emit the matching fields and leave
 // the shell's initial values in place when a field is absent.
-const onlyForTrapTypes = (types, path, codec) => [path, {
+const onlyForTrapTypes = (types, path, codec, wireDefault) => [path, {
     enc: (value, ctx, trap) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(value, ctx) : undefined,
     dec: (wire, ctx, trap) => wire === undefined ? undefined : codec.dec(wire, ctx, trap),
-}];
+}, wireDefault];
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
 export const TRAP = fieldsOf(flag, {
     id: ["", coordId('trap', 'tx', 'ty')],
@@ -543,7 +577,7 @@ export const TRAP = fieldsOf(flag, {
     destinationLevel: ["", {
         enc: trap => DESTINATIONS.includes(trapKey.enc(trap.ttyp)) && trap.dst?.dlevel > 0 ? levelId.enc(trap.dst) : null,
         dec: (wire, ctx, trap) => { trap.dst = wire ? levelId.dec(wire) : { dnum: -1, dlevel: -1 }; },
-    }],
+    }, null],
     seen: "tseen",
     triggeredOnce: "once",
     madeByHero: "madeby_u",
@@ -551,8 +585,8 @@ export const TRAP = fieldsOf(flag, {
         enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
-    adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int),
-    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', int),
+    adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int, 0),
+    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', int, 0),
 });
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });

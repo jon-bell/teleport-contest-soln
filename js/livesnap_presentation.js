@@ -80,12 +80,12 @@ const menuAttribute = withDefault(choice(["none","bold","dim","italic","underlin
 //     `statusHighlightRules`: `status_hilite_linestr_gather()` (js/botl.js) <-> `store_status_hilite()` (js/options.js).
 export const DISPLAY_OPTIONS = [
     ...fieldsOf(bool, {
-        useColor: ["wc_color", trueByDefault],
-        useInverse: ["wc_inverse", trueByDefault],
-        customColors: ["customcolors", trueByDefault],
-        customSymbols: ["customsymbols", trueByDefault],
-        primarySymbolSet: ["", portableSymbolSet(0)],
-        rogueSymbolSet: ["", portableSymbolSet(1)],
+        useColor: ["wc_color", trueByDefault, true],
+        useInverse: ["wc_inverse", trueByDefault, true],
+        customColors: ["customcolors", trueByDefault, true],
+        customSymbols: ["customsymbols", trueByDefault, true],
+        primarySymbolSet: ["", portableSymbolSet(0), null],
+        rogueSymbolSet: ["", portableSymbolSet(1), null],
         boulderCodePoint: ["", {
             enc: boulderCodePoint,
             dec: (wire, ctx, state) => {
@@ -93,38 +93,38 @@ export const DISPLAY_OPTIONS = [
                 Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
                 if (wire !== BOULDER_DEFAULT) state.go.ov_primary_syms[BOULDER_IDX] = state.go.ov_rogue_syms[BOULDER_IDX] = wire;
             },
-        }],
-        primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols)],
-        rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols)],
-        warningCodePoints: ["", { enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); } }],
-        primaryCustomGlyphOverrides: ["", customGlyphOverrides(0)],
-        rogueCustomGlyphOverrides: ["", customGlyphOverrides(1)],
+        }, 96],
+        primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols), []],
+        rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols), []],
+        warningCodePoints: ["", { enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length), dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); } }, [48,49,50,51,52,53]],
+        primaryCustomGlyphOverrides: ["", customGlyphOverrides(0), []],
+        rogueCustomGlyphOverrides: ["", customGlyphOverrides(1), []],
         hitPointBar: "wc2_hitpointbar",
-        statusLines: ["wc2_statuslines", choice(["two","three"], [2, 3])],
-        statusHighlightTurns: ["hilite_delta", int],
+        statusLines: ["wc2_statuslines", choice(["two","three"], [2, 3]), "two"],
+        statusHighlightTurns: ["hilite_delta", int, 0],
         statusHighlightRules: ["", {
             enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
             dec: (rules, ctx, game) => {
                 game.status_field_hilites = []; game.status_condition_hilites = [];
                 for (const rule of rules) Options.store_status_hilite(nativeText.dec(rule));
             },
-        }],
+        }, []],
         statusConditions: ["", orderedSet({
             enc: () => Options.CONDTESTS.filter((_, i) => Options.cond_enabled_arr()[i]).map(row => row[0]),
             dec: (keys, ctx, state) => {
                 state._condEnabled = Options.CONDTESTS.map(row => keys.includes(row[0]));
                 for (const [name] of Options.CONDTESTS) state.flags[`cond_${name}`] = keys.includes(name);    // the word the status line reads
             },
-        }, '_livesnapStatusConditionOrder')],
+        }, '_livesnapStatusConditionOrder'), ["blind","conf","deaf","iron","fly","foodPois","grab","hallucinat","lava","levitate","ride","slime","stone","strngl","stun","termIll"]],
     }, 'iflags'),
-    ['statusConditionSort', 'condmenu_sortorder', choice(["alphabetical","ranking"])],
+    ['statusConditionSort', 'condmenu_sortorder', choice(["alphabetical","ranking"]), "alphabetical"],
     ...fieldsOf(bool, {
         persistentInventory: "perm_invent",
-        persistentInventoryMode: ["perminv_mode", choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8])],
-        menuHeadingColor: ["menu_headings.color", withDefault(choice(["black","red","green","brown","blue","magenta","cyan","gray","orange","light green","yellow","light blue","light magenta","light cyan","white","no color"], [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8)],
-        menuHeadingAttribute: ["menu_headings.attr", menuAttribute],
-        menuObjectSymbols: ["menuobjsyms", withDefault(choice(["none","headers","entries","headers and entries","entries without headers","headers or entries"]), 4)],
-        menuOverlay: ["menu_overlay", trueByDefault],
+        persistentInventoryMode: ["perminv_mode", choice(["none","all except gold","full including gold","all except gold with unused letters","full including gold with unused letters","items in use"], [0, 1, 2, 5, 6, 8]), "none"],
+        menuHeadingColor: ["menu_headings.color", withDefault(choice(["black","red","green","brown","blue","magenta","cyan","gray","orange","light green","yellow","light blue","light magenta","light cyan","white","no color"], [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 8]), 8), "no color"],
+        menuHeadingAttribute: ["menu_headings.attr", menuAttribute, "inverse"],
+        menuObjectSymbols: ["menuobjsyms", withDefault(choice(["none","headers","entries","headers and entries","entries without headers","headers or entries"]), 4), "entries without headers"],
+        menuOverlay: ["menu_overlay", trueByDefault, true],
         useMenuColor: "use_menu_color",
         menuColorRules: ["", {
             enc: state => (state.menu_colorings ?? []).toReversed().map(record => ({
@@ -139,7 +139,7 @@ export const DISPLAY_OPTIONS = [
                     return { match: compileRulePattern(p, ctx), color: ca.color, attr: ca.attr, origstr: p };
                 }) : null;
             },
-        }],
+        }, []],
         topScoresWindow: "toptenwin",
     }, 'iflags'),
 ];
@@ -148,8 +148,8 @@ export const MAP_WINDOW = fieldsOf(bool, {
     highlightPets: "wc_hilite_pet",
     highlightObjectPiles: "hilite_pile",
     useLocationMenus: "getloc_usemenu",
-    coordinateDisplay: ["getpos_coords", { enc: value => COORD_DISPLAY.enc(value || 'n'), dec: COORD_DISPLAY.dec }],
-    locationFilter: ["getloc_filter", choice(["none","view","area"])],
+    coordinateDisplay: ["getpos_coords", { enc: value => COORD_DISPLAY.enc(value || 'n'), dec: COORD_DISPLAY.dec }, "none"],
+    locationFilter: ["getloc_filter", choice(["none","view","area"]), "none"],
     skipSimilarTerrain: "getloc_moveskip",
-    petHighlightAttribute: ["wc2_petattr", menuAttribute],
+    petHighlightAttribute: ["wc2_petattr", menuAttribute, "inverse"],
 }, 'iflags');
