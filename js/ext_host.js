@@ -52,7 +52,7 @@ const STOP_ON_FALSE        = answer => answer === false;
 const STOP_ON_TRUE         = answer => answer === true;
 // cmd_before: false vetoes the command (0 turns); 'handled' replaces it (1 turn).
 
-const ADMISSION_HOOKS   = 'cmd_before hero_step hero_kick hero_climb pick_lock '
+const ADMISSION_HOOKS   = 'hero_step hero_kick hero_climb pick_lock '
                         + 'monster_action monster_attack_hero attack_monster hero_attack_monster';
 const OBSERVATION_HOOKS = 'hero_bump pickup monster_killed level_leave level_travel end_turn';
 const OBSERVATION_ONLY_USES = ['loot', 'broken'];
@@ -77,7 +77,8 @@ export async function load() {
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     for (const listed of enabled()) {
         try {
-            const { ext_api, check_api_uses } = await import('./ext_api.js');
+            const { ext_api, check_api_uses, views: apiViews } = await import('./ext_api.js');
+            views = apiViews;
             check_api_uses(listed);
             const mod = { ...await import(module_entry_url(listed.files, listed.entry)), ...listed, listeners: {} };
             if (typeof mod.install !== 'function') invalid('no install(api)');
@@ -504,9 +505,9 @@ export function cloneData(v) {
 // The caller may keep the origin to detect relocation by a listener.
 export const hero_target = (event, from, x, y) => ext_hook(event, { from, to: { x, y }, level: level_id() });
 
-// How a module sees a monster or an object (ext_api.js supplies these when a
-// module is loaded), and the hooks whose payload is such a view.
-export const views = {};
+// How a module sees a monster or an object (supplied explicitly by ext_api.js
+// when load() imports it), and the hooks whose payload is such a view.
+let views;
 const view_hook = (kind, accepts = () => true) => (event, entity, extra) =>
     accepts(entity) && loaded.length ? ext_hook(event, { ...views[kind](entity), ...extra }) : undefined;
 export const monster_hook = view_hook('monster');
