@@ -49,19 +49,19 @@ export function forEachCell(grid, startX, visit, afterRow) {
     }
 }
 
-// Each declaration supplies its wire name, native path, codec and optional
-// wire default. A wire default is omitted on export and restored before decode;
+// Each declaration supplies its wire name, native path and codec.
+// livesnap_defaults.js omits/restores x-livesnap-default values from the schema;
 // withDefault separately supplies a native value when the game has none.
 // decodeFirst restores discriminators before the fields that depend on them.
 export function fields(declarations, decodeFirst = []) {
-    const rows = Object.entries(declarations).map(([wire, [path, codec, wireDefault]]) => [wire, path, codec, wireDefault]);
+    const rows = Object.entries(declarations).map(([wire, [path, codec]]) => [wire, path, codec]);
     rows.decodeOrder = [...decodeFirst.map(name => rows.find(row => row[0] === name)),
         ...rows.filter(row => !decodeFirst.includes(row[0]))];
     return rows;
 }
 
 // A table can share one scalar codec without repeating it in every row.
-// Strings are native paths; tuples still declare exceptions and wire defaults.
+// Strings are native paths; tuples declare exceptions.
 export const fieldsWithCodec = (codec, declarations, decodeFirst) => fields(
     mapEntries(Object.entries(declarations), ([wire, row]) =>
         [wire, typeof row === 'string' ? [row, codec] : row]), decodeFirst);
@@ -125,11 +125,10 @@ export function decode(table, owner, wire, ctx) {
 
 // ── scalars ──────────────────────────────────────────────────────────────
 export const int = { enc: value => Number(value ?? 0), dec: value => value };
-/** Portable booleans default to false. A row can override that wire default.
- * A C bitfield stays numeric on decode (native code compares it with 0 or 1). */
-export const flag = { wireDefault: false, enc: value => !!value, dec: Number };
+/** A C bitfield stays numeric on decode (native code compares it with 0 or 1). */
+export const flag = { enc: value => !!value, dec: Number };
 /** An option or flag the port keeps as true or false. */
-export const bool = { wireDefault: false, enc: value => !!value, dec: wire => wire };
+export const bool = { enc: value => !!value, dec: wire => wire };
 /** A JS string, already in the form used on the wire. */
 export const text = { enc: value => value ?? '', dec: value => value };
 /** A single ASCII code (0 when absent) encoded as a 0-or-1-character string. */
@@ -156,7 +155,6 @@ export const trueByDefault = withDefault(bool, true);
 export const withFallback = (codec, fallback) => ({ enc: value => codec.enc(value) ?? fallback, dec: codec.dec });
 // Autopickup keeps a null head for an empty list. Other fields keep an array.
 export const listOf = (codec, { emptyAsNull } = {}) => ({
-    item: codec,
     enc: (value, ctx, owner) => [...value ?? []].map(item => codec.enc(item, ctx, owner)),
     dec: (wire, ctx, owner) => emptyAsNull && !wire.length ? null : wire.map(item => codec.dec(item, ctx, owner)),
 });
@@ -164,7 +162,6 @@ export const listOf = (codec, { emptyAsNull } = {}) => ({
 export function record(declarations, make = null) {
     const table = Array.isArray(declarations) ? declarations : fields(declarations);
     return {
-        table,
         enc: (owner, ctx) => encode(table, owner ?? {}, ctx),
         dec: (wire, ctx, owner, target) => decode(table, make ? make() : target ?? {}, wire, ctx),
     };
@@ -189,13 +186,11 @@ export const maskBit = (bit, whenSet = true) => ({
 });
 /** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
 export const bitFlags = pairs => ({
-    wireDefaults: Object.fromEntries(pairs.map(([key]) => [key, false])),
     enc: mask => mapEntries(pairs, ([key, bit]) => [key, !!(mask & bit)]),
     dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
 });
 /** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
 export const countedList = (list, count, item, { setCount = false, pad = 0, empty = null } = {}) => ({
-    item,
     enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[count] | 0).map(value => item.enc(value, ctx)),
     dec: (wire, ctx, owner) => {
         const items = wire.map(value => item.dec(value, ctx));
@@ -467,7 +462,6 @@ export function linkList(nodes, next = 'next') {
 }
 /** A linked list (its head) as an array of `codec` records. */
 export const linked = (codec, next = 'next') => ({
-    item: codec,
     enc: (head, ctx) => members(head, next).map(n => codec.enc(n, ctx)),
     dec: (wire, ctx) => linkList(wire.map(value => codec.dec(value, ctx)), next),
 });

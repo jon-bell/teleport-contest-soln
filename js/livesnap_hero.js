@@ -66,7 +66,6 @@ const mechanism = firstSetBitName({
 }, 'ordinary');
 const transitionFlags = bitFlags([['removePortal', NH.UTOTYPE_RMPORTAL], ['deferred', NH.UTOTYPE_DEFERRED]]);
 const levelTransition = {
-    wireDefaults: transitionFlags.wireDefaults,
     enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
     dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
 };
@@ -123,12 +122,12 @@ export const HERO = fieldsWithCodec(int, {
         dy: "dy",
         dz: "dz"
     })],
-    travelTarget: ["", { enc: state => state.context.travel ? [state.u.tx | 0, state.u.ty | 0] : null, dec: (wire, ctx, state) => { if (wire) [state.u.tx, state.u.ty] = wire; } }, null],
+    travelTarget: ["", { enc: state => state.context.travel ? [state.u.tx | 0, state.u.ty | 0] : null, dec: (wire, ctx, state) => { if (wire) [state.u.tx, state.u.ty] = wire; } }],
     level: ["u.uz", levelId],
     previousLevel: ["u.uz0", levelId],
-    destinationLevel: ["u.utolev", { enc: (level, ctx, state) => state.u.utotype ? levelId.enc(level) : null, dec: levelId.dec }, null],
+    destinationLevel: ["u.utolev", { enc: (level, ctx, state) => state.u.utotype ? levelId.enc(level) : null, dec: levelId.dec }],
     destinationType: ["u.utotype", levelTransition],
-    cameFromLevel: ["u.ucamefrom", levelId, null],
+    cameFromLevel: ["u.ucamefrom", levelId],
     moved: ["u.umoved", flag],
     corridorTurnBias: "u.last_str_turn",
     movementPoints: "u.umovement",
@@ -154,7 +153,7 @@ export const HERO = fieldsWithCodec(int, {
     polymorph: ["", record({
         baseSpecies: ["u.umonster", monsterKey],
         currentSpecies: ["u.umonnum", monsterKey],
-        chameleonBaseSpecies: ["youmonst.cham", species, null],
+        chameleonBaseSpecies: ["youmonst.cham", species],
         currentHp: ["u.mh", int],
         maximumHp: ["u.mhmax", int],
         remainingTurns: ["u.mtimedone", int],
@@ -201,57 +200,57 @@ export const HERO = fieldsWithCodec(int, {
         invulnerable: ["uinvulnerable", bool],
         demigodTurns: "udg_cnt"
     })],
-    rooms: ["u", record({
-        currentRooms: ["urooms", roomString, []],
-        previousRooms: ["urooms0", roomString, []],
-        enteredRooms: ["uentered", roomString, []],
-        currentShops: ["ushops", roomString, []],
-        previousShops: ["ushops0", roomString, []],
-        enteredShops: ["ushops_entered", roomString, []],
-        leftShops: ["ushops_left", roomString, []]
+    rooms: ["u", recordWithCodec(roomString, {
+        currentRooms: "urooms",
+        previousRooms: "urooms0",
+        enteredRooms: "uentered",
+        currentShops: "ushops",
+        previousShops: "ushops0",
+        enteredShops: "ushops_entered",
+        leftShops: "ushops_left"
     })],
     trap: ["u", heroTrap],
     swallowing: ["u", record({
         active: ["uswallow", flag],
         swallowedTurns: ["uswldtim", int],
-        stuckTo: ["ustuck", monsterRef, null]
+        stuckTo: ["ustuck", monsterRef]
     })],
     riding: ["u", record({
-        steed: ["usteed", monsterRef, null],
+        steed: ["usteed", monsterRef],
         gallopTurns: ["ugallop", int],
         totalRidingTurns: ["urideturns", int64]
     })],
     punishment: ["", record({
-        ball: ["u.uball", objectRef, null],
-        chain: ["u.uchain", objectRef, null],
+        ball: ["u.uball", objectRef],
+        chain: ["u.uchain", objectRef],
         feltMask: ["u.bc_felt", int],
-        displayOrder: ["u.bc_order", { enc: owner => BC_ORDERS[owner | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }, []],
+        displayOrder: ["u.bc_order", { enc: owner => BC_ORDERS[owner | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }],
         ballUnderlyingGlyph: ["u.bglyph", rememberedGlyph],
         chainUnderlyingGlyph: ["u.cglyph", rememberedGlyph]
     })],
-    equipment: ["", record({
-        primaryWeapon: ["u.uwep", objectRef, null],
-        secondaryWeapon: ["u.uswapwep", objectRef, null],
-        quiver: ["u.uquiver", objectRef, null],
-        armor: ["u.uarm", objectRef, null],
-        cloak: ["u.uarmc", objectRef, null],
-        helmet: ["u.uarmh", objectRef, null],
-        shield: ["u.uarms", objectRef, null],
-        gloves: ["u.uarmg", objectRef, null],
-        boots: ["u.uarmf", objectRef, null],
-        shirt: ["u.uarmu", objectRef, null],
-        amulet: ["u.uamul", objectRef, null],
-        leftRing: ["u.uleft", objectRef, null],
-        rightRing: ["u.uright", objectRef, null],
-        facewear: ["u.ublindf", objectRef, null],
-        skin: ["u.uskin", objectRef, null],
+    equipment: ["", recordWithCodec(objectRef, {
+        primaryWeapon: "u.uwep",
+        secondaryWeapon: "u.uswapwep",
+        quiver: "u.uquiver",
+        armor: "u.uarm",
+        cloak: "u.uarmc",
+        helmet: "u.uarmh",
+        shield: "u.uarms",
+        gloves: "u.uarmg",
+        boots: "u.uarmf",
+        shirt: "u.uarmu",
+        amulet: "u.uamul",
+        leftRing: "u.uleft",
+        rightRing: "u.uright",
+        facewear: "u.ublindf",
+        skin: "u.uskin",
         showBashingReminder: ["unweapon", bool]
     })],
-    inventory: ["invent", objChain, []],
+    inventory: ["invent", objChain],
     skills: ["u", record({
         slots: ["weapon_slots", int],
         advances: ["skills_advanced", int],
-        advancementHistory: ["", countedList('skill_record', 'skills_advanced', vocabulary.skill), []],
+        advancementHistory: ["", countedList('skill_record', 'skills_advanced', vocabulary.skill)],
         skills: ["weapon_skills", skillMap],
         twoWeaponing: ["twoweap", flag]
     })],
@@ -309,14 +308,14 @@ export const HERO = fieldsWithCodec(int, {
         candelabrum: "menorah",
         questArtifact: "questart"
     })],
-    achievements: ["u.uachieved", achievements, []],
+    achievements: ["u.uachieved", achievements],
     mortality: "u.umortality",
     moneyAtStart: ["u.umoney0", int64],
     vaultTurns: "u.uinvault",
     sleepStartMove: ["u.usleep", int64],
-    sicknessKinds: ["u.usick_type", setBitKeys('sicknessKind'), []],
-    graveAriseSpecies: ["u.ugrave_arise", species, null],
-    lycanthropeSpecies: ["u.ulycn", species, null],
+    sicknessKinds: ["u.usick_type", setBitKeys('sicknessKind')],
+    graveAriseSpecies: ["u.ugrave_arise", species],
+    lycanthropeSpecies: ["u.ulycn", species],
     confuseMonsterCharges: "u.umconf",
     creamBlindnessTurns: "u.ucreamed",
     inWater: ["u.uinwater", flag],

@@ -23,32 +23,32 @@ const moduleVariable = (accessor, codec) => ({ enc: (state, ctx) => codec.enc(ac
 const gameLog = listOf(record({
     move: ["turn", int64],
     text: ["text", nativeText],
-    attributes: ["flags", setBitKeys('gameLogAttribute'), []]
+    attributes: ["flags", setBitKeys('gameLogAttribute')]
 }));
 
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
 export const HISTORY = fields({
-    repeatSuppressionMessage: ["_prevmsg", nativeText, ""],
+    repeatSuppressionMessage: ["_prevmsg", nativeText],
     lastMessageKind: ["iflags.last_msg", choice(["none","one item here","tower of flame","caught in explosion","enveloped in gas","object glows","object name only","okay do not die","back on ground","growl","hide under","monster removes item","not a specific message"], [
         NH.PLNMSG_UNKNOWN, NH.PLNMSG_ONE_ITEM_HERE, NH.PLNMSG_TOWER_OF_FLAME, NH.PLNMSG_CAUGHT_IN_EXPLOSION,
         NH.PLNMSG_ENVELOPED_IN_GAS, NH.PLNMSG_OBJ_GLOWS, NH.PLNMSG_OBJNAM_ONLY, NH.PLNMSG_OK_DONT_DIE,
         NH.PLNMSG_BACK_ON_GROUND, NH.PLNMSG_GROWL, NH.PLNMSG_HIDE_UNDER, NH.PLNMSG_MON_TAKES_OFF_ITEM, 12,
-    ]), "none"],
-    lastHidingMonster: ["l.last_hider", numberedIdOrNull("monster"), null],
+    ])],
+    lastHidingMonster: ["l.last_hider", numberedIdOrNull("monster")],
     whatDoesIntroShown: ["_whatdoes_once", bool],
-    versionInformationInitialized: ["", { enc: Lua.lua_version_known, dec: wire => { if (wire) Lua.get_lua_version(); } }, false],
+    versionInformationInitialized: ["", { enc: Lua.lua_version_known, dec: wire => { if (wire) Lua.get_lua_version(); } }],
     simpleOptionsHelpEnabled: ["simple_options_help", bool],
-    warningArtifactVisibleMonsterCount: ["warn_obj_cnt", int, 0],
-    autoSelectHintWithoutConfirmationCount: ["ga.A_first_hint", int, 0],
-    autoSelectHintWithConfirmationCount: ["ga.A_second_hint", int, 0],
-    returningWeaponMessageCooldownMove: ["", moduleVariable(mtoss_annoy_move, int64), "0"],
-    elementalSiegeMessageCooldownMove: ["", { enc: () => int64.enc(msgmv), dec: wire => set_msgmv(Number(wire)) }, "0"],
-    nextCleaverSweepDirection: ["", moduleVariable(cleave_clockwise, withDefault(choice(["clockwise","counterclockwise"], [true, false]), false)), "counterclockwise"],
-    pendingDelayedShapeChange: ["mvl_change", choice(["none","polymorph","lycanthropy"]), "none"],
-    lastCannibalismCheckMove: ["", moduleVariable(cannibal_check_move, int64), "0"],
-    lastMentionedDecor: ["iflags.prev_decor", vocabulary.terrain, "stone"],
-    gameLog: ["gamelog", gameLog, []],
-    wishHistory: ["", moduleVariable(wish_history_list, listOf(nativeText)), []]
+    warningArtifactVisibleMonsterCount: ["warn_obj_cnt", int],
+    autoSelectHintWithoutConfirmationCount: ["ga.A_first_hint", int],
+    autoSelectHintWithConfirmationCount: ["ga.A_second_hint", int],
+    returningWeaponMessageCooldownMove: ["", moduleVariable(mtoss_annoy_move, int64)],
+    elementalSiegeMessageCooldownMove: ["", { enc: () => int64.enc(msgmv), dec: wire => set_msgmv(Number(wire)) }],
+    nextCleaverSweepDirection: ["", moduleVariable(cleave_clockwise, withDefault(choice(["clockwise","counterclockwise"], [true, false]), false))],
+    pendingDelayedShapeChange: ["mvl_change", choice(["none","polymorph","lycanthropy"])],
+    lastCannibalismCheckMove: ["", moduleVariable(cannibal_check_move, int64)],
+    lastMentionedDecor: ["iflags.prev_decor", vocabulary.terrain],
+    gameLog: ["gamelog", gameLog],
+    wishHistory: ["", moduleVariable(wish_history_list, listOf(nativeText))]
 });
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */

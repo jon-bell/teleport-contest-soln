@@ -69,7 +69,7 @@ const tipsShown = {
     dec: wire => Array.from({ length: 4 }, (_, tip) => !!(Number(wire) & 1 << tip)),
 };
 // Warning masks are native bitsets, but their portable ordered sets retain supplied order.
-const warningTraits = field => [field, orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`), []];
+const warningTraits = field => [field, orderedSet(migrationTraits, `_livesnapTraitOrder.${field}`)];
 // A free end_turn hook can leave a transfer pending. The kit extension
 // carries the landing. Our private extensions retain its before/after text
 // and the fallback message clock for later paging. That clock is independent
@@ -85,10 +85,10 @@ export const resumableCommandWork = state => state.u.utotype || state.context.re
     || (state.context.digging?.effort && state.context.digging.level?.dlevel > 0);
 export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
     wizardCount: ["context.no_of_wizards", int],
-    runMode: ["context.run", vocabulary.commandRunMode, "none"],
-    startingPet: ["context.startingpet_mid", numberedIdOrNull("monster"), null],
-    startingPetSpecies: ["context.startingpet_typ", species, null],
-    currentFruit: ["svc.context.current_fruit", numberedIdOrNull('fruit'), null],
+    runMode: ["context.run", vocabulary.commandRunMode],
+    startingPet: ["context.startingpet_mid", numberedIdOrNull("monster")],
+    startingPetSpecies: ["context.startingpet_typ", species],
+    currentFruit: ["svc.context.current_fruit", numberedIdOrNull('fruit')],
     mysteriousForceCounter: ["context.mysteryforce", int],
     randomizedEscapeIntroducer: ["context.rndencode", int],
     warningLevel: ["context.warnlevel", int],
@@ -99,10 +99,10 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
     makeObjectTrapWarningCount: ["mkot_trap_warn_count", int],
     tipsShown: ["context.tips", tipsShown],
     jingle: ["context.jingle", text],
-    lockAttempt: ["xlock", lockAttempt, null],
+    lockAttempt: ["xlock", lockAttempt],
     digging: ["context.digging", recordWithCodec(flag, {
         effort: ["effort", int],
-        level: ["level", { enc: lev => lev?.dlevel > 0 ? levelId.enc(lev) : null, dec: levelId.dec }, null],
+        level: ["level", { enc: lev => lev?.dlevel > 0 ? levelId.enc(lev) : null, dec: levelId.dec }],
         position: ["pos", point],
         lastDigMove: ["lastdigtime", int64],
         down: "down",
@@ -111,12 +111,12 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
         quiet: "quiet"
     })],
     tin: ["context.tin", record({
-        object: ["tin", objectRef, null],
+        object: ["tin", objectRef],
         usedTurns: ["usedtime", int],
         requiredTurns: ["reqtime", int]
     })],
     spellbook: ["context.spbook", record({
-        object: ["book", objectRef, null],
+        object: ["book", objectRef],
         remainingDelay: ["delay", int]
     })],
     takeoff: ["context.takeoff", record({
@@ -127,7 +127,7 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
         verb: ["disrobing", text]
     })],
     meal: ["context.victual", recordWithCodec(flag, {
-        object: ["piece", objectRef, null],
+        object: ["piece", objectRef],
         usedTurns: ["usedtime", int],
         requiredTurns: ["reqtime", int],
         nutritionPerTurnCode: ["nmod", int],
@@ -145,7 +145,7 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
             enc: (value, ctx) => value?.hands ? null : objectRef.enc(value, ctx),
             dec: (wire, ctx, eng) => (!wire && (eng.text || eng.type)) || wire?.$ref === '#/entities/objects/object:0'
                 ? { hands: true } : objectRef.dec(wire, ctx),
-        }, null],
+        }],
         position: ["pos", point],
         actionCount: ["actionct", int]
     })],
@@ -155,14 +155,14 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
         species: ["", {
             enc: wire => wire.species ? monsterKey.enc(wire.speciesidx) : null,
             dec: (wire, ctx, warn) => { warn.speciesidx = species.dec(wire); warn.species = wire ? Makemon.permonstTemplate(warn.speciesidx) : null; },
-        }, null]
+        }]
     })],
     polearm: ["svc.context.polearm", record({
-        lastTarget: ["hitmon", monsterRef, null]
+        lastTarget: ["hitmon", monsterRef]
     })],
     splitObjects: ["context.objsplit", record({
-        parent: ["parent_oid", numberedIdOrNull("object"), null],
-        child: ["child_oid", numberedIdOrNull("object"), null]
+        parent: ["parent_oid", numberedIdOrNull("object")],
+        child: ["child_oid", numberedIdOrNull("object")]
     })],
     tribute: ["context.tribute", record({
         enabled: ["enabled", bool],
@@ -170,24 +170,24 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
         deathNoticed: ["Deathnotice", flag]
     })],
     novel: ["context.novel", record({
-        object: ["id", numberedIdOrNull("object"), null],
+        object: ["id", numberedIdOrNull("object")],
         passageCount: ["count", int],
-        passageIndices: ["", countedList('pasg', 'count', same), []]
+        passageIndices: ["", countedList('pasg', 'count', same)]
     })],
     achievementTracking: ["context.achieveo", record({
-        minesPrize: ["mines_prize_oid", numberedIdOrNull("object"), null],
-        sokobanPrize: ["soko_prize_oid", numberedIdOrNull("object"), null],
-        castlePrize: ["castle_prize_old", numberedIdOrNull("object"), null],
-        minesPrizeType: ["", prizeType('mines_prize'), null],
-        sokobanPrizeType: ["", prizeType('soko_prize'), null],
-        castlePrizeType: ["", prizeType('castle_prize', 'castle_prize_old'), null],
-        minetownReached: ["", syncedWithGame('minetn_reached', 'svc.context.achieveo.minetn_reached', { enc: Boolean, dec: Boolean }), false]
+        minesPrize: ["mines_prize_oid", numberedIdOrNull("object")],
+        sokobanPrize: ["soko_prize_oid", numberedIdOrNull("object")],
+        castlePrize: ["castle_prize_old", numberedIdOrNull("object")],
+        minesPrizeType: ["", prizeType('mines_prize')],
+        sokobanPrizeType: ["", prizeType('soko_prize')],
+        castlePrizeType: ["", prizeType('castle_prize', 'castle_prize_old')],
+        minetownReached: ["", syncedWithGame('minetn_reached', 'svc.context.achieveo.minetn_reached', { enc: Boolean, dec: Boolean })]
     })],
     lifeLists: ["context.lifelist", record({
         seenUpClose: ["total_seen_upclose", int64],
         photographed: ["total_photographed", int64]
     })],
-    repeatCommand: ["gc.command_queue.1", linked(repeatEntry), []],
+    repeatCommand: ["gc.command_queue.1", linked(repeatEntry)],
     extensions: ["", {
         enc: state => ({
             // Paging the next command can still file a line using this fallback clock.
@@ -203,37 +203,37 @@ export const COMMAND_CONTEXT = fieldsWithCodec(flag, {
             state._dfr_pre_msg = nativeText.dec(wire?.[GOTO_MESSAGES]?.before);
             state._dfr_post_msg = nativeText.dec(wire?.[GOTO_MESSAGES]?.after);
         },
-    }, {}],
-    lastPushedBoulder: ["_bldrpush_oid", numberedIdOrNull("object"), null],
+    }],
+    lastPushedBoulder: ["_bldrpush_oid", numberedIdOrNull("object")],
     lastBoulderPushMessageMove: ["_bldrpushtime", int64],
     lastMonsterCombatNoiseMove: ["noisetime", int64],
     lastMonsterCombatNoiseWasFar: "far_noise",
     lastWarningWailMove: ["wailmsg", int64],
     lastShopkeeperFollowMessageMove: ["followmsg", int64],
-    lastShopkeeperPickComplaintMove: ["_pickmovetime", int64, "0"],
+    lastShopkeeperPickComplaintMove: ["_pickmovetime", int64],
     deferredDecorPending: "gd.decor_fumble_override",
-    monsterAlignmentCacheMove: ["", derived(state => int64.enc(alignShiftCacheForThisMove(state)[0])), "0"],
-    monsterAlignmentCacheSpecialLevel: ["", derived(state => levelId.enc(alignShiftCacheForThisMove(state)[1]?.dlevel)), null],
-    lastReportedBurden: ["u._oldcap", vocabulary.burden, "unencumbered"],
-    inventoryLetterCursor: ["_lastinvnr", int, 51],
-    rememberedTravelTarget: ["iflags.travelcc", { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: wire => wire ? point.dec(wire) : { x: 0, y: 0 } }, null],
-    unsafeWaitWarningCount: ["gd.did_nothing_flag", int, 0],
-    unsafeSearchWarningCount: ["ga.already_found_flag", int, 0],
-    lastHitPosition: ["", syncedWithGame('gb.bhitpos', 'bhitpos', point), [0,0]],
+    monsterAlignmentCacheMove: ["", derived(state => int64.enc(alignShiftCacheForThisMove(state)[0]))],
+    monsterAlignmentCacheSpecialLevel: ["", derived(state => levelId.enc(alignShiftCacheForThisMove(state)[1]?.dlevel))],
+    lastReportedBurden: ["u._oldcap", vocabulary.burden],
+    inventoryLetterCursor: ["_lastinvnr", int],
+    rememberedTravelTarget: ["iflags.travelcc", { enc: cc => cc && cc.x > 0 ? point.enc(cc) : null, dec: wire => wire ? point.dec(wire) : { x: 0, y: 0 } }],
+    unsafeWaitWarningCount: ["gd.did_nothing_flag", int],
+    unsafeSearchWarningCount: ["ga.already_found_flag", int],
+    lastHitPosition: ["", syncedWithGame('gb.bhitpos', 'bhitpos', point)],
     lastMonsterCorpseDestroyed: "gd.disintegested",
     savedMealHungerCategory: ["", {
         enc: state => state._saved_hs ? HUNGER.enc(state._save_hs | 0) : null,
         dec: (wire, ctx, state) => { state._saved_hs = wire !== null; state._save_hs = wire === null ? 0 : HUNGER.dec(wire); },
-    }, null],
+    }],
     travel: "context.travel",
     firstTravelStep: "context.travel1",
     forceFight: "context.forcefight",
     suppressPickup: "context.nopick",
-    madeAmulet: ["", syncedWithGame('svc.context.made_amulet', 'context.made_amulet', bool), false],
+    madeAmulet: ["", syncedWithGame('svc.context.made_amulet', 'context.made_amulet', bool)],
     monstersMoving: ["context.mon_moving", bool],
-    heroMovesThisCycle: ["", constant(true), false],
+    heroMovesThisCycle: ["", constant(true)],
     movementInProgress: "context.mv",
-    objectBypassesPresent: ["", syncedWithGame('context.bypasses', 'svc.context.bypasses', flag), false],
+    objectBypassesPresent: ["", syncedWithGame('context.bypasses', 'svc.context.bypasses', flag)],
     doorOpenedThisMonsterTurn: ["context.door_opened", bool],
     resumeWish: "context.resume_wish"
 });

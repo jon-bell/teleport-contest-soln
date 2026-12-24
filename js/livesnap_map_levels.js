@@ -50,34 +50,8 @@ const terrainFlags = {
     }, wire.terrainTransitionResidue ?? 0),
 };
 /** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
-const TERRAIN_DEFAULTS = {
-        wallMode: null,
-        wallNonDiggable: false,
-        wallNonPassable: false,
-        doorState: null,
-        doorTrapped: false,
-        terrainTransitionResidue: 0,
-        drawbridgeDirection: null,
-        drawbridgeSubstrate: null,
-        sinkLootedPudding: false,
-        sinkLootedDishwasher: false,
-        sinkLootedRing: false,
-        treeLooted: false,
-        treeSwarmReleased: false,
-        throneLooted: false,
-        fountainLooted: false,
-        fountainWarned: false,
-        ladderDirection: null,
-        iceOrigin: null,
-        graveEmpty: false,
-        altarAlignment: null,
-        altarShrine: false,
-        altarSanctum: false
-    };
-
 export function savedTerrain(typ) {
     return {
-        wireDefaults: TERRAIN_DEFAULTS,
         enc: owner => Object.fromEntries(Object.entries(terrainFlags.enc(owner[typ], owner.flags))
             .filter(([, value]) => value !== null && value !== false)),
         dec: (wire, ctx, owner) => { owner[typ] = terrain.dec(wire.terrain); owner.flags = terrainFlags.dec(wire); },
@@ -142,8 +116,6 @@ const objectDetail = state => state.savedDetail ?? (state.otyp === STATUE && sta
 // Module objects use their prototype's glyph. Their entity records
 // retain module identity separately from the remembered appearance.
 export const glyph = {
-    wireDefaults: wire => wire.kind === 'terrain' ? { wallSet: null, altarAlignment: null }
-        : wire.kind === 'object' ? { pileTop: false } : {},
     enc: (desc, ctx) => {
         if (desc?.nothing) return { kind: 'nothing' };
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
@@ -274,8 +246,8 @@ export const ROOM = fields({
     doorCount: ["doorct", int],
     irregular: ["irregular", bool],
     roomNumberIndex: ["", { enc: room => room.madeAs ?? room.roomnoidx, dec: (wire, ctx, room) => { room.madeAs = wire; } }],
-    subrooms: ["sbrooms", listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (wire, ctx) => ctx.room(wire) }), []],
-    resident: ["resident", monsterRef, null],
+    subrooms: ["sbrooms", listOf({ enc: (room, ctx) => ctx.roomIds.get(room), dec: (wire, ctx) => ctx.room(wire) })],
+    resident: ["resident", monsterRef],
     fillingMode: ["needfill", { enc: value => value === 2 ? 'level flags only' : undefined, dec: (wire, ctx, room) => wire ? 2 : Number(room.needfill) }]
 });
 // This chain can survive terrain replacement. Store only the local position
@@ -316,7 +288,6 @@ export const DUNGEON = fieldsWithCodec(int, {
 });
 /** A branch end that was never attached to a level has dlevel 0. */
 const endpoint = {
-    wireDefaults: wire => wire.kind === 'unplaced' ? {} : { position: null },
     enc: lev => lev.dlevel ? { kind: 'level', level: levelId.enc(lev), position: null } : { kind: 'unplaced' },
     dec: wire => levelId.dec(wire.level ?? null),
 };
@@ -354,33 +325,33 @@ export const SPECIAL_LEVEL = fields({
     })]
 });
 /** The C variables that name special levels, by their levelAnchors field. */
-export const LEVEL_ANCHORS = fields({
-    airPlane: ["air_level", levelId, null],
-    asmodeus: ["asmodeus_level", levelId, null],
-    astralPlane: ["astral_level", levelId, null],
-    baalzebub: ["baalzebub_level", levelId, null],
-    bigRoom: ["bigroom_level", levelId, null],
-    castle: ["stronghold_level", levelId, null],
-    earthPlane: ["earth_level", levelId, null],
-    fakeWizardPortal: ["portal_level", levelId, null],
-    firePlane: ["fire_level", levelId, null],
-    juiblex: ["juiblex_level", levelId, null],
-    knox: ["knox_level", levelId, null],
-    medusa: ["medusa_level", levelId, null],
-    oracle: ["oracle_level", levelId, null],
-    orcus: ["orcus_level", levelId, null],
-    rogueLevel: ["rogue_level", levelId, null],
-    sanctum: ["sanctum_level", levelId, null],
-    valley: ["valley_level", levelId, null],
-    waterPlane: ["water_level", levelId, null],
-    wizardTower1: ["wiz1_level", levelId, null],
-    wizardTower2: ["wiz2_level", levelId, null],
-    wizardTower3: ["wiz3_level", levelId, null],
-    minesEnd: ["mineend_level", levelId, null],
-    sokobanEnd: ["sokoend_level", levelId, null],
-    questHome: ["qstart_level", levelId, null],
-    questLocate: ["qlocate_level", levelId, null],
-    questGoal: ["nemesis_level", levelId, null]
+export const LEVEL_ANCHORS = fieldsWithCodec(levelId, {
+    airPlane: "air_level",
+    asmodeus: "asmodeus_level",
+    astralPlane: "astral_level",
+    baalzebub: "baalzebub_level",
+    bigRoom: "bigroom_level",
+    castle: "stronghold_level",
+    earthPlane: "earth_level",
+    fakeWizardPortal: "portal_level",
+    firePlane: "fire_level",
+    juiblex: "juiblex_level",
+    knox: "knox_level",
+    medusa: "medusa_level",
+    oracle: "oracle_level",
+    orcus: "orcus_level",
+    rogueLevel: "rogue_level",
+    sanctum: "sanctum_level",
+    valley: "valley_level",
+    waterPlane: "water_level",
+    wizardTower1: "wiz1_level",
+    wizardTower2: "wiz2_level",
+    wizardTower3: "wiz3_level",
+    minesEnd: "mineend_level",
+    sokobanEnd: "sokoend_level",
+    questHome: "qstart_level",
+    questLocate: "qlocate_level",
+    questGoal: "nemesis_level",
 });
 export const DUNGEON_NUMBERS = [
     ['mainDungeon', '', constant('The Dungeons of Doom')],
@@ -435,18 +406,18 @@ export const LEVEL_MEMORY = fields({
         ice: "ice",
         shops: "nshop",
         temples: "ntemple",
-        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0), null],
-        shopType: ["shoptype", orNull(shopType, 0), null]
+        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0)],
+        shopType: ["shoptype", orNull(shopType, 0)]
     })],
     flags: ["flags", record(LEVEL_MEMORY_FLAGS)],
-    customName: ["custom", optionalText, null],
+    customName: ["custom", optionalText],
     rooms: ["msrooms", {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
         dec: wire => wire.reduce((rooms, { room, seen, untended }) => { rooms[idNum(room)] = { seen, untended }; return rooms; }, []),
-    }, []],
-    finalRestingPlaces: ["final_resting_place", cemetery, []],
-    knownBranch: ["br.id", orNull(prefixedNumber('branch')), null]
+    }],
+    finalRestingPlaces: ["final_resting_place", cemetery],
+    knownBranch: ["br.id", orNull(prefixedNumber('branch'))]
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const REVERSED_PRICE_SENTINEL = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
@@ -454,11 +425,11 @@ const priceBoundsAreOrdered = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_
 const priceBound = (side, end) => ['_oc_price_seen', {
     enc: q => priceBoundsAreOrdered(q, side) ? String(q[`oc_${side}_${end}seen`]) : null,
     dec: (wire, ctx, row, q) => (wire === null ? q : { ...REVERSED_PRICE_SENTINEL, ...q, [`oc_${side}_${end}seen`]: BigInt(wire) }),
-}, null];
+}];
 export const OBJECT_KNOWLEDGE = fields({
     nameKnown: ["_oc_name_known", flag],
     encountered: ["_oc_encountered", flag],
-    userName: ["_oc_uname", optionalText, null],
+    userName: ["_oc_uname", optionalText],
     sellPriceMinimumSeen: priceBound('sell', 'min'),
     sellPriceMaximumSeen: priceBound('sell', 'max'),
     buyPriceMinimumSeen: priceBound('buy', 'min'),
@@ -488,7 +459,7 @@ export const QUEST = fieldsWithCodec(bool, {
     leaderGender: ["ldrgend", vocabulary.gender],
     nemesisGender: ["nemgend", vocabulary.gender],
     deityGender: ["godgend", vocabulary.gender],
-    leader: ["leader_m_id", numberedIdOrNull("monster"), null]
+    leader: ["leader_m_id", numberedIdOrNull("monster")]
 });
 export const ARTIFACT = fieldsWithCodec(flag, {
     exists: "exists",
@@ -507,8 +478,8 @@ export const MONSTER_VITALITY = fields({
     died: ["died", int],
     genocided: ["mvflags", { ...maskBit(G_GENOD),
         dec: (wire, ctx, row, mask) => mask | (wire ? G_GENOD | G_NOCORPSE : 0),
-    }, false],
-    extinct: ["mvflags", maskBit(G_EXTINCT), false],
+    }],
+    extinct: ["mvflags", maskBit(G_EXTINCT)],
     seenClose: ["seen_close", flag],
     photographed: ["photographed", flag]
 });
@@ -530,10 +501,10 @@ export const objectDirection = { enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] 
 
 // Trap fields depend on type. Only emit the matching fields and leave
 // the shell's initial values in place when a field is absent.
-const onlyForTrapTypes = (types, path, codec, wireDefault) => [path, {
+const onlyForTrapTypes = (types, path, codec) => [path, {
     enc: (value, ctx, trap) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(value, ctx) : undefined,
     dec: (wire, ctx, trap) => wire === undefined ? undefined : codec.dec(wire, ctx, trap),
-}, wireDefault];
+}];
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
 export const TRAP = fieldsWithCodec(flag, {
     id: ["", coordId('trap', 'tx', 'ty')],
@@ -544,7 +515,7 @@ export const TRAP = fieldsWithCodec(flag, {
     destinationLevel: ["", {
         enc: trap => DESTINATIONS.includes(trapKey.enc(trap.ttyp)) && trap.dst?.dlevel > 0 ? levelId.enc(trap.dst) : null,
         dec: (wire, ctx, trap) => { trap.dst = wire ? levelId.dec(wire) : { dnum: -1, dlevel: -1 }; },
-    }, null],
+    }],
     seen: "tseen",
     triggeredOnce: "once",
     madeByHero: "madeby_u",
@@ -552,8 +523,8 @@ export const TRAP = fieldsWithCodec(flag, {
         enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
-    adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int, 0),
-    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', int, 0),
+    adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int),
+    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', int),
 });
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });
