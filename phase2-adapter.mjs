@@ -24,7 +24,8 @@ export const createSession = (config, context = {}) =>
 // its config.jsModules must be configured, in the same order and with the
 // same bytes (modules it leaves out stay listed but disabled), and its other
 // launch settings must match (config.historyLimit is never saved).
-export async function importLivesnap(record, config = record?.config, context = {}) {
+export async function importLivesnap(record, config, context = {}) {
+    config ??= record?.config;
     (await loadLivesnap()).validatePortableSaveBeforeSessionClose(record, config);
     const { session, observation } = await openSession(config, context, record);
     return { session, observation: { ...observation, rng: [], animationFrames: [] } };

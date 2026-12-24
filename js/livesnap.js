@@ -73,7 +73,7 @@ export function exportPortableSave(config, topline) {
     const record = {
         format: SESSION_FORMAT,
         config: {
-            tzOffset: 0, ...C.definedFields(config, CONFIG_KEYS),
+            tzOffset: 0, ...C.definedFields(withLaunchDefaults(config), CONFIG_KEYS),
             ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
         },
         settings: { historyEnabled: game.iflags.undo !== false },
@@ -99,9 +99,9 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     validatePortableSettings(record, config, global, presentation, refuse);
 }
 
+const withLaunchDefaults = config => ({ ...config, tzOffset: config?.tzOffset ?? 0, nethackrc: config?.nethackrc ?? '' });
 function validateLaunchConfig(record, config, refuse) {
-    const withDefaultTzOffset = config => ({ ...config, tzOffset: config?.tzOffset ?? 0 });
-    const launchConfig = withDefaultTzOffset(config), savedConfig = withDefaultTzOffset(record.config);
+    const launchConfig = withLaunchDefaults(config), savedConfig = withLaunchDefaults(record.config);
     for (const key of CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
 }
 
@@ -1106,7 +1106,7 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
     const flags = global.gameplayFlags;
     const { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] } = presentation?.displayOptions ?? {};
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
-        for (const { pattern } of rules ?? []) compileRulePattern(nativeText.dec(pattern));
+        for (const { pattern } of rules ?? []) compileRulePattern(C.nativeText.dec(pattern));
     for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     const boundKeys = new Set();
