@@ -1,0 +1,241 @@
+{
+  "vm_hostname": "coder-mazes-agent",
+  "generated_utc": "2026-12-24T01:32:03Z",
+  "overall_recorded_human": {
+    "sessions": 26,
+    "total_inputs": 601,
+    "substantive_msgs": 471,
+    "slash_cmds": 130,
+    "start_utc": "2026-08-05T12:09:50Z",
+    "end_utc": "2026-12-24T01:26:03Z",
+    "span_calendar_days": 140.55,
+    "active_days": 86,
+    "sub_msgs_per_calendar_day": 3.35,
+    "sub_msgs_per_active_day": 5.48,
+    "checkin_episodes_30m": 240,
+    "episodes_per_calendar_day": 1.71,
+    "msgs_per_episode": 1.96,
+    "total_words": 8359,
+    "median_words": 12,
+    "mean_words": 17.7,
+    "p90_words": 33,
+    "max_words": 574,
+    "median_gap_min": 32.5,
+    "p75_gap_hours": 5.2,
+    "p90_gap_hours": 18.64,
+    "max_gap_days": 12.11
+  },
+  "by_agent_recorded_human": {
+    "claude_all": {
+      "sessions": 20,
+      "total_inputs": 484,
+      "substantive_msgs": 372,
+      "slash_cmds": 112,
+      "start_utc": "2026-08-05T12:09:50Z",
+      "end_utc": "2026-12-17T12:44:31Z",
+      "span_calendar_days": 134.02,
+      "active_days": 67,
+      "sub_msgs_per_calendar_day": 2.78,
+      "sub_msgs_per_active_day": 5.55,
+      "checkin_episodes_30m": 195,
+      "episodes_per_calendar_day": 1.45,
+      "msgs_per_episode": 1.91,
+      "total_words": 6050,
+      "median_words": 11.0,
+      "mean_words": 16.3,
+      "p90_words": 33,
+      "max_words": 428,
+      "median_gap_min": 38.3,
+      "p75_gap_hours": 5.36,
+      "p90_gap_hours": 16.04,
+      "max_gap_days": 24.45
+    },
+    "claude_mega_supervisor_complete_35d": {
+      "sessions": 1,
+      "total_inputs": 134,
+      "substantive_msgs": 130,
+      "slash_cmds": 4,
+      "start_utc": "2026-11-12T21:22:53Z",
+      "end_utc": "2026-12-17T12:44:31Z",
+      "span_calendar_days": 34.64,
+      "active_days": 26,
+      "sub_msgs_per_calendar_day": 3.75,
+      "sub_msgs_per_active_day": 5.0,
+      "checkin_episodes_30m": 74,
+      "episodes_per_calendar_day": 2.14,
+      "msgs_per_episode": 1.76,
+      "total_words": 2329,
+      "median_words": 13.0,
+      "mean_words": 17.9,
+      "p90_words": 31,
+      "max_words": 428,
+      "median_gap_min": 60.1,
+      "p75_gap_hours": 9.04,
+      "p90_gap_hours": 18.22,
+      "max_gap_days": 3.13
+    },
+    "codex_interactive_complete": {
+      "sessions": 4,
+      "total_inputs": 86,
+      "substantive_msgs": 68,
+      "slash_cmds": 18,
+      "start_utc": "2026-09-10T01:41:02Z",
+      "end_utc": "2026-10-11T03:05:31Z",
+      "span_calendar_days": 31.06,
+      "active_days": 14,
+      "sub_msgs_per_calendar_day": 2.19,
+      "sub_msgs_per_active_day": 4.86,
+      "checkin_episodes_30m": 33,
+      "episodes_per_calendar_day": 1.06,
+      "msgs_per_episode": 2.06,
+      "total_words": 918,
+      "median_words": 11.0,
+      "mean_words": 13.5,
+      "p90_words": 29,
+      "max_words": 55,
+      "median_gap_min": 22.9,
+      "p75_gap_hours": 6.21,
+      "p90_gap_hours": 20.98,
+      "max_gap_days": 11.43
+    },
+    "antigravity_interactive_complete": {
+      "sessions": 2,
+      "total_inputs": 31,
+      "substantive_msgs": 31,
+      "slash_cmds": 0,
+      "start_utc": "2026-12-17T03:02:52Z",
+      "end_utc": "2026-12-24T01:26:03Z",
+      "span_calendar_days": 6.93,
+      "active_days": 7,
+      "sub_msgs_per_calendar_day": 4.47,
+      "sub_msgs_per_active_day": 4.43,
+      "checkin_episodes_30m": 14,
+      "episodes_per_calendar_day": 2.02,
+      "msgs_per_episode": 2.21,
+      "total_words": 1391,
+      "median_words": 22,
+      "mean_words": 44.9,
+      "p90_words": 64,
+      "max_words": 574,
+      "median_gap_min": 13.5,
+      "p75_gap_hours": 1.73,
+      "p90_gap_hours": 24.9,
+      "max_gap_days": 2.63
+    }
+  },
+  "autonomous_scale": {
+    "git_commits_since_aug5_phase1": 14842,
+    "git_commits_since_nov29_phase2": 1072,
+    "git_commits_total_on_vm": 15914,
+    "claude_mega_supervisor_activity": {
+      "asst_turns": 9074,
+      "tool_uses": 4544,
+      "task_notifs": 638,
+      "compactions": 65,
+      "slash": 4
+    },
+    "claude_retained_top_level_sessions": 592,
+    "claude_retained_subagent_logs": 256,
+    "codex_threads_by_source": {
+      "cli": {
+        "threads": 3,
+        "tokens": 11768554806
+      },
+      "vscode": {
+        "threads": 1,
+        "tokens": 338982173
+      },
+      "exec": {
+        "threads": 8156,
+        "tokens": 52134450123
+      },
+      "subagent": {
+        "threads": 463,
+        "tokens": 8496361582
+      },
+      "unknown": {
+        "threads": 1,
+        "tokens": 1590147
+      }
+    },
+    "codex_interactive_thread_details": {
+      "01a088f9-4c1d-7fe2-8a5d-2cfd640fcd62": {
+        "turns": 2,
+        "items": {
+          "agentMessage": 2,
+          "commandExecution": 13,
+          "reasoning": 1,
+          "userMessage": 2
+        }
+      },
+      "01a088fc-d180-7f00-817f-32005cb46f83": {
+        "turns": 2678,
+        "items": {
+          "agentMessage": 9772,
+          "collabAgentToolCall": 3089,
+          "commandExecution": 61057,
+          "contextCompaction": 401,
+          "fileChange": 4404,
+          "reasoning": 72422,
+          "sleep": 118,
+          "subAgentActivity": 9477,
+          "userMessage": 24,
+          "webSearch": 5
+        }
+      },
+      "01a0d61e-7b34-7a11-bc9b-e7cca11e3d9d": {
+        "turns": 176,
+        "items": {
+          "agentMessage": 1253,
+          "collabAgentToolCall": 6,
+          "commandExecution": 9132,
+          "contextCompaction": 84,
+          "fileChange": 1511,
+          "reasoning": 7034,
+          "sleep": 18,
+          "subAgentActivity": 210,
+          "userMessage": 18,
+          "webSearch": 18
+        }
+      },
+      "01a12325-0c70-79e3-9063-400da25b12e7": {
+        "turns": 44,
+        "items": {
+          "agentMessage": 551,
+          "collabAgentToolCall": 221,
+          "commandExecution": 2041,
+          "contextCompaction": 31,
+          "fileChange": 27,
+          "reasoning": 3132,
+          "sleep": 60,
+          "subAgentActivity": 1058,
+          "userMessage": 23,
+          "webSearch": 9
+        }
+      }
+    },
+    "antigravity_total_conversations": 110763,
+    "antigravity_subagents": 22,
+    "antigravity_interactive_details": {
+      "33cb2387-81b2-476d-9e2f-10d336a7d5e4": {
+        "USER_INPUT": 27,
+        "PLANNER_RESPONSE": 1738,
+        "GENERIC": 1676,
+        "SYSTEM_MESSAGE": 531,
+        "CHECKPOINT": 8
+      },
+      "08b6f649-cc10-463f-af0d-eac5a67dcdb5": {
+        "USER_INPUT": 4,
+        "PLANNER_RESPONSE": 51,
+        "GENERIC": 82,
+        "SYSTEM_MESSAGE": 4
+      }
+    }
+  },
+  "observability_caveats": [
+    "Claude Code enforces a 30-day session .jsonl retention cleanup; 19 of 20 interactive sessions from 2026-08-05..2026-10-31 were pruned from .claude/projects/.",
+    "For those 19 pruned sessions, .claude/history.jsonl retains local terminal inputs, but /remote-control (mobile/web) messages are NOT written to history.jsonl. Ten of those 19 sessions invoked /remote-control or /rc, so Aug 5 - Nov 11 Claude counts are a strict LOWER BOUND.",
+    "By contrast, three interactive windows have 100% COMPLETE verbatim records on this VM: (1) Codex interactive (2026-09-10..2026-10-11, 4 sessions, SQLite thread_history_1 + history.jsonl), (2) Claude 35-day continuous supervisor 85b2dd48 (2026-11-12..2026-12-17, complete 115 MB .jsonl), and (3) Antigravity interactive (2026-12-17..2026-12-24, 2 complete transcript.jsonl files).",
+    "One of the 130 non-system user messages in Claude 85b2dd48 is a 428-word pasted OPS NOTICE on 2026-12-12 after a container restart."
+  ]
+}

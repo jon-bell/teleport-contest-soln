@@ -1,0 +1,5919 @@
+{
+  "team": "jon-bell",
+  "entries": [
+    {
+      "batch": "baseline (dat bundle fix)",
+      "release": "5e4e2ba",
+      "dev": "0bdf09571",
+      "publishedAt": "2026-09-30T12:03:20Z",
+      "judged": {
+        "lastScored": "2026-09-30T12:48:12.884Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44
+        },
+        "heldOut": {
+          "points": 6490,
+          "maxPoints": 11265,
+          "passing": 16
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": null,
+      "phase": "baseline"
+    },
+    {
+      "batch": "wave1001 (set A: 2 ports)",
+      "release": "343fe6b",
+      "dev": "461a062f4",
+      "publishedAt": "2026-09-30T23:54:14.829Z",
+      "judged": null,
+      "delta": null,
+      "superseded": true,
+      "note": "judge paused (board frozen at 2026-09-30T19:34Z); superseded before being scored",
+      "phase": "set-A"
+    },
+    {
+      "batch": "set A: waves 1001-1005 (11 ports)",
+      "release": "e964940",
+      "dev": "e75ea84b9",
+      "publishedAt": "2026-10-01T00:44:56.133Z",
+      "judged": null,
+      "delta": null,
+      "superseded": true,
+      "note": "replaced by the scrubbed release of the same code (comments and unreachable dev modules removed)",
+      "phase": "set-A"
+    },
+    {
+      "batch": "set A waves 1001-1005, scrubbed",
+      "release": "55f310d",
+      "dev": "e8f79532d",
+      "publishedAt": "2026-10-01T01:17:35.074Z",
+      "judged": {
+        "lastScored": "2026-10-01T01:18:33.955Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44
+        },
+        "heldOut": {
+          "points": 6624,
+          "maxPoints": 11265,
+          "passing": 16
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 134,
+      "phase": "set-A",
+      "note": "judged at 01:18:33, 58 s after 55f310d went live; e964940 carries the same code, so the reading is set-A waves 1001-1005 either way. +134 held-out for +1,576 set-A screens (~0.085 per point)."
+    },
+    {
+      "batch": "set A complete: waves 1001-1007 (13 ports)",
+      "phase": "set-A",
+      "proxy": {
+        "scenario_v0_train": {
+          "passing": 9,
+          "sessions": 21,
+          "screens": "3483/5155",
+          "pct": 67.6
+        },
+        "scenario_v0_sealed": {
+          "passing": 9,
+          "sessions": 18,
+          "screens": "3161/4242",
+          "pct": 74.5
+        }
+      },
+      "release": "b2fb0c5",
+      "dev": "c1a7b4490",
+      "publishedAt": "2026-10-01T01:40:03.161Z",
+      "judged": {
+        "lastScored": "2026-10-01T06:48:37.938Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 6624,
+          "maxPoints": 11265,
+          "passing": 16,
+          "total": 44,
+          "rngPct": 44.93579546874126,
+          "rngStepsPct": 86.56372026979055,
+          "screenPct": 58.801597869507326,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "scenario-v0 train complete: waves 1009-1028",
+      "phase": "scenario-v0-train",
+      "proxy": {
+        "scenario_v0_train": {
+          "screens": "5155/5155",
+          "passing": 21
+        },
+        "scenario_v0_sealed": {
+          "screens": "3250/4242",
+          "passing": 9
+        },
+        "setA": {
+          "screens": "151149/153526",
+          "passing": 762
+        }
+      },
+      "release": "ab52a8c",
+      "dev": "65c5889f4",
+      "publishedAt": "2026-10-01T08:12:31.979Z",
+      "judged": {
+        "lastScored": "2026-10-01T12:45:10.158Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 8564,
+          "maxPoints": 11265,
+          "passing": 23,
+          "total": 44,
+          "rngPct": 68.01992107238759,
+          "rngStepsPct": 91.02768903088392,
+          "screenPct": 76.02308033732801,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 1940
+    },
+    {
+      "batch": "scenario-v0 suite complete: waves 1029-1039 (sealed half unsealed)",
+      "phase": "scenario-v0-sealed",
+      "proxy": {
+        "scenario_v0_train": {
+          "screens": "5155/5155",
+          "passing": 21
+        },
+        "scenario_v0_sealed": {
+          "screens": "4242/4242",
+          "passing": 18
+        },
+        "setA": {
+          "screens": "151149/153526",
+          "passing": 762
+        }
+      },
+      "release": "01c7b14",
+      "dev": "91335247a",
+      "publishedAt": "2026-10-01T13:46:34.016Z",
+      "judged": {
+        "lastScored": "2026-10-01T18:38:41.153Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 9570,
+          "maxPoints": 11265,
+          "passing": 27,
+          "total": 44,
+          "rngPct": 72.76021781831896,
+          "rngStepsPct": 91.73766418175364,
+          "screenPct": 84.95339547270306,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 1006
+    },
+    {
+      "batch": "scenario-v1 r1: save/restore fixed + waves 1040-1052 (set A, scenario-v1 train)",
+      "phase": "scenario-v1",
+      "proxy": {
+        "scenario_v1_train": {
+          "screens": "5649/5650",
+          "passing": 29
+        },
+        "scenario_v1_sealed": {
+          "screens": "3430/5479",
+          "passing": 9
+        },
+        "scenario_v0": {
+          "screens": "9397/9397",
+          "passing": 39
+        },
+        "setA": {
+          "screens": "152696/153526",
+          "passing": 766
+        }
+      },
+      "release": "546d4df",
+      "dev": "0e1595fde",
+      "publishedAt": "2026-10-01T19:31:26.101Z",
+      "judged": {
+        "lastScored": "2026-10-02T01:08:39.243Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 9550,
+          "maxPoints": 11265,
+          "passing": 27,
+          "total": 44,
+          "rngPct": 72.75177063640592,
+          "rngStepsPct": 91.7465388711395,
+          "screenPct": 84.77585441633377,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": -20
+    },
+    {
+      "batch": "scenario-v1 r2: scenario-v1 complete (58/60), set A 841/841",
+      "phase": "scenario-v1",
+      "proxy": {
+        "scenario_v1_train": {
+          "screens": "5650/5650",
+          "passing": 30
+        },
+        "scenario_v1_sealed": {
+          "screens": "5457/5479",
+          "passing": 28
+        },
+        "scenario_v0": {
+          "screens": "9397/9397",
+          "passing": 39
+        },
+        "setA": {
+          "screens": "153516/153516",
+          "passing": 841
+        }
+      },
+      "release": "23b73ef",
+      "dev": "f0675f18b",
+      "publishedAt": "2026-10-02T03:11:39.806Z",
+      "judged": {
+        "lastScored": "2026-10-02T06:48:53.228Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 9550,
+          "maxPoints": 11265,
+          "passing": 27,
+          "total": 44,
+          "rngPct": 72.75177063640592,
+          "rngStepsPct": 91.7465388711395,
+          "screenPct": 84.77585441633377,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "OEV 51/51 + scenario-v1 60/60: do organiser-recipe variant fixes transfer to held-out? (23b73ef, own scenarios complete, read delta 0)",
+      "phase": "organiser-edit-variants",
+      "proxy": {
+        "public": "44/44",
+        "setA": "841/841",
+        "scenarioV0": "39/39",
+        "scenarioV1": "60/60",
+        "oev": "51/51 (40/51 at the 23b73ef-era tree)"
+      },
+      "release": "f81dd10",
+      "dev": "c9ba3efcf",
+      "publishedAt": "2026-10-03T02:34:08.879Z",
+      "judged": {
+        "lastScored": "2026-10-03T06:51:18.961Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10169,
+          "maxPoints": 11265,
+          "passing": 36,
+          "total": 44,
+          "rngPct": 93.61357355056471,
+          "rngStepsPct": 94.46219382321618,
+          "screenPct": 90.27075011096316,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 619
+    },
+    {
+      "batch": "OEV2 99/99 + OEV3 109/117; fresh OEV4 first-try 87.4%: does a second round of organiser-variant fixes move held-out again (f81dd10 was +619)?",
+      "phase": "organiser-edit-variants",
+      "proxy": {
+        "public": "44/44",
+        "setA": "841/841",
+        "scenarioV0": "39/39",
+        "scenarioV1": "60/60",
+        "oev": "51/51",
+        "oev2": "99/99",
+        "oev3": "109/117 (first try 86/117 = 73.5%)",
+        "oev4_first_try": "104/119 = 87.4% (saturation target 80%)",
+        "saturation_curve": "OEV2 59.6% -> OEV3 73.5% -> OEV4 87.4%"
+      },
+      "release": "53c89d3",
+      "dev": "97501d534",
+      "publishedAt": "2026-10-03T19:39:41.479Z",
+      "judged": {
+        "lastScored": "2026-10-04T01:36:00.320Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10172,
+          "maxPoints": 11265,
+          "passing": 37,
+          "total": 44,
+          "rngPct": 93.61357355056471,
+          "rngStepsPct": 94.46219382321618,
+          "screenPct": 90.29738126941855,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 3
+    },
+    {
+      "batch": "5.0-new family variants (BPN 75%->BPN4 83% first try) + OEV rounds 3-11: do 5.0-new-family fixes move held-out (53c89d3 was +3)?",
+      "phase": "fivenew-families",
+      "proxy": {
+        "public": "44/44",
+        "setA": "841/841",
+        "scenarioV0": "39/39",
+        "scenarioV1": "60/60",
+        "oev": "51/51",
+        "oev2": "99/99",
+        "oev3_11": "~90% first-try plateau",
+        "bnw_first_try": "97.3%",
+        "bpn_first_try": "75.0% -> BPN4 83.1% (90.2% excl. 2 recorder-artifact families)",
+        "question": "do 5.0-new-family fixes move held-out where the 2nd variant round (+3) did not?"
+      },
+      "release": "55b640d",
+      "dev": "cc42fbdf3",
+      "publishedAt": "2026-10-04T13:37:53.535Z",
+      "judged": {
+        "lastScored": "2026-10-04T14:16:49.412Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10173,
+          "maxPoints": 11265,
+          "passing": 38,
+          "total": 44,
+          "rngPct": 93.61369252495786,
+          "rngStepsPct": 94.47106851260206,
+          "screenPct": 90.30625832223703,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 1
+    },
+    {
+      "batch": "coverage-gap porting (588 commits since 55b640d, autoloop batches g20-g51): does coverage-directed porting on generated probe corpora move held-out (55b640d was +1)?",
+      "phase": "coverage-gap",
+      "proxy": {
+        "public": "44/44",
+        "pool_failing": "2013/5590",
+        "strict_gap": 31375,
+        "prefix_gap": 17133,
+        "executed": 107473,
+        "loop_start": "failing 2081, strict 37176, prefix 20562"
+      },
+      "release": "068e5cb",
+      "dev": "7e9bb5749",
+      "publishedAt": "2026-10-09T17:15:41.882Z",
+      "judged": {
+        "lastScored": "2026-10-09T18:37:58.727Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10340,
+          "maxPoints": 11265,
+          "passing": 38,
+          "total": 44,
+          "rngPct": 94.64056051216096,
+          "rngStepsPct": 95.234291799787,
+          "screenPct": 91.78872614292055,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 167
+    },
+    {
+      "batch": "bake-off integration: 87 commits from session-diagnosing porters on the coverage pool (4964d0345..41bf1d34c): do they move held-out (068e5cb was +167)?",
+      "phase": "bakeoff-integration",
+      "proxy": {
+        "public": "44/44",
+        "gate_corpora": "942107 -> 943278 (+1171), passing 2496 -> 2502",
+        "bake_pool": "1423359 -> 1557958 (+134599), 13 newly passing",
+        "commits": "87 (4964d0345..41bf1d34c)"
+      },
+      "release": "7fe90d9",
+      "dev": "41bf1d34c",
+      "publishedAt": "2026-10-11T20:38:11.480Z",
+      "judged": {
+        "lastScored": "2026-10-12T01:18:39.073Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10340,
+          "maxPoints": 11265,
+          "passing": 38,
+          "total": 44,
+          "rngPct": 94.64056051216096,
+          "rngStepsPct": 95.234291799787,
+          "screenPct": 91.78872614292055,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "session packets aimed at the 134 failing contest-shaped gate-corpus sessions (BPN*, OEV*, set A), gate corpora +2,190 screens / +29 passing: do they reach the 6 failing held-out sessions (7fe90d9 was +0)?",
+      "phase": "contest-shaped-targets",
+      "proxy": {
+        "public": "44/44",
+        "gate_corpora_since_retarget": "943851 -> 946041 (+2190), passing 2506 -> 2535 (+29)",
+        "targets": "134 failing gate-corpus sessions (BPN*, OEV*, set A)"
+      },
+      "release": "bad90e5",
+      "dev": "5edae5953",
+      "publishedAt": "2026-10-12T14:40:31.659Z",
+      "judged": {
+        "lastScored": "2026-10-12T18:39:43.506Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10340,
+          "maxPoints": 11265,
+          "passing": 38,
+          "total": 44,
+          "rngPct": 94.64056051216096,
+          "rngStepsPct": 95.234291799787,
+          "screenPct": 91.78872614292055,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "scenario-v2: 157 organiser-style scenarios authored by Sonnet, failures ported by Codex (SV2 119 -> 156 of 157 passing): do they reach the 6 failing held-out sessions (bad90e5 was +0)?",
+      "phase": "scenario-v2",
+      "proxy": {
+        "public": "44/44",
+        "scenario_v2": "157 organiser-style scenarios: passing 119 -> 156, screens 13349 -> 14139",
+        "porter": "Codex gpt-6-astra tier 1, Sonnet fallback",
+        "since": "bad90e5 (dev 5edae5953)"
+      },
+      "release": "41b5d79",
+      "dev": "1ac7a4fe1",
+      "publishedAt": "2026-10-13T11:39:27.155Z",
+      "judged": {
+        "lastScored": "2026-10-13T12:48:21.927Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10340,
+          "maxPoints": 11265,
+          "passing": 38,
+          "total": 44,
+          "rngPct": 94.64056051216096,
+          "rngStepsPct": 95.234291799787,
+          "screenPct": 91.78872614292055,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "start-of-game fixes (SV5 83 -> 116/119: chargen, birth options, rc-option handling) + unported-function audit ports + SV3/SV4: do they reach the 6 failing held-out sessions (41b5d79 was +0)?",
+      "phase": "startup-and-audit",
+      "proxy": {
+        "public": "44/44",
+        "since": "41b5d79 (dev 1ac7a4fe1), 174 commits",
+        "SV3": "105 -> 153 of 154",
+        "SV4": "27 -> 40 of 41",
+        "SV5_startup": "83 -> 116 of 119",
+        "audit": "118 Codex packets over 1,427 unported-by-name C functions: ~590 present, ~380 missing (most ported), ~300 n/a",
+        "older_gate_corpora": "960388 -> 960389, no losses"
+      },
+      "release": "940562b",
+      "dev": "fb244b24a",
+      "publishedAt": "2026-10-13T23:03:56.137Z",
+      "judged": {
+        "lastScored": "2026-10-14T00:59:37.827Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10419,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31371762855481,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.49001331557922,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 79
+    },
+    {
+      "batch": "startup round 2 (SV6 startup scenarios + fresh Codex pass on all failing targets + deep audit): does held-out keep moving (940562b was +79)?",
+      "phase": "startup-round-2",
+      "proxy": {
+        "public": "44/44",
+        "since": "940562b (dev fb244b24a)",
+        "SV5": "116/119 -> 116/119",
+        "SV6": "104/126 -> 122/126",
+        "SV3": "153/154",
+        "SV4": "41/41",
+        "work": "SV6 startup scenarios, fresh Codex pass on all failing targets, deep audit (41 packets, 10 fns each)"
+      },
+      "release": "5ed2435",
+      "dev": "1f87506c3",
+      "publishedAt": "2026-10-14T05:19:37.221Z",
+      "judged": {
+        "lastScored": "2026-10-14T06:45:05.775Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10419,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.49001331557922,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "scenario-v7: 5.0 new/changed behaviour from doc/fixes5-0-0.txt (SV7 176 -> 230/235): does it reach the 5 failing held-out sessions (5ed2435 was +0)?",
+      "phase": "scenario-v7-fixes5",
+      "proxy": {
+        "public": "44/44",
+        "since": "5ed2435 (dev 1f87506c3)",
+        "SV7": "176/235 -> 230/235 (5.0 new/changed behaviour from doc/fixes5-0-0.txt)",
+        "SV6": "122/126",
+        "SV5": "116/119",
+        "SV2": "157/157"
+      },
+      "release": "5ec8e62",
+      "dev": "ce56b76f3",
+      "publishedAt": "2026-10-14T14:10:13.941Z",
+      "judged": {
+        "lastScored": "2026-10-14T18:38:18.504Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10419,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.49001331557922,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "SV8-SV14: GLM-5.3/Sonnet-authored organiser-style multi-feature scenarios, failures ported by Sonnet + Opus escalation (SV8 31->37/38, SV9 26->30/30, bestow_artifact, #polyself): do they move held-out (5ec8e62 was +0, 940562b +79)?",
+      "phase": "scenario-v8-v14",
+      "proxy": {
+        "public": "44/44",
+        "since": "5ec8e62 (dev ce56b76f3)",
+        "SV8": "31/38 -> 37/38",
+        "SV9": "26/30 -> 30/30",
+        "SV7": "234/235",
+        "work": "GLM-5.3 and Sonnet authored organiser-style multi-feature scenarios (SV8-SV14); failures ported by Sonnet with Opus escalation; recorder-artifact sessions excluded"
+      },
+      "release": "cd96c91",
+      "dev": "4ff823c0d",
+      "publishedAt": "2026-10-17T18:40:05.976Z",
+      "judged": {
+        "lastScored": "2026-10-18T01:06:09.609Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10419,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.49001331557922,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "SV11-SV20: Sonnet free-choice organiser-style scenario rounds, failures ported by Sonnet + Opus escalation (g192-g214, 23 batches): do they move held-out (last four releases +0)?",
+      "phase": "scenario-v11-v20",
+      "proxy": {
+        "public": "44/44",
+        "since": "cd96c91 (dev 4ff823c0d)",
+        "SV8": "37/38",
+        "SV9": "30/30",
+        "SV7": "234/235",
+        "work": "g192-g214: fixes from Sonnet-authored free-choice scenario rounds SV11-SV20 + Opus escalation"
+      },
+      "release": "9b27c33",
+      "dev": "aaf36cb63",
+      "publishedAt": "2026-10-18T11:19:21.836Z",
+      "judged": {
+        "lastScored": "2026-10-18T12:36:19.378Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10424,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.53439857967155,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 5
+    },
+    {
+      "batch": "Oracle-guided porting: verified-fixable packets (sessions a C-faithful reference port passes, 4->11/15) with regression guards, Opus escalation, + SV21-SV24 (g215-g240): do they move held-out (scenario-only releases +0/+0/+5)?",
+      "phase": "oracle-guided",
+      "proxy": {
+        "public": "44/44",
+        "since": "9b27c33 (dev aaf36cb63)",
+        "oracle_targets": "4/15 -> 11/15 passing (sessions a C-faithful reference port passes)",
+        "SV8": "38/38",
+        "SV9": "30/30",
+        "work": "oracle-guided Opus escalation (verified-fixable packets with regression guards) + Sonnet SV21-SV24 rounds"
+      },
+      "release": "c62d5ea",
+      "dev": "0f161d814",
+      "publishedAt": "2026-10-20T11:27:11.897Z",
+      "judged": {
+        "lastScored": "2026-10-20T12:42:38.306Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10424,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.53439857967155,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "HV oracle rounds: held-out-shaped reseeded public games (11,000+), fixing 186/189 that a C-faithful reference port passes and we failed (many early divergences); gap to reference on fresh HV games 33->11. Does held-out finally move (last six releases +0..+5)?",
+      "phase": "hv-oracle",
+      "proxy": {
+        "public": "44/44",
+        "since": "c62d5ea (dev 0f161d814)",
+        "HV_verified_fixable": "186/189 now passing (held-out-shaped reseeded public games where a C-faithful reference port passes and we failed)",
+        "HV_gap_vs_reference": "Noah-minus-us on fresh HV rounds: 33 -> 28 -> 12 -> 11 sessions",
+        "work": "HV1-HV5 oracle rounds (11,000+ variants), verified-fixable packets, Opus clusters with regression guards"
+      },
+      "release": "87a0a57",
+      "dev": "6a4366163",
+      "publishedAt": "2026-10-22T02:54:19.075Z",
+      "judged": {
+        "lastScored": "2026-10-22T06:45:04.801Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10426,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.55215268530847,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 2
+    },
+    {
+      "batch": "Timezone: game clock moved from our Brisbane calibration (+10h) to the organiser's US-Eastern zone (leaders' tz cluster 4->12/12; SV gate corpora re-recorded in US Eastern ~100%), + HV-setup/HV7 verified-fixable ports. Does it unfreeze held-out RNG (95.31% for weeks)?",
+      "phase": "timezone",
+      "proxy": {
+        "public": "44/44",
+        "since": "87a0a57 (dev 6a4366163)",
+        "timezone": "recorder clock moved from our Australia/Brisbane calibration (+10h) to the organiser's US Eastern zone: leaders' tz-* cluster 4/12 -> 12/12; SV gate corpora re-recorded in US Eastern all but pass (SV2/3/4/7/8/9 100%)",
+        "oracles": "HV-setup rounds (roles x edge dates) at parity with the #1 reference port (1985 vs 1985)",
+        "work": "timezone fix + save/restore + HV7/HV-setup verified-fixable ports"
+      },
+      "release": "973225e",
+      "dev": "396500bf7",
+      "publishedAt": "2026-10-23T00:02:38.563Z",
+      "judged": {
+        "lastScored": "2026-10-23T01:03:43.007Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10426,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.55215268530847,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Options: HV-opts oracle rounds (public keystrokes + random rc options) cut the gap to the #1 port from 168 to ~57 sessions; fixed force_invmenu, statuslines:3, !fixinv, menu_headings, !menu_overlay, accessiblemsg, pickup_types, ... Do held-out sessions use non-default options (RNG frozen at 95.311%)?",
+      "phase": "options",
+      "proxy": {
+        "public": "44/44",
+        "since": "973225e (dev 396500bf7)",
+        "options": "HV-opts oracle rounds (public keystrokes + random rc options): gap to #1 reference port 168 -> 62 -> 57 sessions; fixed force_invmenu, statuslines:3, !fixinv, menu_headings, !menu_overlay, accessiblemsg, pickup_types, pile_limit, msg_window, sortvanquished, paranoid_confirmation, ...",
+        "verified_fixable": "HVO1 141/175, HVO2 67/77, HVO3 23+/66 now pass",
+        "work": "option-cluster Opus packets + Sonnet porters on verified-fixable option games"
+      },
+      "release": "d83325f",
+      "dev": "329dde9a7",
+      "publishedAt": "2026-10-24T01:10:44.488Z",
+      "judged": {
+        "lastScored": "2026-10-24T06:42:41.887Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10426,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.55215268530847,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Component parity: on 319 C-recorded component scenarios ours went 85.0% -> 93.4% vs richie3366 88.1% (we-fail/they-pass 32 -> 6); rc SYMBOLS/MSGTYPE fixes; instrumented porters. Does held-out move (RNG frozen at 95.311%)?",
+      "phase": "component-parity",
+      "proxy": {
+        "public": "44/44",
+        "since": "d83325f (dev 329dde9a7)",
+        "component_faithfulness": "319 C-recorded component scenarios vs richie3366: ours 85.0% -> 93.4% (Richie 88.1%); we-fail/they-pass 32 -> 6",
+        "rc": "HV-rc (BIND/MSGTYPE/SYMBOLS/AUTOPICKUP_EXCEPTION/MENUCOLOR) fixes: SYMBOLS= overrides, MSGTYPE hide/norep/stop",
+        "pipeline": "instrumented porters (slim charter + divergence dossier + quick gate + cluster-before-dispatch; A/B: same fix rate, half tokens/fix)"
+      },
+      "release": "fb56863",
+      "dev": "d67ac495c",
+      "publishedAt": "2026-10-25T11:34:59.391Z",
+      "judged": {
+        "lastScored": "2026-10-25T12:37:15.197Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 10426,
+          "maxPoints": 11265,
+          "passing": 39,
+          "total": 44,
+          "rngPct": 95.31121916629883,
+          "rngStepsPct": 95.34966276180333,
+          "screenPct": 92.55215268530847,
+          "animMatched": 0,
+          "animTotal": 2959
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Richie-recipe genre: on Richie's published recipe scenarios ours 3035->4395/6118 passing, RNG 85.0%->94.9% (Richie 5763, 99.9%); symset port; bones recorder fix; ~450 commits since fb56863. Does held-out (now 56 sessions) follow the recipe genre?",
+      "phase": "recipe-genre-r1",
+      "proxy": {
+        "public": "44/44",
+        "recipe_scen_pass": "4395/6118",
+        "recipe_rng_pct": 94.88,
+        "recipe_screens": "3486838/3679523",
+        "bones1": "11/16",
+        "prev": "fb56863 heldout 11943/13126, 44/56"
+      },
+      "release": "19f28dd",
+      "dev": "015f69cbe",
+      "publishedAt": "2026-10-26T18:55:22.719Z",
+      "judged": {
+        "lastScored": "2026-10-27T01:03:21.627Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12071,
+          "maxPoints": 13126,
+          "passing": 47,
+          "total": 56,
+          "rngPct": 95.34842110957155,
+          "rngStepsPct": 95.8108005179374,
+          "screenPct": 91.96251714155112,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 1645,
+      "note": "Held-out grew 44->56 sessions on 2026-10-26; delta vs fb56863 RE-SCORED on the 56 (11943, 44/56) is +128 and +3 passing, not the +1645 computed against fb56863's 44-session reading."
+    },
+    {
+      "batch": "Static-gap audits: C-function audit packets (151 fixes) + cause-level packets; gameplay messages missing 377->225, actionable missing edges 1052->969; 2x replay speed-up (output identical); ~370 commits since 19f28dd. Does closing static gaps move held-out?",
+      "phase": "recipe-genre-r2",
+      "proxy": {
+        "public": "44/44",
+        "static_gap": "gameplay messages missing 377->225, actionable missing edges 1052->969",
+        "audit_packets": "238 dispatched, 151 with commits",
+        "cause_packets": "19 returned, 7 fixes",
+        "speedup": "2.0x replay (Codex perf campaign, 8423/8423 sessions identical)",
+        "prev": "19f28dd heldout 12071/13126, 47/56"
+      },
+      "release": "b713e2a",
+      "dev": "a36977ab1",
+      "publishedAt": "2026-10-27T12:12:52.298Z",
+      "judged": {
+        "lastScored": "2026-10-27T12:46:29.862Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12076,
+          "maxPoints": 13126,
+          "passing": 48,
+          "total": 56,
+          "rngPct": 95.34842110957155,
+          "rngStepsPct": 95.8108005179374,
+          "screenPct": 92.00060947737315,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 5
+    },
+    {
+      "batch": "Since b713e2a: C-function audit packets and harvested false-positive exclusions (gameplay messages missing 225->48, actionable missing edges 969->393); cause-level cluster packets; status-hilite and symset follow-ups; overnight frontier-exploration fixes (shop billing/damage, digging, monster-vs-monster passives, riding into traps, chest traps, wish parsing); sweep fixes; 433 commits. Does closing the remaining static gaps plus exploration-found fixes move held-out?",
+      "phase": "static-gap-r3",
+      "proxy": {
+        "public": "44/44 11405/11405",
+        "static_gap": "gameplay messages missing 225->48, actionable missing edges 969->393 (floor 163/767 -> 48/393)",
+        "exploration": "14 frontier-exploration rounds, ~41,850 variants: we pass 99.1-99.97% per round vs the two leading C-faithful ports at ~93-97%; fixable clusters (shop billing/damage, digging, monster-vs-monster, riding into traps, chest traps) packeted",
+        "authored": "sv13 80/80 (was 70/80), sv12b 60/60",
+        "validated_coverage": "70.7% of C branch outcomes run by sessions we pass exactly (gameplay 73.1%), was 68.0% at 09:33",
+        "commits": "433 since a36977ab1",
+        "prev": "b713e2a heldout 12076/13126, 48/56"
+      },
+      "release": "79c1ef2",
+      "dev": "7e23bff58",
+      "publishedAt": "2026-10-28T12:07:34.634Z",
+      "judged": {
+        "lastScored": "2026-10-28T12:33:40.110Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12076,
+          "maxPoints": 13126,
+          "passing": 48,
+          "total": 56,
+          "rngPct": 95.3470687854465,
+          "rngStepsPct": 95.80318379160637,
+          "screenPct": 92.00060947737315,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since 79c1ef2 (206 commits): fixes for failures found by the dark-coverage authoring rounds dk1-dk4 (scenarios aimed at C code no session we own had ever executed; 63 of 76 dk1+dk2 failures now pass), plus exploration-found fixes (shop unpaid usage, vault guard, chest traps). Does fixing defects in never-before-reached C code move held-out?",
+      "phase": "dark-coverage-r1",
+      "proxy": {
+        "public": "44/44 11405/11405",
+        "dark_coverage": "dk1-dk4 authored rounds aimed at C lines no session we own had executed: 381 scenarios; at dev 1b036d0ad 63 of the 76 dk1+dk2 scenarios we failed now pass (Noah passes ~97% of dk scenarios)",
+        "validated_coverage": "73.5% of C branch outcomes (gameplay 76.4%), was 70.7% at the 79c1ef2 release",
+        "static_gap": "gameplay messages missing 48->37; actionable missing edges 393->398",
+        "commits": "since 7e23bff58",
+        "prev": "79c1ef2 heldout 12076/13126, 48/56"
+      },
+      "release": "c68ed88",
+      "dev": "1b036d0ad",
+      "publishedAt": "2026-10-28T22:39:00.822Z",
+      "judged": {
+        "lastScored": "2026-10-29T00:51:48.327Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12087,
+          "maxPoints": 13126,
+          "passing": 48,
+          "total": 56,
+          "rngPct": 95.38607813520744,
+          "rngStepsPct": 95.84126742326148,
+          "screenPct": 92.08441261618162,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 11
+    },
+    {
+      "batch": "Since c68ed88 (240 commits): fixes for failures found by dark-coverage rounds dk3-dk9 (231 of 237 dk failures now pass), exploration fixes re-aimed at never-executed code (random role selection, zap hitting monsters, vault guard, mimic disguises), static gaps 48->37 messages. Does continued dark-coverage porting keep moving held-out (c68ed88 was +11)?",
+      "phase": "dark-coverage-r2",
+      "proxy": {
+        "public": "44/44 11405/11405",
+        "dark_coverage": "dk1-dk9 authored rounds (scenarios aimed at C code no session we owned had executed): 231 of 237 registered failures now pass on main; our pass rate on fresh dk scenarios rose from 52% (dk1) to 81% (dk9)",
+        "validated_coverage": "76.8% of C branch outcomes (gameplay 80.3%); was 73.5% at c68ed88",
+        "static_gap": "gameplay messages missing 37, actionable missing edges 394",
+        "commits": "240 since 1b036d0ad",
+        "prev": "c68ed88 heldout 12087/13126, 48/56 (+11)"
+      },
+      "release": "6ec07e8",
+      "dev": "b34bf13d6",
+      "publishedAt": "2026-10-29T11:43:08.241Z",
+      "judged": {
+        "lastScored": "2026-10-29T12:33:27.963Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12087,
+          "maxPoints": 13126,
+          "passing": 48,
+          "total": 56,
+          "rngPct": 95.38607813520744,
+          "rngStepsPct": 95.84126742326148,
+          "screenPct": 92.08441261618162,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since 6ec07e8 (249 commits): RNG divergences found by scoring our generated sessions against three C-faithful ports (richie3366, daoa0601, rohitgandikota) \u2014 rc-file error reporting (840 sessions), distfleeck, can_make_bones (deferred death), collect_coords (leashed pets on falling), mcalcmove, doengrave, exercise; 94 of 109 ranked divergences now match C; plus audit fixes from the new condition-term and shadow static checks. Does fixing RNG divergences the leading ports do not share move held-out?",
+      "phase": "rng-oracle-r1",
+      "proxy": {
+        "public": "44/44 11405/11405",
+        "rng_divergence_hunt": "sessions scored against richie3366/daoa0601/rohitgandikota: 840-session rc-file-error class fixed (c1_rc_config_errors); of 109 ranked RNG-divergence sessions where an oracle matches C, 94 now match on main (distfleeck, can_make_bones, collect_coords, mcalcmove, doengrave, exercise, JS-extra-draw packets)",
+        "static_checks": "new condition-term-diff and shadow-census feed the C-file audit loop",
+        "validated_coverage": "78.1% of C branch outcomes",
+        "static_gap": "gameplay messages missing 37; actionable missing edges 415",
+        "commits": "249 since b34bf13d6",
+        "prev": "6ec07e8 heldout 12087/13126, 48/56 (+0, RNG bit-identical)"
+      },
+      "release": "92ba9f1",
+      "dev": "c35b42f4c",
+      "publishedAt": "2026-10-30T00:28:45.388Z",
+      "judged": {
+        "lastScored": "2026-10-30T00:53:15.775Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12622,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.16029254913911,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 535
+    },
+    {
+      "batch": "Since 92ba9f1 (291 commits): more RNG-divergence fixes from sessions scored against three C-faithful ports (obj_resists, distfleeck, getbones, fillholetyp and others), porting of sessions the leading ports also fail, dark-coverage rounds dk12-dk14 (validated coverage 79.1%), audit fixes from condition-term and shadow checks. Does continuing the RNG-oracle hunt keep moving held-out after +535?",
+      "phase": "rng-oracle-r2",
+      "proxy": {
+        "public": "44/44 11405/11405 (two clean scorings of the release tree)",
+        "rng_divergence_hunt": "rkg loop vs richie3366/daoa0601/rohitgandikota: 113+ ranked divergences now match C; cause packets obj_resists_2, distfleeck_3, getbones, fillholetyp and auto-queued sites",
+        "porting": "sessions the leading ports also fail are now ported; every failing rkg session registered",
+        "validated_coverage": "79.1% of C branch outcomes (gameplay 83.0%), dk12-dk14 rounds",
+        "static_gap": "gameplay messages missing 37; actionable missing edges 382",
+        "commits": "291 since c35b42f4c",
+        "prev": "92ba9f1 heldout 12622/13126, 49/56 (+535)"
+      },
+      "release": "c8a588f",
+      "dev": "5974d2e52",
+      "publishedAt": "2026-10-30T11:51:08.572Z",
+      "judged": {
+        "lastScored": "2026-10-30T12:37:26.872Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12622,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.16029254913911,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since c8a588f (267 commits): save/restore fixes found by the new multi-segment generator (suffixed-name restore, shape-changer state on restore, save overwrite prompt) \u2014 the area where daoa0601 beats richie3366/rohitgandikota; more RNG-divergence cause packets from bot games and option/date variants (537 of 638 ranked divergences now match C); dark-coverage rounds dk15-dk19 (validated coverage 80.6%). Does fixing save/restore move held-out?",
+      "phase": "rng-oracle-r3",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree scored on a quiet box, push gated on the parsed score)",
+        "save_restore": "multi-segment save/restore fixes (suffixed-name restore, restore_cham/hideunder on the restored level, save-overwrite prompt): save/restore rounds went 29-31 -> 4-14 divergences per 1500, our pass 1343 -> 1423",
+        "rng_divergence_hunt": "ranked RNG divergences vs richie3366/daoa0601/rohitgandikota: 537 now match C, 101 open; new generators (save/restore splits, bot games, role tours)",
+        "validated_coverage": "80.6% of C branch outcomes (dk15-dk19)",
+        "static_gap": "gameplay messages missing 36; actionable missing edges 383",
+        "commits": "267 since 5974d2e52",
+        "prev": "c8a588f heldout 12622/13126, 49/56"
+      },
+      "release": "a2f3f7c",
+      "dev": "f1fa1ed1d",
+      "publishedAt": "2026-10-31T00:15:42.714Z",
+      "judged": {
+        "lastScored": "2026-10-31T00:43:17.415Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12622,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.16029254913911,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since a2f3f7c (164 commits): ~60 message-paging/redraw fixes (where --More-- falls, which topline/status rows survive a page), ~25 save/restore state fixes, and RNG-divergence cause packets (690 of 782 ranked divergences now match C). a2f3f7c and c8a588f were +0: do paging/display fixes move held-out where RNG work had saturated?",
+      "phase": "rng-oracle-r4",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree scored without nethack-c/, push gated on the parsed score)",
+        "paging_display": "~60 --More--/topline/status-row paging and redraw fixes (docrt, docorner, pline flush frames, menu overlays)",
+        "save_restore": "~25 restore-state fixes (process-local globals reset, monk armor, gender, engraving order, bones save-side fixups)",
+        "rng_divergence_hunt": "ranked RNG divergences vs richie3366/daoa0601/rohitgandikota: 690 now match C, 92 open",
+        "validated_coverage": "81.3% of C branch outcomes (dk20-dk23)",
+        "static_gap": "gameplay messages missing 36; actionable missing edges 382",
+        "commits": "164 since f1fa1ed1d",
+        "prev": "a2f3f7c heldout 12622, 49/56"
+      },
+      "release": "7fd845e",
+      "dev": "e027196b0",
+      "publishedAt": "2026-10-31T11:38:09.721Z",
+      "judged": {
+        "lastScored": "2026-10-31T12:29:49.983Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12637,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.27456955660521,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 15
+    },
+    {
+      "batch": "Since 7fd845e (43 commits): fixes for long-parked sessions, landed by Opus with drop-autopsy and park-bisect dossiers (a dropped fix's collateral sessions, or the commit that broke a once-passing session), plus a 25-session regression caught by the new ever-passed tracker. Do reconciled display/paging fixes for parked sessions move held-out?",
+      "phase": "parked-instruments",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree scored without nethack-c/, push gated on the parsed score)",
+        "parked_sessions": "Opus fixes for parked sessions guided by new instruments: drop-autopsy (a dropped fix rebuilt on main and scored against the sessions it broke) and park-bisect (the commit that broke a once-passing session); ~14 merged incl. gen020, ro105, ro53, rd120, rd114, rd75, fy21, ro85, ro29, rc98, ro67 and a 25-session cockatrice regression",
+        "quick_gate": "porter quick-gate grew 100 -> 443 guard sessions (every session the gate ever lost + ever-passed regressions)",
+        "validated_coverage": "81.3% (dk23 in progress)",
+        "commits": "43 since e027196b0",
+        "prev": "7fd845e heldout 12637, 49/56"
+      },
+      "release": "f49f59b",
+      "dev": "b24c4699b",
+      "publishedAt": "2026-10-31T18:45:03.753Z",
+      "judged": {
+        "lastScored": "2026-11-01T00:52:43.338Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12637,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.27456955660521,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since f49f59b (59 commits): 57 port fixes, many found by C-function audits and here-command/save-restore sessions, plus restore-path and paging/status fixes. The last two releases were +0 on generated-session fixes: do audit-driven and save/restore fixes move held-out?",
+      "phase": "static-audit",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree scored without nethack-c/, push gated on the parsed score)",
+        "fixes": "57 port fixes since f49f59b: here-command menu actions (offer/sit/cast/dismount), save/restore (getlev ftrap chain reversal, steed placement, restgamestate armor), --More-- status paints, full-screen identify/menu cuts, special-level fill, misc gameplay (lightdamage, disease resistance, worm m_move arms, hider notice, revived-corpse names)",
+        "static_gap": "actionable missing call edges 382 -> 370 after the call-graph import-alias fix; gameplay messages missing 36",
+        "validated_coverage": "81.6%",
+        "pipeline": "audit gap witnesses, arm-diff, per-gap verdicts; recorder DST-invariant clock pin (US DST end 2026-11-01)",
+        "commits": "59 since b24c4699b",
+        "prev": "f49f59b heldout 12637 (+0), 49/56"
+      },
+      "release": "a3ee6f4",
+      "dev": "db6e0b7cf",
+      "publishedAt": "2026-11-01T12:45:13.576Z",
+      "judged": {
+        "lastScored": "2026-11-01T18:25:18.602Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12637,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38720576547787,
+          "rngStepsPct": 98.33193693350599,
+          "screenPct": 96.27456955660521,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since a3ee6f4 (231 commits): code reorganised into per-C-file modules (206 relocation batches, behaviour-identical), RNG cause-packet fixes for 8 C sites, audit fixes. Held-out was +0 four times: do the RNG cause fixes move it, and does the readability score rise?",
+      "phase": "readability-reloc",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree scored without nethack-c/, push gated on the parsed score); concurrent module import OK; no-host-fs PASS",
+        "readability": "206 relocation batches: functions moved into the JS module named after their C file (cmd.js 68k->52k lines, mklev.js 21k->12k, 209 modules); behaviour-identical on 702 sessions",
+        "fixes": "RNG cause packets (zap_hit, untrap_prob, currency, rnd_otyp_by_namedesc, randomize_gem_colors, spelleffects_check, distfleeck, dipfountain), audit fixes (shk, potion, artifact invoke_taming, mhitu doseduce), here-command menu arms, restore/teleds",
+        "probes": "own readability probe: C 81.9 / richie 74.9 / ours 71.6 (pre-relocation); new-genre scenarios g5: ours 107/108",
+        "commits": "231 since db6e0b7cf",
+        "prev": "a3ee6f4 heldout 12637 (+0), 49/56"
+      },
+      "release": "6149486",
+      "dev": "0e437b556",
+      "publishedAt": "2026-11-02T00:03:50.539Z",
+      "judged": {
+        "lastScored": "2026-11-02T00:44:58.335Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12638,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38855808960292,
+          "rngStepsPct": 98.339553659837,
+          "screenPct": 96.28218802376962,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 1
+    },
+    {
+      "batch": "Since 6149486 (30 commits): C-function audit fixes driven by the C-vs-JS pair review (named constants, missing arms, merged duplicates) across 16 gameplay files, a quarter landed by the new Gemini tier. Do static C-faithfulness fixes on held-out-frontier files move held-out?",
+      "phase": "pair-review-audits",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree, no nethack-c/); concurrent import OK; no-host-fs PASS",
+        "fixes": "C-function audit fixes carrying the pair-review findings (trap, uhitm, invent, mondata, objnam, attrib, muse, mhitm, detect, engrave, end, dogmove, mklev, mthrowu, mkobj, weapon possibly_unwield flooreffects), restore timer order, shop pay menu, t_at duplicate merge; ~1/4 landed by the Gemini (Antigravity) tier",
+        "heldout_channel": "long organiser-style games: g6 39/47, g7 42/47 (short new-genre g5 107/108)",
+        "commits": "30 since 0e437b556",
+        "prev": "6149486 heldout 12638 (+1), 49/56"
+      },
+      "release": "17b7ffd",
+      "dev": "91d62b20e",
+      "publishedAt": "2026-11-02T12:37:27.721Z",
+      "judged": null,
+      "delta": null,
+      "superseded": true
+    },
+    {
+      "batch": "Since 17b7ffd (8 commits): fixes for two long organiser-style game failures that a reference port passes, found by the new long-game generators, plus paging/topline fixes. Long games reproduce our held-out miss shape: do their fixes move held-out?",
+      "phase": "long-games",
+      "proxy": {
+        "public": "44/44 11405/11405 (release tree, no nethack-c/); concurrent import OK; no-host-fs PASS",
+        "fixes": "fixes for two provably-fixable LONG organiser-style game failures (g6: seed600185 coverage-pair -> #wizidentify menu order; seed600320 cursed cascade -> pick-axe wield turn botl), maybe_cannibal topline, vamp_shift window, doinvoke portal HP, region pline history, zap.c audit",
+        "heldout_channel": "long games: Sonnet-authored g6 39/47, Gemini g7 42/47, g8 14/14; coverage bot round 339 111/120 (4 fixable)",
+        "commits": "8 since 91d62b20e",
+        "prev": "17b7ffd (pending judge)"
+      },
+      "release": "6ba54ff",
+      "dev": "26dd1a9ae",
+      "publishedAt": "2026-11-02T17:03:14.886Z",
+      "judged": {
+        "lastScored": "2026-11-02T18:29:43.828Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12638,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38855808960292,
+          "rngStepsPct": 98.339553659837,
+          "screenPct": 96.28218802376962,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since 6ba54ff (186 commits): ~80 gate-merged fixes in 37+ batches from cause-packet clusters and the bake-off (all four porter tiers), incl. ~12 save/restore process-state fixes, ~20 topline/--More--/menu paging fixes, fuzzer input paths, C gameplay arms. Pool: fixable-still-failing down to 688. Does paced multi-tier throughput porting move held-out?",
+      "phase": "throughput-pool",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "744ff6e",
+      "dev": "9aa4cb9c1",
+      "publishedAt": "2026-11-05T03:40:29.984Z",
+      "judged": {
+        "lastScored": "2026-11-05T06:35:50.959Z",
+        "heldOut": {
+          "points": 12638,
+          "passing": 49
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0,
+      "superseded": true
+    },
+    {
+      "batch": "Refresh just before the 06:35 judge pass: 196 commits since 6ba54ff: ~80 gate-merged fixes in 37+ batches from cause-packet clusters and the bake-off (all four porter tiers), incl. ~12 save/restore process-state fixes, ~20 topline/--More--/menu paging fixes, fuzzer input paths, C gameplay arms. Pool: fixable-still-failing down to 688. Does paced multi-tier throughput porting move held-out?",
+      "phase": "throughput-pool-refresh",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "759e75e",
+      "dev": "933f79501",
+      "publishedAt": "2026-11-05T06:59:43.545Z",
+      "judged": {
+        "lastScored": "2026-11-05T12:34:11.165Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12638,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38855808960292,
+          "rngStepsPct": 98.339553659837,
+          "screenPct": 96.28218802376962,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Since 759e75e (197 commits): ~25 gate batches of C-function audit fixes and cause-packet fixes (object naming, pager, worn, dogmove, music, bones, dbridge, end.c), plus first long organiser-style game fixes; ported with all five tiers incl. Codex and a dedicated GLM queue. Does it move the 7 held-out failures?",
+      "phase": "heldout-shape",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "c128989",
+      "dev": "e8b3b2282",
+      "publishedAt": "2026-11-06T18:45:56.158Z",
+      "judged": {
+        "lastScored": "2026-11-07T00:44:29.729Z",
+        "public": {
+          "points": 11405,
+          "maxPoints": 11405,
+          "passing": 44,
+          "total": 44,
+          "rngPct": 100,
+          "rngStepsPct": 100,
+          "screenPct": 100,
+          "animMatched": 0,
+          "animTotal": 1483
+        },
+        "heldOut": {
+          "points": 12638,
+          "maxPoints": 13126,
+          "passing": 49,
+          "total": 56,
+          "rngPct": 97.38855808960292,
+          "rngStepsPct": 98.339553659837,
+          "screenPct": 96.28218802376962,
+          "animMatched": 0,
+          "animTotal": 3006
+        },
+        "playable": true,
+        "category": "agentic"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-07T06:35 judge pass: 142 commits since e8b3b2282",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "d86987b",
+      "dev": "c3c4ef680",
+      "publishedAt": "2026-11-07T05:08:56.956Z",
+      "judged": {
+        "lastScored": "2026-11-07T06:29:23.442Z",
+        "heldOut": {
+          "points": 12638,
+          "passing": 49
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-07T12:29 judge pass: 72 commits since c3c4ef680",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "d10e8eb",
+      "dev": "7e4de4c1f",
+      "publishedAt": "2026-11-07T10:52:31.080Z",
+      "judged": {
+        "lastScored": "2026-11-07T12:30:46.776Z",
+        "heldOut": {
+          "points": 12638,
+          "passing": 49
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-07T18:27 judge pass: 57 commits since 7e4de4c1f",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "9d1d439",
+      "dev": "371d09e37",
+      "publishedAt": "2026-11-07T18:09:04.561Z",
+      "judged": {
+        "lastScored": "2026-11-07T18:24:05.112Z",
+        "heldOut": {
+          "points": 12897,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 259
+    },
+    {
+      "batch": "Auto release for the 11-08T00:45 judge pass: 70 commits since 371d09e37",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "fdb4f56",
+      "dev": "94ff773f7",
+      "publishedAt": "2026-11-07T23:09:10.629Z",
+      "judged": {
+        "lastScored": "2026-11-08T00:46:40.324Z",
+        "heldOut": {
+          "points": 12897,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-08T06:35 judge pass: 49 commits since 94ff773f7",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "e4dca09",
+      "dev": "72af3430d",
+      "publishedAt": "2026-11-08T04:58:39.178Z",
+      "judged": {
+        "lastScored": "2026-11-08T06:32:01.081Z",
+        "heldOut": {
+          "points": 12897,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-08T18:27 judge pass: 58 commits since 72af3430d",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "7809460",
+      "dev": "f8b72b6f6",
+      "publishedAt": "2026-11-08T16:50:30.608Z",
+      "judged": {
+        "lastScored": "2026-11-08T18:28:42.841Z",
+        "heldOut": {
+          "points": 12897,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-09T00:45 judge pass: 7 commits since f8b72b6f6",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "ae0c68b",
+      "dev": "6fa7c1c90",
+      "publishedAt": "2026-11-08T23:24:02.262Z",
+      "judged": {
+        "lastScored": "2026-11-09T00:51:23.052Z",
+        "heldOut": {
+          "points": 12897,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-09T06:35 judge pass: 28 commits since 6fa7c1c90",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "64b964f",
+      "dev": "3f87d6758",
+      "publishedAt": "2026-11-09T04:58:50.583Z",
+      "judged": {
+        "lastScored": "2026-11-09T06:46:13.025Z",
+        "heldOut": {
+          "points": 12312,
+          "passing": 51
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": -585
+    },
+    {
+      "batch": "Auto release for the 11-09T12:29 judge pass: 19 commits since 3f87d6758",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "2e7bc49",
+      "dev": "b5efae44d",
+      "publishedAt": "2026-11-09T10:54:43.762Z",
+      "judged": {
+        "lastScored": "2026-11-09T12:31:55.129Z",
+        "heldOut": {
+          "points": 12930,
+          "passing": 51
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 618
+    },
+    {
+      "batch": "Auto release for the 11-09T18:27 judge pass: 32 commits since b5efae44d",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "1cd8811",
+      "dev": "37a15fc29",
+      "publishedAt": "2026-11-09T16:56:28.550Z",
+      "judged": null,
+      "delta": null
+    },
+    {
+      "batch": "Auto release for the 11-10T00:45 judge pass: 35 commits since 37a15fc29",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "cb7a75e",
+      "dev": "7159d36bd",
+      "publishedAt": "2026-11-09T23:15:37.738Z",
+      "judged": {
+        "lastScored": "2026-11-10T00:44:48.475Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": null
+    },
+    {
+      "batch": "Auto release for the 11-10T06:35 judge pass: 55 commits since 7159d36bd",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "a1aa647",
+      "dev": "37a15fc29",
+      "publishedAt": "2026-11-10T04:58:36.643Z",
+      "judged": {
+        "lastScored": "2026-11-10T06:33:18.530Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-10T12:29 judge pass: 149 commits since 37a15fc29",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "9576882",
+      "dev": "6d3f603ce",
+      "publishedAt": "2026-11-10T10:52:43.690Z",
+      "judged": {
+        "lastScored": "2026-11-10T12:33:26.497Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-10T18:27 judge pass: 24 commits since 6d3f603ce",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "bd272d8",
+      "dev": "a886845c2",
+      "publishedAt": "2026-11-10T16:51:10.916Z",
+      "judged": {
+        "lastScored": "2026-11-10T18:27:29.496Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-11T00:45 judge pass: 225 commits since a886845c2",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "a62db1c",
+      "dev": "fd3d4675e",
+      "publishedAt": "2026-11-10T23:56:24.503Z",
+      "judged": {
+        "lastScored": "2026-11-11T00:49:28.846Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-11T06:35 judge pass: 47 commits since fd3d4675e",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "c40d7d6",
+      "dev": "a886845c2",
+      "publishedAt": "2026-11-11T05:00:53.167Z",
+      "judged": {
+        "lastScored": "2026-11-11T06:37:25.855Z",
+        "heldOut": {
+          "points": 12930,
+          "passing": 51
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 12
+    },
+    {
+      "batch": "Auto release for the 11-11T12:29 judge pass: 291 commits since a886845c2",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "cc207bc",
+      "dev": "a886845c2",
+      "publishedAt": "2026-11-11T11:01:53.822Z",
+      "judged": {
+        "lastScored": "2026-11-11T12:34:43.487Z",
+        "heldOut": {
+          "points": 12918,
+          "passing": 50
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": -12
+    },
+    {
+      "batch": "Auto release for the 11-11T18:27 judge pass: 315 commits since a886845c2",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "bb0b4a9",
+      "dev": "a886845c2",
+      "publishedAt": "2026-11-11T17:05:45.862Z",
+      "judged": {
+        "lastScored": "2026-11-11T18:32:52.261Z",
+        "heldOut": {
+          "points": 12930,
+          "passing": 51
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 12
+    },
+    {
+      "batch": "Auto release for the 11-12T00:45 judge pass: 340 commits since a886845c2",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "32346b2",
+      "dev": "b491cc969",
+      "publishedAt": "2026-11-11T23:23:04.897Z",
+      "judged": {
+        "lastScored": "2026-11-12T00:49:03.235Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 4
+    },
+    {
+      "batch": "Auto release for the 11-12T06:35 judge pass: 7 commits since b491cc969",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "84d9331",
+      "dev": "a04bc29ae",
+      "publishedAt": "2026-11-12T05:01:30.562Z",
+      "judged": {
+        "lastScored": "2026-11-12T06:40:38.294Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-12T12:29 judge pass: 32 commits since a04bc29ae",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "e3b3c25",
+      "dev": "23e8580da",
+      "publishedAt": "2026-11-12T10:55:05.666Z",
+      "judged": {
+        "lastScored": "2026-11-12T12:47:40.511Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-12T18:27 judge pass: 69 commits since 23e8580da",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "7308d26",
+      "dev": "04b60d29e",
+      "publishedAt": "2026-11-12T16:54:20.661Z",
+      "judged": {
+        "lastScored": "2026-11-12T18:46:46.080Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-14T06:35 judge pass: 678 commits since 04b60d29e",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "1e0988f",
+      "dev": "3b58ff234",
+      "publishedAt": "2026-11-14T05:00:12.338Z",
+      "judged": {
+        "lastScored": "2026-11-14T06:48:40.134Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-14T12:29 judge pass: 6 commits since 3b58ff234",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "4197114",
+      "dev": "bf39d5f00",
+      "publishedAt": "2026-11-14T10:53:43.345Z",
+      "judged": {
+        "lastScored": "2026-11-14T12:42:37.440Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-14T18:27 judge pass: 6 commits since bf39d5f00",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "66ffe52",
+      "dev": "44de1121b",
+      "publishedAt": "2026-11-14T16:51:35.783Z",
+      "judged": {
+        "lastScored": "2026-11-14T18:47:10.376Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-15T00:45 judge pass: 5 commits since 44de1121b",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "6a7f92e",
+      "dev": "fda9d4819",
+      "publishedAt": "2026-11-14T23:09:30.447Z",
+      "judged": {
+        "lastScored": "2026-11-15T01:09:24.633Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-15T06:35 judge pass: 3 commits since fda9d4819",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "1eb67cb",
+      "dev": "1c6c9d4dd",
+      "publishedAt": "2026-11-15T04:59:36.309Z",
+      "judged": {
+        "lastScored": "2026-11-15T06:53:30.567Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-15T12:29 judge pass: 3 commits since 1c6c9d4dd",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "fa5ea76",
+      "dev": "7bed6f740",
+      "publishedAt": "2026-11-15T10:53:27.885Z",
+      "judged": {
+        "lastScored": "2026-11-15T12:44:32.719Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-15T18:27 judge pass: 2 commits since 7bed6f740",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "fc5e898",
+      "dev": "892d426de",
+      "publishedAt": "2026-11-15T17:05:31.209Z",
+      "judged": {
+        "lastScored": "2026-11-15T18:43:41.944Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-16T00:45 judge pass: 3 commits since 892d426de",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "7eb3d49",
+      "dev": "9f2e244c9",
+      "publishedAt": "2026-11-15T23:08:51.161Z",
+      "judged": {
+        "lastScored": "2026-11-16T01:08:36.615Z",
+        "heldOut": {
+          "points": 12874,
+          "passing": 51
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": -60
+    },
+    {
+      "batch": "Auto release for the 11-16T06:35 judge pass: 6 commits since 9f2e244c9",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "7a2e448",
+      "dev": "066423dbc",
+      "publishedAt": "2026-11-16T04:58:54.010Z",
+      "judged": {
+        "lastScored": "2026-11-16T07:05:28.893Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 60
+    },
+    {
+      "batch": "Auto release for the 11-16T12:29 judge pass: 5 commits since 066423dbc",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "d69babf",
+      "dev": "c31f7bc4a",
+      "publishedAt": "2026-11-16T10:52:54.113Z",
+      "judged": {
+        "lastScored": "2026-11-16T13:00:57.748Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-16T18:27 judge pass: 2 commits since c31f7bc4a",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "fcd3e32",
+      "dev": "c66e6c00a",
+      "publishedAt": "2026-11-16T16:51:03.527Z",
+      "judged": {
+        "lastScored": "2026-11-16T18:45:51.588Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-17T00:45 judge pass: 5 commits since c66e6c00a",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "29f43e9",
+      "dev": "8dd7cb97b",
+      "publishedAt": "2026-11-16T23:08:47.039Z",
+      "judged": {
+        "lastScored": "2026-11-17T01:11:19.615Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-17T06:35 judge pass: 10 commits since 8dd7cb97b",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "b37b953",
+      "dev": "9b86fad0e",
+      "publishedAt": "2026-11-17T04:58:36.570Z",
+      "judged": {
+        "lastScored": "2026-11-17T06:56:45.123Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-17T12:29 judge pass: 5 commits since 9b86fad0e",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "ecdb252",
+      "dev": "82f642475",
+      "publishedAt": "2026-11-17T10:53:16.998Z",
+      "judged": {
+        "lastScored": "2026-11-17T12:53:50.190Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history, backfilled 2026-11-17"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-17T18:27 judge pass: 6 commits since 82f642475",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "5d47c4a",
+      "dev": "e3c9bc303",
+      "publishedAt": "2026-11-17T16:51:16.397Z",
+      "judged": {
+        "lastScored": "2026-11-17T18:45:29.498Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-18T00:45 judge pass: 13 commits since e3c9bc303",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "d3ba460",
+      "dev": "448313a54",
+      "publishedAt": "2026-11-17T23:10:57.275Z",
+      "judged": {
+        "lastScored": "2026-11-18T01:12:02.841Z",
+        "heldOut": {
+          "points": 12934,
+          "passing": 52
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-18T06:35 judge pass: 9 commits since 448313a54",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "b8958d8",
+      "dev": "ccd208264",
+      "publishedAt": "2026-11-18T04:58:18.854Z",
+      "judged": {
+        "lastScored": "2026-11-18T06:54:22Z",
+        "heldOut": {
+          "points": 12935,
+          "passing": 53
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 1
+    },
+    {
+      "batch": "Auto release for the 11-18T12:29 judge pass: 10 commits since ccd208264",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "f20a585",
+      "dev": "6dd3ad55d",
+      "publishedAt": "2026-11-18T10:52:15.681Z",
+      "judged": {
+        "lastScored": "2026-11-18T12:50:19Z",
+        "heldOut": {
+          "points": 13079,
+          "passing": 53
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 144
+    },
+    {
+      "batch": "Auto release for the 11-18T18:27 judge pass: 12 commits since 6dd3ad55d",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "a6bdd22",
+      "dev": "c1f9dd2ec",
+      "publishedAt": "2026-11-18T16:50:50.610Z",
+      "judged": {
+        "lastScored": "2026-11-18T18:45:39Z",
+        "heldOut": {
+          "points": 13079,
+          "passing": 53
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-19T00:45 judge pass: 5 commits since c1f9dd2ec",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "2289fb8",
+      "dev": "4dfad02c5",
+      "publishedAt": "2026-11-18T23:08:49.606Z",
+      "judged": {
+        "lastScored": "2026-11-19T01:22:52Z",
+        "heldOut": {
+          "points": 13081,
+          "passing": 54
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 2
+    },
+    {
+      "batch": "Auto release for the 11-19T06:35 judge pass: 7 commits since 4dfad02c5",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "dd84bf7",
+      "dev": "267f6c201",
+      "publishedAt": "2026-11-19T04:58:59.085Z",
+      "judged": {
+        "lastScored": "2026-11-19T07:12:34Z",
+        "heldOut": {
+          "points": 13081,
+          "passing": 54
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-19T12:29 judge pass: 24 commits since 267f6c201",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "552e235",
+      "dev": "3162536af",
+      "publishedAt": "2026-11-19T10:52:51.459Z",
+      "judged": {
+        "lastScored": "2026-11-19T12:58:45Z",
+        "heldOut": {
+          "points": 13081,
+          "passing": 54
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-19T18:27 judge pass: 11 commits since 3162536af",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ]
+      },
+      "release": "4841ecc",
+      "dev": "60ea0c93a",
+      "publishedAt": "2026-11-19T16:50:18.069Z",
+      "judged": {
+        "lastScored": "2026-11-19T19:05:49Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 42
+    },
+    {
+      "batch": "Auto release for the 11-20T06:35 judge pass (first after the 11-19 pod eviction; ledger entry added by hand, proxy file was lost with /tmp)",
+      "phase": "auto-window",
+      "release": "462f274",
+      "dev": "a81461832",
+      "publishedAt": "2026-11-20T04:58:40Z",
+      "judged": {
+        "lastScored": "2026-11-20T07:01:58Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-20T12:29 judge pass: 29 commits since a81461832",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "742abbb",
+      "dev": "8e1208ddb",
+      "publishedAt": "2026-11-20T10:52:36.368Z",
+      "judged": {
+        "lastScored": "2026-11-20T12:59:21Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-20T18:27 judge pass: 15 commits since 8e1208ddb",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "630dd6b",
+      "dev": "90f099d18",
+      "publishedAt": "2026-11-20T16:57:20.153Z",
+      "judged": {
+        "lastScored": "2026-11-20T19:02:41Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-21T00:45 judge pass: 23 commits since 90f099d18",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "88ecbae",
+      "dev": "3110fcfd5",
+      "publishedAt": "2026-11-20T23:08:48.004Z",
+      "judged": {
+        "lastScored": "2026-11-21T01:20:13Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-21T06:35 judge pass: 18 commits since 3110fcfd5",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "16e9444",
+      "dev": "3140c1f59",
+      "publishedAt": "2026-11-21T05:18:50.301Z",
+      "judged": {
+        "lastScored": "2026-11-21T07:10:50Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-21T12:29 judge pass: 19 commits since 3140c1f59",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "b4b6a29",
+      "dev": "72f7e7b9a",
+      "publishedAt": "2026-11-21T10:54:45.100Z",
+      "judged": {
+        "lastScored": "2026-11-21T12:58:23Z",
+        "heldOut": {
+          "points": 13119,
+          "passing": 54
+        },
+        "source": "leaderboard history"
+      },
+      "delta": -4,
+      "note": "DROP -4 points, -1 session vs 16e9444 (dev 3140c1f59); bisect in progress"
+    },
+    {
+      "batch": "Auto release for the 11-21T18:27 judge pass: 17 commits since 72f7e7b9a",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "5a6c82c",
+      "dev": "932c49e5f",
+      "publishedAt": "2026-11-21T16:50:47.349Z",
+      "judged": {
+        "lastScored": "2026-11-21T18:47:17Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 4,
+      "note": "recovered the -4/-1 drop of b4b6a29 (culprit cde49dfb4, repaired by later session-lane topline fixes)"
+    },
+    {
+      "batch": "Auto release for the 11-22T00:45 judge pass: 18 commits since 932c49e5f",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "e920978",
+      "dev": "52681c9b1",
+      "publishedAt": "2026-11-21T23:16:16.812Z",
+      "judged": {
+        "lastScored": "2026-11-22T01:25:48Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0,
+      "note": "first release gated by the curated FULL suite tier (2690/2690)"
+    },
+    {
+      "batch": "Auto release for the 11-22T06:35 judge pass: 4 commits since 52681c9b1",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "5c91054",
+      "dev": "33cf1d4ba",
+      "publishedAt": "2026-11-22T05:18:39.504Z",
+      "judged": {
+        "lastScored": "2026-11-22T07:01:38Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-22T12:29 judge pass: 3 commits since 33cf1d4ba",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "795478e",
+      "dev": "944addf2f",
+      "publishedAt": "2026-11-22T11:03:36.006Z",
+      "judged": {
+        "lastScored": "2026-11-22T12:53:09Z",
+        "heldOut": {
+          "points": 13123,
+          "passing": 55
+        },
+        "source": "leaderboard history"
+      },
+      "delta": 0
+    },
+    {
+      "batch": "Auto release for the 11-23T00:45 judge pass: 12 commits since 944addf2f",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "6840ef0",
+      "dev": "3fd6f59f9",
+      "publishedAt": "2026-11-22T23:20:04.813Z",
+      "judged": {
+        "note": "never judged: leaderboard stalled 2026-11-22T19:45Z to 2026-11-23T08:33Z; superseded by 08d603f (same js/)"
+      },
+      "delta": null
+    },
+    {
+      "batch": "Auto release for the 11-23T06:35 judge pass: 2 commits since 3fd6f59f9",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "08d603f",
+      "dev": "ed0572ba5",
+      "publishedAt": "2026-11-23T05:09:47.210Z",
+      "judged": {
+        "ts": "2026-11-23T07:25:04.151Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-23T12:29 judge pass: 20 commits since ed0572ba5",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "c30b16d",
+      "dev": "782608107",
+      "publishedAt": "2026-11-23T11:01:57.554Z",
+      "judged": {
+        "ts": "2026-11-23T12:59:46.953Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-23T18:27 judge pass: 5 commits since 782608107",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "706c26c",
+      "dev": "9b3f28bdf",
+      "publishedAt": "2026-11-23T17:04:15.153Z",
+      "judged": {
+        "ts": "2026-11-23T19:09:28.852Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-24T00:45 judge pass: 2 commits since 9b3f28bdf",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "4638121",
+      "dev": "2c5c22738",
+      "publishedAt": "2026-11-23T23:34:42.527Z",
+      "judged": {
+        "ts": "2026-11-24T01:24:30.617Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-24T06:35 judge pass: 2 commits since 2c5c22738",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "8573348",
+      "dev": "7734b389d",
+      "publishedAt": "2026-11-24T05:12:49.145Z",
+      "judged": {
+        "ts": "2026-11-24T07:03:58.590Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-24T18:27 judge pass: 11 commits since 7734b389d",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "bb8aef2",
+      "dev": "17aab3c25",
+      "publishedAt": "2026-11-24T17:19:47.997Z",
+      "judged": {
+        "ts": "2026-11-24T19:08:36.948Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-25T00:45 judge pass: 4 commits since 17aab3c25",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "f9dcd56",
+      "dev": "cc91c1aea",
+      "publishedAt": "2026-11-24T23:30:43.176Z",
+      "judged": {
+        "ts": "2026-11-25T01:28:17.741Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-25T06:35 judge pass: 5 commits since cc91c1aea",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "2be0eae",
+      "dev": "cb31efaac",
+      "publishedAt": "2026-11-25T05:13:21.758Z",
+      "judged": {
+        "ts": "2026-11-25T07:05:49.766Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-25T12:29 judge pass: 6 commits since cb31efaac",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "4afa5ed",
+      "dev": "48daedfc6",
+      "publishedAt": "2026-11-25T11:09:33.964Z",
+      "judged": {
+        "ts": "2026-11-25T13:02:43.757Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-25T18:27 judge pass: 3 commits since 48daedfc6",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "d985821",
+      "dev": "89387563e",
+      "publishedAt": "2026-11-25T17:13:18.968Z",
+      "judged": {
+        "ts": "2026-11-25T19:08:19.341Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-26T00:45 judge pass: 9 commits since 89387563e",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "7bd2a07",
+      "dev": "deb25031c",
+      "publishedAt": "2026-11-25T23:28:10.588Z",
+      "judged": {
+        "ts": "2026-11-26T01:14:24.807Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-26T06:35 judge pass: 6 commits since deb25031c",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "45c8920",
+      "dev": "b6bd5e2c3",
+      "publishedAt": "2026-11-26T05:29:19.366Z",
+      "judged": {
+        "ts": "2026-11-26T07:05:23.016Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-26T12:29 judge pass: 11 commits since b6bd5e2c3",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "7e239f9",
+      "dev": "a15a0d13c",
+      "publishedAt": "2026-11-26T11:23:39.130Z",
+      "judged": {
+        "ts": "2026-11-26T13:14:01.902Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-26T18:27 judge pass: 11 commits since a15a0d13c",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "cfa8503",
+      "dev": "22efd44de",
+      "publishedAt": "2026-11-26T17:17:00.417Z",
+      "judged": {
+        "ts": "2026-11-26T19:10:35.732Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-27T00:45 judge pass: 17 commits since 22efd44de",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "bb4a40d",
+      "dev": "26253eecb",
+      "publishedAt": "2026-11-26T23:50:53.360Z",
+      "judged": {
+        "ts": "2026-11-27T01:27:04.669Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-27T06:35 judge pass: 7 commits since 26253eecb",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "2f54b37",
+      "dev": "2d85c68e8",
+      "publishedAt": "2026-11-27T05:30:37.754Z",
+      "judged": {
+        "ts": "2026-11-27T07:02:46.538Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-27T12:29 judge pass: 7 commits since 2d85c68e8",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "bcec422",
+      "dev": "7ac13b12b",
+      "publishedAt": "2026-11-27T11:16:39.031Z",
+      "judged": {
+        "ts": "2026-11-27T13:12:37.124Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-27T18:27 judge pass: 6 commits since 7ac13b12b",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "cc9c910",
+      "dev": "d0ca58ae8",
+      "publishedAt": "2026-11-27T17:15:46.848Z",
+      "judged": {
+        "ts": "2026-11-27T18:51:28.389Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-28T00:45 judge pass: 3 commits since d0ca58ae8",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "83424d3",
+      "dev": "057ec20db",
+      "publishedAt": "2026-11-27T23:33:43.246Z",
+      "judged": {
+        "ts": "2026-11-28T01:14:33.902Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-28T06:35 judge pass: 5 commits since 057ec20db",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "e0d1fe3",
+      "dev": "d93010054",
+      "publishedAt": "2026-11-28T05:29:54.498Z",
+      "judged": {
+        "ts": "2026-11-28T06:54:26.302Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-28T12:29 judge pass: 6 commits since d93010054",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "e9be768",
+      "dev": "4c46e5ed3",
+      "publishedAt": "2026-11-28T11:37:27.152Z",
+      "judged": {
+        "ts": "2026-11-28T12:53:37.272Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-28T18:27 judge pass: 4 commits since 4c46e5ed3",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "27f85b0",
+      "dev": "21635b461",
+      "publishedAt": "2026-11-28T17:16:34.443Z",
+      "judged": {
+        "ts": "2026-11-28T19:04:44.858Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-29T00:45 judge pass: 4 commits since 21635b461f",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "19ab566",
+      "dev": "02898938fa",
+      "publishedAt": "2026-11-28T23:38:17.449Z",
+      "judged": {
+        "ts": "2026-11-29T00:52:24.168Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-29T06:35 judge pass: 1 commits since 02898938fa",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "cc870ed",
+      "dev": "a568b2d8a8",
+      "publishedAt": "2026-11-29T05:33:18.502Z",
+      "judged": {
+        "ts": "2026-11-29T07:16:40.946Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    },
+    {
+      "batch": "Auto release for the 11-29T12:29 judge pass: 4 commits since a568b2d8a8",
+      "phase": "auto-window",
+      "proxy": {
+        "registered": 18611,
+        "failing": 3183,
+        "fixable": 688,
+        "fixable_untried": 570,
+        "tried_fixable": 118,
+        "failing_rng": 20,
+        "top_sets": [
+          [
+            "RRECIPE",
+            36
+          ],
+          [
+            "RKGX467",
+            6
+          ],
+          [
+            "RKGX362",
+            6
+          ],
+          [
+            "RKGX415",
+            6
+          ],
+          [
+            "RKGX509",
+            5
+          ],
+          [
+            "RKGX350",
+            5
+          ]
+        ],
+        "note": "stale snapshot restored 2026-11-20 after /tmp wipe"
+      },
+      "release": "45b35f3",
+      "dev": "7cd7044e89",
+      "publishedAt": "2026-11-29T11:30:29.669Z",
+      "judged": {
+        "ts": "2026-11-29T13:13:08.027Z",
+        "heldPoints": 13123,
+        "heldPassing": 55,
+        "publicPoints": 11405,
+        "publicPassing": 44
+      },
+      "delta": {
+        "heldPoints": 0,
+        "heldPassing": 0
+      }
+    }
+  ]
+}

@@ -1,8 +1,25 @@
 # Teleport Contest — Agent Interaction Archive & Report Artifacts
 
-This directory archives secret-scrubbed human–agent interaction histories, clean and raw (gzipped) transcripts, automated-worker manifests, persistent Claude Code project memories, quantitative cadence metrics, and key Phase I operational documents recovered from the primary Phase I development VM (`coder-mazes`).
+This directory archives secret-scrubbed human–agent interaction histories, clean and raw (gzipped) transcripts, automated-worker manifests, persistent Claude Code project memories, quantitative cadence metrics, and Phase I/II operational & report documents across **both** development VMs:
 
-> **Scope note:** Interactive human prompt logs on this VM cover **2026-05-02 through 2026-08-12** (plus a one-day Codex CLI trial on **2026-09-03**). After August 12, primary interactive development moved to another machine, while shared storage (`/coder/shared/.gemini`) continued recording automated Antigravity worker runs (Nov 10–29) and Phase II readability-probe evaluations (Nov 30–Dec 9).
+1. **`coder-mazes` (top-level directories below):** Primary Phase I VM covering **2026-05-02 through 2026-08-12** (plus a Sep 3 Codex trial and shared `/coder/shared/.gemini` Antigravity worker/readability manifests).
+2. **[`coder-mazes-agent/`](coder-mazes-agent/):** Primary Phase I (late) & Phase II VM covering **2026-08-05 through 2026-12-24** (`140.6` calendar days; `15,914` commits, `8,624` Codex threads / `~72.7B` tokens, `110,763` Antigravity runs, full Phase I/II final reports, ledgers, 557 memory notes, and verbatim transcripts).
+
+> **Submission exclusion:** `package.json` sets `"phase2": { "sources": ["js"] }`, so `report-artifacts/` is completely excluded from Phase II `codeDelta` and readability scoring (verified `0` added normalized bytes via `node phase2/score-diff.mjs`).
+
+## Combined Eight-Month Human Steering Summary (`May 2 – Dec 24, 2026`)
+
+| VM / Scope | Window | Substantive / Total Human Inputs | Human Sessions | Typed Words | Key Autonomous Output |
+|---|---|---:|---:|---:|---|
+| **`coder-mazes`** | `2026-05-02 – 2026-08-12` (+ Sep 3) | **766 / 950** | 97 | 10,937 | `~4,843` commits (May–Aug 12), `1,089` Kiro/Cursor/Hermes workers |
+| **`coder-mazes-agent`** | `2026-08-05 – 2026-12-24` | **471* / 601*** | 26 | 8,359 | `15,914` commits (`14,842` P1 + `1,072` P2), `8,624` Codex threads (`~72.7B` tok), `110,763` Antigravity runs *(shared `.gemini`)* |
+| **Combined Recorded** | **`2026-05-02 – 2026-12-24`** | **1,237* / 1,551*** | **123** | **19,296** | **~20,200+ autonomous Git commits** (~11–22 words/msg across both VMs) |
+
+*\*Note on `coder-mazes-agent` completeness:* Claude Code's 30-day session retention pruned 19 earlier `.jsonl` files (`Aug 5 – Oct 31`), leaving `.claude/history.jsonl` (local terminal prompts only; `/remote-control` inputs omitted) as a strict **lower bound** for Aug 5 – Nov 11. Three interactive windows on `coder-mazes-agent` have **100% complete verbatim records**: Codex (`Sep 10 – Oct 11`, `68` substantive msgs $\to$ `72,243` shell cmds / `12.11B` tokens), Claude 35-day supervisor `85b2dd48` (`Nov 12 – Dec 17`, `130` msgs $\to$ `9,074` turns / `4,544` tool calls), and Antigravity (`Dec 17 – Dec 24`, `31` msgs). See [`coder-mazes-agent/interactions/HUMAN-INTERACTIONS.md`](coder-mazes-agent/interactions/HUMAN-INTERACTIONS.md).
+
+---
+
+## `coder-mazes` Archive (`2026-05-02 – 2026-08-12`)
 
 ## Headline Metrics (Logged on `coder-mazes`)
 

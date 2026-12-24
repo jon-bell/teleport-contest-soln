@@ -1,0 +1,196 @@
+{
+  "total_files": 38,
+  "total_bytes": 42076163,
+  "files": [
+    {
+      "path": "interactions/HUMAN-INTERACTIONS.md",
+      "bytes": 7479,
+      "sha256": "91541c630976ac189c82022afd1f2484b8814bf39a8a9c463929a1a11a1a8074"
+    },
+    {
+      "path": "interactions/agent-scale-summary.json",
+      "bytes": 7531,
+      "sha256": "87188cc3e71e82f253ea309a0fa13783db0f7ce033f1f8981ac9fbaea48c3856"
+    },
+    {
+      "path": "interactions/daily-human-interactions.csv",
+      "bytes": 6401,
+      "sha256": "5a75de2778e5495fb8039e9bfbb18fa1693c868146a408e7a26b56c4bba08406"
+    },
+    {
+      "path": "interactions/human-interactions.jsonl",
+      "bytes": 307665,
+      "sha256": "6bc42476cb4da5cbef08641b2b9286dcad6484233f812084a4995b74d403bc79"
+    },
+    {
+      "path": "ledgers/DISPATCH.log.gz",
+      "bytes": 24343,
+      "sha256": "6b4108a05fabf0067a9f495017a3eea52daf43702732befdb6199a2562c90aad"
+    },
+    {
+      "path": "ledgers/phase1-CLAUDE.md",
+      "bytes": 163075,
+      "sha256": "3bee526785a1696834dbaa87e4e795a9e9ba0c5dfed523231beca7cfeb35b0b8"
+    },
+    {
+      "path": "ledgers/phase1-claude-memory-notes.tar.gz",
+      "bytes": 580724,
+      "sha256": "ec73c3c11b89d8857be2458551665cacfb59abe88d80e1fbcef3a8877f8a3601"
+    },
+    {
+      "path": "ledgers/phase1-heldout-ledger.json",
+      "bytes": 154078,
+      "sha256": "4d80ca15e6c5c4d7f11ad05f8fd4ba40e1cb247c56dd7bb8a2179ea7ef16d45d"
+    },
+    {
+      "path": "ledgers/phase2-FOLLOWUPS.md",
+      "bytes": 59522,
+      "sha256": "d419017dd28c04f12cf511555e09e21947fcfd16064d68e03dc41085346e383e"
+    },
+    {
+      "path": "ledgers/phase2-HANDOFF-2026-12-17.md",
+      "bytes": 3806,
+      "sha256": "b7aa697eb81a9bcc0b091af27e984648b627a30ba6db4b4d3d5525ae1ed8585d"
+    },
+    {
+      "path": "ledgers/phase2-JUDGE-EXPERIMENTS.md",
+      "bytes": 3339,
+      "sha256": "d90a247c1b4895fafab852e3647c29bf5a114a9eac6acbe80fffb92700c8189a"
+    },
+    {
+      "path": "ledgers/phase2-WATCHDOG-NOTES.md",
+      "bytes": 26497,
+      "sha256": "abc4a323f5c87e4d6570799700ef4e761b651560583bde60acbb5adb7bcae211"
+    },
+    {
+      "path": "reports/REFLECTION_DRAFT-2026-12-22.md",
+      "bytes": 20381,
+      "sha256": "ccddf6a2a716536d2f4f2444537b40743085fe29e7d49945f3daa0064e1597ed"
+    },
+    {
+      "path": "reports/SPEC-ACTUATOR-CONCOLIC.md",
+      "bytes": 31097,
+      "sha256": "5484a9e1fff5d7cedae199d023569b79757d933a6fba6c92783e6b5c673fab9f"
+    },
+    {
+      "path": "reports/phase1-REPORT.final.md",
+      "bytes": 176481,
+      "sha256": "2a8637c0c88a6a64e693815314e8dfe0be9349848758454735ce06b48f3a1087"
+    },
+    {
+      "path": "reports/phase1-efficacy/ATTRIBUTION.md",
+      "bytes": 11244,
+      "sha256": "c29101ce590fa2c82f96443551f5537e8286379ac6ceca6bdefcaa67334c1b98"
+    },
+    {
+      "path": "reports/phase1-efficacy/NEGATIVE.md",
+      "bytes": 19946,
+      "sha256": "6c34d0c96615f0d2acb22db3c3f90a52b50ed4c7e0189c8e64371aedcb04f0be"
+    },
+    {
+      "path": "reports/phase1-efficacy/RESULT.md",
+      "bytes": 8921,
+      "sha256": "85f27b8b77c318249727a3c093d22fd99044504bafa5059a83a2fd917077a0d7"
+    },
+    {
+      "path": "reports/phase1-efficacy/SOURCE_COVERAGE.md",
+      "bytes": 6795,
+      "sha256": "af3ea7962b412be703189cc7c72f6a5b1189956135d69f360bca878e0e4352a1"
+    },
+    {
+      "path": "reports/phase1-efficacy/STRATEGIES.md",
+      "bytes": 86998,
+      "sha256": "bb2e7c1785da5ed640958c53cc489484dc6c44cc79fb46219d7476504f9025ee"
+    },
+    {
+      "path": "reports/phase1-efficacy/TIERS.md",
+      "bytes": 12571,
+      "sha256": "a8d694b1a0006f2c35803c6efea753128e374a231ee4355dd908e3f5fc2a70a3"
+    },
+    {
+      "path": "reports/phase1-efficacy/TIMELINE.md",
+      "bytes": 19052,
+      "sha256": "bcdf3fb89baff1072bce84463f42e462a09dab454131d2b42bb21ccbaf00bd14"
+    },
+    {
+      "path": "reports/phase1-recheck-RESULT.md",
+      "bytes": 5023,
+      "sha256": "3dac7b280ffd9e349d4561660f0230bdd7b0ae58240c3b5720488d17a7ba6d10"
+    },
+    {
+      "path": "reports/phase1-score-curve.svg",
+      "bytes": 19959,
+      "sha256": "cc00d06a311ffee99e6c91f4a801c2faaeed79342d751dda959afe7388c575c0"
+    },
+    {
+      "path": "reports/phase2-CLAIMS.csv",
+      "bytes": 149913,
+      "sha256": "60710ae5bc142809a9b0eced380301bffc0e1b24500486da06913e77eb952c89"
+    },
+    {
+      "path": "reports/phase2-DRAFT.md",
+      "bytes": 240788,
+      "sha256": "d04b222483d08250c17c908bca1821983aed46d6758423aa15658496aac4d769"
+    },
+    {
+      "path": "reports/phase2-OUTLINE.md",
+      "bytes": 1391,
+      "sha256": "c68c214c8b739ed21d0e2611fed5a3aa349b0eecdb951db9ab6a8280a132dd45"
+    },
+    {
+      "path": "reports/shared-phase1-phase2-combined-report-2026-12-22.md",
+      "bytes": 120725,
+      "sha256": "358a3f6c88b170873552f538e00399bf47c3a67f394981570d174a7053c6ecd4"
+    },
+    {
+      "path": "reports/shared-phase1-test-generation-report-2026-12-14.md",
+      "bytes": 33294,
+      "sha256": "88e35fafd0da9cc47d1816dc94abcd39ae4ee2e902dc286601b8de388140ae75"
+    },
+    {
+      "path": "reports/shared-phase2-process-report-2026-12-14.md",
+      "bytes": 22105,
+      "sha256": "d2ec821c50bbadb33fbc693f5b1e3224a3aba2ac511e80add1fdd0f2a4e956a7"
+    },
+    {
+      "path": "reports/teleport-contest-explorer.html",
+      "bytes": 4976598,
+      "sha256": "ada1490b7a40a6f5728b5c799b580fae2a3246c3db3b945dcefd2f9d8f7775f0"
+    },
+    {
+      "path": "transcripts/antigravity-conversations-by-day-workspace.csv.gz",
+      "bytes": 8885,
+      "sha256": "1dfc7528c3c2b436e97796ee87f849a8a2f0c4d0df2905ad8850b9e31dc3aa8c"
+    },
+    {
+      "path": "transcripts/antigravity-interactive-33cb2387.jsonl.gz",
+      "bytes": 1687407,
+      "sha256": "58d684f45f48dd651fe9354f132884445c064f9454648ab2324968460e46a50c"
+    },
+    {
+      "path": "transcripts/claude-history.jsonl.gz",
+      "bytes": 16400,
+      "sha256": "5736340508af98f2bdb5dab9544ad448ded80db4117d713810ee22179e26a137"
+    },
+    {
+      "path": "transcripts/claude-mega-supervisor-85b2dd48.jsonl.gz",
+      "bytes": 31215707,
+      "sha256": "546d34e5809781299b6aa7d6e439f08f6c6744fd2c52bbbd3aaa1945898b7401"
+    },
+    {
+      "path": "transcripts/codex-history.jsonl.gz",
+      "bytes": 3686,
+      "sha256": "5b9d2aa79229d81f6c5910738d5c72c7941a3a3e798b52af5295e19d345f7c85"
+    },
+    {
+      "path": "transcripts/codex-interactive-messages.jsonl.gz",
+      "bytes": 1392189,
+      "sha256": "a5430587d4af56f6023da5712584ab83c16c94ebb66786430198905579d1471d"
+    },
+    {
+      "path": "transcripts/codex-threads-index.csv.gz",
+      "bytes": 444147,
+      "sha256": "20582447c8667df85976d53f6c8c7a8296b17abd5858c8b7adc3d90d6e397a9e"
+    }
+  ]
+}
