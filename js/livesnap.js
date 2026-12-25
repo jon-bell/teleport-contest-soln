@@ -100,6 +100,10 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
     const levelParts = [record.game.manifest.currentLevel, ...(record.game.manifest.levels ?? []).map(level => level.part?.partId)];
     for (const partId of levelParts) if (!record.game.parts[partId]) refuse(`level part ${partId} is missing`);
     validatePortableWornMasks(record.game.parts);
+    for (const id of global.ordering?.billObjects ?? []) {
+        const shopkeeper = entityAt(record.game.parts, global.entities.objects[id]?.placement.shopkeeper);
+        if (!shopkeeper?.extra.shopkeeper) refuse(`bill object ${id} has no shopkeeper`);
+    }
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
     const flags = global.gameplayFlags;
     validateRulesAndSymbols(flags, presentation?.displayOptions ?? {});
@@ -812,15 +816,20 @@ function exportContext(config, current) {
 // importPortableSave() after it; the adapter then enters the game loop, which stops
 // at the command prompt the record was taken at.
 
+/** The entity a $ref in `part` names, or undefined. */
+function entityAt(parts, ref, part = 'global') {
+    const [kind, id] = ref?.$ref.split('/').slice(-2) ?? [];
+    return parts[C.refPart(ref, part)]?.entities[kind]?.[id];
+}
+
 /** FIELDS.md 1984-1997: equipment references and worn masks have one authority. */
 function validatePortableWornMasks(parts) {
     const rules = C.registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));
     const bits = names => names.reduce((m, name) => m | flags.get(name), 0n);
     const mask = object => BigInt(object?.wornMask ?? 0);
-    const objectAt = (ref, part) => parts[C.refPart(ref, part)]?.entities?.objects?.[ref?.$ref?.split('/').at(-1)];
     const checkSlots = (slots, definitions, inventory, part) => {
         for (const [slot, names] of entries(definitions)) {
-            const required = bits(names), object = objectAt(slots?.[slot], part);
+            const required = bits(names), object = entityAt(parts, slots?.[slot], part);
             if (slots?.[slot] && (!object || (mask(object) & required) !== required)) refuse(`invalid worn slot ${slot}`);
             for (const other of inventory) {
                 if (slot === 'armor' && (mask(other) & flags.get('embedded skin'))) continue;
@@ -1003,9 +1012,12 @@ function restoreLevelView(part, base) {
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
         worms: importWorms(part), bubbles: part.waterLevel ? waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
         regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
-        // the bill objects whose shopkeeper lives here, in the global order (10.2)
-        billobjs: C.objChain.dec(ctx.global.ordering.billObjects.filter(id =>
-            ctx.global.entities.objects[id].placement.shopkeeper.$ref.startsWith(`${part.partId}#`)), ctx),
+        // The bill objects whose shopkeeper lives here, in the global order (10.2).
+        // One in transit left its bill on the level in play.
+        billobjs: C.objChain.dec(ctx.global.ordering.billObjects.filter(id => {
+            const owner = C.refPart(ctx.global.entities.objects[id].placement.shopkeeper);
+            return part.partId === (owner === 'global' ? ctx.global.hero.level : owner);
+        }), ctx),
         ...arrivalAreas.dec(part.arrival, ctx),
         track: decode(HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
