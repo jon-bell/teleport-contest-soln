@@ -35,7 +35,7 @@ export const checkSquare = (x, y) => {
 };
 export const isWater = typ => typ === NH.POOL || typ === NH.MOAT;
 // Native glyphs and flags; unsupported glyphs retain nhl_getmap's fallback.
-const MAPCHR_BY_TYP = fromEntries([...' |SHP}TLF+#{.'].map(ch => [check_mapchr(ch), ch]));
+const MAPCHR_BY_TYP = fromEntries([...' |SHP}TLF+#{.\\KACIWZ'].map(ch => [check_mapchr(ch), ch]));
 const UNSUPPORTED_MAPCHR = 'x';
 const mapchr = typ => MAPCHR_BY_TYP[typ] ?? (typ >= NH.HWALL && typ <= NH.DBWALL ? '-' : UNSUPPORTED_MAPCHR);
 const TERRAIN_FLAGS = {
