@@ -221,7 +221,8 @@ export async function importPortableSave(record) {
     // Restore Lua callbacks and presentation options before redrawing.
     // 11.5: each registered callback is the tutorial's one Lua function for that event (dat/nhlib.lua)
     const script = global.scriptState.data;
-    game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = script.tutorialTransitionAvailable;
+    game.nhcore_call_available[NH.NHCORE_ENTER_TUTORIAL] = game.nhcore_call_available[NH.NHCORE_LEAVE_TUTORIAL]
+        = script.tutorialTransitionAvailable;
     for (const [i, [name, , luaFunction]] of TUTORIAL_LUA_CALLBACKS.entries()) {
         const enabled = !!script.callbacks[name].length;
         if (!!game.nhcb_counts[i] !== enabled) await Lua.nhl_callback(Lua.nhcb_name[i], luaFunction, !enabled);
