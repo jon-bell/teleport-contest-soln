@@ -71,7 +71,7 @@ function matchesArm(value, node) {
         && schemaProperties(arm.properties ?? EMPTY_PROPS).every(([key, prop]) => !(key in value)
             || jsonValueType(value[key]) === 'object' || matchesArm(value[key], prop));
 }
-export function portableSaveDefaults(value, node, restore) {
+function portableSaveDefaults(value, node, restore) {
     if (value === null || typeof value !== 'object') return value;
     let schemaNode = resolveRef(node);
     for (let arms; (arms = schemaNode?.oneOf ?? schemaNode?.anyOf);)

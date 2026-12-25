@@ -63,11 +63,11 @@ export function fields(declarations, prefix = '') {
 // A table can share one scalar codec (and optional wire default) without repeating it:
 // `true` uses the wire key as the native path; strings name another path;
 // tuples or bare codecs override the shared codec.
-export const fieldsOf = (codec, declarations, prefix = '', wireDefault = codec.wireDefault) => fields(
+export const fieldsOf = (codec, declarations, prefix, wireDefault) => fields(
     mapEntries(Object.entries(declarations), ([wire, spec]) =>
         [wire, spec === true ? [wire, codec, wireDefault] : typeof spec === 'string' ? [spec, codec, wireDefault] : spec]),
     prefix);
-export const recordOf = (codec, declarations, prefix = '', wireDefault) => record(fieldsOf(codec, declarations, prefix, wireDefault));
+export const recordOf = (codec, declarations, prefix, wireDefault) => record(fieldsOf(codec, declarations, prefix, wireDefault));
 
 // Most rows name a direct field; avoid allocating a path array for each entity.
 function readPath(owner, path) {
@@ -311,12 +311,12 @@ export const chain = (kind, next) => linked({
     dec: (id, ctx) => ctx.resolveEntity(kind, id),
 }, next);
 export const objChain = chain('object', 'nobj'), monChain = chain('monster', 'nmon');
-/** A room number biased by C's ROOMOFFSET, or an unbiased one. */
-export const roomId = (offset = 3) => ({ enc: value => `room:${value - offset}`, dec: wire => idNum(wire) + offset });
+/** A native room number, biased by ROOMOFFSET, as an unbiased room id. */
+export const roomNumber = { enc: value => `room:${value - NH.ROOMOFFSET}`, dec: wire => idNum(wire) + NH.ROOMOFFSET };
 /** urooms-style strings: one character per room, code = room number + ROOMOFFSET. */
 export const roomString = {
-    enc: value => [...(value ?? '')].map(ch => `room:${ch.charCodeAt(0) - 3}`),
-    dec: wire => wire.map(id => String.fromCharCode(idNum(id) + 3)).join(''),
+    enc: value => [...(value ?? '')].map(ch => roomNumber.enc(ch.charCodeAt(0))),
+    dec: wire => wire.map(id => String.fromCharCode(roomNumber.dec(id))).join(''),
 };
 
 // ── static wire vocabularies ─────────────────────────────────────────────

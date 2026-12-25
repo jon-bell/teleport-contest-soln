@@ -4,7 +4,7 @@ import {
     dungeonName, encode, entityId, enums, fields, fieldsOf, firstFlag, flag, idOrNull, int, int64,
     levelId, linked, listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey,
     monsterRef, nativeText, objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point,
-    prefixed, record, recordOf, same, terrain, text, vocabulary,
+    prefixed, record, recordOf, roomNumber, same, terrain, text, vocabulary,
 } from './livesnap_codecs.js';
 import { remembered_glyph_cell as remember, GLYPH_OBJ_OFF, S_ROOM_C, S_STONE_C, WALL_NAMES } from './display.js';
 import { bubbles_state } from './mkmaze.js';
@@ -100,7 +100,7 @@ export const mapCell = {
     enc: loc => {
         const cell = terrainFlags.enc(loc.typ, loc.flags | 0), key = cell.terrain;
         // roomno 1 and 2 select a neighbor search. Direct rooms start at 3.
-        const room = loc.roomno >= NH.ROOMOFFSET ? `room:${loc.roomno - NH.ROOMOFFSET}` : null;
+        const room = loc.roomno >= NH.ROOMOFFSET ? roomNumber.enc(loc.roomno) : null;
         return {
             ...cell,
             orientation: orientation(key, loc.horizontal),
@@ -116,7 +116,7 @@ export const mapCell = {
         horizontal: wire.orientation === 'horizontal' || !!wire.fountainBlessed || !!wire.graveDisturbed,
         candig: !!wire.digDownAllowed || !!wire.arborealSecretDoor,
         lit: !!wire.lit, waslit: !!wire.wasLit, seenv: wire.seenDirections ?? 0,
-        roomno: wire.room ? idNum(wire.room) + NH.ROOMOFFSET : neighborSearch.dec(wire.roomMembershipSearch ?? null),
+        roomno: wire.room ? roomNumber.dec(wire.room) : neighborSearch.dec(wire.roomMembershipSearch ?? null),
         edge: !!wire.roomEdge,
     }),
 };
