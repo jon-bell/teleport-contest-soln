@@ -92,17 +92,21 @@ const messageRule = C.record({
     pattern: ["", pattern],
     action: ["type", C.choice(["show","hide","stop for acknowledgement","suppress repeats"], ['show', 'hide', 'stop', 'norep'])],
 }, () => ({ type: null, regex: null }));
+/** Rebuild the command table from the ruleset defaults, directionKeyLayout and restOnSpace. */
+function loadDefaultBindings(state) {
+    delete state._command_binding_statics;
+    Commands.reset_commands(true);
+    Commands.reset_commands(false);
+}
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
-const commandBindings = {
+const commandBindings = C.orderedSet({
     enc: state => {
         const list = listNodes(state.Cmd.cmdbinds), keys = new Set(list.map(binding => binding.key));
         const { Cmd, _command_binding_statics: saved } = state, flags = EXTCMDLIST.map(e => e.flags);
         let defaults;
         try {
             state.Cmd = {};
-            delete state._command_binding_statics;
-            Commands.reset_commands(true);
-            Commands.reset_commands(false);
+            loadDefaultBindings(state);
             defaults = new Map(listNodes(state.Cmd.cmdbinds).map(b => [b.key, b]));
         } finally {
             state.Cmd = Cmd;
@@ -110,30 +114,23 @@ const commandBindings = {
             else state._command_binding_statics = saved;
             EXTCMDLIST.forEach((e, i) => { e.flags = flags[i]; });
         }
-        // Runtime tables have no record of the supplied override sequence.
-        const order = state._livesnapCommandBindingOrder ?? [];
-        const rank = key => order.includes(key) ? order.indexOf(key) : 256 + key;
         return [
             ...list.filter(b => b.cmd && (b.cmd !== defaults.get(b.key)?.cmd || b.param !== defaults.get(b.key)?.param))
                 .map(binding => [binding.key, binding.cmd.name + (binding.cmd.flags & CMD_PARAM ? `(${binding.param})` : '')]),
             ...[...defaults.keys()].filter(key => !keys.has(key)).map(key => [key, 'nothing']),
             ...Commands.spkeys_binds.filter(binding => binding.name && state.Cmd.spkeys[binding.nhkf] !== binding.key)
                 .map(binding => [state.Cmd.spkeys[binding.nhkf], binding.name]),
-        ].sort(([a], [b]) => rank(a) - rank(b)).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
+        ].sort(([a], [b]) => a - b).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
     },
     dec: (wire, ctx, state) => {
-        // derivations.json: rebuild command table cleanly from ruleset defaults + directionKeyLayout + restOnSpace first
         state.Cmd.cmdbinds = null;
-        delete state._command_binding_statics;
-        Commands.reset_commands(true);
-        Commands.reset_commands(false);
-        state._livesnapCommandBindingOrder = wire.map(({ key, command }) => {
+        loadDefaultBindings(state);
+        for (const { key, command } of wire) {
             const byte = txt2key(key);
             if (!Commands.bind_specialkey(byte, command)) Commands.bind_key(byte, command, true);
-            return byte;
-        });
+        }
     },
-};
+}, '_livesnapCommandBindingOrder', row => txt2key(row.key));
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
 const commandAutocompletions = C.orderedSet({
     enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
