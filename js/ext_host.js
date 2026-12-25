@@ -67,6 +67,7 @@ const HOOK_STOP_RULES = {
     door_message: answer => typeof answer === 'string' && answer !== '',
     ...hookGroup(OBSERVATION_HOOKS, () => false),
 };
+const stopsLaterListeners = (event, answer, payload) => HOOK_STOP_RULES[event](answer, payload);
 
 // Import and install the enabled modules, in listing order, once the
 // selection is final.  Nothing here draws a random number.  A module that
@@ -123,11 +124,10 @@ export function ext_hook(event, payload) {
     const listeners = listenersByEvent[event] ??= loaded.flatMap((mod) => mod.listeners[event] ?? []);
     if (!listeners.length) return;
     return (async () => {
-        const stop = HOOK_STOP_RULES[event];
         for (const listener of listeners) {
             let answer = listener(cloneData(payload));
             if (answer && typeof answer.then === 'function') answer = await answer;
-            if (stop(answer, payload)) return answer;
+            if (stopsLaterListeners(event, answer, payload)) return answer;
         }
     })();
 }
