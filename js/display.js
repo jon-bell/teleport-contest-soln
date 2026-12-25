@@ -16510,7 +16510,12 @@ function _remembered_glyph_cell(rg) {
 /* C display.c:2004,2588: a stored glyph is rendered through the current
  * glyphmap, including symbol overrides and the current tty attributes. */
 export function remembered_glyph_cell(rg) {
-    const glyph = _remembered_glyph_cell(rg);
+    let cell = rg;
+    if (cell.wallSymbol) {
+        cell = { ...cell };
+        _refresh_remembered_wall(cell);
+    }
+    const glyph = _remembered_glyph_cell(cell);
     return { ...glyph, attr: _glyph_attr(glyph) };
 }
 
