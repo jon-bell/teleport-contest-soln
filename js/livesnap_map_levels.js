@@ -50,7 +50,7 @@ const terrainFlags = {
     }, wire.terrainTransitionResidue ?? 0),
 };
 /** TerrainFlagState (9.8): a terrain and its five flag bits set aside in two fields of the owner, to be put back later. */
-const TERRAIN_DEFAULTS = {
+export const TERRAIN_DEFAULTS = {
     wallMode: null,
     wallNonDiggable: false,
     wallNonPassable: false,

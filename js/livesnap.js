@@ -403,12 +403,11 @@ const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][fi
 function compressMapColumns(level, ctx) {
     const mapColumn = value => Array(MAP_CELL_COUNT).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
-    const initial = field => field in COLUMN_DEFAULTS.mapColumns ? columnDefault(field) : false;
     C.forEachCell(level.locations, LEVEL_FIRST_X, (loc, cellIndex) => {
         const cell = mapCell.enc(loc);
         // Insertion order is the first row-major occurrence of each field.
         for (const f of keys(cell)) {
-            const col = allColumns[f] ??= mapColumn(initial(f));
+            const col = allColumns[f] ??= mapColumn(columnDefault(f));
             col[cellIndex] = cell[f];
         }
         glyphCtx.loc = loc;
@@ -417,13 +416,13 @@ function compressMapColumns(level, ctx) {
         lastSeenTerrain.push(C.terrain.enc(loc.lastseentyp));
     });
     function hasNonDefaultCell(field, column) {
-        const defaultValue = initial(field);
+        const defaultValue = columnDefault(field);
         return column.some(value => value !== defaultValue);
     }
     const columns = fromEntries(entries(allColumns).filter(([f, col]) => hasNonDefaultCell(f, col)));
     // Keep supplied constant-column shape while deriving values from live cells.
     const supplied = level._livesnapConstantColumns;
-    for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(initial(f));
+    for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(columnDefault(f));
     return {
         width: NH.COLNO, height: NH.ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
