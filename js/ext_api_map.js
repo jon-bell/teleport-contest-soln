@@ -28,10 +28,7 @@ const { assign, entries, hasOwn, fromEntries } = Object;
 export const checkType = (ok, msg) => {
     if (!ok) throw new TypeError(msg);
 };
-export const nativeText = (text, maxBytes = Infinity) => Array.from(
-    new TextEncoder().encode(text).subarray(0, maxBytes),
-    byte => String.fromCharCode(byte)
-).join('');
+export const nativeText = text => Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('');
 export const isMapPair = at => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && NH.isok(...at);
 export const checkSquare = (x, y) => {
     checkType(isMapPair([x, y]), `(${x}, ${y}) off map`);

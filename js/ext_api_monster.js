@@ -122,11 +122,11 @@ export function buildMonsterApi(mod) {
         inventory(mid) {
             return objChain(ownedMonster(mid)?.minvent).map(objectView);
         },
-        // Names use at most 63 native UTF-8 bytes; redraw after renaming.
+        // christen_monst cuts the UTF-8 name to PL_PSIZ - 1 bytes; redraw after renaming.
         async name(mid, text) {
             const mon = ownedMonster(mid);
             if (!mon || !text) return false;
-            christen_monst(mon, nativeText(text, NH.PL_PSIZ));
+            christen_monst(mon, nativeText(text));
             newsym(mon.mx, mon.my);
             return true;
         },
