@@ -275,11 +275,12 @@ export async function importPortableSave(record) {
 
     restoreMessageHistory(history, messageWindow, savedTty?.checkpointDisplaced);
     const repeat = commands.repeatCommand[0]?.command;
-    // dotravel_target returns early on the hero's square, before clearing
-    // getloc_travelmode. An older message alone cannot establish that latch.
-    if (!savedTty && repeat === 'travel'
-        && !commands.rememberedTravelTarget && history.pendingMessage?.text === 'You are already here.'
-        && messageWindow?.requiresAcknowledgement)
+    // Self-travel leaves inspection in travel mode until another picker
+    // clears it. Use the last recorded travel exchange when no target remains.
+    if (!savedTty && !commands.rememberedTravelTarget
+        && [...history.messages, history.pendingMessage].findLast(m =>
+            m?.text === 'You are already here.' || m?.text.startsWith('Where do you want to travel to?')
+        )?.text === 'You are already here.')
         game.iflags.getloc_travelmode = true;
     // A queued clicklook used getdir's displacement unless the here menu
     // could offer Look at map symbol too. No turn passed before this prompt.
