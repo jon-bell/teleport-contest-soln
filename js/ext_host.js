@@ -303,17 +303,16 @@ export function selector_accept(ids) {
 // (forbidding bare specifiers, dynamic `import()`, and cycles, which data: URLs
 // cannot represent).  Equal text yields equal URLs, so Node's ESM cache shares
 // one module instance across games in this process without retaining 4.5 MB/run.
-const IMPORT_FROM = /^[ \t]*(?:import|export)\b[^'"`;]*?\bfrom\s*(['"])(.+?)\1|^[ \t]*import\s*(['"])(.+?)\3/gm;
+const IMPORT_FROM = /(?<=^[ \t]*|;[ \t]*|\*\/[ \t]*)(?:(?:import\b|export\s*[*{])(?:\/\/.*|\/\*[\s\S]*?\*\/|[^'"`;/])*?\bfrom\s*(['"])(.+?)\1|import\s*(['"])(.+?)\3)/gm;
 function module_url(files, path, urls = new Map(), importers = []) {
     if (urls.has(path)) return urls.get(path);
     if (importers.includes(path)) invalid(`${path} imports itself`);
-    if (/\bimport\s*\(/.test(files[path])) invalid(`${path} uses import()`);
     const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
         const specifier = from ?? bare;
         const target = specifier.startsWith('.') && new URL(specifier, `module:/${path}`).pathname.slice(1);
         if (!MODULE_PATH.test(target) || typeof files[target] !== 'string')
             invalid(`${path} imports ${specifier}, which is not a file of the module`);
-        return statement.replace(specifier, module_url(files, target, urls, [...importers, path]));
+        return statement.replace(specifier, () => module_url(files, target, urls, [...importers, path]));
     });
     // Keep spaces literal: repeated encoding of nested URLs otherwise balloons.
     urls.set(path, 'data:text/javascript,' + encodeURI(source).replace(/%20/g, ' ')

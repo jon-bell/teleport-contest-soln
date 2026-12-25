@@ -453,6 +453,7 @@ export function refuseUnknownApisInSource({ id, files }) {
         // api['map'] . at  ->  api.map.at
         const dottedCode = codeTokens(source).join(' ').replace(/\s*([.\[\]])\s*/g, '$1')
             .replace(/\[['"](\w+)['"]\]/g, '.$1');
+        if (/(?<!\.)\bimport \(/.test(dottedCode)) ext.invalid(`${path} uses import()`);
         const code = expandDestructuring(expandApiAliases(dottedCode));
         // Use the same property guards as runtime reads, stopping at API functions.
         for (const [, memberPath] of code.matchAll(/\bapi\.(\w[\w.]*)/g))
