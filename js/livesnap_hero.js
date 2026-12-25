@@ -6,25 +6,25 @@ import * as NH from './const.js';
 import { MAXSPELL } from './spell.js';
 
 // ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
-/** Base/bonus/temporary/parked arrays use status order; exercise uses C order. */
-// Display index -> C exercise index (this permutation is its own inverse).
-const EXERCISE_INDEX = [0, 3, 4, 1, 2, 5];
-const ATTRIBUTE_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
-const ATTRIBUTE_PARTS = Object.entries({
-    current: 'acurr', maximum: 'amax', bonus: 'abon',
-    exercise: 'aexe', temporary: 'atemp', temporaryTimeout: 'atime',
-});
+// The port indexes its attribute arrays in status-line order, except that
+// exercise keeps C's A_STR..A_CHA order. The wire lists attributes in C order.
+const STATUS_ORDER = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+const C_ORDER = ["strength", "intelligence", "wisdom", "dexterity", "constitution", "charisma"];
+const ATTRIBUTE_ARRAYS = [
+    ['current', 'acurr', STATUS_ORDER], ['maximum', 'amax', STATUS_ORDER], ['bonus', 'abon', STATUS_ORDER],
+    ['exercise', 'aexe', C_ORDER], ['temporary', 'atemp', STATUS_ORDER], ['temporaryTimeout', 'atime', STATUS_ORDER],
+];
 const attributes = {
-    enc: u => C.mapEntries(EXERCISE_INDEX, i =>
-        [ATTRIBUTE_NAMES[i], C.mapEntries(ATTRIBUTE_PARTS, ([part, field]) => [part, u[field]?.a[field === 'aexe' ? EXERCISE_INDEX[i] : i] ?? 0])]),
-    dec: (wire, ctx, state, u) => ATTRIBUTE_PARTS.forEach(([part, field]) => {
-        u[field] = { a: ATTRIBUTE_NAMES.map((_, i) => wire[ATTRIBUTE_NAMES[field === 'aexe' ? EXERCISE_INDEX[i] : i]][part]) };
+    enc: u => C.mapEntries(C_ORDER, name => [name,
+        C.mapEntries(ATTRIBUTE_ARRAYS, ([part, field, order]) => [part, u[field]?.a[order.indexOf(name)] ?? 0])]),
+    dec: (wire, ctx, state, u) => ATTRIBUTE_ARRAYS.forEach(([part, field, order]) => {
+        u[field] = { a: order.map(name => wire[name][part]) };
     }),
 };
 /** One C `struct attribs` (the values parked while polymorphed). */
 const attributeSet = {
-    enc: value => C.mapEntries(EXERCISE_INDEX, i => [ATTRIBUTE_NAMES[i], value?.a[i] ?? 0]),
-    dec: wire => ({ a: ATTRIBUTE_NAMES.map(name => wire[name]) }),
+    enc: value => C.mapEntries(C_ORDER, name => [name, value?.a[STATUS_ORDER.indexOf(name)] ?? 0]),
+    dec: wire => ({ a: STATUS_ORDER.map(name => wire[name]) }),
 };
 
 // Properties, skills and spells have flat, zero-initialized native slots.

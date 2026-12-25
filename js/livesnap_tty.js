@@ -16,16 +16,22 @@ import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
 const { entries, values, assign } = Object;
 export const TTY_FIRST_X = 1;
 // _rawCursorFrozen: raw-print mode reports a cursor independently of the tty window's cursor.
-const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX _ttyClipY _ttyClipYmax _redrawClean _rawCursorFrozen'.split(' ');
+const TTY_FIELDS = [
+    '_messageStarts', '_msg_semantics', '_ckptToplSlot', '_ckptToplHistoryLength', '_ckptToplMove',
+    '_blTemp', 'bl_hilite_moves', '_blTimeBank', '_blPctSlots', '_blExpPercent', '_blOldGoldSym',
+    '_blRndencodeNew', '_goldLabelCache', '_statusFieldColors', '_hpbarPlain', '_hpbarTitleHl',
+    '_statusHiliteHeld', '_statusHeldUhs', '_statusHeldRow', '_ttyDismissMore', '_status1Whole',
+    '_status1FinalX', '_ttyClipY', '_ttyClipYmax', '_redrawClean', '_rawCursorFrozen',
+];
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
-function ttyField(key, value, offset) {
-    if (key === '_ckptToplHistoryLength') return value + offset;
-    if (key === '_msg_semantics') return mapEntries(entries(value), ([i, t]) => [Number(i) + offset, t]);
+function shiftHistoryIndexes(field, value, shift) {
+    if (field === '_ckptToplHistoryLength') return value + shift;
+    if (field === '_msg_semantics') return mapEntries(entries(value), ([index, text]) => [Number(index) + shift, text]);
     return value;
 }
 // EOF defers wishes; wizard polymorph control and tab-separated menus also persist.
-const TTY_OPTIONS = '_blTerrain terrain_typ sounds getloc_travelmode term_gone monpolycontrol menu_tab_sep'.split(' ');
+const TTY_OPTIONS = ['_blTerrain', 'terrain_typ', 'sounds', 'getloc_travelmode', 'term_gone', 'monpolycontrol', 'menu_tab_sep'];
 // A cell can have three different glyphs. The level stores what the hero
 // remembers. Presentation records what is visible as differences from that
 // memory. Our tty extension keeps the pending buffer where it differs from
@@ -142,7 +148,8 @@ export function presentationDocument(level, topline, history, ctx) {
                 && history.messages.length === game.iflags.msg_history
                 && { comboLength: game._msg_history.length + (game._comboSkipped || 0) },
             // A consecutive redraw reuses its settled paint; losing this cache advances the status banks again.
-            fields: mapEntries(TTY_FIELDS.filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])), key => [key, ttyField(key, game[key], -game._msg_history.length)]),
+            fields: mapEntries(TTY_FIELDS.filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])),
+                key => [key, shiftHistoryIndexes(key, game[key], -game._msg_history.length)]),
             options: definedFields(game.iflags, TTY_OPTIONS),
             // Per-field changes already request the next paint. Retain a lone
             // text/condition notification after unhilite has started running.
@@ -213,7 +220,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
         [game.iflags, TTY_OPTIONS, tty.options],
     ]) {
         for (const key of fields) {
-            if (key in src) target[key] = ttyField(key, src[key], historyLength);
+            if (key in src) target[key] = shiftHistoryIndexes(key, src[key], historyLength);
             else delete target[key];
         }
     }
