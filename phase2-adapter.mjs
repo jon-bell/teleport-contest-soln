@@ -14,7 +14,6 @@ const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
 import { ext_configure, ExtensionError, captureState, applyState, resetState, stateRoot } from './js/runtime.js';
 import { UndoHistory, historyRequested, clearHistoryRequest } from './js/undo.js';
 
-const ROWS = 24, COLS = 80, MIN_PAINTED_SKIP = 5;
 let liveSession = null;
 
 export const createSession = (config, context = {}) =>
@@ -40,6 +39,84 @@ async function openSession(config, context, record = null) {
     // import must complete before we can expose the saved game.
     if (record ? session.crash : session.crash instanceof ExtensionError) throw session.crash;
     return { session, observation: session.history.settle(session.observe(), session.storage) };
+}
+
+const ROWS = 24, COLS = 80, MIN_PAINTED_SKIP = 5;
+const CSI = /\x1b\[([\d;]*)(.)/y;
+const SGR_ATTR = { 1: 2, 4: 4, 7: 1 }; // bold, underline, inverse
+// Carry the 16 ANSI colours and the default in the per-row style state.
+// Expose the default colour as 'default' on output.
+const DEFAULT_COLOR = 16;
+const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
+
+// The port keeps the terminal as text: rows separated by '\n', SGR colour and
+// attribute changes, ESC[nC to skip columns, and SO/SI around DECgraphics bytes.
+// Decoded screens are immutable, so observations and history can share their rows.
+const BLANK_ROW = Object.freeze(Array(COLS).fill(BLANK_CELL));
+function styledCell(ch, color, attr) {
+    if (ch === ' ' && color === DEFAULT_COLOR && !attr) return BLANK_CELL;
+    if (color === DEFAULT_COLOR) color = 'default';
+    return Object.freeze({ ch, color, attr });
+}
+
+function decodeRow(line, style) {
+    if (!line) return { cells: BLANK_ROW, style };
+    let { color, attr, graphics } = style;
+    const text = frameTextUtf8(line);
+    const cells = Array(COLS).fill(BLANK_CELL);
+    let col = 0;
+    for (let i = 0; i < text.length; i++) {
+        const codePoint = text.codePointAt(i);
+        if (codePoint === 0x0e || codePoint === 0x0f) {
+            graphics = codePoint === 0x0e;
+            continue;
+        }
+        if (codePoint === 0x1b) {
+            CSI.lastIndex = i;
+            const match = CSI.exec(text);
+            if (match) {
+                const [, params, final] = match;
+                if (final === 'C') {
+                    // The recorder writes five or more blanks as one skip, keeping their
+                    // colour and attributes; a shorter skip passes over unpainted cells.
+                    const end = Math.min(col + (Number(params) || 1), COLS);
+                    if (end - col >= MIN_PAINTED_SKIP) cells.fill(styledCell(' ', color, attr), col, end);
+                    col = end;
+                }
+                else if (final === 'm') for (const part of params.split(';')) {
+                    const code = Number(part); // An empty SGR parameter also means reset.
+                    if (!code) { color = DEFAULT_COLOR; attr = 0; }
+                    else if (code === 39) color = DEFAULT_COLOR;
+                    else if (code >= 30 && code <= 37) color = code - 30;
+                    else if (code >= 90 && code <= 97) color = code - 82;
+                    else attr |= SGR_ATTR[code] ?? 0;
+                }
+                i = CSI.lastIndex - 1;
+                continue;
+            }
+            // An incomplete escape occupies one cell like any other byte.
+        }
+        let shown = text[i];
+        if (codePoint > 0xffff) shown += text[++i];
+        else if (graphics && codePoint < 0x80) shown = DEC_TO_UNICODE[shown] ?? shown;
+        if (col < COLS) cells[col] = styledCell(shown, color, attr);
+        col++;
+    }
+    return { cells: Object.freeze(cells), style: { color, attr, graphics } };
+}
+
+// Attribute and graphics state can cross a newline.
+function decodeScreen(text, cursor) {
+    const lines = text.split('\n'), cells = Array(ROWS);
+    let style = { color: DEFAULT_COLOR, attr: 0, graphics: false };
+    for (let r = 0; r < ROWS; r++) {
+        const row = decodeRow(lines[r] ?? '', style);
+        cells[r] = row.cells;
+        style = row.style;
+    }
+    // The cursor can move without changing the grid, even beyond the last row.
+    const row = cursor?.[1] | 0, col = cursor?.[0] | 0;
+    return Object.freeze({ cells: Object.freeze(cells), cursor: Object.freeze({ row, col, visible: true }) });
 }
 
 class Session {
@@ -300,86 +377,8 @@ class Session {
 // after their inner draws; display-only draws (rn2_on_display_rng) are
 // never logged. Anything else in the log is a trace annotation.
 const GAMEPLAY_RNG_CALL = /^(?:rn2|rnd|rn1|rnl|rne|rnz|d)\(-?\d+(?:,-?\d+)?\)=-?\d+$/;
-const CSI = /\x1b\[([\d;]*)(.)/y;
-const SGR_ATTR = { 1: 2, 4: 4, 7: 1 }; // bold, underline, inverse
-// Carry the 16 ANSI colours and the default in the per-row style state.
-// Expose the default colour as 'default' on output.
-const DEFAULT_COLOR = 16;
-const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
-
-// The port keeps the terminal as text: rows separated by '\n', SGR colour and
-// attribute changes, ESC[nC to skip columns, and SO/SI around DECgraphics bytes.
-// Decoded screens are immutable, so observations and history can share their rows.
-const BLANK_ROW = Object.freeze(Array(COLS).fill(BLANK_CELL));
-function styledCell(ch, color, attr) {
-    if (ch === ' ' && color === DEFAULT_COLOR && !attr) return BLANK_CELL;
-    if (color === DEFAULT_COLOR) color = 'default';
-    return Object.freeze({ ch, color, attr });
-}
-
-function decodeRow(line, style) {
-    if (!line) return { cells: BLANK_ROW, style };
-    let { color, attr, graphics } = style;
-    const text = frameTextUtf8(line);
-    const cells = Array(COLS).fill(BLANK_CELL);
-    let col = 0;
-    for (let i = 0; i < text.length; i++) {
-        const codePoint = text.codePointAt(i);
-        if (codePoint === 0x0e || codePoint === 0x0f) {
-            graphics = codePoint === 0x0e;
-            continue;
-        }
-        if (codePoint === 0x1b) {
-            CSI.lastIndex = i;
-            const match = CSI.exec(text);
-            if (match) {
-                const [, params, final] = match;
-                if (final === 'C') {
-                    // The recorder writes five or more blanks as one skip, keeping their
-                    // colour and attributes; a shorter skip passes over unpainted cells.
-                    const end = Math.min(col + (Number(params) || 1), COLS);
-                    if (end - col >= MIN_PAINTED_SKIP) cells.fill(styledCell(' ', color, attr), col, end);
-                    col = end;
-                }
-                else if (final === 'm') for (const part of params.split(';')) {
-                    const code = Number(part); // An empty SGR parameter also means reset.
-                    if (!code) { color = DEFAULT_COLOR; attr = 0; }
-                    else if (code === 39) color = DEFAULT_COLOR;
-                    else if (code >= 30 && code <= 37) color = code - 30;
-                    else if (code >= 90 && code <= 97) color = code - 82;
-                    else attr |= SGR_ATTR[code] ?? 0;
-                }
-                i = CSI.lastIndex - 1;
-                continue;
-            }
-            // An incomplete escape occupies one cell like any other byte.
-        }
-        let shown = text[i];
-        if (codePoint > 0xffff) shown += text[++i];
-        else if (graphics && codePoint < 0x80) shown = DEC_TO_UNICODE[shown] ?? shown;
-        if (col < COLS) cells[col] = styledCell(shown, color, attr);
-        col++;
-    }
-    return { cells: Object.freeze(cells), style: { color, attr, graphics } };
-}
-
-// Attribute and graphics state can cross a newline.
-function decodeScreen(text, cursor) {
-    const lines = text.split('\n'), cells = Array(ROWS);
-    let style = { color: DEFAULT_COLOR, attr: 0, graphics: false };
-    for (let r = 0; r < ROWS; r++) {
-        const row = decodeRow(lines[r] ?? '', style);
-        cells[r] = row.cells;
-        style = row.style;
-    }
-    // The cursor can move without changing the grid, even beyond the last row.
-    const row = cursor?.[1] | 0, col = cursor?.[0] | 0;
-    return Object.freeze({ cells: Object.freeze(cells), cursor: Object.freeze({ row, col, visible: true }) });
-}
-
 // The message the port's replay path uses, and tolerates, when its keys run out.
 const END_OF_INPUT = 'Input queue empty';
-
 
 // Two things outside `game` change as a game is played and go back with it: what
 // NethackGame carries from one terminal capture to the next, and the host's
