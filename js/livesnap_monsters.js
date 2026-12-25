@@ -16,14 +16,182 @@ const transit = C.bitFlags([
     ["bubbleMoving", NH.MON_BUBBLEMOVE], ["endgameFree", NH.MON_ENDGAME_FREE], ["endgameMigrating", NH.MON_ENDGAME_MIGR],
     ["obliterate", NH.MON_OBLITERATE], ["stillArriving", NH.MON_STILL_ARRIVING],
 ]);
-export const appearance = monsterAppearanceCodec();
-const { VAULT_GUARD, PRIEST, SHOPKEEPER, MINION, PET, BONES } = monsterExtraTables();
-const EXTRA = [
-    ['givenName', 'mextra.mgivenname', C.optionalText, null],
-    ...[['vaultGuard', 'egd', VAULT_GUARD], ['priest', 'epri', PRIEST], ['shopkeeper', 'eshk', SHOPKEEPER],
-        ['minion', 'emin', MINION], ['pet', 'edog', PET], ['bones', 'ebones', BONES]]
-        .map(([wire, field, table]) => [wire, `mextra.${field}`, C.orNull(C.record(table, Object)), null]),
-];
+const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
+const APPEARANCE_VALUES = [C.constant(null), C.mapSymbol, C.objectKey, C.monsterKey];
+const SPECIES_OBJECTS = ['corpse', 'statue', 'figurine', 'egg', 'tin'];
+// Module objects share a native otyp. Keep their disguise identity separately,
+// but invalidate it on native appearance writes, including same-otyp writes.
+// DKNOWN changes alone preserve it. The ordinary numeric fields still drive
+// native glyphs and object tests. Graph copies flatten accessors; rebind them
+// after Undo and before capturing a natively restored game.
+function bindModuleAppearance(entry) {
+    const mon = entry.mon;
+    if (Object.getOwnPropertyDescriptor(mon, 'mappearance')?.get) return;
+    for (const field of ['m_ap_type', 'mappearance']) {
+        Object.defineProperty(mon, field, {
+            enumerable: true, configurable: true,
+            get() { return entry[field]; },
+            set(value) {
+                if (field === 'mappearance' || (value & NH.M_AP_TYPMASK) !== NH.M_AP_OBJECT) entry.key = null;
+                entry[field] = value;
+            },
+        });
+    }
+}
+const moduleAppearances = () => game.ext?.mimicAppearances ?? [];
+stateRoot(() => {
+    const entries = moduleAppearances();
+    entries.forEach(bindModuleAppearance);
+    return entries;
+}, (entries = []) => entries.forEach(bindModuleAppearance));
+
+/** m_ap_type, mappearance and the associated species/fruit/altar detail. */
+export const appearance = {
+    wireDefaults: wire => ({
+        descriptionKnown: false,
+        ...wire.kind === 'object' && SPECIES_OBJECTS.includes(wire.value) && { objectSpecies: null },
+    }),
+    enc: mon => {
+        const kind = mon.m_ap_type & NH.M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
+        const value = (kind === NH.M_AP_OBJECT && moduleAppearances().find(e => e.mon === mon)?.key)
+            || APPEARANCE_VALUES[kind].enc(mon.mappearance);
+        const detailType = kind === NH.M_AP_OBJECT ? C.objectKey.enc(mon.mappearance) : value;
+        return {
+            kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & NH.M_AP_F_DKNOWN),
+            ...detailType === 'altar' && { altarAlignment: C.alignMask.enc(detail) },
+            ...detailType === 'slime mold' && { fruit: `fruit:${detail}` },
+            ...SPECIES_OBJECTS.includes(detailType) && { objectSpecies: C.species.enc(detail) },
+        };
+    },
+    // The row targets the monster itself, including game.youmonst for a polymorphed hero.
+    dec: ({ kind: name, value, descriptionKnown, altarAlignment, fruit, objectSpecies }, ctx, owner, mon) => {
+        const kind = APPEARANCE_KINDS.indexOf(name);
+        mon.m_ap_type = kind | (descriptionKnown && NH.M_AP_F_DKNOWN);
+        const type = kind === NH.M_AP_OBJECT && C.moduleObjectTypeByKey(value);
+        mon.mappearance = type ? type.like : APPEARANCE_VALUES[kind].dec(value) ?? 0;
+        if (type) {
+            const entries = (game.ext.mimicAppearances ??= []);
+            let entry = entries.find(e => e.mon === mon);
+            if (!entry) {
+                entry = { mon, m_ap_type: mon.m_ap_type, mappearance: mon.mappearance };
+                entries.push(entry);
+                bindModuleAppearance(entry);
+            }
+            entry.key = value;
+        }
+        const detail = altarAlignment !== undefined ? C.alignMask.dec(altarAlignment)
+            : fruit ? C.idNum(fruit) : objectSpecies !== undefined ? C.species.dec(objectSpecies) : null;
+        if (detail !== null) (mon.mextra ??= {}).mcorpsenm = detail;
+    },
+};
+
+// Parent identity comes from the enclosing record, never a stale native cookie.
+const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.monsterId, dec: C.prefixed('monster').dec }];
+const PET = C.fieldsOf(C.int, {
+    parentMonster,
+    lastDropMove: ["droptime", C.int64],
+    lastDropDistance: "dropdist",
+    apport: true,
+    lastWhistleMove: ["whistletime", C.int64],
+    hungryAtMove: ["hungrytime", C.int64],
+    previousGoal: ["ogoal", C.point],
+    abuse: true,
+    revivals: true,
+    maximumHpPenalty: "mhpmax_penalty",
+    heroTriedToKill: ["killed_by_u", C.flag],
+});
+const MINION = C.fields({
+    parentMonster,
+    alignment: ["min_align", C.vocabulary.alignment],
+    renegade: C.flag,
+});
+const PRIEST = C.fieldsOf(C.int64, {
+    parentMonster,
+    shrineAlignment: ["shralign", C.vocabulary.alignment],
+    shrineRoom: ["shroom", C.roomId()],
+    shrinePosition: ["shrpos", C.point],
+    shrineLevel: ["shrlevel", C.levelId],
+    cheapskateCount: ["cheapskate_count", C.int],
+    lastIntoneMove: "intone_time",
+    lastEnterMove: "enter_time",
+    lastHostileMove: "hostile_time",
+    lastPeacefulMove: "peaceful_time",
+});
+const billEntry = C.record({
+    objectId: ["bo_id", C.idOrNull('object')],
+    usedUp: ["useup", C.flag],
+    unitPrice: ["price", C.int64],
+    usedQuantity: ["bquan", C.int64],
+});
+/** eshk.bill_p is C's (struct bill_x *) -1000 while occupancy must be rechecked. */
+const BILL_RECHECK = -1000;
+const SHOPKEEPER = C.fieldsOf(C.int64, {
+    parentMonster,
+    robbed: true,
+    credit: true,
+    debit: true,
+    loan: true,
+    shopType: ["shoptype", C.vocabulary.roomType],
+    shopRoom: ["shoproom", C.roomId()],
+    following: C.bool,
+    surcharge: C.bool,
+    dismissKops: ["dismiss_kops", C.bool],
+    homePosition: ["shk", C.point],
+    doorPosition: ["shd", C.point],
+    shopLevel: ["shoplevel", C.levelId],
+    bill: ["", C.countedList('bill', 'billct', billEntry, { setCount: true }), []],
+    occupancyRecheckPending: ["bill_p", { enc: value => value === BILL_RECHECK, dec: (wire, ctx, eshk) => wire ? BILL_RECHECK : eshk.bill }, false],
+    breakSequence: ["break_seq", C.int],
+    sequenceWasPeaceful: ["seq_peaceful", C.flag],
+    visitCount: ["visitct", C.int],
+    customerName: ["customer", C.nativeText],
+    shopkeeperName: ["shknam", C.nativeText],
+});
+const BONES = C.fields({
+    parentMonster,
+    role: C.vocabulary.role,
+    race: C.vocabulary.race,
+    oldAlignment: ["oldalign", C.record({
+        type: C.vocabulary.alignment,
+        record: C.int,
+        abuse: C.int,
+    })],
+    experienceLevelAtDeath: ["deathlevel", C.int],
+    luck: C.int,
+    species: ["mnum", C.monsterKey],
+    female: C.flag,
+    demigod: C.flag,
+    crowned: C.flag,
+});
+/** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
+const fakeCorridorCell = C.record({
+    position: ["", C.coord('fx', 'fy')],
+    state: ["", savedTerrain('ftyp')],
+});
+const VAULT_GUARD = C.fieldsOf(C.int, {
+    parentMonster,
+    restoreCursor: "fcbeg",
+    constructedLength: "fcend",
+    vaultRoom: ["vroom", C.roomId(0)],
+    goal: ["", C.coord('gdx', 'gdy')],
+    previousPosition: ["", C.coord('ogx', 'ogy')],
+    homeLevel: ["gdlevel", C.levelId],
+    warningCount: "warncnt",
+    dropGoldDemandCount: "dropgoldcnt",
+    released: ["gddone", C.flag],
+    witnessFlags: ["witness", C.int64],
+    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
+});
+const extraRecord = table => C.orNull(C.record(table, Object));
+const EXTRA = C.fields({
+    givenName: ["mgivenname", C.optionalText, null],
+    vaultGuard: ["egd", extraRecord(VAULT_GUARD), null],
+    priest: ["epri", extraRecord(PRIEST), null],
+    shopkeeper: ["eshk", extraRecord(SHOPKEEPER), null],
+    minion: ["emin", extraRecord(MINION), null],
+    pet: ["edog", extraRecord(PET), null],
+    bones: ["ebones", extraRecord(BONES), null],
+}, 'mextra');
 const whenMigrating = fn => C.derived((mon, ctx) => hasMigrationRoute(mon) ? fn(mon, ctx) : undefined);
 
 // Stateful fields (mstate, misc_worn_check, and the migrating vs on-level split
@@ -170,171 +338,3 @@ function placementOf(mon, ctx) {
 const hasMigrationRoute = mon => !!(mon.mstate & NH.MON_MIGRATING);
 const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 
-const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
-const APPEARANCE_VALUES = [C.constant(null), C.mapSymbol, C.objectKey, C.monsterKey];
-const SPECIES_OBJECTS = ['corpse', 'statue', 'figurine', 'egg', 'tin'];
-// Module objects share a native otyp. Keep their disguise identity separately,
-// but invalidate it on native appearance writes, including same-otyp writes.
-// DKNOWN changes alone preserve it. The ordinary numeric fields still drive
-// native glyphs and object tests. Graph copies flatten accessors; rebind them
-// after Undo and before capturing a natively restored game.
-function bindModuleAppearance(entry) {
-    const mon = entry.mon;
-    if (Object.getOwnPropertyDescriptor(mon, 'mappearance')?.get) return;
-    for (const field of ['m_ap_type', 'mappearance']) {
-        Object.defineProperty(mon, field, {
-            enumerable: true, configurable: true,
-            get() { return entry[field]; },
-            set(value) {
-                if (field === 'mappearance' || (value & NH.M_AP_TYPMASK) !== NH.M_AP_OBJECT) entry.key = null;
-                entry[field] = value;
-            },
-        });
-    }
-}
-const moduleAppearances = () => game.ext?.mimicAppearances ?? [];
-stateRoot(() => {
-    const entries = moduleAppearances();
-    entries.forEach(bindModuleAppearance);
-    return entries;
-}, (entries = []) => entries.forEach(bindModuleAppearance));
-
-/** m_ap_type, mappearance and the associated species/fruit/altar detail. */
-function monsterAppearanceCodec() {
-    return {
-        wireDefaults: wire => ({
-            descriptionKnown: false,
-            ...wire.kind === 'object' && SPECIES_OBJECTS.includes(wire.value) && { objectSpecies: null },
-        }),
-        enc: mon => {
-            const kind = mon.m_ap_type & NH.M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
-            const value = (kind === NH.M_AP_OBJECT && moduleAppearances().find(e => e.mon === mon)?.key)
-                || APPEARANCE_VALUES[kind].enc(mon.mappearance);
-            const detailType = kind === NH.M_AP_OBJECT ? C.objectKey.enc(mon.mappearance) : value;
-            return {
-                kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & NH.M_AP_F_DKNOWN),
-                ...detailType === 'altar' && { altarAlignment: C.alignMask.enc(detail) },
-                ...detailType === 'slime mold' && { fruit: `fruit:${detail}` },
-                ...SPECIES_OBJECTS.includes(detailType) && { objectSpecies: C.species.enc(detail) },
-            };
-        },
-        // The row targets the monster itself, including game.youmonst for a polymorphed hero.
-        dec: ({ kind: name, value, descriptionKnown, altarAlignment, fruit, objectSpecies }, ctx, owner, mon) => {
-            const kind = APPEARANCE_KINDS.indexOf(name);
-            mon.m_ap_type = kind | (descriptionKnown && NH.M_AP_F_DKNOWN);
-            const type = kind === NH.M_AP_OBJECT && C.moduleObjectTypeByKey(value);
-            mon.mappearance = type ? type.like : APPEARANCE_VALUES[kind].dec(value) ?? 0;
-            if (type) {
-                const entries = (game.ext.mimicAppearances ??= []);
-                let entry = entries.find(e => e.mon === mon);
-                if (!entry) {
-                    entry = { mon, m_ap_type: mon.m_ap_type, mappearance: mon.mappearance };
-                    entries.push(entry);
-                    bindModuleAppearance(entry);
-                }
-                entry.key = value;
-            }
-            const detail = altarAlignment !== undefined ? C.alignMask.dec(altarAlignment)
-                : fruit ? C.idNum(fruit) : objectSpecies !== undefined ? C.species.dec(objectSpecies) : null;
-            if (detail !== null) (mon.mextra ??= {}).mcorpsenm = detail;
-        },
-    };
-}
-
-function monsterExtraTables() {
-    // Parent identity comes from the enclosing record, never a stale native cookie.
-    const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.monsterId, dec: C.prefixed('monster').dec }];
-    const PET = C.fieldsOf(C.int, {
-        parentMonster,
-        lastDropMove: ["droptime", C.int64],
-        lastDropDistance: "dropdist",
-        apport: true,
-        lastWhistleMove: ["whistletime", C.int64],
-        hungryAtMove: ["hungrytime", C.int64],
-        previousGoal: ["ogoal", C.point],
-        abuse: true,
-        revivals: true,
-        maximumHpPenalty: "mhpmax_penalty",
-        heroTriedToKill: ["killed_by_u", C.flag],
-    });
-    const MINION = C.fields({
-        parentMonster,
-        alignment: ["min_align", C.vocabulary.alignment],
-        renegade: C.flag,
-    });
-    const PRIEST = C.fieldsOf(C.int64, {
-        parentMonster,
-        shrineAlignment: ["shralign", C.vocabulary.alignment],
-        shrineRoom: ["shroom", C.roomId()],
-        shrinePosition: ["shrpos", C.point],
-        shrineLevel: ["shrlevel", C.levelId],
-        cheapskateCount: ["cheapskate_count", C.int],
-        lastIntoneMove: "intone_time",
-        lastEnterMove: "enter_time",
-        lastHostileMove: "hostile_time",
-        lastPeacefulMove: "peaceful_time",
-    });
-    const BILL_ENTRY = C.fields({
-        objectId: ["bo_id", C.idOrNull('object')],
-        usedUp: ["useup", C.flag],
-        unitPrice: ["price", C.int64],
-        usedQuantity: ["bquan", C.int64],
-    });
-    /** eshk.bill_p is C's (struct bill_x *) -1000 while occupancy must be rechecked. */
-    const BILL_RECHECK = -1000;
-    const SHOPKEEPER = C.fieldsOf(C.int64, {
-        parentMonster,
-        robbed: true,
-        credit: true,
-        debit: true,
-        loan: true,
-        shopType: ["shoptype", C.vocabulary.roomType],
-        shopRoom: ["shoproom", C.roomId()],
-        following: C.bool,
-        surcharge: C.bool,
-        dismissKops: ["dismiss_kops", C.bool],
-        homePosition: ["shk", C.point],
-        doorPosition: ["shd", C.point],
-        shopLevel: ["shoplevel", C.levelId],
-        bill: ["", C.countedList('bill', 'billct', C.record(BILL_ENTRY), { setCount: true }), []],
-        occupancyRecheckPending: ["bill_p", { enc: value => value === BILL_RECHECK, dec: (wire, ctx, eshk) => wire ? BILL_RECHECK : eshk.bill }, false],
-        breakSequence: ["break_seq", C.int],
-        sequenceWasPeaceful: ["seq_peaceful", C.flag],
-        visitCount: ["visitct", C.int],
-        customerName: ["customer", C.nativeText],
-        shopkeeperName: ["shknam", C.nativeText],
-    });
-    const BONES = C.fields({
-        parentMonster,
-        role: C.vocabulary.role,
-        race: C.vocabulary.race,
-        oldAlignment: ["oldalign", C.record({
-            type: C.vocabulary.alignment,
-            record: C.int,
-            abuse: C.int,
-        })],
-        experienceLevelAtDeath: ["deathlevel", C.int],
-        luck: C.int,
-        species: ["mnum", C.monsterKey],
-        female: C.flag,
-        demigod: C.flag,
-        crowned: C.flag,
-    });
-    /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
-    const fakeCorridorCell = C.record([['position', '', C.coord('fx', 'fy')], ['state', '', savedTerrain('ftyp')]]);
-    const VAULT_GUARD = C.fieldsOf(C.int, {
-        parentMonster,
-        restoreCursor: "fcbeg",
-        constructedLength: "fcend",
-        vaultRoom: ["vroom", C.roomId(0)],
-        goal: ["", C.coord('gdx', 'gdy')],
-        previousPosition: ["", C.coord('ogx', 'ogy')],
-        homeLevel: ["gdlevel", C.levelId],
-        warningCount: "warncnt",
-        dropGoldDemandCount: "dropgoldcnt",
-        released: ["gddone", C.flag],
-        witnessFlags: ["witness", C.int64],
-        fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
-    });
-    return { VAULT_GUARD, PRIEST, SHOPKEEPER, MINION, PET, BONES };
-}
