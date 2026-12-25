@@ -159,6 +159,8 @@ export function presentationDocument(level, topline, history, ctx) {
             fields: mapEntries(TTY_FIELDS.filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])),
                 key => [key, shiftHistoryIndexes(key, game[key], -game._msg_history.length)]),
             options: definedFields(game.iflags, TTY_OPTIONS),
+            // A new symbol set changes this only at the next check_gold_symbol().
+            ...game.iflags.invis_goldsym && { goldLabelFallback: true },
             // Per-field changes already request the next paint. Retain a lone
             // text/condition notification after unhilite has started running.
             ...game._blChg && game.bl_hilite_moves != null
@@ -234,6 +236,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
             else delete target[key];
         }
     }
+    game.iflags.invis_goldsym = !!tty.goldLabelFallback;
     // Restored field changes request their own paint; docrt's initial
     // notification belongs only to games before their first unhilite turn.
     game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
