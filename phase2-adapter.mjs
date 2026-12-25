@@ -118,7 +118,7 @@ class Session {
         this.config = this.record = null;
         clearHistoryRequest();
         resetState();
-        this.nhGame = this.display = this.storage = this.awaitedKey = this.onFirstPrompt = null;
+        this.nhGame = this.display = this.storage = this.awaitedKey = this.finishImportAtPrompt = null;
         // End the microtask chain so pending garbage collection can finish between games.
         await new Promise(resolve => setTimeout(resolve, 0));
     }
@@ -175,8 +175,8 @@ class Session {
             this.awaitedKey.resolve(code === 0x0d ? 0x0a : code);
         }
         await parked;
-        this.onFirstPrompt?.();
-        this.onFirstPrompt = null;
+        this.finishImportAtPrompt?.();
+        this.finishImportAtPrompt = null;
     }
 
     async play() {
@@ -187,7 +187,7 @@ class Session {
             // The parser also enters here during a seek. Preserve the chosen
             // checkpoint until its first input wait has been restored.
             game._captureUndo = () => {
-                if (history.live) history.frame = { state: captureState(), onFirstPrompt: this.onFirstPrompt };
+                if (history.live) history.frame = { state: captureState(), finishImportAtPrompt: this.finishImportAtPrompt };
             };
             for (;;) {
                 // Also guard the first command completed after a restore.
@@ -235,7 +235,7 @@ class Session {
         if (game._pending_message)
             presentation.messageWindow.currentMessages = [game._pending_message];
         this.nhGame._beforeChargen = this.record = null;
-        this.onFirstPrompt = () => {
+        this.finishImportAtPrompt = () => {
             game._prevLevelFlushFrame = null;
             const screen = finishImport();
             const screens = this.nhGame._screens;
@@ -282,10 +282,10 @@ class Session {
     // history.live false through re-entry so parse cannot replace the
     // checkpoint we just selected.
     async restoreCheckpoint() {
-        const { state, onFirstPrompt } = this.history.point.frame;
+        const { state, finishImportAtPrompt } = this.history.point.frame;
         await this.unwindParser();
         applyState(state);
-        this.onFirstPrompt = onFirstPrompt;
+        this.finishImportAtPrompt = finishImportAtPrompt;
         await this.advance();
         clearHistoryRequest();
         this.rngSeen = getRngLog().length;
@@ -385,14 +385,14 @@ const END_OF_INPUT = 'Input queue empty';
 // NethackGame carries from one terminal capture to the next, and the host's
 // storage, kept as the position in its reversible write journal.
 stateRoot(() => liveSession && {
-    nhg: liveSession.nhGame._nhgetchCount,
-    rng: liveSession.nhGame._lastRngIdx,
-    writes: liveSession.storage?.position ?? 0,
+    keysRead: liveSession.nhGame._nhgetchCount,
+    rngLogIndex: liveSession.nhGame._lastRngIdx,
+    storagePosition: liveSession.storage?.position ?? 0,
 }, saved => {
     if (!saved || !liveSession) return;
-    liveSession.nhGame._nhgetchCount = saved.nhg;
-    liveSession.nhGame._lastRngIdx = saved.rng;
-    liveSession.storage?.seek(saved.writes);
+    liveSession.nhGame._nhgetchCount = saved.keysRead;
+    liveSession.nhGame._lastRngIdx = saved.rngLogIndex;
+    liveSession.storage?.seek(saved.storagePosition);
 });
 
 // Each checkpoint stores just the write position. Keep the values on both
