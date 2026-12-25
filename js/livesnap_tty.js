@@ -167,6 +167,7 @@ export function presentationDocument(level, topline, history, ctx) {
             ...NH.Is_airlevel(game.u.uz) && { visionPointers: { left: vision.left, right: vision.right } },
             screen: game._screen_output, unwrappedMessages: [...game._getlin_hist ?? []],
             ...game._topl_unfiled && { unfiled: true },
+            ...game.gd.domove_attempting && { runPrefix: game.gd.domove_attempting },
             ...ctx.checkpointDisplaced !== undefined && { checkpointDisplaced: ctx.checkpointDisplaced },
             // Combination ^P opens its window one key earlier at ring wrap.
             ...game.iflags.prevmsg_window === 'c' && !game._msg_ring_imported
@@ -247,6 +248,7 @@ export function restoreSplitText(parts) {
 export function restorePrivateTty(tty, history, historyLength, ctx) {
     if (tty.generator) des_coder_state(tty.generator);
     mongen_order_state(tty.mongenOrder);
+    game.gd.domove_attempting = tty.runPrefix ?? 0;
     if (tty.statusFit) Display.status_fit_state(tty.statusFit);
     game._r1clean = new Map(tty.r1clean ?? []);
     // Esc can leave the pending line outside the port's array. Its queued
