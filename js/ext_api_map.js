@@ -292,7 +292,9 @@ function beginRuntimeDesign(createCoder = true) {
 async function designCall(name, ...args) {
     const restore = beginRuntimeDesign();
     try {
-        const result = await SPLEV[`lspo_${name}`](...args.map(designValue));
+        let result = SPLEV[`lspo_${name}`](...args.map(designValue));
+        // A synchronous builder closes its coder before the next un-awaited call.
+        if (result?.then) result = await result;
         if (name === 'region' && result?.needsContentsCall) {
             const r = result.troom;
             try {
