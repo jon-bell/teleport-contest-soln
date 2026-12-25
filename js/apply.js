@@ -3341,6 +3341,7 @@ export async function doapply() {
              * see_traps, display-rng draws) runs BEFORE the canned doapply reaches
              * getdir; the --More-- frame below then already shows the new glyphs. */
             await faithful_input_redraw();
+            await g._mentionMapPending;
             // This is a second command; its return must reach rhack's turn/reset tail.
             const admitted = await can_do_extcmd(_cannedSurvived.ec_entry);
             if (!admitted) return ECMD_CANCEL;
