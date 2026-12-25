@@ -12,6 +12,7 @@ import { ledger_no } from './dungeon.js';
 import { encode, int64, nativeText, monsterKey, mapSymbol, mapEntries, definedFields, forEachCell, jsonEqual } from './livesnap_codecs.js';
 import { glyph, drawnDescriptor } from './livesnap_map_levels.js';
 import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
+import { resumableCommandWork } from './livesnap_command_context.js';
 
 const { entries, values, assign } = Object;
 export const TTY_FIRST_X = 1;
@@ -153,6 +154,8 @@ export function presentationDocument(level, topline, history, ctx) {
             ...backdrops.length && { backdrops },
             ...ctx.moduleMemory.length && { moduleMemory: ctx.moduleMemory },
             ...game._r1wipe && { r1wipe: convertRowOneWipe(game._r1wipe) },
+            ...game._topl_move != null && resumableCommandWork(game) && { pendingToplineMove: game._topl_move },
+            ...(game._dfr_pre_msg || game._dfr_post_msg) && { gotoMessages: [game._dfr_pre_msg ?? null, game._dfr_post_msg ?? null] },
         }) },
     };
 }
