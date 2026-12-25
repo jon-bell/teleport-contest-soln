@@ -35,9 +35,9 @@ function applyPaint(loc, paint) {
     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint;
 }
 export const TTY_EXTENSION = 'org.mazesofmenace.tty.v1';
-const r1WipeWire = (wire, dec) => wire && {
-    ...wire, lvl: dec ? game.level : undefined,
-    ...mapEntries(['cell', 'over', 'overDel'].filter(key => wire[key]), key => [key, dec ? new Map(wire[key]) : [...wire[key]]]),
+const convertRowOneWipe = (wipe, restoring) => wipe && {
+    ...wipe, lvl: restoring ? game.level : undefined,
+    ...mapEntries(['cell', 'over', 'overDel'].filter(key => wipe[key]), key => [key, restoring ? new Map(wipe[key]) : [...wipe[key]]]),
 };
 const bufferedGlyph = ctx => drawnDescriptor(Display.displayed_glyph_descriptor(ctx.loc), ctx);
 
@@ -152,7 +152,7 @@ export function presentationDocument(level, topline, history, ctx) {
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
             ...backdrops.length && { backdrops },
             ...ctx.moduleMemory.length && { moduleMemory: ctx.moduleMemory },
-            ...game._r1wipe && { r1wipe: r1WipeWire(game._r1wipe) },
+            ...game._r1wipe && { r1wipe: convertRowOneWipe(game._r1wipe) },
         }) },
     };
 }
@@ -220,7 +220,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
     // Restored field changes request their own paint; docrt's initial
     // notification belongs only to games before their first unhilite turn.
     game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
-    game._r1wipe = r1WipeWire(tty.r1wipe, true) ?? null;
+    game._r1wipe = convertRowOneWipe(tty.r1wipe, true) ?? null;
     // Painted glyphs can differ from the buffer after a menu as well as a cached redraw.
     const painted = Display.capture_painted_frame()?.cells;
     const bufferedPaint = new Map();
