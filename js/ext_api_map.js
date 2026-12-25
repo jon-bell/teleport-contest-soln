@@ -173,10 +173,10 @@ export function buildMapApi() {
     };
     const des = {
         ...fromEntries(PLAIN_DES_FUNCTIONS.map(name => [name, (...args) => designCall(name, ...args)])),
-        async object(spec) {
-            const customType = ext.types.objects[spec?.id];
+        async object(...args) {
+            const [spec] = args, customType = ext.types.objects[spec?.id ?? spec];
             const made = await stampType(customType,
-                () => designCall('object', withNativeId(spec, customType && OC_NAME[customType.like])));
+                () => designCall('object', ...withNativeId(args, customType && OC_NAME[customType.like])));
             const view = made.obj && objectView(made.obj);
             try {
                 if (typeof spec?.contents === 'function') await spec.contents(view);
@@ -185,8 +185,8 @@ export function buildMapApi() {
             }
             return view;
         },
-        async monster(spec) {
-            const made = await designCall('monster', withNativeId(spec, monster_named(spec?.id)?.name));
+        async monster(...args) {
+            const [spec] = args, made = await designCall('monster', ...withNativeId(args, monster_named(spec?.id ?? spec)?.name));
             const view = made.mtmp && monsterView(made.mtmp);
             if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
                 try {
@@ -197,10 +197,10 @@ export function buildMapApi() {
             }
             return view;
         },
-        async trap(spec) {
-            const building = inBuilder(), at = spec?.coord ?? [spec?.x, spec?.y];
+        async trap(spec, ...xy) {
+            const building = inBuilder(), at = typeof spec === 'string' ? xy.flat() : spec?.coord ?? [spec?.x, spec?.y];
             const before = !building && !isMapPair(at) && new Map(listNodes(game.ftrap, 'ntrap').map(t => [t, t.vl]));
-            await designCall('trap', spec);
+            await designCall('trap', ...(spec === undefined ? [] : [spec, ...xy]));
             if (!building) {
                 if (!before) {
                     newsym(...at);
@@ -317,4 +317,5 @@ async function designCall(name, ...args) {
     }
 }
 
-const withNativeId = (spec, name) => (name === undefined ? spec : { ...spec, id: name });
+const withNativeId = (args, name) => (name === undefined ? args
+    : [typeof args[0] === 'string' ? name : { ...args[0], id: name }, ...args.slice(1)]);
