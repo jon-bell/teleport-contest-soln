@@ -10,7 +10,7 @@ export const levelAddress = {
     dec: wire => C.levelId.dec(wire?.levelId ?? null),
 };
 export const arrival = C.vocabulary.arrivalMode;
-const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [1, 0, 2], 0);
+const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [NH.MSLOW, 0, NH.MFAST], 0);
 const carriedWorn = mon => C.members(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 const transit = C.bitFlags([
     ["bubbleMoving", NH.MON_BUBBLEMOVE], ["endgameFree", NH.MON_ENDGAME_FREE], ["endgameMigrating", NH.MON_ENDGAME_MIGR],
@@ -129,17 +129,8 @@ export function restoreMonster(wire, ctx, mon = { ...MONSTER_SHELL }) {
     mon.mstate = wire.unmodeledState.mstate ?? (PLACEMENT_BITS[wire.placement] | transit.dec(wire.transitState));
     C.decode(MONSTER, mon, wire, ctx);
     mon.misc_worn_check = Number(wire.wornMask) | (wire.gearRecheckPending ? NH.I_SPECIAL : 0);
-    if (hasMigrationRoute(mon)) {
-        mon.mtrack = trackSlots(() => ({ x: 0, y: 0 }));
-        if (wire.destinationLevel !== undefined) ({ dnum: mon.mux, dlevel: mon.muy } = C.levelId.dec(wire.destinationLevel));
-        if (wire.arrivalMode !== undefined) mon.mtrack[0].x = arrival.dec(wire.arrivalMode);
-        mon.mtrack[0].y = (wire.arrivingFromDeeperLevel ? 1 : 0) | (wire.originWasWizardTower ? 2 : 0);
-        if (wire.preferredPosition !== undefined) mon.mtrack[1] = C.point.dec(wire.preferredPosition);
-        if (wire.originLevel !== undefined) {
-            const origin = levelAddress.dec(wire.originLevel);
-            mon.mtrack[2] = { x: origin.dnum, y: origin.dlevel };
-        }
-    } else {
+    if (hasMigrationRoute(mon)) restoreMigrationRoute(wire, mon);
+    else {
         if (wire.believedHeroPosition !== undefined) [mon.mux, mon.muy] = wire.believedHeroPosition;
         if (wire.track !== undefined) mon.mtrack = wire.track.map(C.point.dec);
     }
@@ -147,12 +138,23 @@ export function restoreMonster(wire, ctx, mon = { ...MONSTER_SHELL }) {
     return mon;
 }
 
+// A migrating monster keeps its route where it otherwise keeps its track
+// (mtrack[0..2]) and believed hero position (mux, muy).
+function restoreMigrationRoute(wire, mon) {
+    mon.mtrack = trackSlots(() => ({ x: 0, y: 0 }));
+    if (wire.destinationLevel !== undefined) ({ dnum: mon.mux, dlevel: mon.muy } = C.levelId.dec(wire.destinationLevel));
+    if (wire.arrivalMode !== undefined) mon.mtrack[0].x = arrival.dec(wire.arrivalMode);
+    mon.mtrack[0].y = (wire.arrivingFromDeeperLevel ? 1 : 0) | (wire.originWasWizardTower ? 2 : 0);
+    if (wire.preferredPosition !== undefined) mon.mtrack[1] = C.point.dec(wire.preferredPosition);
+    if (wire.originLevel !== undefined) ({ dnum: mon.mtrack[2].x, dlevel: mon.mtrack[2].y } = levelAddress.dec(wire.originLevel));
+}
+
 // Migration stores a dungeon number and level in pairs of native fields.
 // Decode into the existing object or track slot to retain its identity.
-export function levelAt(dungeon, level, codec = levelAddress) {
+export function levelAt(dungeon, level) {
     return {
-        enc: target => codec.enc({ dnum: target[dungeon], dlevel: target[level] }),
-        dec: (wire, ctx, owner, target) => { ({ dnum: target[dungeon], dlevel: target[level] } = codec.dec(wire)); },
+        enc: target => levelAddress.enc({ dnum: target[dungeon], dlevel: target[level] }),
+        dec: (wire, ctx, owner, target) => { ({ dnum: target[dungeon], dlevel: target[level] } = levelAddress.dec(wire)); },
     };
 }
 

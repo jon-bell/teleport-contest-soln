@@ -88,7 +88,8 @@ const migrationLevels = [
 // spe, corpsenm and usecount for that object type.
 const SPINACH = 1;
 // Corpse and statue spe codes in registry order (male, female, neuter, unspecified).
-const gender = C.choice(C.vocabulary.gender.keys, [2, 1, 3, 0], 0);
+const gender = C.choice(C.vocabulary.gender.keys,
+    [NH.CORPSTAT_MALE, NH.CORPSTAT_FEMALE, NH.CORPSTAT_NEUTER, NH.CORPSTAT_RANDOM], 0);
 const corpseGender = ['gender', 'spe', {
     enc: spe => gender.enc(spe & NH.CORPSTAT_GENDER),
     dec: (wire, ctx, obj, spe) => spe | gender.dec(wire),
@@ -151,7 +152,7 @@ function decodeTypeFields(wire, ctx, obj) {
     const { stateKind, key } = C.objectType(obj.otyp);
     const traits = migratingToSpecies(obj) ? obj.corpsenm : null;
     if (traits === null)
-        obj.corpsenm = obj.globby ? C.monsterKey.dec(key.slice(8))
+        obj.corpsenm = obj.globby ? C.monsterKey.dec(key.slice('glob of '.length))
             : ['boulder', 'loadstone'].includes(key) ? 0 : -1;
     if (stateKind === 'tin') tin.dec(wire, ctx, obj);
     else C.decode(OBJECT_STATE_FIELDS[stateKind], obj, wire, ctx);

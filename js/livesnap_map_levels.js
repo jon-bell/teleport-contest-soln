@@ -347,10 +347,11 @@ const endpoint = {
 * alignment, `flags.*` booleans), `BRANCH`, `SPECIAL_LEVEL`, `LEVEL_ANCHORS` (26 `*_level` via `levelId`),
 * and `DUNGEON_NUMBERS` (`*_dnum` via `dungeonKey`, `mainDungeon` `'The Dungeons of Doom'`).
 */
+const UNPLACED_LUDIOS_DLEVEL = 18;
 const floatingEndpoint = {
     ...endpoint,
     enc: (branch, ctx) => branch.end1_floating ? { kind: 'unplaced' } : endpoint.enc(branch.end1, ctx),
-    dec: (wire, ctx, branch) => { branch.end1_floating = wire.kind === 'unplaced'; branch.end1 = branch.end1_floating ? { dnum: 0, dlevel: 18 } : endpoint.dec(wire); },
+    dec: (wire, ctx, branch) => { branch.end1_floating = wire.kind === 'unplaced'; branch.end1 = branch.end1_floating ? { dnum: 0, dlevel: UNPLACED_LUDIOS_DLEVEL } : endpoint.dec(wire); },
 };
 export const BRANCH = fields({
     id: prefixed('branch'),
