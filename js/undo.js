@@ -146,10 +146,7 @@ export class UndoHistory {
     beforeGameKey() {
         const UNDO_CONDUCT_FIELD = 'reserved1';
         const branchesHistory = !this.keySent && this.hasTail;
-        if (branchesHistory) {
-            const conductRestoredBySeek = game.u.uconduct;
-            conductRestoredBySeek[UNDO_CONDUCT_FIELD]++;
-        }
+        if (branchesHistory) game.u.uconduct[UNDO_CONDUCT_FIELD]++;
         this.keySent = true;
     }
 
