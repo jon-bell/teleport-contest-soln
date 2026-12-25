@@ -53,11 +53,6 @@ const disclosurePolicy = {
     enc: letters => C.mapEntries(DISCLOSURES, (topic, i) => [topic, DISCLOSE.enc(letters === 'none' ? '-' : letters?.[i] ?? 'n')]),
     dec: wire => DISCLOSURES.map(topic => DISCLOSE.dec(wire[topic])).join(''),
 };
-/** flags.suppress_alert packs (major << 24) | (minor << 16) | (patch << 8). */
-const suppressAlert = {
-    enc: value => value ? `${value >>> 24}.${(value >> 16) & 0xff}.${(value >> 8) & 0xff}` : '',
-    dec: wire => wire ? wire.split('.').reduce((packed, part, i) => packed | (part << (24 - 8 * i)), 0) : 0,
-};
 const KEY_LAYOUTS = ["vi", "vi with y-z swap", "numeric keypad", "numeric keypad with pc compatibility", "phone keypad", "phone keypad with pc compatibility"];
 /** number_pad:-1,0 are the two vi layouts; 1..4 the keypad ones. */
 const directionKeyLayout = {
@@ -235,7 +230,14 @@ export const GAMEPLAY_FLAGS = [
         pickupBurden: ["pickup_burden", C.withDefault(C.vocabulary.burden, 2)],
         vanquishedSort: ["vanq_sortmode", C.vocabulary.vanquishedSort],
         selectedPantheon: ["pantheon", C.vocabulary.pantheon],
-        suppressAlertsBefore: ["suppress_alert", suppressAlert],
+        suppressAlertsBefore: ["suppress_alert", {
+            enc: value => value ? `${value >>> 24}.${(value >> 16) & 0xff}.${(value >> 8) & 0xff}` : '',
+            dec: wire => {
+                if (!wire) return 0;
+                const [major, minor, patch] = wire.split('.');
+                return (major << 24) | (minor << 16) | (patch << 8);
+            },
+        }],
         discoverySort: ["discosort", C.withDefault(C.choice(C.vocabulary.discoverySort.keys, [...'osca'], 0), 'o')],
         lootSort: ["sortloot", C.choice(C.vocabulary.lootSort.keys, [...'nlf'], 0)],
         inventoryClassOrder: ["inv_order", C.listOf(objectClass)],
