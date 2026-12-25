@@ -92,7 +92,7 @@ export function presentationDocument(level, topline, history, ctx) {
         if (x < TTY_FIRST_X) return;
         const cell = { ...ctx, loc }, held = painted?.get(cellIndex);
         // An overlay can hide historical paint which neither glyph nor visible tty paint records.
-        if (loc.disp_capture_cache?.backdrop) backdrops.push([cellIndex, loc.disp_capture_cache.backdrop]);
+        if (loc.disp_backdrop) backdrops.push([cellIndex, loc.disp_backdrop]);
         // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
         const buffered = bufferedGlyph(cell);
         const drawn = held ? drawnDescriptor(held.glyph, cell)
@@ -258,7 +258,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
         if (loc.disp_ch !== '\x01')
             applyPaint(loc, paint.get(cellIndex) ?? UNPAINTED_CELL);
         loc.disp_capture_cell = null;
-        Display._cache_paint(loc, null);
+        loc.disp_capture_cache = null;
         const buffered = bufferedPaint.get(cellIndex);
         // Retain physical descriptors, including erased blanks and dormant Rogue colours.
         const physical = game._epyxPhys?.get(cellIndex), glyph = physical?.glyph;
@@ -279,7 +279,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
                 ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
             applyPaint(loc, buffered);
         }
-        if (backdrops.has(cellIndex)) loc.disp_capture_cache = { cell: null, backdrop: backdrops.get(cellIndex) };
+        if (backdrops.has(cellIndex)) loc.disp_backdrop = backdrops.get(cellIndex);
     }, Display.invalidate_map_row);
     // Restoring map paint invalidates the redraw cache; reinstall its boundary value last.
     game._redrawClean = tty.fields._redrawClean ?? false;
