@@ -681,11 +681,11 @@ const WAN_NOTHING = C.objectKey.dec('wand of nothing'), ZAP_CLASSES = ['wand', '
 function objectDefinition({ cIndex, class: oclass }) {
     const shown = game._objDescrIdx?.[cIndex] ?? cIndex;
     return {
-        unidentifiedDescription: OC_DESCR[shown] ?? null,
+        unidentifiedDescription: Object.hasOwn(game._objDescriptions ?? {}, cIndex) ? game._objDescriptions[cIndex] : OC_DESCR[shown] ?? null,
         color: colorKey.enc(game._objColors?.[cIndex] ?? MKOBJ_OC_COLOR[cIndex]),
         material: materialKey.enc(materials[cIndex]),
         tough: Objects.object_tough(cIndex), generationProbability: probabilities[cIndex],
-        directionBehavior: objectDirection.enc(cIndex === WAN_NOTHING && Objects.isWanNothingNodir() ? 1 : OC_DIR[cIndex], ZAP_CLASSES.includes(oclass)),
+        directionBehavior: objectDirection.enc(game._objDirections?.[cIndex] ?? (cIndex === WAN_NOTHING && Objects.isWanNothingNodir() ? 1 : OC_DIR[cIndex]), ZAP_CLASSES.includes(oclass)),
         descriptionSource: shown === cIndex ? null : C.objectSlot.enc(shown),
     };
 }
@@ -1089,19 +1089,23 @@ function importKnowledge(ctx) {
 
 /** 11.4: the shuffled appearances, materials and probabilities of the object table. */
 function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceDefinitions }) {
+    game._objDirections = {};
     for (const { key, cIndex } of [...C.enums.object, ...C.enums.objectAppearance]) {
         const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
         const shown = slot.descriptionSource ? C.objectSlot.dec(slot.descriptionSource) : cIndex;
         materials[cIndex] = materialKey.dec(slot.material);
         probabilities[cIndex] = slot.generationProbability ?? 0;
-        // the port keeps appearance columns only for the ranges o_init.c shuffles
-        if (cIndex in game._objDescrIdx) {
-            game._objDescrIdx[cIndex] = shown;
-            game._objDescriptions[cIndex] = OC_DESCR[shown];
-            game._objColors[cIndex] = colorKey.dec(slot.color);
+        game._objDescrIdx[cIndex] = shown;
+        game._objDescriptions[cIndex] = slot.unidentifiedDescription;
+        game._objColors[cIndex] = colorKey.dec(slot.color);
+        game._objMaterials[cIndex] = materials[cIndex];
+        game._objTough[cIndex] = slot.tough;
+        if (slot.directionBehavior !== undefined) {
+            const zaps = ZAP_CLASSES.includes(C.objectType(cIndex).class);
+            const direction = zaps ? (slot.directionBehavior === 'none' ? OC_DIR[cIndex] : ZAP_DIRECTIONS.indexOf(slot.directionBehavior))
+                : Math.max(0, C.vocabulary.directionBehavior.keys.indexOf(slot.directionBehavior) - 4);
+            if (direction >= 0 && direction !== OC_DIR[cIndex]) game._objDirections[cIndex] = direction;
         }
-        if (cIndex in game._objMaterials) game._objMaterials[cIndex] = materials[cIndex];
-        if (cIndex in game._objTough) game._objTough[cIndex] = slot.tough;
     }
     classTotals.fill(0);
     probabilities.forEach((prob, otyp) => { classTotals[MKOBJ_OC_CLASS[otyp]] += prob; });
