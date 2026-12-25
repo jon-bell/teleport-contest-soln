@@ -389,45 +389,73 @@ function missingApi(id, path) {
 }
 
 // Catch recognizable references before install; dynamic names still use the API proxies.
-function lexApi(src) {
-    const token = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\+\+|--|\s+|./gy;
-    const stack = [], parens = [], out = [];
-    let prev = '', depth = 0, i = 0;
-    while (i < src.length) {
-        token.lastIndex = i;
-        let t = token.exec(src)[0];
-        if (t === '`' || t === '}' && stack.at(-1) === depth) {
-            // Consume template text up to its next expression or closing backtick.
-            t = /^[`}](?:\\[\s\S]|[^\\`$]|\$(?!\{))*(?:`|\$\{)/.exec(src.slice(i))[0];
-            if (t[0] === '}') stack.pop();
-            if (t.endsWith('${')) stack.push(depth);
-        } else if (t === '/' && (!/[\w$'")\]]$/.test(prev)
-            || /^(return|throw|case|delete|void|typeof|yield|await|in|of|else|do)$/.test(prev)))
-            t = /^\/(?:\\[^\r\n]|\[(?:\\.|[^\]\\])*\]|[^/\\[\r\n])+\/[a-z]*/.exec(src.slice(i))?.[0] || t;
-        i += t.length;
-        if (/^\s|^\/[/*]/.test(t)) continue;
-        if (t.length > 1 && !/^\w|^['"]\w+['"]$/.test(t)) t = t.endsWith('${') ? ';' : '0';
-        if (t === '{') depth++;
-        if (t === '}') depth--;
-        if (t === '(') parens.push(/^(if|while|for|with|switch|catch)$/.test(prev));
-        prev = t === ')' && parens.pop() ? ';' : t;
-        out.push(t);
+const SOURCE_TOKEN = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\+\+|--|\s+|./gy;
+const TEMPLATE_TEXT = /[`}](?:\\[\s\S]|[^\\`$]|\$(?!\{))*(?:`|\$\{)/y;
+const REGEX_LITERAL = /\/(?:\\[^\r\n]|\[(?:\\.|[^\]\\])*\]|[^/\\[\r\n])+\/[a-z]*/y;
+const REGEX_KEYWORD = /^(return|throw|case|delete|void|typeof|yield|await|in|of|else|do)$/;
+const CONDITION_KEYWORD = /^(if|while|for|with|switch|catch)$/;
+const OPERAND = '0', BOUNDARY = ';';
+
+function matchAt(pattern, source, index) {
+    pattern.lastIndex = index;
+    return pattern.exec(source)?.[0];
+}
+
+// Keep words, quoted words and punctuation. Other literals become a placeholder,
+// so an "api." inside text, a template or a comment is never taken for code.
+function codeTokens(source) {
+    const tokens = [], templateDepths = [], conditionParens = [];
+    let previous = '', braceDepth = 0, index = 0;
+    while (index < source.length) {
+        let token = matchAt(SOURCE_TOKEN, source, index);
+        // A slash after an operand divides; anywhere else it starts a regular expression.
+        const startsRegex = token === '/' && (!/[\w$'")\]]$/.test(previous) || REGEX_KEYWORD.test(previous));
+        const resumesTemplate = token === '}' && templateDepths.at(-1) === braceDepth;
+        if (token === '`' || resumesTemplate) {
+            token = matchAt(TEMPLATE_TEXT, source, index);
+            if (resumesTemplate) templateDepths.pop();
+            if (token.endsWith('${')) templateDepths.push(braceDepth);
+        } else if (startsRegex) token = matchAt(REGEX_LITERAL, source, index) ?? token;
+        index += token.length;
+
+        const isSpaceOrComment = /^\s|^\/[/*]/.test(token);
+        if (isSpaceOrComment) continue;
+        const isWord = /^\w|^['"]\w+['"]$/.test(token);
+        if (token.length > 1 && !isWord) token = token.endsWith('${') ? BOUNDARY : OPERAND;
+
+        if (token === '{') braceDepth++;
+        if (token === '}') braceDepth--;
+        if (token === '(') conditionParens.push(CONDITION_KEYWORD.test(previous));
+        previous = token === ')' && conditionParens.pop() ? BOUNDARY : token;
+        tokens.push(token);
     }
-    return out;
+    return tokens;
+}
+
+// const m = api.map; m.at()  ->  const m = api.map; api.map.at()
+function expandApiAliases(code) {
+    for (const [, alias, members] of code.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*api((?:\.\w+)*)(?!\w)/g))
+        code = code.replace(new RegExp(`(?<!\\.)\\b${alias}(?=\\.)`, 'g'), `api${members}`);
+    return code;
+}
+
+// const { at } = api.map  ->  the same code followed by api.map.at
+function expandDestructuring(code) {
+    for (const [, names, members] of code.matchAll(/\{([^{}]*)\}\s*=\s*api((?:\.\w+)*)(?!\w)/g))
+        code += ' ' + names.split(',').map(item => `api${members}.${item.trim().split(/[:=\s]/)[0]}`).join(' ');
+    return code;
 }
 
 export function check_api_uses({ id, files }) {
-    const provided = ext_api({ id });
-    for (const [path, src] of entries(files)) {
-        if (path === 'module.json' || typeof src !== 'string') continue;
-        let code = lexApi(src).join(' ').replace(/\s*([.\[\]])\s*/g, '$1')
+    const api = ext_api({ id });
+    for (const [path, source] of entries(files)) {
+        if (path === 'module.json' || typeof source !== 'string') continue;
+        // api['map'] . at  ->  api.map.at
+        const dottedCode = codeTokens(source).join(' ').replace(/\s*([.\[\]])\s*/g, '$1')
             .replace(/\[['"](\w+)['"]\]/g, '.$1');
-        for (const [, alias, group] of code.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*api((?:\.\w+)*)(?!\w)/g))
-            code = code.replace(new RegExp(`(?<!\\.)\\b${alias}(?=\\.)`, 'g'), `api${group}`);
-        for (const [, list, group] of code.matchAll(/\{([^{}]*)\}\s*=\s*api((?:\.\w+)*)(?!\w)/g))
-            code += ' ' + list.split(',').map(item => `api${group}.${item.trim().split(/[:=\s]/)[0]}`).join(' ');
+        const code = expandDestructuring(expandApiAliases(dottedCode));
         // Use the same property guards as runtime reads, stopping at API functions.
-        for (const [, name] of code.matchAll(/\bapi\.(\w[\w.]*)/g))
-            name.split('.').reduce((value, key) => typeof value === 'function' ? value : value[key], provided);
+        for (const [, memberPath] of code.matchAll(/\bapi\.(\w[\w.]*)/g))
+            memberPath.split('.').reduce((member, name) => typeof member === 'function' ? member : member[name], api);
     }
 }
