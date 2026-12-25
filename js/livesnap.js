@@ -288,10 +288,11 @@ export async function importPortableSave(record) {
     if (repeat === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
-    const { pendingToplineMove = null, gotoMessages = [] } = savedTty ?? {};
+    const { pendingToplineMove = null, gotoMessages = [], transferLanding } = savedTty ?? {};
     // A standing message's move is not the resumable action's fallback clock.
     if (resumableCommandWork(game)) game._topl_move = pendingToplineMove;
     [game._dfr_pre_msg, game._dfr_post_msg] = gotoMessages;
+    if (transferLanding) game.ext.transfer = structuredClone(transferLanding);
     // Input housekeeping can file the standing message and draw again.
     // Wait for it before setting recall offsets, RNG streams and tty paint.
     // Undo can revisit this boundary, so each call needs fresh mutable data.
