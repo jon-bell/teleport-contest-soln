@@ -124,8 +124,6 @@ const MONSTER_COLUMNS = [
     column(corpsePack.cnutrit, 'nutrition'),
 ];
 const type_error = id => invalid(`${id} has a field out of range or a name in use`);
-const canonicalJson = v => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
-    ? Object.fromEntries(Object.entries(x).sort()) : x));
 const unknownName = (word, what) => invalid(`no ${what} "${word}"`);
 const named = (table, word, what) => word in table ? table[word] : unknownName(word, what);
 const default_name = (id) => id.slice(id.indexOf(':') + 1).replaceAll('_', ' ');
@@ -197,6 +195,8 @@ function registerArtifact(mod, spec) {
 // type owned by each; differing text for the same id refuses the second module.
 // Ownership and canonical spec data are shared across all three content kinds.
 // No RNG.
+const sortedKeysJson = value => JSON.stringify(value, (_, entry) => (entry && typeof entry === 'object' && !Array.isArray(entry)
+    ? Object.fromEntries(Object.entries(entry).sort()) : entry));
 export function ext_build_types(loaded) {
     ext_forget_types();
     for (const mod of loaded) {
@@ -204,7 +204,7 @@ export function ext_build_types(loaded) {
         const addAll = (specs, find, create) => {
             for (const spec of specs) {
                 if (!String(spec.id).startsWith(`${namespace}:`)) invalid(`${spec.id} outside ${namespace}`);
-                const text = canonicalJson(spec), existing = find(spec.id);
+                const text = sortedKeysJson(spec), existing = find(spec.id);
                 if (existing) {
                     if (existing.specText !== text) invalid(`${spec.id} conflicts across modules`);
                     existing.mods.add(mod.id);
