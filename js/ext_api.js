@@ -127,7 +127,7 @@ export function ext_api(mod) {
                 role: game.urole.name.m,
                 inventory: objChain(game.invent).map(obj => ({ ...objectView(obj), lit: !!obj.lamplit })),
                 amulet: !!u.uhave?.amulet,
-                dungeon: game.dungeons[u.uz.dnum].dname,
+                dungeon: u.uz.dnum === game.sokoban_dnum ? 'Sokoban' : game.dungeons[u.uz.dnum].dname,
                 level: ext.level_id(),
                 place: `dungeon:${u.uz.dnum}:${u.uz.dlevel}`,
                 zone: heroZone(),
