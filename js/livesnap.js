@@ -55,7 +55,7 @@ export function exportPortableSave(config, topline) {
     }
     // FIELDS.md 2.1: manifest.levels MUST be sorted lexicographically by levelId
     // ("level:10" before "level:2"), distinct from the numeric batch order above.
-    levels.sort((a, entry) => a.levelId < entry.levelId ? -1 : 1);
+    levels.sort((a, b) => a.levelId < b.levelId ? -1 : 1);
     parts.presentation = Tty.presentationDocument(game.level, topline, parts.global.history, { ...ctx, part: currentLevel, wallSet: wallSet(game.u.uz) });
     const moves = int64.enc(game.moves);
     const manifest = {
@@ -195,7 +195,7 @@ export async function importPortableSave(record) {
     assign(game, C.pick(view, LEVEL_PIECES));
     assign(game._track, view.track);
     _engr_map.clear();
-    for (const [cellIndex, engr] of view.engravings) _engr_map.set(cellIndex, engr);
+    for (const [positionKey, engr] of view.engravings) _engr_map.set(positionKey, engr);
     const activePart = parts[currentLevel];
     if (activePart.waterLevel) waterLevel.dec(activePart.waterLevel);
     Worm.worms_rest_snapshot(view.worms);
@@ -344,7 +344,7 @@ const GLOBAL_TABLES = [
 ];
 
 // ── export ─────────────────────────────────────────────────────────────────
-const hex64 = wire => wire.toString(16).padStart(16, '0'), u64 = h => BigInt(`0x${h}`);
+const hex64 = word => word.toString(16).padStart(16, '0'), u64 = h => BigInt(`0x${h}`);
 const exportIsaac64Stream = c => ({
     algorithm: 'isaac64', algorithmVersion: 1, wordEncoding: 'u64-lower-hex-16',
     accumulator: hex64(c.a), lastResult: hex64(c.b), counter: hex64(c.c),
@@ -390,7 +390,6 @@ function ownedEntities(ctx) {
 const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l.record);
 
 const LEVEL_FIRST_X = 0;
-const TTY_FIRST_X = 1;
 const MAP_CELL_COUNT = NH.COLNO * NH.ROWNO;
 
 const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][field];
@@ -510,7 +509,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
 function mapDescriptions(level) {
     const descriptions = entries(level.mapdesc ?? {})
         .map(([positionKey, d]) => ({ position: positionKey.split(',').map(Number), ...d }))
-        .sort((a, entry) => a.position[1] - entry.position[1] || a.position[0] - entry.position[0]);
+        .sort((a, b) => a.position[1] - b.position[1] || a.position[0] - b.position[0]);
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
 
@@ -552,7 +551,7 @@ function exportDungeonState(ctx) {
         // C sorts a branch whose near end is not placed yet after all the others
         branches: keyRecordsById(branchRecords),
         branchOrder: unchanged ? traversal
-            : ids(branches.toSorted((a, entry) => (a.endpointA.kind === 'unplaced') - (entry.endpointA.kind === 'unplaced'))),
+            : ids(branches.toSorted((a, b) => (a.endpointA.kind === 'unplaced') - (b.endpointA.kind === 'unplaced'))),
         specialLevels, specialLevelOrder: keys(specialLevels),
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: levelAddress.enc(C.ledgerLevel(ledger), ctx),
@@ -1040,7 +1039,7 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
 // window becomes the exporter's too: each square shows its entry, or else
 // its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
 // list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
-function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = TTY_FIRST_X) {
+function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
     if (startX === LEVEL_FIRST_X) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
         ([group, data, def]) => [group, keys(data).filter(f => f !== 'lastSeenTerrain'
             && data[f].every(value => C.jsonEqual(value, columnDefault(f, def))))]);

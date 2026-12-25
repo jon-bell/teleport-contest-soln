@@ -143,7 +143,7 @@ export const DISPLAY_OPTIONS = [
         topScoresWindow: "toptenwin",
     }, 'iflags'),
 ];
-const COORD_DISPLAY = withDefault(choice(["none","map","compass","full compass","screen"], [...'nmcfs']), "n");
+const COORD_DISPLAY = choice(["none","map","compass","full compass","screen"], [...'nmcfs']);
 export const MAP_WINDOW = fieldsOf(bool, {
     highlightPets: "wc_hilite_pet",
     highlightObjectPiles: "hilite_pile",

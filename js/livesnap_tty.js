@@ -14,10 +14,9 @@ import { glyph, drawnDescriptor } from './livesnap_map_levels.js';
 import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
 
 const { entries, values, assign } = Object;
-const TTY_FIRST_X = 1;
-const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX _ttyClipY _ttyClipYmax _redrawClean'.split(' ');
-// Raw-print mode reports a cursor independently of the tty window's cursor.
-TTY_FIELDS.push('_rawCursorFrozen');
+export const TTY_FIRST_X = 1;
+// _rawCursorFrozen: raw-print mode reports a cursor independently of the tty window's cursor.
+const TTY_FIELDS = '_messageStarts _msg_semantics _ckptToplSlot _ckptToplHistoryLength _ckptToplMove _blTemp bl_hilite_moves _blTimeBank _blPctSlots _blExpPercent _blOldGoldSym _blRndencodeNew _goldLabelCache _statusFieldColors _hpbarPlain _hpbarTitleHl _statusHiliteHeld _statusHeldUhs _statusHeldRow _ttyDismissMore _status1Whole _status1FinalX _ttyClipY _ttyClipYmax _redrawClean _rawCursorFrozen'.split(' ');
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
 function ttyField(key, value, offset) {

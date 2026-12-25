@@ -53,8 +53,8 @@ const DISCLOSE = C.choice(["never","always","prompt yes","prompt no","always cho
 /** flags.end_disclose: one character each for C's disclosure_options "iavgco"; 'none' is all '-'. */
 const DISCLOSURES = ["inventory", "attributes", "vanquished", "genocided", "conduct", "overview"];
 const disclosurePolicy = {
-    enc: p => C.mapEntries(DISCLOSURES, (wire, i) => [wire, DISCLOSE.enc(p === 'none' ? '-' : p?.[i] ?? 'n')]),
-    dec: wireValue => DISCLOSURES.map(wire => DISCLOSE.dec(wireValue[wire])).join(''),
+    enc: letters => C.mapEntries(DISCLOSURES, (topic, i) => [topic, DISCLOSE.enc(letters === 'none' ? '-' : letters?.[i] ?? 'n')]),
+    dec: wire => DISCLOSURES.map(topic => DISCLOSE.dec(wire[topic])).join(''),
 };
 /** flags.suppress_alert packs (major << 24) | (minor << 16) | (patch << 8). */
 const suppressAlert = {
@@ -120,7 +120,7 @@ const commandBindings = {
             ...[...defaults.keys()].filter(key => !keys.has(key)).map(key => [key, 'nothing']),
             ...Commands.spkeys_binds.filter(binding => binding.name && state.Cmd.spkeys[binding.nhkf] !== binding.key)
                 .map(binding => [state.Cmd.spkeys[binding.nhkf], binding.name]),
-        ].sort((a, entry) => rank(a[0]) - rank(entry[0])).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
+        ].sort(([a], [b]) => rank(a) - rank(b)).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
     },
     dec: (wire, ctx, state) => {
         // derivations.json: rebuild command table cleanly from ruleset defaults + directionKeyLayout + restOnSpace first
