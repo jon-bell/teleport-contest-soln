@@ -1914,6 +1914,7 @@ async function parse(starts_command, resuming = false) {
     if (g.multi) g.multi--;
     g.cmd_key = foo;
     g._pending_message = '';
+    g._pickupEncMorePending = null; /* its line is off the topline now */
     /* C parse() clear_nhwindow(WIN_MESSAGE): a non-EMPTY topline is erased
      * (wintty.c tty_clear_nhwindow).  tty_nhgetch's reset (js/input.js) does
      * this normally; the fuzzer's readchar never reaches it. */
