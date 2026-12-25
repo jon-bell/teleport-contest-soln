@@ -14080,7 +14080,7 @@ function flush_screen_point(mode) {
     try { _flush_screen_repaint(mode); }
     finally { _flush_screen_flushing--; }
 }
-export async function flush_screen(mode, repaint = true) {
+export async function flush_screen(mode, repaint = true, reflect = true) {
     // pline.c:283-284 blocks inside MSGTYP_STOP before its caller resumes.
     // Synchronous callers (e.g. adjattrib) can leave that pline in flight;
     // finish its more() and clear before flushing or reading the next command.
@@ -14112,14 +14112,15 @@ export async function flush_screen(mode, repaint = true) {
         // An empty message window has no paging work or deferred page effects.
         if (!game._pending_message && !game._topl_force_breaks?.length
             && !game._movemonPageFrames?.length && ENV.FF_TOPL_TRACE !== '1') {
-            if (repaint) _flush_screen_repaint(mode);
+            if (repaint) _flush_screen_repaint(mode, reflect);
             return;
         }
-        return await _flush_screen_body(mode, repaint);
+        return await _flush_screen_body(mode, repaint, reflect);
     } finally { _flush_screen_flushing--; }
 }
-export function tty_repaint(mode) {
-    _flush_screen_repaint(mode);
+// Echoed input reaches the terminal without a flush_screen() in C.
+export function tty_repaint(mode, reflect = false) {
+    _flush_screen_repaint(mode, reflect);
 }
 export function pline_flush_point() {
     if (!(game && game.u && game.u.ux) || suppress_map_output()
@@ -14138,7 +14139,7 @@ export function pline_flush_point() {
     if (game._fireSwapPending && game._fireSwapPreFrame)
         game._fireSwapPreFrame = game._lastFlushFrame;
 }
-async function _flush_screen_body(mode, repaint = true) {
+async function _flush_screen_body(mode, repaint, reflect) {
     if (typeof process !== 'undefined' && ENV?.FF_TOPL_TRACE === '1') {
         const line = String(game._pending_message || '');
         const joins = _topl_joins_for(line);
@@ -14650,7 +14651,7 @@ async function _flush_screen_body(mode, repaint = true) {
     // A deferred update_topl drain need not be a C flush_screen call.  In
     // particular, allmain.c's occupation return does not repaint the map
     // unless its guarded bot()/timebot() called curs_on_u() first.
-    if (repaint) _flush_screen_repaint(mode);
+    if (repaint) _flush_screen_repaint(mode, reflect);
 }
 
 // A cached redraw also needs both the message line and status lines settled.
@@ -14659,7 +14660,15 @@ export function text_is_clean() {
     return !game._pending_message && !game._topl_sticky && !disp?.botl && !disp?.botlx && !disp?.time_botl;
 }
 
-function _flush_screen_repaint(mode) {
+/* Reflection overlays follow what their source squares hold at each of C's
+ * flush_screen() calls (API.md, reflect). A hallucinated one draws from the
+ * display PRNG every time, so a repaint which C does not make must pass reflect
+ * as false, and a flush which this port folds into a later one calls this alone. */
+export function refresh_reflections() {
+    for (const [target, source] of ext.reflections())
+        if (!show_reflection(...target, source)) native_newsym(...target);
+}
+function _flush_screen_repaint(mode, reflect = true) {
     // A settled consecutive redraw has no new glyphs or status to deliver.
     if (mode === 1 && typeof game._redrawClean === 'string'
         && !_forced_gnew && text_is_clean()) {
@@ -14686,9 +14695,7 @@ function _flush_screen_repaint(mode) {
         _last_flush_status_end = null;
         return;
     }
-    /* Reflection overlays follow what their source squares hold now. */
-    for (const [target, source] of ext.reflections())
-        if (!show_reflection(...target, source)) native_newsym(...target);
+    if (reflect) refresh_reflections();
     _flush_ran_bot = false;
     let _mapPrinted = false;
     /* A text-window dismissal only prints docrt's map after bot() if no
