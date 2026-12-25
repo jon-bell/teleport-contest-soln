@@ -86,7 +86,7 @@ const inSpecRanges = (spec, kind) => Object.entries(SPEC_RANGES[kind]).every(([f
 function object_type(spec) {
     const like = find_objtype(spec.like, 0) || unknownName(spec.like, 'object');
     const oclass = MKOBJ_OC_CLASS[like];
-    const type = { ...spec, like, name: spec.name ?? default_name(spec.id) };
+    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? default_name(spec.id) };
     // Disallow spellbooks other than "novel", plus coins, ball, chain, and venom.
     const isSpellbookExceptNovel = oclass === NH.SPBOOK_CLASS && spec.like !== 'novel';
     if (isSpellbookExceptNovel || [NH.COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
@@ -138,7 +138,7 @@ function monster_type(spec) {
     // Only native species (< NUMMONS) qualify as `like` templates (API.md Section 2).
     const like = MONS_PMNAMES.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
     const row = [...(MONS[like] ?? unknownName(spec.like, 'monster'))];
-    const type = { ...spec, like, name: spec.name ?? default_name(spec.id), row };
+    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? default_name(spec.id), row };
     if (row[GENO] & G_UNIQ) invalid(`${spec.id} is like a unique monster`);
     if (!inSpecRanges(spec, 'monster')
         || !isTypeName(type.name) || (spec.killer !== undefined && !isTypeName(spec.killer))

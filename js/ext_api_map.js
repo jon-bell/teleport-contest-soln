@@ -4,7 +4,6 @@ import * as Makemon from './makemon.js';
 import { minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
-import { OC_NAME } from './objnam.js';
 import { set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
@@ -176,7 +175,7 @@ export function buildMapApi() {
         async object(...args) {
             const [spec] = args, customType = ext.types.objects[spec?.id ?? spec];
             const made = await stampType(customType,
-                () => designCall('object', ...withNativeId(args, customType && OC_NAME[customType.like])));
+                () => designCall('object', ...withNativeId(args, customType?.likeName)));
             const view = made.obj && objectView(made.obj);
             try {
                 if (typeof spec?.contents === 'function') await spec.contents(view);
