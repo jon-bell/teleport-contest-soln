@@ -23,7 +23,7 @@ const TTY_FIELDS = [
     '_blTemp', 'bl_hilite_moves', '_blTimeBank', '_blPctSlots', '_blExpPercent', '_blOldGoldSym',
     '_blRndencodeNew', '_goldLabelCache', '_statusFieldColors', '_hpbarPlain', '_hpbarTitleHl',
     '_statusHiliteHeld', '_statusHeldUhs', '_statusHeldRow', '_ttyDismissMore', '_status1Whole',
-    '_status1FinalX', '_ttyClipY', '_ttyClipYmax', '_redrawClean', '_rawCursorFrozen',
+    '_status1FinalX', '_ttyClipY', '_ttyClipYmax', '_redrawClean', '_rawCursorFrozen', 'nomovemsg',
 ];
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
