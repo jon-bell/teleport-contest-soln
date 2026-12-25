@@ -15365,9 +15365,11 @@ const NOT_MAP_SYMBOLS = 'self monster object invisible warning swallowed-interio
 async function _do_look_lookat(x, y) {
     const target = await native_lookat(x, y);
     const text = game.level.mapdesc?.[`${x},${y}`]?.text, loc = game.level.at(x, y);
-    const isNothing = target?.kind === 'nothing' && game.level.at(x, y)?.remembered_glyph?.cmap !== 20;
-    return !text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind) ? target
-        : { ...target, glyphDec: Display.map_landmark(loc, x, y, null, loc.disp_cmap)?.decgfx ?? target.glyphDec, firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
+    const isNothing = target?.kind === 'nothing' && loc?.remembered_glyph?.cmap !== 20;
+    if (!text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind)) return target;
+    const landmark = Display.map_landmark(loc, x, y, null, loc.disp_cmap);
+    return { ...target, glyphDec: landmark?.decgfx ?? target.glyphDec,
+        firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 
 async function native_lookat(x, y) {
@@ -18411,19 +18413,19 @@ export async function untrap_at(rx = 0, ry = 0, container = null, forceArg = fal
         const confused = !!(_uprop_active('CONFUSION') || _uprop_active('HALLUC'));
         for (let o = container || (boxcnt ? game.level.levelObjects[tx][ty] : null); o; o = o.nexthere) {
             if (!Is_box(o)) continue;
-            if (!container && o.tknown && !o.otrapped) continue;
+            if (!container && o.tknown && !o.otrapped) continue; // so a known box asked about here is trapped
             const q = container ? null : (o.tknown && o.dknown) ? 'Disarm this ' + await xname(o)
                 : 'There is ' + await doname(o) + ' here.  Check it for traps?';
             const ans = container ? 'y' : await _ynq_cmd(q);
             if (ans === 'q') return ECMD_OK;
             if (ans === 'y') {
                 /* C trap.c:5821-5844 untrap_box */
-                if (!container && o.tknown && o.otrapped && o.dknown) {
+                if (!container && o.tknown && o.dknown) {
                     await _disarm_box(o, force, confused);
                 } else if (o.tknown && !o.otrapped) {
                     await pline(`You know ${the(xname(o))} is not trapped.`);
                 } else if ((o.otrapped && (force || (!confused && rn2(31 - (u.ulevel | 0)) < 10)))
-                           || (o.tknown && o.otrapped) || (!force && confused && !rn2(3))) {
+                           || o.tknown || (!force && confused && !rn2(3))) {
                     await pline(o.tknown && o.dknown ? `There's a trap on ${the(xname(o))}.` : `You find a trap on ${the(xname(o))}!`);
                     o.tknown = 1;
                     observe_object(o);
