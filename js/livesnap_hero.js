@@ -89,7 +89,7 @@ const spells = {
 const achievementKey = C.vocabulary.achievement;
 const achievements = {
     enc: list => (list ?? []).filter(Boolean).map(code => {
-        const rank = Math.abs(code) >= 23 && Math.abs(code) <= 30;
+        const rank = Math.abs(code) >= NH.ACH_RNK1 && Math.abs(code) <= NH.ACH_RNK8;
         return { achievement: achievementKey.enc(Math.abs(code)), gender: rank ? (code < 0 ? 'female' : 'male') : null };
     }),
     dec: wire => wire.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),

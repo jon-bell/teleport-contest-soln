@@ -84,11 +84,11 @@ const migrationLevels = [
 ];
 // Type-conditioned state: the registry's stateKind names the rows that read
 // spe, corpsenm and usecount for that object type.
-const CORPSTAT_GENDER = 3, CORPSTAT_HISTORIC = 4, SPINACH = 1;
+const SPINACH = 1;
 // Corpse and statue spe codes in registry order (male, female, neuter, unspecified).
 const gender = C.choice(C.vocabulary.gender.keys, [2, 1, 3, 0], 0);
 const corpseGender = ['gender', 'spe', {
-    enc: spe => gender.enc(spe & CORPSTAT_GENDER),
+    enc: spe => gender.enc(spe & NH.CORPSTAT_GENDER),
     dec: (wire, ctx, obj, spe) => spe | gender.dec(wire),
 }, 'unspecified'];
 const SPECIES_GENDER = [['species', 'corpsenm', C.monsterKey], corpseGender];
@@ -118,7 +118,7 @@ const speEnum = (wire, keys) => speRow(wire, C.withFallback(C.choice(keys), keys
 const OBJECT_STATE_FIELDS = {
     'none': [], 'tin': [], 'enchantment': speRow('enchantment', C.int, 0), 'charges': speRow('charges', C.int, 0),
     'corpse': SPECIES_GENDER, 'figurine': SPECIES_GENDER,
-    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC), false]],
+    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(NH.CORPSTAT_HISTORIC), false]],
     'egg': [['species', 'corpsenm', C.species, null], ['laidByHero', 'spe', speEqualsOne], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', C.idOrNull('fruit')),
     'candy wrapper': speRow('wrapper', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')),

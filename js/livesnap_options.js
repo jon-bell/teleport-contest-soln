@@ -4,6 +4,7 @@ import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import * as Commands from './cmd.js';
 import { txt2key } from './options.js';
+import { AUTOCOMPLETE, AUTOCOMP_ADJ, CMD_PARAM } from './const.js';
 import { def_oc_syms_chars } from './drawing.js';
 
 // The import checks use the same command tables and parsers as the codecs.
@@ -115,7 +116,7 @@ const commandBindings = {
         const rank = key => order.includes(key) ? order.indexOf(key) : 256 + key;
         return [
             ...list.filter(b => b.cmd && (b.cmd !== defaults.get(b.key)?.cmd || b.param !== defaults.get(b.key)?.param))
-                .map(binding => [binding.key, binding.cmd.name + (binding.cmd.flags & 0x4000 ? `(${binding.param})` : '')]),
+                .map(binding => [binding.key, binding.cmd.name + (binding.cmd.flags & CMD_PARAM ? `(${binding.param})` : '')]),
             ...[...defaults.keys()].filter(key => !keys.has(key)).map(key => [key, 'nothing']),
             ...Commands.spkeys_binds.filter(binding => binding.name && state.Cmd.spkeys[binding.nhkf] !== binding.key)
                 .map(binding => [state.Cmd.spkeys[binding.nhkf], binding.name]),
@@ -135,7 +136,6 @@ const commandBindings = {
     },
 };
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
-const AUTOCOMPLETE = 0x0002, AUTOCOMP_ADJ = 0x2000;
 const commandAutocompletions = C.orderedSet({
     enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
         .map(({ name, flags }) => ({ command: name, enabled: !!(flags & AUTOCOMPLETE) })),
