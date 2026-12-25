@@ -9839,11 +9839,12 @@ function _mapseen_feat(dnum, dlevel) {
                  * a remembered door; the throne itself need not be seen, and
                  * is four columns to either side (the level may be flipped). */
                 if (Is_knox_level({ dnum: dnum | 0, dlevel: dlevel | 0 })) {
-                    const fortLudiosThrone = (tx, ty) => isok(tx, ty) && IS_THRONE(map.at(tx, ty).typ);
-                    for (let ty = y - 1; ty <= y + 1; ++ty) {
-                        if (fortLudiosThrone(x - 4, ty) || fortLudiosThrone(x + 4, ty)) {
-                            (g._level_ludios ||= {})[`${dnum | 0}:${dlevel | 0}`] = 1;
-                            break;
+                    for (const tx of [x - 4, x + 4]) {
+                        for (let ty = y - 1; ty <= y + 1; ++ty) {
+                            if (isok(tx, ty) && IS_THRONE(map.at(tx, ty).typ)) {
+                                (g._level_ludios ||= {})[`${dnum | 0}:${dlevel | 0}`] = 1;
+                                break;
+                            }
                         }
                     }
                     break;
@@ -20955,7 +20956,10 @@ export function commands_init() {
 }
 
 export function ext_func_tab_from_func(fn) {
-    return EXTCMDLIST.find(entry => entry.func === fn) ?? null;
+    for (const extcmd of EXTCMDLIST)
+        if (extcmd.func === fn)
+            return extcmd;
+    return null;
 }
 
 export function cmd_from_func(fn) {

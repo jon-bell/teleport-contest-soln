@@ -2157,8 +2157,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
                 if (snap) {
                     // Unreachable overview maps are read-only. Detach them before
                     // sharing, so undo can still reactivate the original level.
-                    const seen = immutableCopy(snap.level);
-                    (g._mapseen_levels ||= new Map()).set(n, seen);
+                    (g._mapseen_levels ||= new Map()).set(n, immutableCopy(snap.level));
                 }
                 g.levelStore?.delete(n);
             }
