@@ -316,9 +316,10 @@ export const stampType = (type, fn) => {
 };
 
 // Validate object id and BUC before creating an object or checking monster placement.
-export function checkObjectSpec({ id, buc }) {
+export function checkObjectSpec({ id, buc, quantity = 1, spe = 0 }) {
     const type = ext.types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
     checkType(otyp && (buc === undefined || hasOwn(BUC, buc)), `bad object "${id}"`);
+    checkType(quantity > 0 && Number.isInteger(quantity) && Number.isInteger(spe), 'bad quantity or spe');
     return [otyp, type];
 }
 
