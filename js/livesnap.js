@@ -10,7 +10,7 @@ import {
 } from './livesnap_map_levels.js';
 import { GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME } from './livesnap_options.js';
 import { COMMAND_CONTEXT, resumableCommandWork } from './livesnap_command_context.js';
-import { DISPLAY_OPTIONS, MAP_WINDOW, symbolNames } from './livesnap_presentation.js';
+import { DISPLAY_OPTIONS, MAP_WINDOW, menuColor, menuAttribute, symbolNames } from './livesnap_presentation.js';
 import { MODULES, allDefaultColumnsPresentInImport, bundleDefaults, columnDefault } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import * as Tty from './livesnap_tty.js';
@@ -1118,6 +1118,11 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
 
 // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
 function validateRulesAndSymbols(flags, { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] }) {
+    for (const { colorSpec } of menuColorRules ?? []) {
+        const [color, attribute = 'none'] = colorSpec.split(/&(.*)/s);
+        menuColor.dec(color);
+        menuAttribute.dec(attribute);
+    }
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
         for (const { pattern } of rules ?? []) regcomp(C.nativeText.dec(pattern));
     for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
