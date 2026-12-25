@@ -123,12 +123,17 @@ const commandBindings = C.orderedSet({
         ].sort(([a], [b]) => a - b).map(([key, command]) => ({ key: Commands.key2txt(key), command }));
     },
     dec: (wire, ctx, state) => {
+        const launchKeys = listNodes(state.Cmd.cmdbinds).map(binding => binding.key);
         state.Cmd.cmdbinds = null;
         loadDefaultBindings(state);
         for (const { key, command } of wire) {
             const byte = txt2key(key);
-            if (!Commands.bind_specialkey(byte, command)) Commands.bind_key(byte, command, true);
+            // update_rest_on_space() rebinds <space> last, no longer as a user binding.
+            if (!Commands.bind_specialkey(byte, command)) Commands.bind_key(byte, command, key !== '<space>');
         }
+        // The options file already gave its keys their places in C's list. Later bindings stay at the head.
+        const place = binding => launchKeys.indexOf(binding.key);
+        state.Cmd.cmdbinds = C.linkList(listNodes(state.Cmd.cmdbinds).sort((a, b) => place(a) - place(b)));
     },
 }, '_livesnapCommandBindingOrder', row => txt2key(row.key));
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
