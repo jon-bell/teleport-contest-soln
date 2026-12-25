@@ -4413,8 +4413,11 @@ async function trapeffect_landmine_u(trap, trflags) {
         if (u.usteed)
             steed_mid = u.usteed.m_id;
         _recursive_mine = true;
-        await steedintrap(trap, null);
-        _recursive_mine = false;
+        try {
+            await steedintrap(trap, null);
+        } finally { /* the game can be closed at a --More-- in there */
+            _recursive_mine = false;
+        }
         saddle = sobj_at(SADDLE, u.ux, u.uy);
         await _set_wounded_legs(LEFT_SIDE, rn1(35, 41));
         await _set_wounded_legs(RIGHT_SIDE, rn1(35, 41));
