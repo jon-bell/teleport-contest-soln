@@ -3,13 +3,14 @@ import { NH, game } from './runtime.js';
 import * as Display from './display.js';
 import * as Vision from './vision.js';
 import * as Glyphs from './glyphs.js';
+import { NO_COLOR } from './terminal.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
 import { _engr_map } from './mklev.js';
 import { align_shift_cache } from './makemon.js';
 import { des_coder_state } from './sp_lev.js';
 import { ledger_no } from './dungeon.js';
-import { encode, int64, nativeText, monsterKey, mapSymbol, mapEntries, definedFields, forEachCell, jsonEqual } from './livesnap_codecs.js';
+import { encode, int64, nativeText, monsterKey, mapSymbol, mapEntries, pick, definedFields, forEachCell, jsonEqual } from './livesnap_codecs.js';
 import { glyph, drawnDescriptor } from './livesnap_map_levels.js';
 import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
 import { resumableCommandWork } from './livesnap_command_context.js';
@@ -31,13 +32,18 @@ function shiftHistoryIndexes(field, value, shift) {
     if (field === '_msg_semantics') return mapEntries(entries(value), ([index, text]) => [Number(index) + shift, text]);
     return value;
 }
-// EOF defers wishes; wizard polymorph control and tab-separated menus also persist.
-const TTY_OPTIONS = ['_blTerrain', 'terrain_typ', 'sounds', 'getloc_travelmode', 'term_gone', 'monpolycontrol', 'menu_tab_sep'];
+// EOF defers wishes. The wizard-only options have no schema field, but our own reload keeps them.
+const TTY_OPTIONS = [
+    '_blTerrain', 'terrain_typ', 'sounds', 'getloc_travelmode', 'term_gone', 'monpolycontrol', 'menu_tab_sep',
+    'debug_hunger', 'debug_mongen',
+];
 // A cell can have three different glyphs. The level stores what the hero
 // remembers. Presentation records what is visible as differences from that
 // memory. Our tty extension keeps the pending buffer where it differs from
 // the visible glyph, plus actual paint and any backdrop under an overlay.
 const bufferPaint = loc => [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr];
+const cellPaint = cell => [cell.ch, cell.color, cell.dec, cell.attr];
+const UNPAINTED_CELL = [' ', NO_COLOR, false, 0];
 function applyPaint(loc, paint) {
     [loc.disp_ch, loc.disp_color, loc.disp_decgfx, loc.disp_attr] = paint;
 }
@@ -50,12 +56,15 @@ const bufferedGlyph = ctx => drawnDescriptor(Display.displayed_glyph_descriptor(
 
 export async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tty, restoreKnowledge) {
     const { visionClear = [], visionPointers, colorSlot } = tty ?? {};
-    // Redraw rebuilds visibility, but notice_all_mons must not rewrite the saved spotting history.
-    const spotting = activeMons.map(m => [m, m.mspotted, m.meverseen]);
-    const discovery = [...ctx.made.values()].filter(owner => 'o_id' in owner).map(owner => [owner, owner.dknown]);
-    const engravings = [..._engr_map.values()].map(e => [e, e.erevealed]);
     const { u, iflags } = game;
-    const { bc_felt } = u;
+    // Redraw rebuilds visibility, but must not rewrite what the save says the hero has noticed.
+    const noticed = (owners, ...fields) => owners.map(owner => [owner, pick(owner, fields)]);
+    const saved = [
+        ...noticed(activeMons, 'mspotted', 'meverseen'),
+        ...noticed([...ctx.made.values()].filter(owner => 'o_id' in owner), 'dknown'),
+        ...noticed([..._engr_map.values()], 'erevealed'),
+        ...noticed([u], 'bc_felt'),
+    ];
     // restore.c selects Rogue graphics; do.c's level-change check derives the gold fallback.
     assign_graphics(NH.Is_rogue_level(u.uz) ? 1 : 0);
     // Reapplying an unchanged set would erase its installed branch wall colors.
@@ -71,11 +80,8 @@ export async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tt
     for (const [x, y, clear] of visionClear) (clear ? Vision.unblock_point : Vision.block_point)(x, y);
     if (visionPointers) Vision.restoreVisionPointerState(visionPointers);
     await Display.docrt();
-    for (const [owner, dknown] of discovery) owner.dknown = dknown;
-    for (const [e, wasRevealed] of engravings) e.erevealed = wasRevealed;
+    for (const [owner, fields] of saved) assign(owner, fields);
     restoreKnowledge(ctx);
-    for (const [m, mspotted, meverseen] of spotting) assign(m, { mspotted, meverseen });
-    game.u.bc_felt = bc_felt;
 }
 
 export function presentationDocument(level, topline, history, ctx) {
@@ -101,7 +107,7 @@ export function presentationDocument(level, topline, history, ctx) {
         // a custom unexplored character while leaving it in the glyph buffer.
         // A remembered ghost can have no character even without a redraw cache.
         if (!jsonEqual(buffered, drawn) || (painted && loc.disp_ch != null
-            && !jsonEqual(bufferPaint(loc), [held?.ch ?? ' ', held?.color ?? 8, held?.dec ?? false, held?.attr ?? 0]))) buffer.push({
+            && !jsonEqual(bufferPaint(loc), held ? cellPaint(held) : UNPAINTED_CELL))) buffer.push({
             x, y, glyph: buffered,
             paint: bufferPaint(loc),
             ...loc.disp_cls === 'mon' && loc.disp_mon_pm == null
@@ -130,11 +136,6 @@ export function presentationDocument(level, topline, history, ctx) {
             // Slot names give import order, not the last applied colour state.
             ...colorSlot != null && colorSlot !== (game.gs.symset[1].name ? 1 : 0)
                 && { colorSlot },
-            // Wizard no-hunger / no-monster-generation have no schema field;
-            // carry them in the private tty part for our own reload.
-            ...(game.iflags.debug_hunger || game.iflags.debug_mongen) && { wizardOptions: {
-                noHunger: !!game.iflags.debug_hunger, noMonsterGeneration: !!game.iflags.debug_mongen,
-            } },
             // Tutorial exit rewinds moves, making an older alignment cache live again.
             ...game.gg.gmst_stored && { tutorialAlignment: [alignmentMove, alignmentLevel && `level:${ledger_no(alignmentLevel.dlevel)}`] },
             ...visionClear.length && { visionClear },
@@ -156,7 +157,7 @@ export function presentationDocument(level, topline, history, ctx) {
             // text/condition notification after unhilite has started running.
             ...game._blChg && game.bl_hilite_moves != null
                 && !values(game._blTemp ?? {}).some(h => h.chg) && { statusChanged: true },
-            paint: [...painted ?? []].map(([cellIndex, c]) => [cellIndex, c.ch, c.color, c.dec, c.attr]), buffer,
+            paint: [...painted ?? []].map(([cellIndex, cell]) => [cellIndex, ...cellPaint(cell)]), buffer,
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
             ...backdrops.length && { backdrops },
             ...ctx.moduleMemory.length && { moduleMemory: ctx.moduleMemory },
@@ -251,8 +252,6 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
     game._epyxPhys = tty.epyx && new Map(tty.epyx);
     const backdrops = new Map(tty.backdrops ?? []);
     const paint = new Map(tty.paint.map(([cellIndex, ...cell]) => [cellIndex, cell]));
-    const NO_COLOR = 8;
-    const UNPAINTED_CELL = [' ', NO_COLOR, false, 0];
     forEachCell(game.level.locations, TTY_FIRST_X, (loc, cellIndex) => {
         // Control glyphs keep their buffer identity and the physical paint beneath it.
         if (loc.disp_ch !== '\x01')
