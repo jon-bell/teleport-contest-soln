@@ -19,7 +19,8 @@ const WALL_FLAGS = [['wallMode', 7, same], ...WALL_BITS];
 const doorState = firstFlag({ locked: 8, closed: 4, open: 2, broken: 1 }, 'doorway');
 const maskEnum = (name, bits) => [name, bits, zeroAsNull(vocabulary[name])];
 const TERRAIN_FLAGS = {
-    'stone': WALL_BITS, 'iron bars': WALL_BITS,
+    'stone': WALL_BITS,
+    'iron bars': WALL_BITS,
     'tree': [['treeLooted', 1, bool], ['treeSwarmReleased', 2, bool], ...WALL_BITS],
     'secret door': [['wallMode', 7, same], ['doorState', 8, zeroAsNull(choice(['locked'], [8]))], ['doorTrapped', 16, bool]],
     'door': [['doorState', 15, doorState], ['doorTrapped', 16, bool]],
@@ -27,8 +28,10 @@ const TERRAIN_FLAGS = {
     'altar': [['altarAlignment', 7, zeroAsNull(alignMask)], ['altarShrine', 8, bool], ['altarSanctum', 16, bool]],
     'sink': [['sinkLootedPudding', 1, bool], ['sinkLootedDishwasher', 2, bool], ['sinkLootedRing', 4, bool]],
     'fountain': [['fountainLooted', 1, bool], ['fountainWarned', 2, bool]],
-    'ladder': [maskEnum('ladderDirection', 3)], 'ice': [maskEnum('iceOrigin', 0x18)],
-    'throne': [['throneLooted', 1, bool]], 'grave': [['graveEmpty', 1, bool]],
+    'ladder': [maskEnum('ladderDirection', 3)],
+    'ice': [maskEnum('iceOrigin', 0x18)],
+    'throne': [['throneLooted', 1, bool]],
+    'grave': [['graveEmpty', 1, bool]],
 };
 TERRAIN_FLAGS['drawbridge down'] = TERRAIN_FLAGS['drawbridge up'];
 for (const key of vocabulary.terrain.keys) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
@@ -134,11 +137,16 @@ const STATUE = objectKey.dec('statue'), CORPSE = objectKey.dec('corpse');
 const sex = female => female ? 'female' : 'male';
 // Preserve supplied generic arms and explicit module identities. Newly
 // drawn module objects still use their prototype's glyph (§4.1.1, API §2).
-const objectDetail = state => state.savedDetail ?? (state.otyp === STATUE && state.corpsenm != null && state.corpsenm >= 0 ? { kind: 'statue', species: monsterKey.enc(state.corpsenm), gender: sex(state.female) }
-: state.otyp === CORPSE && state.corpsenm != null && state.corpsenm >= 0 ? { kind: 'corpse', species: monsterKey.enc(state.corpsenm) }
-: state.otyp > 0 && state.otyp < FIRST_OBJECT ? { kind: 'object class', objectClass: objectType(state.otyp).class }
-: objectKey.toKey.has(state.otyp) ? { kind: 'object', object: objectKey.enc(state.otyp) }
-: { kind: 'appearance', appearance: objectSlot.enc(state.otyp) });
+function objectDetail({ savedDetail, otyp, corpsenm, female }) {
+    if (savedDetail) return savedDetail;
+    if (corpsenm != null && corpsenm >= 0) {
+        if (otyp === STATUE) return { kind: 'statue', species: monsterKey.enc(corpsenm), gender: sex(female) };
+        if (otyp === CORPSE) return { kind: 'corpse', species: monsterKey.enc(corpsenm) };
+    }
+    if (otyp > 0 && otyp < FIRST_OBJECT) return { kind: 'object class', objectClass: objectType(otyp).class };
+    if (objectKey.toKey.has(otyp)) return { kind: 'object', object: objectKey.enc(otyp) };
+    return { kind: 'appearance', appearance: objectSlot.enc(otyp) };
+}
 // Module objects use their prototype's glyph. Their entity records
 // retain module identity separately from the remembered appearance.
 export const glyph = {
@@ -736,8 +744,7 @@ export const region = {
 
 // Keep each exclusion as one record. The level's chain already carries
 // the partition and order produced by construction or permutation.
-const exclusion = fields({
+export const exclusions = listOf(record({
     type: ["zonetype", choice(["down stair","up stair","portal","branch","teleport","up teleport","down teleport","monster generation"])],
     rectangle: ["", rect]
-});
-export const exclusions = listOf(record(exclusion));
+}));

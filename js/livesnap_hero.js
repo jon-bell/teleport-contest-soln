@@ -198,7 +198,7 @@ export const HERO = [
             ball: ["uball", C.objectRef, null],
             chain: ["uchain", C.objectRef, null],
             feltMask: ["bc_felt", C.int],
-            displayOrder: ["bc_order", { enc: owner => BC_ORDERS[owner | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }, []],
+            displayOrder: ["bc_order", { enc: order => BC_ORDERS[order | 0], dec: wire => BC_ORDERS.findIndex(n => n[0] === wire[0]) }, []],
             ballUnderlyingGlyph: ["bglyph", rememberedGlyph],
             chainUnderlyingGlyph: ["cglyph", rememberedGlyph],
         })],

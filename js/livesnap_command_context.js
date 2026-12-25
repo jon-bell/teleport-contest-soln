@@ -35,11 +35,16 @@ const lockAttempt = {
             : { kind: 'forcing', force: xlock.picktyp ? 'blade' : 'blunt' },
         box: C.objectRef.enc(xlock.box, ctx), door: xlock.door ? C.point.enc(xlock.door) : null,
     },
-    dec: (wire, ctx) => wire && {
-        usedtime: wire.usedTurns, chance: wire.successChance, magic_key: wire.magicKey,
-        picktyp: wire.method.tool ? C.objectKey.dec(wire.method.tool) : Number(wire.method.force === 'blade'),
-        box: C.objectRef.dec(wire.box ?? (wire.target?.kind === 'box' ? wire.target.object : null), ctx),
-        door: (wire.door ?? (wire.target?.kind === 'door' ? wire.target.position : null)) && C.point.dec(wire.door ?? wire.target.position),
+    dec: (wire, ctx) => {
+        if (!wire) return wire;
+        const { method, target } = wire;
+        const box = wire.box ?? (target?.kind === 'box' ? target.object : null);
+        const door = wire.door ?? (target?.kind === 'door' ? target.position : null);
+        return {
+            usedtime: wire.usedTurns, chance: wire.successChance, magic_key: wire.magicKey,
+            picktyp: method.tool ? C.objectKey.dec(method.tool) : Number(method.force === 'blade'),
+            box: C.objectRef.dec(box, ctx), door: door && C.point.dec(door),
+        };
     },
 };
 const REPEAT_KINDS = ["key", "command", "direction", "user input", "integer"];
@@ -153,7 +158,7 @@ export const COMMAND_CONTEXT = [
             objectTraits: warningTraits('obj'),
             polymorphedTraits: warningTraits('polyd'),
             species: ["", {
-                enc: wire => wire.species ? C.monsterKey.enc(wire.speciesidx) : null,
+                enc: warn => warn.species ? C.monsterKey.enc(warn.speciesidx) : null,
                 dec: (wire, ctx, warn) => { warn.speciesidx = C.species.dec(wire); warn.species = wire ? Makemon.permonstTemplate(warn.speciesidx) : null; },
             }, null],
         })],
