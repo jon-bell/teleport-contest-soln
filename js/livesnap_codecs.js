@@ -191,11 +191,11 @@ export const bitFlags = pairs => ({
     dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
 });
 /** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
-export const countedList = (list, count, item, { setCount = false, pad = 0, empty = null } = {}) => ({
+export const countedList = (list, count, item, { setCount = false, liveLength = 0, empty = null } = {}) => ({
     enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[count] | 0).map(value => item.enc(value, ctx)),
     dec: (wire, ctx, owner) => {
         const items = wire.map(value => item.dec(value, ctx));
-        owner[list] = pad ? Array.from({ length: pad }, (_, i) => items[i] ?? empty()) : items;
+        owner[list] = liveLength ? Array.from({ length: liveLength }, (_, i) => items[i] ?? empty()) : items;
         if (setCount) owner[count] = items.length;
     },
 });

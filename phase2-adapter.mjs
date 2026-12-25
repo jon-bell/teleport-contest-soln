@@ -14,7 +14,7 @@ const loadLivesnap = async () => livesnap ??= await import('./js/livesnap.js');
 import { ext_configure, ExtensionError, captureState, applyState, resetState, stateRoot } from './js/runtime.js';
 import { UndoHistory, historyRequested, clearHistoryRequest } from './js/undo.js';
 
-const ROWS = 24, COLS = 80, KIT_RUN_MIN = 5;
+const ROWS = 24, COLS = 80, MIN_PAINTED_SKIP = 5;
 let liveSession = null;
 
 export const createSession = (config, context = {}) =>
@@ -338,7 +338,7 @@ function decodeRow(line, style) {
                     // The recorder writes five or more blanks as one skip, keeping their
                     // colour and attributes; a shorter skip passes over unpainted cells.
                     const end = Math.min(col + (Number(params) || 1), COLS);
-                    if (end - col >= KIT_RUN_MIN) cells.fill(styledCell(' ', color, attr), col, end);
+                    if (end - col >= MIN_PAINTED_SKIP) cells.fill(styledCell(' ', color, attr), col, end);
                     col = end;
                 }
                 else if (final === 'm') for (const part of params.split(';')) {

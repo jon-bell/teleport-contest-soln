@@ -50,7 +50,7 @@ export function stateShared(...objects) {
 //   - mockStorage is owned by the host and rolled back via phase2-adapter.mjs's journal
 //   - luacore / luathemes are Lua VMs whose closures bind their environment and cannot
 //     be graph-cloned (Lua gameplay state lives in `game` / nhlua.js stateRoots).
-function startPass() {
+function copiesWithHostHandles() {
     const copies = new Map();
     for (const handle of [game.mockStorage, game.gl?.luacore, ...Object.values(game.gl?.luathemes ?? {})])
         if (handle) copies.set(handle, handle);
@@ -66,7 +66,7 @@ class CopyOnWriteLevels extends Map {
     get(key) {
         const entry = super.get(key);
         if (!entry?.[IMMUTABLE]) return entry;
-        const writable = cloneGraph({ ...entry }, startPass());
+        const writable = cloneGraph({ ...entry }, copiesWithHostHandles());
         this.set(key, writable);
         return writable;
     }
@@ -170,13 +170,13 @@ export const copyGraph = value => cloneGraph(value, new Map(), { detached: true 
 
 // A private read-only cache value can still share immutable paint and tables.
 export function immutableCopy(value) {
-    const copy = cloneGraph(value, startPass());
+    const copy = cloneGraph(value, copiesWithHostHandles());
     stateShared(copy);
     return copy;
 }
 
 export function captureState() {
-    const copies = startPass();
+    const copies = copiesWithHostHandles();
     // Pre-register an empty replacement Map for `levelStore` so the main pass
     // does not walk stored levels; copy them afterwards, once
     // `copies` contains every object reachable from the active game and roots.
@@ -215,7 +215,7 @@ function captureStoredLevel(ledger, entry, copies) {
 }
 
 export function applyState(snapshot) {
-    const copies = startPass();
+    const copies = copiesWithHostHandles();
     const stored = snapshot.game.levelStore, levels = stored && new CopyOnWriteLevels();
     if (stored) copies.set(stored, levels);
     // Refill the exported `game` singleton and setter-less container roots in place

@@ -180,7 +180,7 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     dropGoldDemandCount: "dropgoldcnt",
     released: ["gddone", C.flag],
     witnessFlags: ["witness", C.int64],
-    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { pad: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
+    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { liveLength: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
 });
 const extraRecord = table => C.orNull(C.record(table, Object));
 const EXTRA = C.fields({
