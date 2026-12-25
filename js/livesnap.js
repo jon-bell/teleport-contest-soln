@@ -9,7 +9,7 @@ import {
     objectTypeKnowledge, region, levelRoom, shopDamage, stairs as stairChain, waterLevel,
 } from './livesnap_map_levels.js';
 import { GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME } from './livesnap_options.js';
-import { COMMAND_CONTEXT, PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
+import { COMMAND_CONTEXT, resumableCommandWork } from './livesnap_command_context.js';
 import { DISPLAY_OPTIONS, MAP_WINDOW, symbolNames } from './livesnap_presentation.js';
 import { MODULES, COLUMN_DEFAULTS, bundleDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
@@ -284,10 +284,10 @@ export async function importPortableSave(record) {
     if (repeat === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
-    const pendingToplineMove = commands.extensions?.[PENDING_TOPLINE_MOVE];
+    const { pendingToplineMove = null, gotoMessages = [] } = savedTty ?? {};
     // A standing message's move is not the resumable action's fallback clock.
-    if (pendingToplineMove !== undefined || resumableCommandWork(game))
-        game._topl_move = pendingToplineMove == null ? null : Number(pendingToplineMove);
+    if (resumableCommandWork(game)) game._topl_move = pendingToplineMove;
+    [game._dfr_pre_msg, game._dfr_post_msg] = gotoMessages;
     // Input housekeeping can file the standing message and draw again.
     // Wait for it before setting recall offsets, RNG streams and tty paint.
     // Undo can revisit this boundary, so each call needs fresh mutable data.
