@@ -101,19 +101,9 @@ export function ext_api(mod) {
                 return hasOwn(moduleState, key) ? ext.cloneData(moduleState[key]) : undefined;
             },
             set(key, value) {
-                const store = storable => { game.ext.state[mod.id][key] = storable; };
-                if (key === '__proto__' || typeof value === 'string') {
-                    assertSavable(key, value, STATE_DEPTH);
-                    return store(value);
-                }
-                if (value === undefined || value === null) return store(null);
-                if (typeof value === 'boolean') return store(value);
-                if (typeof value === 'number') return store(Number.isFinite(value) ? value || 0 : null);
-                const json = JSON.stringify(value);
-                if (json === undefined) throw new SyntaxError('"undefined" is not valid JSON');
-                const jsonClone = JSON.parse(json);
+                const jsonClone = JSON.parse(JSON.stringify(value ?? null));
                 assertSavable(key, jsonClone, STATE_DEPTH);
-                store(jsonClone);
+                game.ext.state[mod.id][key] = jsonClone;
             },
         }),
         moves: () => game.moves,

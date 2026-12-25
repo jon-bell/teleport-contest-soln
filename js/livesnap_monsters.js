@@ -9,7 +9,7 @@ export const levelAddress = {
     enc: value => value?.dlevel ? { levelId: C.levelId.enc(value), dungeon: C.dungeonName(value.dnum), depth: depth(value), ledger: ledger_no(value) } : null,
     dec: wire => C.levelId.dec(wire?.levelId ?? null),
 };
-const arrival = C.vocabulary.arrivalMode;
+export const arrival = C.vocabulary.arrivalMode;
 const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [1, 0, 2], 0);
 const carriedWorn = mon => C.members(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 const transit = C.bitFlags([
@@ -196,8 +196,6 @@ stateRoot(() => {
     entries.forEach(bindModuleAppearance);
     return entries;
 }, (entries = []) => entries.forEach(bindModuleAppearance));
-
-export { arrival };
 
 /** m_ap_type, mappearance and the associated species/fruit/altar detail. */
 function monsterAppearanceCodec() {

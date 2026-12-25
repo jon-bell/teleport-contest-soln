@@ -7,9 +7,6 @@ import { txt2key } from './options.js';
 import { AUTOCOMPLETE, AUTOCOMP_ADJ, CMD_PARAM } from './const.js';
 import { def_oc_syms_chars } from './drawing.js';
 
-// The import checks use the same command tables and parsers as the codecs.
-export { EXTCMDLIST, Commands, txt2key };
-
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
 // Note: `identity.gameId` is added by js/livesnap.js `globalDocument()` from `ctx.gameId`
 // (`game._livesnapGameId ?? 'game:'+seed+':'+datetime`) and restored from `manifest.gameId`.
@@ -75,19 +72,18 @@ const directionKeyLayout = {
 const NATIVE_PARANOID_DEFAULT = 0xc20;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
+// Launch, preflight and restore all use GNU ERE, independent of tty state.
 const pattern = {
     enc: rule => C.nativeText.enc(rule.pattern),
     dec: (wire, ctx, rule) => {
         rule.pattern = C.nativeText.dec(wire);
-        rule.regex = compileRulePattern(rule.pattern, ctx);
+        rule.regex = regcomp(rule.pattern);
     },
 };
 const AUTOPICKUP_EXCEPTION = C.fields({
     pattern: ["", pattern],
     action: ["grab", C.choice(["always pick up","never pick up"], [true, false])],
 });
-// Launch, preflight and restore all use GNU ERE, independent of tty state.
-export const compileRulePattern = p => regcomp(p);
 // Reserve the native type and regex slots in their original order.
 const messageRule = C.record({
     pattern: ["", pattern],
