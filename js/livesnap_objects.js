@@ -116,9 +116,10 @@ export const object = {
 
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
     'buried', 'shop-bill', 'free', 'deleted'];
+const MIGR_NOBREAK = 1024, MIGR_NOSCATTER = 2048, MIGR_TO_SPECIES = 4096, MIGR_LEFTOVERS = 8192;
 const migrationFlags = C.bitFlags([
-    ['doNotBreak', NH.MIGR_NOBREAK], ['doNotScatter', NH.MIGR_NOSCATTER],
-    ['toSpecies', NH.MIGR_TO_SPECIES], ['leftovers', NH.MIGR_LEFTOVERS],
+    ['doNotBreak', MIGR_NOBREAK], ['doNotScatter', MIGR_NOSCATTER],
+    ['toSpecies', MIGR_TO_SPECIES], ['leftovers', MIGR_LEFTOVERS],
 ]);
 export const migrationTraits = C.bitNames('migrationTrait');
 const migrationLevels = [
@@ -129,10 +130,12 @@ const migrationLevels = [
 // spe, corpsenm and usecount for that object type.
 const SPINACH = 1;
 // Corpse and statue spe codes in registry order (male, female, neuter, unspecified).
+const CORPSTAT_RANDOM = 0, CORPSTAT_FEMALE = 1, CORPSTAT_MALE = 2, CORPSTAT_NEUTER = 3;
+const CORPSTAT_GENDER = 3, CORPSTAT_HISTORIC = 4;
 const gender = C.choice(C.vocabulary.gender.keys,
-    [NH.CORPSTAT_MALE, NH.CORPSTAT_FEMALE, NH.CORPSTAT_NEUTER, NH.CORPSTAT_RANDOM], 0);
+    [CORPSTAT_MALE, CORPSTAT_FEMALE, CORPSTAT_NEUTER, CORPSTAT_RANDOM], 0);
 const corpseGender = ['gender', 'spe', {
-    enc: spe => gender.enc(spe & NH.CORPSTAT_GENDER),
+    enc: spe => gender.enc(spe & CORPSTAT_GENDER),
     dec: (wire, ctx, obj, spe) => spe | gender.dec(wire),
 }, 'unspecified'];
 const SPECIES_GENDER = [['species', 'corpsenm', C.monsterKey], corpseGender];
@@ -166,7 +169,7 @@ const OBJECT_STATE_FIELDS = {
     'charges': speRow('charges', C.int, 0),
     'corpse': SPECIES_GENDER,
     'figurine': SPECIES_GENDER,
-    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(NH.CORPSTAT_HISTORIC), false]],
+    'statue': [...SPECIES_GENDER, ['historic', 'spe', C.maskBit(CORPSTAT_HISTORIC), false]],
     'egg': [['species', 'corpsenm', C.species, null], ['laidByHero', 'spe', speEqualsOne], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': speRow('fruit', C.idOrNull('fruit')),
     'candy wrapper': speRow('wrapper', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')),
@@ -188,7 +191,7 @@ const OBJECT_STATE_FIELDS = {
     'light origin': speRow('transformedFromSpecialLight', { enc: spe => spe !== 1, dec: wire => wire ? 0 : 1 }, false),
 };
 
-const migratingToSpecies = obj => obj.where === NH.OBJ_MIGRATING && (obj.owornmask & NH.MIGR_TO_SPECIES);
+const migratingToSpecies = obj => obj.where === NH.OBJ_MIGRATING && (obj.owornmask & MIGR_TO_SPECIES);
 function decodeTypeFields(wire, ctx, obj) {
     const { stateKind, key } = C.objectType(obj.otyp);
     const traits = migratingToSpecies(obj) ? obj.corpsenm : null;
@@ -235,8 +238,8 @@ function encodeObjectPlacement(obj, ctx) {
             return {
                 kind,
                 ...C.encode(migrationLevels, obj, ctx),
-                arrival: arrival.enc(obj.owornmask & (NH.MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
-                migrationTraits: obj.owornmask & NH.MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
+                arrival: arrival.enc(obj.owornmask & (MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
+                migrationTraits: obj.owornmask & MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
             };
         default: return { kind };
     }

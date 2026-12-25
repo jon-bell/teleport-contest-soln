@@ -53,10 +53,11 @@ const properties = {
 };
 
 // ── 5 Hero ─────────────────────────────────────────────────────────────────
+const UTOTYPE_ATSTAIRS = 1, UTOTYPE_FALLING = 2, UTOTYPE_PORTAL = 4, UTOTYPE_RMPORTAL = 0x10, UTOTYPE_DEFERRED = 0x20;
 const mechanism = C.firstFlag({
-    stairs: NH.UTOTYPE_ATSTAIRS, falling: NH.UTOTYPE_FALLING, portal: NH.UTOTYPE_PORTAL,
+    stairs: UTOTYPE_ATSTAIRS, falling: UTOTYPE_FALLING, portal: UTOTYPE_PORTAL,
 }, 'ordinary');
-const transitionFlags = C.bitFlags([['removePortal', NH.UTOTYPE_RMPORTAL], ['deferred', NH.UTOTYPE_DEFERRED]]);
+const transitionFlags = C.bitFlags([['removePortal', UTOTYPE_RMPORTAL], ['deferred', UTOTYPE_DEFERRED]]);
 const levelTransition = {
     wireDefaults: transitionFlags.wireDefaults,
     enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
@@ -87,9 +88,10 @@ const spells = {
 };
 /** u.uachieved[]: a negative entry is a rank title earned while female. */
 const achievementKey = C.vocabulary.achievement;
+const ACH_RNK1 = 23, ACH_RNK8 = 30;
 const achievements = {
     enc: list => (list ?? []).filter(Boolean).map(code => {
-        const rank = Math.abs(code) >= NH.ACH_RNK1 && Math.abs(code) <= NH.ACH_RNK8;
+        const rank = Math.abs(code) >= ACH_RNK1 && Math.abs(code) <= ACH_RNK8;
         return { achievement: achievementKey.enc(Math.abs(code)), gender: rank ? (code < 0 ? 'female' : 'male') : null };
     }),
     dec: wire => wire.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),

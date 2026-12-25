@@ -312,7 +312,8 @@ export const chain = (kind, next) => linked({
 }, next);
 export const objChain = chain('object', 'nobj'), monChain = chain('monster', 'nmon');
 /** A native room number, biased by ROOMOFFSET, as an unbiased room id. */
-export const roomNumber = { enc: value => `room:${value - NH.ROOMOFFSET}`, dec: wire => idNum(wire) + NH.ROOMOFFSET };
+export const ROOMOFFSET = 3;
+export const roomNumber = { enc: value => `room:${value - ROOMOFFSET}`, dec: wire => idNum(wire) + ROOMOFFSET };
 /** urooms-style strings: one character per room, code = room number + ROOMOFFSET. */
 export const roomString = {
     enc: value => [...(value ?? '')].map(ch => roomNumber.enc(ch.charCodeAt(0))),

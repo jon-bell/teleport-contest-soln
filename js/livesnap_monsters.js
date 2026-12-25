@@ -10,12 +10,19 @@ export const levelAddress = {
     dec: wire => C.levelId.dec(wire?.levelId ?? null),
 };
 export const arrival = C.vocabulary.arrivalMode;
-const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [NH.MSLOW, 0, NH.MFAST], 0);
+const MIGR_LEFTOVERS = 8192;
+const MSLOW = 1, MFAST = 2;
+const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [MSLOW, 0, MFAST], 0);
 const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
+// mon.mstate bits: where the monster is, then what it is doing on the way.
+const MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8;
+const MON_BUBBLEMOVE = 0x10, MON_ENDGAME_FREE = 0x20, MON_ENDGAME_MIGR = 0x40, MON_OBLITERATE = 0x80, MON_STILL_ARRIVING = 0x100;
 const transit = C.bitFlags([
-    ["bubbleMoving", NH.MON_BUBBLEMOVE], ["endgameFree", NH.MON_ENDGAME_FREE], ["endgameMigrating", NH.MON_ENDGAME_MIGR],
-    ["obliterate", NH.MON_OBLITERATE], ["stillArriving", NH.MON_STILL_ARRIVING],
+    ["bubbleMoving", MON_BUBBLEMOVE], ["endgameFree", MON_ENDGAME_FREE], ["endgameMigrating", MON_ENDGAME_MIGR],
+    ["obliterate", MON_OBLITERATE], ["stillArriving", MON_STILL_ARRIVING],
 ]);
+// mon.m_ap_type: an index into APPEARANCE_KINDS, plus the DKNOWN bit.
+const M_AP_TYPMASK = 7, M_AP_F_DKNOWN = 8, M_AP_OBJECT = 2;
 const APPEARANCE_KINDS = ['self', 'map feature', 'object', 'monster'];
 const APPEARANCE_VALUES = [C.constant(null), C.mapSymbol, C.objectKey, C.monsterKey];
 const SPECIES_OBJECTS = ['corpse', 'statue', 'figurine', 'egg', 'tin'];
@@ -32,7 +39,7 @@ function bindModuleAppearance(entry) {
             enumerable: true, configurable: true,
             get() { return entry[field]; },
             set(value) {
-                if (field === 'mappearance' || (value & NH.M_AP_TYPMASK) !== NH.M_AP_OBJECT) entry.key = null;
+                if (field === 'mappearance' || (value & M_AP_TYPMASK) !== M_AP_OBJECT) entry.key = null;
                 entry[field] = value;
             },
         });
@@ -52,12 +59,12 @@ export const appearance = {
         ...wire.kind === 'object' && SPECIES_OBJECTS.includes(wire.value) && { objectSpecies: null },
     }),
     enc: mon => {
-        const kind = mon.m_ap_type & NH.M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
-        const value = (kind === NH.M_AP_OBJECT && moduleAppearances().find(e => e.mon === mon)?.key)
+        const kind = mon.m_ap_type & M_AP_TYPMASK, detail = mon.mextra?.mcorpsenm;
+        const value = (kind === M_AP_OBJECT && moduleAppearances().find(e => e.mon === mon)?.key)
             || APPEARANCE_VALUES[kind].enc(mon.mappearance);
-        const detailType = kind === NH.M_AP_OBJECT ? C.objectKey.enc(mon.mappearance) : value;
+        const detailType = kind === M_AP_OBJECT ? C.objectKey.enc(mon.mappearance) : value;
         return {
-            kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & NH.M_AP_F_DKNOWN),
+            kind: APPEARANCE_KINDS[kind], value, descriptionKnown: !!(mon.m_ap_type & M_AP_F_DKNOWN),
             ...detailType === 'altar' && { altarAlignment: C.alignMask.enc(detail) },
             ...detailType === 'slime mold' && { fruit: `fruit:${detail}` },
             ...SPECIES_OBJECTS.includes(detailType) && { objectSpecies: C.species.enc(detail) },
@@ -66,8 +73,8 @@ export const appearance = {
     // The row targets the monster itself, including game.youmonst for a polymorphed hero.
     dec: ({ kind: name, value, descriptionKnown, altarAlignment, fruit, objectSpecies }, ctx, owner, mon) => {
         const kind = APPEARANCE_KINDS.indexOf(name);
-        mon.m_ap_type = kind | (descriptionKnown && NH.M_AP_F_DKNOWN);
-        const type = kind === NH.M_AP_OBJECT && C.moduleObjectTypeByKey(value);
+        mon.m_ap_type = kind | (descriptionKnown && M_AP_F_DKNOWN);
+        const type = kind === M_AP_OBJECT && C.moduleObjectTypeByKey(value);
         mon.mappearance = type ? type.like : APPEARANCE_VALUES[kind].dec(value) ?? 0;
         if (type) {
             const entries = (game.ext.mimicAppearances ??= []);
@@ -282,7 +289,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     preferredPosition: ["", whenMigrating(mon => C.point.enc(mon.mtrack?.[1]))],
     originLevel: ["", whenMigrating(mon => levelAddress.enc({ dnum: mon.mtrack?.[2]?.x, dlevel: mon.mtrack?.[2]?.y }))],
     gearRecheckPending: ["", C.derived(mon => !!(mon.misc_worn_check & NH.I_SPECIAL)), false],
-    speciesLeftovers: ["migflags", { enc: value => !!(value & NH.MIGR_LEFTOVERS), dec: wire => wire ? NH.MIGR_LEFTOVERS : 0 }, false],
+    speciesLeftovers: ["migflags", { enc: value => !!(value & MIGR_LEFTOVERS), dec: wire => wire ? MIGR_LEFTOVERS : 0 }, false],
     unmodeledState: ["", C.derived((mon, ctx) => {
         const modeledStateBits = PLACEMENT_BITS[placementOf(mon, ctx)] | transit.dec(transit.enc(mon.mstate));
         return (mon.mstate | 0) === modeledStateBits ? {} : { mstate: mon.mstate };
@@ -327,14 +334,14 @@ export function levelAt(dungeon, level) {
 }
 
 // ── 6 Monster ──────────────────────────────────────────────────────────────
-const PLACEMENT_BITS = { floor: 0, following: 0, migrating: NH.MON_MIGRATING, limbo: NH.MON_LIMBO | NH.MON_MIGRATING, detached: NH.MON_DETACH, deleted: NH.MON_DETACH };
+const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
 
 function placementOf(mon, ctx) {
-    return mon.mstate & NH.MON_LIMBO ? 'limbo'
-        : mon.mstate & NH.MON_MIGRATING ? 'migrating'
-        : mon.mstate & NH.MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
+    return mon.mstate & MON_LIMBO ? 'limbo'
+        : mon.mstate & MON_MIGRATING ? 'migrating'
+        : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
         : ctx.following?.has(mon) ? 'following' : 'floor';
 }
-const hasMigrationRoute = mon => !!(mon.mstate & NH.MON_MIGRATING);
+const hasMigrationRoute = mon => !!(mon.mstate & MON_MIGRATING);
 const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 

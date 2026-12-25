@@ -5,9 +5,6 @@ import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import * as Commands from './cmd.js';
 import { txt2key } from './options.js';
-import {
-    AUTOCOMPLETE, AUTOCOMP_ADJ, AUTOUNLOCK_APPLY_KEY, CMD_PARAM, PARANOID_PRAY, PARANOID_SWIM, PARANOID_TRAP,
-} from './const.js';
 import { def_oc_syms_chars } from './drawing.js';
 
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
@@ -72,6 +69,8 @@ const directionKeyLayout = {
     },
 };
 /** options.c:3021: pray, trap and swim are confirmed unless the rc says otherwise. */
+const PARANOID_PRAY = 0x20, PARANOID_SWIM = 0x400, PARANOID_TRAP = 0x800;
+const AUTOUNLOCK_APPLY_KEY = 2;
 const PARANOID_DEFAULT = PARANOID_PRAY | PARANOID_SWIM | PARANOID_TRAP;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
@@ -93,6 +92,7 @@ const messageRule = C.record({
     action: ["type", C.choice(["show","hide","stop for acknowledgement","suppress repeats"], ['show', 'hide', 'stop', 'norep'])],
 }, () => ({ type: null, regex: null }));
 /** Rebuild the command table from the ruleset defaults, directionKeyLayout and restOnSpace. */
+const AUTOCOMPLETE = 2, AUTOCOMP_ADJ = 0x2000, CMD_PARAM = 0x4000;
 function loadDefaultBindings(state) {
     delete state._command_binding_statics;
     Commands.reset_commands(true);
