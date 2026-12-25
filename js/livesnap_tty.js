@@ -82,6 +82,12 @@ export async function redrawWithoutLearning(ctx, activeMons, colors, symbols, tt
     await Display.docrt();
     for (const [owner, fields] of saved) assign(owner, fields);
     restoreKnowledge(ctx);
+    // bot() declines while u.uhp is -1, but a hero polymorphed over a dead base form still shows the status.
+    if (u.uhp === -1 && !tty?.screen.endsWith('\n')) {
+        u.uhp = 1;
+        await Display.bot();
+        u.uhp = -1;
+    }
 }
 
 export function presentationDocument(level, topline, history, ctx) {
