@@ -105,6 +105,7 @@ export async function load() {
     // (API.md Section 2); if no modules loaded after a prior modded game, reset.
     if (loaded.length || typesBuilt) {
         const { ext_build_types } = await import('./ext_types.js');
+        typesBuilt = true;
         try { ext_build_types(loaded); } catch (error) { throw new ExtensionError(`extension: ${error.message}`); }
         typesBuilt = loaded.length > 0;
     }
