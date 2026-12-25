@@ -159,7 +159,7 @@ export const glyph = {
             // The remembered engraving symbol can outlive the square's current terrain.
             case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc((desc.bwengr ?? (ctx.loc?.typ === CORR)) ? S_ENGRCORR : S_ENGROOM) };
             case 'cmap': {
-                const cmap = desc.cmap >= 0 ? desc.cmap : desc.wallSymbol ? WALL_NAMES.indexOf(desc.wallSymbol) : (ctx.loc?.typ === NH.ROOM ? S_ROOM_C : S_STONE_C);
+                const cmap = desc.cmap != null && desc.cmap >= 0 ? desc.cmap : desc.wallSymbol ? WALL_NAMES.indexOf(desc.wallSymbol) : (ctx.loc?.typ === NH.ROOM ? S_ROOM_C : S_STONE_C);
                 if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
                 return {
                     kind: 'terrain', symbol: mapSymbol.enc(cmap),
