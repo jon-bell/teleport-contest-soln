@@ -604,7 +604,7 @@ function exportKnowledgeState(ctx) {
                 return [key, { ...objectTypeKnowledge.enc(key), encountered: true, nameKnown: true }];
             }),
         ]),
-        levelOverview: mapEntries(game._mapseen_entries ?? [], seen => overviewEntry(seen, ctx)),
+        levelOverview: mapEntries((game._mapseen_entries ?? []).filter(seen => !seen.duplicate), seen => overviewEntry(seen, ctx)),
         eggKnowledge: eggKnowledge(game.mvitals),
     };
 }
@@ -903,6 +903,7 @@ function restoreDungeonMetadata(ctx) {
     game.level_info = mapEntries(genLevels, l => [l.address.ledger, { flags: (l.visited && NH.VISITED) | (l.partExists && NH.LFILE_EXISTS) }]);
     game._mapseen_features = {};
     game._level_msrooms = {};
+    game._level_custom = {};
     for (const [, table] of OVERVIEW_FLAGS) game[table] = {};
     game._mapseen_entries = values(knowledge.levelOverview).map(mem => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, { ...mem, rooms: mem.rooms.filter(room => room.room !== null) }, ctx);
@@ -911,10 +912,12 @@ function restoreDungeonMetadata(ctx) {
         const key = levelKey(seen.lev);
         game._mapseen_features[key] = { ...seen.feat, ...C.pick(seen.flags, ['oracle', 'castle', 'castletune', 'ludios']) };
         game._level_msrooms[key] = seen.msrooms;
+        if (seen.custom != null) game._level_custom[key] = seen.custom;
         for (const [flag, table] of OVERVIEW_FLAGS) game[table][key] = seen.flags[flag];
         return assign(seen, seen.lev);
     });
-    game._level_custom = mapEntries(genLevels.filter(l => l.annotation != null), l => [levelKey(C.ledgerLevel(l.address.ledger)), nativeText.dec(l.annotation)]);
+    for (const l of genLevels) if (l.annotation != null)
+        game._level_custom[levelKey(C.ledgerLevel(l.address.ledger))] = nativeText.dec(l.annotation);
 }
 
 function restoreEntityRecords(part, ctx, parts) {
