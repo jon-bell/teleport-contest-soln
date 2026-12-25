@@ -226,10 +226,12 @@ GameMap.prototype[CLONE] = (src, copies, copyOf, detached) => {
     if (detached) return copy;
     copies.set(src, copy);
     const counterpart = counterpartGrids.get(src);
-    const locations = src.locations.map((column, x) => column.map((cell, y) => {
-        const reusable = counterpart?.[x][y];
-        return sameLocation(cell, reusable) ? reusable : new Location(cell);
-    }));
+    const locations = src.locations.map((column, x) => {
+        const reusable = counterpart?.[x];
+        const unchanged = (cell, y) => sameLocation(cell, reusable?.[y]);
+        return column.every(unchanged) ? reusable
+            : column.map((cell, y) => unchanged(cell, y) ? reusable[y] : new Location(cell));
+    });
     counterpartGrids.set(src, locations).set(copy, src.locations);
     for (const k of Object.keys(copy)) copy[k] = k === 'locations' ? locations : copyOf(copy[k]);
     return copy;

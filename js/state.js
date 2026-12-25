@@ -18,6 +18,7 @@ export const CLONE = Symbol('clone');
 const roots = [];
 const shared = new Set();
 let initialSessionState = null;
+let latestImages = new Map();
 
 /** Register a getter and setter for reassignable state, or pass fixed
  *  containers directly. Undo refills each fixed container in place. */
@@ -76,21 +77,29 @@ class CopyOnWriteLevels extends Map {
     forEach(fn, receiver) { for (const [key, value] of this) fn.call(receiver, value, key, this); }
 }
 
-// Copy an object graph iteratively (avoiding recursion depth limits on long
-// monster/object/worm chains), keeping aliasing and prototypes.  `copies` maps
-// objects that already have a counterpart; of those, the `inPlace` ones are
-// refilled from their original; `elsewhere` looks up the rest.
-function cloneGraph(source, copies, { inPlace = [], elsewhere, detached = false } = {}) {
+function sameItems(first, second) {
+    for (let i = 0; i < first.length; i++) if (!Object.is(first[i], second[i])) return false;
+    return first.length > 0 && first.length === second.length;
+}
+const isIndexedSequence = value => Array.isArray(value)
+    || (ArrayBuffer.isView(value) && !(value instanceof DataView));
+const matchesImage = (value, image) => isIndexedSequence(value)
+    ? !value.includes(undefined) && sameItems(value, image)
+    : sameItems(Object.values(value), Object.values(image))
+        && sameItems(Object.keys(value), Object.keys(image));
+
+function cloneGraph(source, copies, { inPlace = [], elsewhere, images, detached = false } = {}) {
     // Queue each container for a second pass. A shallow copy already holds
     // the original references. Only empty Maps and Sets also need their source.
     const pending = [];
     const needsCopy = v => typeof v === 'object' && v !== null && (detached || !v[IMMUTABLE]);
     const copyOf = value => {
-        if (!needsCopy(value) || (!detached && shared.size && shared.has(value))) return value;
+        if (!needsCopy(value) || (!detached && shared.has(value))) return value;
         let copy = copies.get(value) ?? elsewhere?.(value);
         if (copy !== undefined) return copy;
-        const clone = value[CLONE];
-        if (clone) {
+        const image = images?.get(value), clone = value[CLONE];
+        if (image && matchesImage(value, image)) copy = image;
+        else if (clone) {
             copy = clone(value, copies, copyOf, detached);
             // Save copies walk every field, including the whole location grid.
             if (detached) pending.push(copy);
@@ -183,9 +192,10 @@ export function captureState() {
     const store = game.levelStore &&= new CopyOnWriteLevels(rawEntries(game.levelStore));
     const images = store && new Map();
     if (store) copies.set(store, images);
-    const snapshot = cloneGraph({ game, roots: roots.map(r => r.get()) }, copies);
+    const snapshot = cloneGraph({ game, roots: roots.map(r => r.get()) }, copies, { images: latestImages });
     for (const [ledger, entry] of rawEntries(store))
         images.set(ledger, entry[IMMUTABLE] ? entry : captureStoredLevel(ledger, entry, copies));
+    latestImages = copies;
     return snapshot;
 }
 
@@ -197,6 +207,7 @@ function captureStoredLevel(ledger, entry, copies) {
     const own = new Map();
     let aliased = false;
     const image = cloneGraph(entry, own, {
+        images: latestImages,
         // `known !== object` excludes self-mapped shared handles (mockStorage/Lua VMs);
         // any other hit in `copies` means live state outside levelStore aliases into
         // this level, so it must join `copies` instead of being shared.
@@ -233,6 +244,7 @@ export function applyState(snapshot) {
     // as the active game to preserve outside references.
     for (const [ledger, entry] of stored ?? []) levels.set(ledger, cloneGraph(entry, copies));
     roots.forEach((root, i) => root.set?.(state.roots[i]));
+    latestImages = new Map([...copies].map(([image, live]) => [live, image]));
 }
 
 export function resetState() {

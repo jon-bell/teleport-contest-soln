@@ -102,17 +102,21 @@ function decodeRow(line, style) {
         if (col < COLS) cells[col] = styledCell(shown, color, attr);
         col++;
     }
-    return { cells: Object.freeze(cells), style: { color, attr, graphics } };
+    if (color !== style.color || attr !== style.attr || graphics !== style.graphics)
+        style = { color, attr, graphics };
+    return { cells: Object.freeze(cells), style };
 }
 
-// Attribute and graphics state can cross a newline.
+const PLAIN_STYLE = { color: DEFAULT_COLOR, attr: 0, graphics: false };
+const previousRows = [];
 function decodeScreen(text, cursor) {
     const lines = text.split('\n'), cells = Array(ROWS);
-    let style = { color: DEFAULT_COLOR, attr: 0, graphics: false };
+    let style = PLAIN_STYLE;
     for (let r = 0; r < ROWS; r++) {
-        const row = decodeRow(lines[r] ?? '', style);
-        cells[r] = row.cells;
-        style = row.style;
+        const line = lines[r] ?? '';
+        if (previousRows[r]?.line !== line || previousRows[r].start !== style)
+            previousRows[r] = { line, start: style, ...decodeRow(line, style) };
+        ({ cells: cells[r], style } = previousRows[r]);
     }
     // The cursor can move without changing the grid, even beyond the last row.
     const row = cursor?.[1] | 0, col = cursor?.[0] | 0;
