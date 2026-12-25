@@ -86,7 +86,7 @@ export function ext_api(mod) {
     const guardApi = (path, members) => new Proxy(members, {
         get(target, name) {
             if (hasOwn(target, name)) return target[name];
-            if (typeof name === 'string' && name !== 'then') missingApi(mod.id, `${path}.${name}`);
+            if (typeof name === 'string' && name !== 'then') refuseUnknownApi(mod.id, `${path}.${name}`);
         },
     });
     const { map, des, selection } = buildMapApi();
@@ -384,7 +384,7 @@ export function extractObject({ obj, within }) {
     reweigh(within);
 }
 
-function missingApi(id, path) {
+function refuseUnknownApi(id, path) {
     throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
 }
 
@@ -446,7 +446,7 @@ function expandDestructuring(code) {
     return code;
 }
 
-export function check_api_uses({ id, files }) {
+export function refuseUnknownApisInSource({ id, files }) {
     const api = ext_api({ id });
     for (const [path, source] of entries(files)) {
         if (path === 'module.json' || typeof source !== 'string') continue;

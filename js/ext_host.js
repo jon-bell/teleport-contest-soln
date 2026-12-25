@@ -78,9 +78,9 @@ export async function load() {
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     for (const listed of enabled()) {
         try {
-            const { ext_api, check_api_uses, views: apiViews } = await import('./ext_api.js');
+            const { ext_api, refuseUnknownApisInSource, views: apiViews } = await import('./ext_api.js');
             views = apiViews;
-            check_api_uses(listed);
+            refuseUnknownApisInSource(listed);
             const mod = { ...await import(module_entry_url(listed.files, listed.entry)), ...listed, listeners: {} };
             if (typeof mod.install !== 'function') invalid('no install(api)');
             if (mod.definition) check_definition(mod);
