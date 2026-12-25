@@ -7,7 +7,7 @@ import { NO_COLOR } from './terminal.js';
 import { assign_graphics } from './symbols.js';
 import { reset_customsymbols } from './utf8map.js';
 import { _engr_map } from './mklev.js';
-import { align_shift_cache } from './makemon.js';
+import { align_shift_cache, mongen_order_state } from './makemon.js';
 import { des_coder_state } from './sp_lev.js';
 import { ledger_no } from './dungeon.js';
 import { encode, int64, nativeText, monsterKey, mapSymbol, mapEntries, pick, definedFields, forEachCell, jsonEqual } from './livesnap_codecs.js';
@@ -137,7 +137,7 @@ export function presentationDocument(level, topline, history, ctx) {
         // A glyph can still occupy nul_gbuf's literal blank, or have paint from an earlier
         // symset/colour option. Glyph identity alone cannot describe these tty cells.
         extensions: { [TTY_EXTENSION]: structuredClone({
-            statusFit: Display.status_fit_state(), generator: des_coder_state(),
+            statusFit: Display.status_fit_state(), generator: des_coder_state(), mongenOrder: mongen_order_state(),
             // Status row one's erased tail must stay blank until the map repaints it.
             r1clean: [...game._r1clean ?? []],
             // Slot names give import order, not the last applied colour state.
@@ -231,6 +231,7 @@ export function restoreSplitText(parts) {
 
 export function restorePrivateTty(tty, history, historyLength, ctx) {
     if (tty.generator) des_coder_state(tty.generator);
+    mongen_order_state(tty.mongenOrder);
     if (tty.statusFit) Display.status_fit_state(tty.statusFit);
     game._r1clean = new Map(tty.r1clean ?? []);
     // Esc can leave the pending line outside the port's array. Its queued
