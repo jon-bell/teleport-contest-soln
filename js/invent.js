@@ -1,4 +1,4 @@
-import { Display, NH, ext } from './play.js';
+import { Display, NH, ext, stateRoot } from './play.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
 import { obj_extract_self_general } from './cmd.js';
@@ -1634,6 +1634,7 @@ export async function dopramulet() {
 
 const INUSE_HEADERS = ['', 'Miscellaneous', 'Worn Armor',
                        'Wielded/Readied Weapons', 'Accessories'];
+stateRoot(INUSE_HEADERS);
 
 /* C ref: invent.c:4698 tool_being_used(obj). */
 function tool_being_used(obj) {
