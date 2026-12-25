@@ -217,7 +217,7 @@ export function ext_api(mod) {
         passage(text) {
             checkType(ext.isString(/^[ -~\n]{0,65536}$/)(text), 'bad passage');
             restore_command_topline();
-            return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(line => ext.wrap_text(line)));
+            return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(ext.wrap_passage));
         },
         async createObject(spec, x, y) {
             if (x !== undefined) checkSquare(x, y);

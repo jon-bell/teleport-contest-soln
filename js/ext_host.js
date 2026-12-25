@@ -238,16 +238,17 @@ export function new_game() {
 
 // Passage lines and indented selector descriptions end at column 76.
 // Only a passage can break at a leading space or end with an empty row.
-export function wrap_text(line, description = false) {
-    const width = description ? 72 : 76, rows = [];
+const PASSAGE_WIDTH = 76, DESCRIPTION_WIDTH = 72;
+export const wrap_passage = line => wrap_line(line, PASSAGE_WIDTH, 0);
+export const wrap_description = text => wrap_line(text, DESCRIPTION_WIDTH, 1).filter(Boolean);
+function wrap_line(line, width, firstBreak) {
+    const rows = [];
     while (line.length > width) {
-        const space = line.lastIndexOf(' ', width);
-        const split = description ? space > 0 : space >= 0;
-        rows.push(line.slice(0, split ? space : width));
-        line = line.slice(split ? space + 1 : width);
+        const space = line.lastIndexOf(' ', width), breaksAtSpace = space >= firstBreak;
+        rows.push(line.slice(0, breaksAtSpace ? space : width));
+        line = line.slice(breaksAtSpace ? space + 1 : width);
     }
-    if (line || !description) rows.push(line);
-    return rows;
+    return [...rows, line];
 }
 
 // The configured modules, each with whether this game has it enabled.
@@ -288,8 +289,9 @@ export function mods_option(value, config_error) {
 // The selector's answer: `ids` are the modules left selected.  One the player
 // has just turned on wins a branch from one that was on before.
 export function selector_accept(ids) {
-    const was = game.ext.enabled;
-    select(ids.toSorted((a, b) => was.includes(a) - was.includes(b)));
+    const wasEnabled = id => game.ext.enabled.includes(id);
+    const newlyEnabled = ids.filter(id => !wasEnabled(id));
+    select([...newlyEnabled, ...ids.filter(wasEnabled)]);
 }
 
 // ── Loading (API.md, "Module identity and loading") ───────────────────────
