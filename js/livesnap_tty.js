@@ -48,9 +48,12 @@ function shiftHistoryIndexes(field, value, shift) {
 }
 // EOF defers wishes. The wizard-only options have no schema field, but our own reload keeps them.
 const TTY_OPTIONS = [
-    '_blTerrain', 'terrain_typ', 'sounds', 'getloc_travelmode', 'term_gone', 'monpolycontrol', 'menu_tab_sep',
-    'debug_hunger', 'debug_mongen',
+    '_blTerrain', 'terrain_typ', 'sounds', 'getloc_travelmode', 'term_gone', 'monpolycontrol',
+    'mon_polycontrol', 'mon_telecontrol', 'menu_tab_sep', 'debug_hunger', 'debug_mongen',
+    'bgcolors', 'wc_ascii_map', 'wc_tiled_map', 'wc2_guicolor', 'wc2_wraptext',
+    'idlecheckpoint', 'debug_overwrite_stairs', 'sanity_check', 'trav_debug', 'wizmgender', 'wizweight',
 ];
+const CRASH_OPTIONS = ['crash_name', 'crash_email', 'crash_urlmax'];
 // A cell can have three different glyphs. The level stores what the hero
 // remembers. Presentation records what is visible as differences from that
 // memory. Our tty extension keeps the pending buffer where it differs from
@@ -175,6 +178,7 @@ export function presentationDocument(level, topline, history, ctx) {
                 key => [key, shiftHistoryIndexes(key, game[key], -game._msg_history.length)],
             )),
             options: definedFields(game.iflags, TTY_OPTIONS),
+            crash: definedFields(game.gc, CRASH_OPTIONS),
             // A new symbol set changes this only at the next check_gold_symbol().
             ...game.iflags.invis_goldsym && { goldLabelFallback: true },
             paint: [...painted ?? []].map(([cellIndex, cell]) => [cellIndex, ...cellPaint(cell)]), buffer,
@@ -262,6 +266,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
         [game, ttyFieldNames(), {}],
         [game, Object.keys(tty.fields), decodePrivateValue(tty.fields)],
         [game.iflags, TTY_OPTIONS, tty.options],
+        [game.gc, CRASH_OPTIONS, tty.crash ?? {}],
     ]) {
         for (const key of fields) {
             if (key in src) target[key] = shiftHistoryIndexes(key, src[key], historyLength);
