@@ -2751,10 +2751,7 @@ export function show_glyph_cell(x, y, ch, color = NO_COLOR, decgfx = false, attr
         const held = backdrop ?? loc.disp_flushed_cell;
         loc.disp_capture_cell = landmark ? { ...held, color } : held;
     }
-    /* C display.c:2031-2052: an unchanged gbuf entry is not printed.
-     * A fuzzer more() returns before docorner (topl.c:209-210), so
-     * wrapped topline text still covers that unchanged glyph. */
-    else if (!sameUnexplored && !(loc.disp_capture_cell?.toplSpill && !_glyphChanged))
+    else if (!sameUnexplored)
         loc.disp_capture_cell = null;
     /* C display.c:2033-2052 compares glyph identity AND buffered paint.
      * An unexplored symbol override differs from nul_gbuf's literal blank
@@ -5948,9 +5945,6 @@ export function docorner_blank_utf8_captures(xmin, ymax) {
             invalidate_map_row(y);
             /* C display.c:2182-2185 row_refresh skips GLYPH_UNEXPLORED.
              * The erased terminal stays blank even with S_unexplored set. */
-            /* row_refresh really reprints this part of gbuf (display.c:2182),
-             * replacing any wrapped message text which covered it. */
-            if (loc?.disp_capture_cell?.toplSpill) loc.disp_capture_cell = null;
             // Imported physical paint matching gbuf is reprinted by row_refresh,
             // rather than erased like UTF8 held paint. Retain its descriptor too.
             const captured = loc?.disp_capture_cell;
