@@ -19,7 +19,7 @@ const { assign } = Object;
 
 export function monsterView(mon) {
     const speciesIndex = mon.mnum ?? mon.mndx;
-    const nativeName = Makemon.monPmname(speciesIndex, 0);
+    const nativeName = Makemon.monPmname(speciesIndex, NH.MALE);
     return {
         mid: mon.m_id,
         name: nativeName,
@@ -126,7 +126,7 @@ export function buildMonsterApi(mod) {
         async name(mid, text) {
             const mon = ownedMonster(mid);
             if (!mon || !text) return false;
-            christen_monst(mon, nativeText(text, 63));
+            christen_monst(mon, nativeText(text, NH.PL_PSIZ));
             newsym(mon.mx, mon.my);
             return true;
         },

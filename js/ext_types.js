@@ -73,14 +73,14 @@ const G_UNIQ = 0x1000, G_NOGEN = 0x0200, G_GENO = 0x0020, G_NOCORPSE = 0x0010;
 const M1_FLY = 0x1, M1_BREATHLESS = 0x400, M1_DIET = 0xe0000000;
 const DIET = { none: 0, carnivore: 0x20000000, herbivore: 0x40000000, omnivore: 0x60000000, metal: 0x80000000 };
 const LEVEL = 1, DIFFICULTY = 2, GENO = 3, ALIGNMENT = 4, RESISTS = 5, FLAGS1 = 6, SPEED = 9;
-const isPlain = isString(/^[ -9;-~]{1,40}$/);   // 1 to 40 printable characters, no ':'
+const isTypeName = isString(/^[ -9;-~]{1,40}$/);   // 1 to 40 printable characters, no ':'
 const SPEC_RANGES = {
-    object: [['weight', 0, 30000], ['cost', 0, 30000]],
-    artifact: [['cost', 0, 100000]],
-    monster: [['level', 0, 49], ['speed', 0, 60], ['ac', -40, 10],
-        ['magic_resistance', 0, 100], ['alignment', -20, 20], ['weight', 0, 30000], ['nutrition', 0, 30000]],
+    object: { weight: [0, 30000], cost: [0, 30000] },
+    artifact: { cost: [0, 100000] },
+    monster: { level: [0, 49], speed: [0, 60], ac: [-40, 10], magic_resistance: [0, 100],
+        alignment: [-20, 20], weight: [0, 30000], nutrition: [0, 30000] },
 };
-const inSpecRanges = (spec, kind) => SPEC_RANGES[kind].every(([field, low, high]) =>
+const inSpecRanges = (spec, kind) => Object.entries(SPEC_RANGES[kind]).every(([field, [low, high]]) =>
     spec[field] === undefined || intRange(spec[field], low, high));
 
 function object_type(spec) {
@@ -88,12 +88,13 @@ function object_type(spec) {
     const oclass = MKOBJ_OC_CLASS[like];
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id) };
     // Disallow spellbooks other than "novel", plus coins, ball, chain, and venom.
-    if ((oclass === NH.SPBOOK_CLASS && spec.like !== 'novel') || [NH.COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
+    const isSpellbookExceptNovel = oclass === NH.SPBOOK_CLASS && spec.like !== 'novel';
+    if (isSpellbookExceptNovel || [NH.COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS].includes(oclass))
         invalid(`${spec.id} may not be like ${spec.like}`);
     // Is_box() and Is_container() answer `box` for this type; a type made like
     // "sack", "bag of holding" or any other template is not a container.
     type.box = ['large box', 'chest'].includes(spec.like);
-    if (!inSpecRanges(spec, 'object') || !isPlain(type.name)
+    if (!inSpecRanges(spec, 'object') || !isTypeName(type.name)
         || OC_NAME.includes(type.name) || Object.values(types.objects).some((other) => other.name === type.name)
         || (spec.holds === false && !type.box)
         || (spec.fixed !== undefined && !isString(/^[ -~]{1,80}$/)(spec.fixed)))
@@ -140,7 +141,7 @@ function monster_type(spec) {
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id), row };
     if (row[GENO] & G_UNIQ) invalid(`${spec.id} is like a unique monster`);
     if (!inSpecRanges(spec, 'monster')
-        || !isPlain(type.name) || (spec.killer !== undefined && !isPlain(spec.killer))
+        || !isTypeName(type.name) || (spec.killer !== undefined && !isTypeName(spec.killer))
         || MONS_PMNAMES.some((names) => names.includes(type.name)))
         type_error(spec.id);
     for (const [field, index] of [['level', LEVEL], ['speed', SPEED], ['alignment', ALIGNMENT]])
@@ -182,7 +183,7 @@ function registerArtifact(mod, spec) {
     const object = types.objects[objectId];
     if (!object?.mods.has(mod)) unknownName(objectId, 'object type of the module');
     const type = { ...spec, identified: Boolean(identified), object, index: ARTILIST.length + 1 };
-    if (!isPlain(name) || !inSpecRanges(spec, 'artifact')
+    if (!isTypeName(name) || !inSpecRanges(spec, 'artifact')
         || ARTILIST.some((other) => other.name.toLowerCase() === name.toLowerCase()))
         type_error(id);
     ARTILIST.push({ name, otyp: object.like, mod_id: object.id,

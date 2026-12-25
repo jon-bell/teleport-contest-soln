@@ -28,8 +28,8 @@ const { assign, entries, hasOwn, fromEntries } = Object;
 export const checkType = (ok, msg) => {
     if (!ok) throw new TypeError(msg);
 };
-export const nativeText = (text, limit = Infinity) => Array.from(
-    new TextEncoder().encode(typeof text === 'string' ? text.slice(0, limit + 1) : text).subarray(0, limit),
+export const nativeText = (text, maxBytes = Infinity) => Array.from(
+    new TextEncoder().encode(text).subarray(0, maxBytes),
     byte => String.fromCharCode(byte)
 ).join('');
 export const isMapPair = at => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && NH.isok(...at);
@@ -39,8 +39,9 @@ export const checkSquare = (x, y) => {
 };
 export const isWater = typ => typ === NH.POOL || typ === NH.MOAT;
 // Native glyphs and flags; unsupported glyphs retain nhl_getmap's fallback.
-const MAPCHR = fromEntries([...' |SHP}TLF+#{.'].map(ch => [check_mapchr(ch), ch]));
-const mapchr = typ => MAPCHR[typ] ?? (typ >= NH.HWALL && typ <= NH.DBWALL ? '-' : 'x');
+const MAPCHR_BY_TYP = fromEntries([...' |SHP}TLF+#{.'].map(ch => [check_mapchr(ch), ch]));
+const UNSUPPORTED_MAPCHR = 'x';
+const mapchr = typ => MAPCHR_BY_TYP[typ] ?? (typ >= NH.HWALL && typ <= NH.DBWALL ? '-' : UNSUPPORTED_MAPCHR);
 const TERRAIN_FLAGS = {
     [NH.DOOR]: { broken: NH.D_BROKEN, isopen: NH.D_ISOPEN, closed: NH.D_CLOSED, locked: NH.D_LOCKED, trapped: NH.D_TRAPPED },
     [NH.ALTAR]: { shrine: 8 },
