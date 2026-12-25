@@ -1,5 +1,5 @@
 import {
-    Display, material, ext_hook, ext_obj, object_hook,
+    Display, ext, material, object_hook,
     Is_box, Is_container, stateRoot, stateShared,
 } from './play.js';
 // Phase II command-loop, undo, and extension hooks (README.md, UNDO.md, API.md):
@@ -12,7 +12,7 @@ import {
 //   - Extension hooks: can_do_extcmd() dispatches `cmd_before` ('handled' = 1 turn, false = veto);
 //     _pickup_lift_list() dispatches `pickup`; _do_look_lookat() supplies mapdesc text
 //     for farlook, including unambiguous symbols, traps and engravings; _drop_doname()/doname_body()/_weapon_prinv_line() suppress "empty " when
-//     `ext_obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
+//     `ext.obj(obj)?.holds === false` and use `Is_box`/`Is_container`.
 import { _IA_EXPENSIVE_CAMERA_OTYP } from './const.js';
 import * as Undo from './undo.js';
 import { encumber_msg } from './pickup.js';
@@ -853,7 +853,7 @@ async function can_do_extcmd(extcmd) {
         return false;
     /* The extension modules' cmd_before listeners: false vetoes the command,
      * 'handled' takes its place for one turn. */
-    const answer = await ext_hook('cmd_before', extcmd.name);
+    const answer = await ext.hook('cmd_before', extcmd.name);
     if (answer !== undefined) return answer;
     if (!wizard() && (ecflags & WIZMODECMD_F)) {
         await pline(`Unavailable command '${extcmd.name}'.`);
@@ -2250,7 +2250,7 @@ function inventory_special_choice(lets, want_reply) {
 // The "empty" prefix also applies to hollow statues. A module can
 // explicitly disable storage on a type based on a native container.
 function empty_container(obj, isStatue) {
-    return (Is_container(obj) || isStatue) && !obj.cobj && ext_obj(obj)?.holds !== false;
+    return (Is_container(obj) || isStatue) && !obj.cobj && ext.obj(obj)?.holds !== false;
 }
 
 // C ref: invent.c:2986 display_inventory(lets, want_reply) → dispinv_with_action's
@@ -3399,7 +3399,7 @@ async function flooreffects_fire_damage(obj, force, x, y) {
         return false;
 
     if (Is_container(obj) || otyp === _LD_STATUE) {
-        switch (ext_obj(obj) ? 0 : otyp) { /* a module box is neither chest nor large box */
+        switch (ext.obj(obj) ? 0 : otyp) { /* a module box is neither chest nor large box */
         case _LD_STATUE:
         case _LD_ICE_BOX:
             return false; /* Immune */

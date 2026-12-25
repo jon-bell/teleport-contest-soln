@@ -95,7 +95,7 @@ export function buildMonsterApi(mod) {
             if (!mon) return false;
             const pack = objChain(mon.minvent);
             const obj = pack.find(o => o.o_id === oid), box = pack.find(o => o.o_id === containerOid);
-            if (!obj || !box || obj === box || obj.owornmask || !ext.isContainer(box) || OC_NAME[box.otyp] === 'bag of tricks'
+            if (!obj || !box || obj === box || obj.owornmask || !ext.Is_container(box) || OC_NAME[box.otyp] === 'bag of tricks'
                 || ext.obj(box)?.holds === false) return false;
             Obj.obj_extract_self(obj);
             await Obj.add_to_container(box, obj);

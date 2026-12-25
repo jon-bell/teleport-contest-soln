@@ -5433,7 +5433,7 @@ export async function water_damage(obj, ostr, force) {
             }
         }
         return ER_GREASED;
-    } else if (ext.isContainer(obj)
+    } else if (ext.Is_container(obj)
                && (!_wd_Waterproof_container(obj)
                    || (obj.cursed && !rn2(3)))) {
         /* C trap.c:4750-4757 — water gets into a non-waterproof container (or a
@@ -5599,7 +5599,7 @@ const _WD_LARGE_BOX = 214, _WD_CHEST = 215, _WD_ICE_BOX = 216,
       _WD_OILSKIN_SACK = 218, _WD_BAG_OF_TRICKS = 220;
 function _wd_Waterproof_container(o) {
     const t = o.otyp | 0;
-    return t === _WD_OILSKIN_SACK || t === _WD_ICE_BOX || ext.isBox(o);
+    return t === _WD_OILSKIN_SACK || t === _WD_ICE_BOX || ext.Is_box(o);
 }
 const _CAN_OF_GREASE_OTYP = 240, _TOWEL_OTYP = 234;  /* js/read.js:91, js/engrave.js:37 */
 const _WD_SCROLL_CLASS = 9, _WD_SPBOOK_CLASS = 10, _WD_POTION_CLASS = 8;

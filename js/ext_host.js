@@ -124,8 +124,8 @@ export function ext_hook(event, payload) {
     if (!listeners.length) return;
     return (async () => {
         const stop = HOOK_STOP_RULES[event];
-        for (let i = 0; i < listeners.length; i++) {
-            let answer = listeners[i](cloneData(payload));
+        for (const listener of listeners) {
+            let answer = listener(cloneData(payload));
             if (answer && typeof answer.then === 'function') answer = await answer;
             if (stop(answer, payload)) return answer;
         }
@@ -137,7 +137,8 @@ export function ext_hook(event, payload) {
 // first pline() is the door line.  pline.js checks door_pending() and calls
 // door_message(), which clears `doorEvent` immediately so only that first
 // line is intercepted (leaving later blast/damage lines native).  Passing
-// `x === undefined` (e.g., a box lock or non-door dig line) disarms the hook.
+// `x === undefined` (e.g., a box lock or non-door dig line) disarms the hook, as
+// does clear_door() where the native line was never printed.
 let doorEvent = null;
 export function door(x, y, action, command, print, ...args) {
     doorEvent = loaded.length && x !== undefined ? { x, y, level: level_id(), action, command } : null;
@@ -147,6 +148,7 @@ export function door(x, y, action, command, print, ...args) {
 // Bind only the command and square. Arm the hook when its message is due.
 export const doorAt = (x, y, command) => (action, ...args) => door(x, y, action, command, ...args);
 export const door_pending = () => doorEvent !== null;
+export const clear_door = () => { doorEvent = null; };
 export function door_message(message) {
     const event = { ...doorEvent, message };
     doorEvent = null;
@@ -342,7 +344,7 @@ function check_definition({ definition: branch, replaces }) {
     const optional = (value, test) => value === undefined || test(value);
     const conducts = branch.conducts ?? [];
     // each state key a level may name: a key, and no two levels the same one
-    const keyed = field => {
+    const uniqueStateKeys = field => {
         const names = levels.map(level => level[field]).filter(key => key !== undefined);
         return distinct(names) && names.every(stateKey);
     };
@@ -353,7 +355,7 @@ function check_definition({ definition: branch, replaces }) {
     const valid = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
         && title(branch.displayName) && optional(branch.rulesName, title) && branch.direction === 'up'
         && isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
-        && LEVEL_STATE_KEYS.every(keyed)
+        && LEVEL_STATE_KEYS.every(uniqueStateKeys)
         && isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
         && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text))
         && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id) && !nativeLevel(level.id)
@@ -387,12 +389,8 @@ export function builder(file) {
 // 1.  A level's ledger number, the N of its save id `level:N`, is its
 // dungeon's ledger_start plus its dungeon level.
 
-function here() {
-    const levels = branchLevels();
-    if (!levels) return;
-    const { dnum, dlevel } = game.u.uz;
-    if (dnum === game.sokoban_dnum) return levels[levels.length - dlevel];
-}
+const branchLevelAt = dlevel => branchLevels()?.at(-dlevel);
+const here = () => branchMod && game.u.uz.dnum === game.sokoban_dnum ? branchLevelAt(game.u.uz.dlevel) : undefined;
 
 export const level_id = () => here()?.id || null;
 const branch_state = (key) => key && game.ext.state[branchMod.id][key];
@@ -437,10 +435,7 @@ export function stashes() {
     return result;
 }
 // Whether the branch level at dungeon level `dlevel` is solved: its completionState is true.
-export function level_solved(dlevel) {
-    const levels = branchLevels();
-    return levels && branch_state(levels[levels.length - dlevel]?.completionState) === true;
-}
+export const level_solved = dlevel => branchMod && branch_state(branchLevelAt(dlevel)?.completionState) === true;
 
 // A special level's name in the wizard's level lists and the overview.
 export const level_name = (id) =>
@@ -458,7 +453,7 @@ export function dungeon_table(table) {
     const placed = levels.map((level, index) => ({ name: level.id, base: levels.length - index }));
     return table.map((dungeon) => (dungeon.name !== 'Sokoban' ? dungeon : {
         name: 'Sokoban', base: levels.length, alignment: 'neutral', flags: ['mazelike'], entry: -1, branches: [],
-        levels: placed.toSorted((a, b) => a.base - b.base),
+        levels: placed.toReversed(),
     }));
 }
 
@@ -554,7 +549,4 @@ export function restore(moduleState) {
 }
 
 // Gameplay qualifies these names with the ext namespace.
-export {
-    ext_obj as obj, ext_mon as mon, ext_hook as hook,
-    Is_box as isBox, Is_container as isContainer, ext_loaded as loaded,
-};
+export { ext_obj as obj, ext_mon as mon, ext_hook as hook, ext_loaded as loaded };
