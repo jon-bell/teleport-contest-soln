@@ -125,7 +125,7 @@ const MONSTER_COLUMNS = [
 ];
 const type_error = id => invalid(`${id} has a field out of range or a name in use`);
 const unknownName = (word, what) => invalid(`no ${what} "${word}"`);
-const named = (table, word, what) => word in table ? table[word] : unknownName(word, what);
+const named = (table, word, what) => Object.hasOwn(table, word) ? table[word] : unknownName(word, what);
 const default_name = (id) => id.slice(id.indexOf(':') + 1).replaceAll('_', ' ');
 const color_of = (name) => colornames.find((entry) => entry.name === name && entry.color !== NO_COLOR)?.color
     ?? unknownName(name, 'color');
@@ -179,7 +179,7 @@ function monster_type(spec) {
 function registerArtifact(mod, spec) {
     const { id, name, object: objectId, cost, identified } = spec;
     const object = types.objects[objectId];
-    if (!object?.mods.has(mod)) unknownName(objectId, 'object type of the module');
+    if (!object?.mods?.has(mod)) unknownName(objectId, 'object type of the module');
     const type = { ...spec, identified: Boolean(identified), object, index: ARTILIST.length + 1 };
     if (!isTypeName(name) || !inSpecRanges(spec, 'artifact')
         || ARTILIST.some((other) => other.name.toLowerCase() === name.toLowerCase()))
