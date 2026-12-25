@@ -11,7 +11,7 @@ import {
 import { GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME } from './livesnap_options.js';
 import { COMMAND_CONTEXT, resumableCommandWork } from './livesnap_command_context.js';
 import { DISPLAY_OPTIONS, MAP_WINDOW, symbolNames } from './livesnap_presentation.js';
-import { MODULES, COLUMN_DEFAULTS, bundleDefaults } from './livesnap_defaults.js';
+import { MODULES, allDefaultColumnsPresentInImport, bundleDefaults, columnDefault } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import * as Tty from './livesnap_tty.js';
 import { spkeys_binds } from './cmd.js';
@@ -396,8 +396,6 @@ const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l
 
 const LEVEL_FIRST_X = 0;
 
-const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][field];
-
 // A column covers the entire map (80 × 21 cells), one value per y * width + x.
 // Compress whole columns only. Default cells inside a present column stay.
 // Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
@@ -423,15 +421,15 @@ function compressMapColumns(level, ctx) {
         return column.some(value => value !== defaultValue);
     }
     const columns = fromEntries(entries(allColumns).filter(([f, col]) => hasNonDefaultCell(f, col)));
-    // Keep supplied constant-column shape while deriving values from live cells.
-    const supplied = level._livesnapConstantColumns;
-    for (const f of supplied?.columns ?? []) columns[f] ??= mapColumn(columnDefault(f));
+    // Export these columns again even while every live cell holds the default.
+    const presentInImport = level._livesnapDefaultColumnsPresentInImport;
+    for (const f of presentInImport?.columns ?? []) columns[f] ??= mapColumn(columnDefault(f));
     return {
         width: NH.COLNO, height: NH.ROWNO, cellOrder: 'row-major-yx', columns,
         memory: {
-            ...mapEntries((supplied?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
+            ...mapEntries((presentInImport?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
                 f => [f, mapColumn(columnDefault(f, 'cellMemoryColumns'))]),
-            ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || supplied?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
+            ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || presentInImport?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
             ...hasNonDefaultCell('terrain', lastSeenTerrain) && { lastSeenTerrain },
         },
     };
@@ -955,10 +953,6 @@ function restoreMonsterOccupancy(fmon) {
     }
 }
 
-// The columns a save spelled out though every cell holds the default. The next export repeats them.
-const constantColumns = (columns, group) => keys(columns).filter(field => field !== 'lastSeenTerrain'
-    && columns[field].every(value => C.jsonEqual(value, columnDefault(field, group))));
-
 // Decode positions and map bits before connecting the chains. A stair
 // records a local square and a destination level. Its presence neither
 // supplies a remote coordinate nor repaints terrain changed by a wizard.
@@ -968,9 +962,9 @@ function restoreLevelView(part, base) {
     const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, LEVEL_FIRST_X);
-    level._livesnapConstantColumns = {
-        columns: constantColumns(part.map.columns, 'mapColumns'),
-        memory: constantColumns(part.map.memory, 'cellMemoryColumns'),
+    level._livesnapDefaultColumnsPresentInImport = {
+        columns: allDefaultColumnsPresentInImport(part.map.columns, 'mapColumns'),
+        memory: allDefaultColumnsPresentInImport(part.map.memory, 'cellMemoryColumns'),
     };
     const rooms = part.roomOrder.map(id => assign(
         levelRoom.dec(part.rooms[id], ctx, ctx.room(id)), { roomnoidx: idNum(id) }));

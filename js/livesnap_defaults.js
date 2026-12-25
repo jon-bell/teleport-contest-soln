@@ -3,6 +3,7 @@
 // Only properties marked x-livesnap-default can disappear on export.
 // Import fills absent defaults before any field codec reads the record.
 import { TERRAIN_DEFAULTS } from './livesnap_map_levels.js';
+import { jsonEqual } from './livesnap_codecs.js';
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 export const MODULES = 'ai.mazesofmenace.phase2.modules.v1';
 const schemaDefs = schema.$defs;
@@ -58,6 +59,11 @@ export function bundleDefaults(bundle, mode) {
     for (const { key, like } of [...objectTypes, ...monsterTypes]) moduleTemplates.set(key, like);
     return portableSaveDefaults(bundle, schemaDefs.bundle, mode === 'restore');
 }
+
+export const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][field];
+// The columns a save spelled out though every cell holds the default. The next export repeats them.
+export const allDefaultColumnsPresentInImport = (columns, group) => Object.keys(columns).filter(field => field !== 'lastSeenTerrain'
+    && columns[field].every(value => jsonEqual(value, columnDefault(field, group))));
 
 /** Whether `value` is in the union arm `node`, judged by its type and tags. */
 function matchesArm(value, node) {
