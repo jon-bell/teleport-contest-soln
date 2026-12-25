@@ -159,7 +159,8 @@ export function door_message(message) {
 
 // The loaded modules' types (ext_types.js builds them): object and artifact
 // types by id, monster types by species index.
-export const emptyTypes = () => ({ objects: {}, monsters: {}, artifacts: {}, artifactsByIndex: {} });
+const nullMap = () => Object.create(null);
+export const emptyTypes = () => ({ objects: nullMap(), monsters: nullMap(), artifacts: nullMap(), artifactsByIndex: nullMap() });
 export const types = emptyTypes();
 // The module type of an object, or of the species `mndx`; undefined for
 // NetHack's own.
@@ -542,10 +543,14 @@ export const reflections = () => (!loaded.length ? []
 // absent from `saved` do not survive; no default merging), and the active
 // level's transient reflection overlays are rebuilt directly from its
 // `reflectionState` ([sx, sy, tx, ty] -> "tx,ty": [sx, sy]).
+const isReflectionTuple = entry => isArray(entry) && entry.length === 4
+    && intRange(entry[0], 1, 79) && intRange(entry[1], 0, 20)
+    && intRange(entry[2], 1, 79) && intRange(entry[3], 0, 20);
 export function restore(moduleState) {
     for (const { id } of loaded) game.ext.state[id] = cloneData(moduleState?.[id] ?? { __host_enabled: true });
     const targets = branch_state(here()?.reflectionState);
     game.ext.reflect = fromEntries((isArray(targets) ? targets : [])
+        .filter(isReflectionTuple)
         .map(([sx, sy, tx, ty]) => [`${tx},${ty}`, [sx, sy]]));
 }
 
