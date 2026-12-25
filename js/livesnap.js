@@ -88,9 +88,10 @@ export function exportPortableSave(config, topline) {
     return record;
 }
 
+const refuse = why => { throw new Error(`livesnap: ${why}`); };
+
 // Preflight runs before the adapter closes the current session.
 export function validatePortableSaveBeforeSessionClose(record, config) {
-    const refuse = why => { throw new Error(`livesnap: ${why}`); };
     if (record?.format !== SESSION_FORMAT) refuse(`not a ${SESSION_FORMAT} record`);
     const { global, presentation } = record.game?.parts ?? {};
     const ruleset = record.game?.manifest?.ruleset;
@@ -98,13 +99,19 @@ export function validatePortableSaveBeforeSessionClose(record, config) {
         || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
     const levelParts = [record.game.manifest.currentLevel, ...(record.game.manifest.levels ?? []).map(level => level.part?.partId)];
     for (const partId of levelParts) if (!record.game.parts[partId]) refuse(`level part ${partId} is missing`);
-    validatePortableWornMasks(record.game.parts, refuse);
+    validatePortableWornMasks(record.game.parts);
     if (global.rng?.boundaryReseeding) refuse('boundary reseeding is not supported');
-    validatePortableSettings(record, config, global, presentation, refuse);
+    const flags = global.gameplayFlags;
+    validateRulesAndSymbols(flags, presentation?.displayOptions ?? {});
+    validateCommandBindings(flags.commandBindings ?? []);
+    validateCommandAutocompletions(flags.commandAutocompletions ?? []);
+    validateLaunchConfig(record, config);
+    validateModules(record.config?.jsModules, global.extensions?.[MODULES], config?.jsModules ?? []);
+    validateLightSourceIds(global);
 }
 
 const withLaunchDefaults = config => ({ ...config, tzOffset: config?.tzOffset ?? 0, nethackrc: config?.nethackrc ?? '' });
-function validateLaunchConfig(record, config, refuse) {
+function validateLaunchConfig(record, config) {
     const launchConfig = withLaunchDefaults(config), savedConfig = withLaunchDefaults(record.config);
     for (const key of CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
 }
@@ -127,7 +134,7 @@ export async function importPortableSave(record) {
     // Check the identity fields in launch order, regardless of JSON property order.
     if (saved.length !== loaded.length || saved.some((mod, i) =>
         keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
-        throw new Error('livesnap: saved module identity or order differs');
+        refuse('saved module identity or order differs');
     const ctx = importContext(global);
 
     // Restore global state and fill shared entity shells before relinking levels.
@@ -298,7 +305,8 @@ export async function importPortableSave(record) {
             _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
-        restorePrngStreams(global.rng);
+        game.coreCtx = restoreIsaac64Stream(global.rng.core);
+        game.dispCtx = restoreIsaac64Stream(global.rng.display);
         if (savedTty) return Tty.restorePrivateTty(structuredClone(savedTty), history, len, ctx);
 
         // Portable-only import keeps the redraw. It populated just one
@@ -316,11 +324,6 @@ function exportPortablePrngStreams() {
     };
 }
 
-function restorePrngStreams(streams) {
-    game.coreCtx = restoreIsaac64Stream(streams.core);
-    game.dispCtx = restoreIsaac64Stream(streams.display);
-}
-
 /** Make newgame() build the record's character without asking anything. */
 export function prepareSavedCharacterWithoutPrompts(record) {
     const { player } = record.game.parts.global;
@@ -329,8 +332,8 @@ export function prepareSavedCharacterWithoutPrompts(record) {
     if (String(nativeText.enc(game.plname)) !== player.name) game.plname = nativeText.dec(player.name);
     game.flags.initalign = C.enums.alignment.findIndex(e => e.key === player.alignment);
     game.tutorial_set_in_config = true;
-    const enabledIds = new Set(ids(record.config.jsModules ?? []));
-    game.ext.enabled = ext.list().filter(module => enabledIds.has(module.id)).map(module => module.id);
+    const savedIds = ids(record.config.jsModules ?? []);
+    game.ext.enabled = ids(ext.list()).filter(id => savedIds.includes(id));
 }
 
 const pileChain = C.chain('object', 'nexthere');
@@ -394,7 +397,6 @@ function ownedEntities(ctx) {
 const partLights = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l.record);
 
 const LEVEL_FIRST_X = 0;
-const MAP_CELL_COUNT = NH.COLNO * NH.ROWNO;
 
 const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][field];
 
@@ -404,7 +406,7 @@ const columnDefault = (field, group = 'mapColumns') => COLUMN_DEFAULTS[group][fi
 // decomposed fields have no independent source. Empty object and
 // objectColor columns both use null, even for a colored remembered glyph.
 function compressMapColumns(level, ctx) {
-    const mapColumn = value => Array(MAP_CELL_COUNT).fill(value);
+    const mapColumn = value => Array(NH.COLNO * NH.ROWNO).fill(value);
     const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
     C.forEachCell(level.locations, LEVEL_FIRST_X, (loc, cellIndex) => {
         const cell = mapCell.enc(loc);
@@ -534,7 +536,7 @@ function modulesExtension() {
 
 // ── 11 dungeon, knowledge, progress, overlays ──────────────────────────────
 /** The port keeps a level's #annotate text in game._level_custom["dnum:dlevel"] (dungeon.js). */
-const annotationKey = ledger => values(C.ledgerLevel(ledger)).join(':');
+const levelKey = ({ dnum, dlevel }) => `${dnum}:${dlevel}`;
 const THEME_ALIGNMENTS = { law: 'lawful', neutral: 'neutral', chaos: 'chaotic' };
 function exportDungeonState(ctx) {
     const branches = game._dungeon_branches.map(right => encode(BRANCH, right, ctx));
@@ -560,7 +562,7 @@ function exportDungeonState(ctx) {
         generatedLevels: mapEntries([...generated], ledger => [`level:${ledger}`, {
             level: `level:${ledger}`, address: levelAddress.enc(C.ledgerLevel(ledger), ctx),
             visited: !!(game.level_info?.[ledger]?.flags & NH.VISITED), partExists: ctx.views.has(ledger),
-            annotation: C.optionalText.enc(game._level_custom?.[annotationKey(ledger)]),
+            annotation: C.optionalText.enc(game._level_custom?.[levelKey(C.ledgerLevel(ledger))]),
         }]),
         ...encode(DUNGEON_NUMBERS, game, ctx), levelAnchors: encode(LEVEL_ANCHORS, game, ctx),
         planeBubbleTraversal: bubbles_up() ? 'forward' : 'reverse',
@@ -574,7 +576,7 @@ const OVERVIEW_FLAGS = LEVEL_MEMORY_FLAGS.filter(([, flag]) => flag !== 'oracle'
     .map(([, flag]) => [flag, '_level_' + (tableNames[flag] ?? flag)]);
 function overviewEntry(seen, ctx) {
     const ledger = ledger_no(seen);
-    const key = `${seen.dnum}:${seen.dlevel}`, feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
+    const key = levelKey(seen), feat = game._mapseen_features?.[key] ?? seen.feat ?? {};
     const flags = { ...seen.flags, oracle: feat.oracle };
     for (const [flag, table] of OVERVIEW_FLAGS)
         flags[flag] = game[table]?.[key] ?? seen.flags?.[flag];
@@ -753,12 +755,11 @@ function exportGlobalDocument(ctx) {
 // inventories. Inventory, tutorial and transit chains belong to global.
 // Used-up bill objects are also global, but their shopkeepers belong to
 // levels. Assign every owner before encoding any cross-part references.
-const defaultGameId = (seed, datetime) => `game:${seed}:${datetime}`;
 function exportContext(config, current) {
     const owners = new Map();
     const ctx = {
         game, part: 'global', owners, moduleMemory: [],
-        gameId: game._livesnapGameId ?? defaultGameId(config.seed, config.datetime),
+        gameId: game._livesnapGameId ?? `game:${config.seed}:${config.datetime}`,
     };
     const views = ctx.views = collectActiveAndStoredLevels(current);
     // Both chains own objects. Recurse through contents or a monster's
@@ -815,7 +816,7 @@ function exportContext(config, current) {
 // at the command prompt the record was taken at.
 
 /** FIELDS.md 1984-1997: equipment references and worn masks have one authority. */
-function validatePortableWornMasks(parts, refuse) {
+function validatePortableWornMasks(parts) {
     const rules = C.registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));
     const bits = names => names.reduce((m, name) => m | flags.get(name), 0n);
     const mask = object => BigInt(object?.wornMask ?? 0);
@@ -870,19 +871,15 @@ function restoreDungeonMetadata(ctx) {
     const { dungeon, knowledge } = ctx.global;
     // Each dungeon tracks whether its themes are loaded. The first
     // loaded dungeon supplies the alignment order shared by all of them.
-    const loaded = {};
-    let themed;
+    let themedAlignments;
+    game._luathemes_loaded = {};
     game.dungeons.forEach((rec, dnum) => {
         const saved = dungeon.dungeons[C.dungeonName(dnum)];
         decode(DUNGEON, rec, saved, ctx);
-        const order = saved.themedRoomsAlignmentOrder;
-        if (order) {
-            loaded[dnum] = true;
-            themed ??= order;
-        }
+        if (saved.themedRoomsAlignmentOrder) game._luathemes_loaded[dnum] = true;
+        themedAlignments ??= saved.themedRoomsAlignmentOrder;
     });
-    game._luathemes_loaded = loaded;
-    if (themed) game._themedAlign = themed.map(n => keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === n));
+    if (themedAlignments) game._themedAlign = themedAlignments.map(n => keys(THEME_ALIGNMENTS).find(lua => THEME_ALIGNMENTS[lua] === n));
     game._dungeon_branches = dungeon.branchOrder.map(id => decode(BRANCH, {}, dungeon.branches[id], ctx));
     game._livesnapBranchKeys = keys(dungeon.branches);
     game._livesnapBranchTraversal = dungeon.branchOrder.join();
@@ -900,14 +897,14 @@ function restoreDungeonMetadata(ctx) {
     game._mapseen_entries = values(knowledge.levelOverview).map(mem => {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(entry => entry.id === seen.br.id);
-        const key = `${seen.lev.dnum}:${seen.lev.dlevel}`;
+        const key = levelKey(seen.lev);
         const { oracle, castle, castletune, ludios } = seen.flags;
         game._mapseen_features[key] = { ...seen.feat, oracle, castle, castletune, ludios };
         game._level_msrooms[key] = seen.msrooms;
         for (const [flag, table] of OVERVIEW_FLAGS) game[table][key] = seen.flags[flag];
         return assign(seen, seen.lev);
     });
-    game._level_custom = mapEntries(genLevels.filter(l => l.annotation != null), l => [annotationKey(l.address.ledger), nativeText.dec(l.annotation)]);
+    game._level_custom = mapEntries(genLevels.filter(l => l.annotation != null), l => [levelKey(C.ledgerLevel(l.address.ledger)), nativeText.dec(l.annotation)]);
 }
 
 function restoreEntityRecords(part, ctx, parts) {
@@ -961,6 +958,10 @@ function restoreMonsterOccupancy(fmon) {
     }
 }
 
+// The columns a save spelled out though every cell holds the default. The next export repeats them.
+const constantColumns = (columns, group) => keys(columns).filter(field => field !== 'lastSeenTerrain'
+    && columns[field].every(value => C.jsonEqual(value, columnDefault(field, group))));
+
 // Decode positions and map bits before connecting the chains. A stair
 // records a local square and a destination level. Its presence neither
 // supplies a remote coordinate nor repaints terrain changed by a wizard.
@@ -970,6 +971,10 @@ function restoreLevelView(part, base) {
     const made = new Map(), room = id => made.get(id) ?? made.set(id, {}).get(id);
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, LEVEL_FIRST_X);
+    level._livesnapConstantColumns = {
+        columns: constantColumns(part.map.columns, 'mapColumns'),
+        memory: constantColumns(part.map.memory, 'cellMemoryColumns'),
+    };
     const rooms = part.roomOrder.map(id => assign(
         levelRoom.dec(part.rooms[id], ctx, ctx.room(id)), { roomnoidx: idNum(id) }));
     const firstSubroom = rooms.findIndex(room => room.roomnoidx >= NH.SUBROOM_BASE);
@@ -1044,9 +1049,6 @@ function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
 // its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
 // list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
-    if (startX === LEVEL_FIRST_X) level._livesnapConstantColumns = mapEntries([['columns', columns, 'mapColumns'], ['memory', memory, 'cellMemoryColumns']],
-        ([group, data, def]) => [group, keys(data).filter(f => f !== 'lastSeenTerrain'
-            && data[f].every(value => C.jsonEqual(value, columnDefault(f, def))))]);
     const colEntries = entries(columns), drawn = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * NH.COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
@@ -1103,16 +1105,17 @@ function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceD
     if (wandDirection !== 'none') Objects.setWandDirection(ZAP_DIRECTIONS.indexOf(wandDirection));
 }
 
-function validatePortableSettings(record, config, global, presentation, refuse) {
-    // FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
-    const flags = global.gameplayFlags;
-    const { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] } = presentation?.displayOptions ?? {};
+// FIELDS.md 747-754, 3073-3079: compile saved rules before publishing a game.
+function validateRulesAndSymbols(flags, { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] }) {
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
         for (const { pattern } of rules ?? []) regcomp(C.nativeText.dec(pattern));
     for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
-    // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
+}
+
+// FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
+function validateCommandBindings(bindings) {
     const boundKeys = new Set();
-    for (const { key, command } of flags.commandBindings ?? []) {
+    for (const { key, command } of bindings) {
         const code = txt2key(key);
         // Portable spellings can alias one byte (^J and <enter>, for example).
         if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
@@ -1120,46 +1123,51 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
             refuse('invalid or duplicate command binding key');
         boundKeys.add(code);
         if (command === 'nothing' || spkeys_binds.some(binding => binding.name === command)) continue;
-        const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
-        const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
-        if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)
+        const [, name, parameter] = /^([^()]+)(?:\((.+)\))?$/.exec(command) ?? [];
+        const entry = EXTCMDLIST.find(e => e.name === name && !(e.flags & NH.INTERNALCMD));
+        if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (parameter !== undefined) || parameter?.length > 30)
             refuse(`invalid command binding ${command}`);
     }
+}
+
+function validateCommandAutocompletions(autocompletions) {
     const commands = new Set();
-    for (const { command } of flags?.commandAutocompletions ?? []) {
+    for (const { command } of autocompletions) {
         if (!EXTCMDLIST.some(e => e.name === command) || commands.has(command)) refuse(`invalid autocomplete ${command}`);
         commands.add(command);
     }
-    validateLaunchConfig(record, config, refuse);
-    const modules = record.config?.jsModules;
-    if (Array.isArray(modules) && !modules.length) refuse('empty jsModules must be omitted');
+}
+
+function validateModules(savedSources, savedState, launchModules) {
+    if (Array.isArray(savedSources) && !savedSources.length) refuse('empty jsModules must be omitted');
     // Export includes only enabled modules. Match them as an ordered
     // subsequence of the launch listing, allowing extra disabled modules.
     // Sort file entries within a module, preserving the source text exactly.
     const moduleSourceFingerprint = ({ id, entry, files }) => JSON.stringify([id, entry, entries(files ?? {}).sort()]);
-    const configuredModuleFingerprints = (config?.jsModules ?? []).map(moduleSourceFingerprint);
+    const launchSources = launchModules.map(moduleSourceFingerprint);
     let searchFrom = 0;
-    for (const mod of modules ?? []) {
-        searchFrom = configuredModuleFingerprints.indexOf(moduleSourceFingerprint(mod), searchFrom) + 1;
+    for (const mod of savedSources ?? []) {
+        searchFrom = launchSources.indexOf(moduleSourceFingerprint(mod), searchFrom) + 1;
         if (!searchFrom) refuse(`module ${mod.id} is not configured as the record has it`);
     }
-    const modExt = global.extensions?.[MODULES];
-    if (modExt) {
-        const modIds = new Set(ids(modExt.modules ?? []));
-        if (!modIds.size) refuse('modules extension cannot be empty');
-        for (const id of keys(modExt.moduleState ?? {})) if (!modIds.has(id)) refuse(`moduleState names unlisted module ${id}`);
-        const configured = (config?.jsModules ?? []).map(mod => JSON.parse(mod.files['module.json']));
-        for (const { id, version } of modExt.modules) {
-            // Each match uses up the listing before it, so the saved order must agree.
-            while (configured[0] && configured[0].id !== id) configured.shift();
-            if (configured.shift()?.version !== version) refuse('saved module identity or order differs');
-            const { schema_version = version } = modExt.moduleState?.[id] ?? {};
-            if (schema_version !== version) throw new TypeError(`extension ${id}: version ${schema_version} != ${version}`);
-        }
+    if (!savedState) return;
+    const savedIds = new Set(ids(savedState.modules ?? []));
+    if (!savedIds.size) refuse('modules extension cannot be empty');
+    for (const id of keys(savedState.moduleState ?? {})) if (!savedIds.has(id)) refuse(`moduleState names unlisted module ${id}`);
+    const configured = launchModules.map(mod => JSON.parse(mod.files['module.json']));
+    for (const { id, version } of savedState.modules) {
+        // Each match uses up the listing before it, so the saved order must agree.
+        while (configured[0] && configured[0].id !== id) configured.shift();
+        if (configured.shift()?.version !== version) refuse('saved module identity or order differs');
+        const { schema_version = version } = savedState.moduleState?.[id] ?? {};
+        if (schema_version !== version) throw new TypeError(`extension ${id}: version ${schema_version} != ${version}`);
     }
+}
+
+function validateLightSourceIds(global) {
     const nextLight = Number(global.identity?.nextLightSource ?? 0);
     for (const { $ref } of global.ordering?.lightSources ?? []) {
-        const m = /\/light:(\d+)$/.exec($ref);
-        if (m && Number(m[1]) >= nextLight) refuse('nextLightSource not above live light');
+        const lightNumber = /\/light:(\d+)$/.exec($ref)?.[1];
+        if (Number(lightNumber) >= nextLight) refuse('nextLightSource not above live light');
     }
 }
