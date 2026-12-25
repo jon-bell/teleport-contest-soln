@@ -1,5 +1,5 @@
 // Extension API: hero, movement, objects, state; map/design and monster domains below.
-import { buildMapApi, square, isMapPair, isWater, nativeText, checkType } from './ext_api_map.js';
+import { buildMapApi, checkSquare, isMapPair, isWater, nativeText, checkType } from './ext_api_map.js';
 import { buildMonsterApi, monsterView, liveMonsters, liveMonster, canMoveMonster } from './ext_api_monster.js';
 import { NH, ext, game, listNodes } from './runtime.js';
 import { frameTextUtf8 } from './frame_utf8.js';
@@ -199,7 +199,7 @@ export function ext_api(mod) {
                 [u.ux, u.uy] = from;
                 if (!placed) return false;
             } else {
-                const typ = square(x, y).typ;
+                const typ = checkSquare(x, y).typ;
                 if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y))
                     return false;
             }
@@ -220,7 +220,7 @@ export function ext_api(mod) {
             return Cmd.dbase_display_window(text.replace(/\n$/, '').split('\n').flatMap(line => ext.wrap_text(line)));
         },
         async createObject(spec, x, y) {
-            if (x !== undefined) square(x, y);
+            if (x !== undefined) checkSquare(x, y);
             const artifact = ext.types.artifacts[spec.artifact];
             checkType(spec.artifact === undefined || artifact?.object.id === spec.id, `bad artifact "${spec.artifact}"`);
             let obj = await makeObject(spec);
@@ -316,7 +316,7 @@ export const stampType = (type, fn) => {
 };
 
 // Validate object id and BUC before creating an object or checking monster placement.
-export function objectOtyp({ id, buc }) {
+export function checkObjectSpec({ id, buc }) {
     const type = ext.types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
     checkType(otyp && (buc === undefined || BUC[buc]), `bad object "${id}"`);
     return [otyp, type];
@@ -327,7 +327,7 @@ export function objectOtyp({ id, buc }) {
 // rolls. game.ext.making stamps mod_id before quantity, spe and BUC overrides;
 // the final weight includes those overrides.
 export async function makeObject(spec) {
-    const { quantity, spe, buc } = spec, [otyp, type] = objectOtyp(spec);
+    const { quantity, spe, buc } = spec, [otyp, type] = checkObjectSpec(spec);
     const obj = await stampType(type, () => Obj.mksobj(otyp, false, false));
     if (quantity !== undefined) obj.quan = quantity;
     if (spe !== undefined) obj.spe = spe;

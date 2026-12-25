@@ -12,8 +12,8 @@ import { tamedog, migrate_to_level } from './dog.js';
 import { ledger_no } from './dungeon.js';
 import { newsym } from './display.js';
 import { monster_named } from './ext_types.js';
-import { objectView, objChain, objectOtyp, makeObject, findNested, extractObject, levelNamed } from './ext_api.js';
-import { square, isMapPair, nativeText, checkType } from './ext_api_map.js';
+import { objectView, objChain, checkObjectSpec, makeObject, findNested, extractObject, levelNamed } from './ext_api.js';
+import { checkSquare, isMapPair, nativeText, checkType } from './ext_api_map.js';
 
 const { assign } = Object;
 
@@ -56,9 +56,9 @@ export function buildMonsterApi(mod) {
         async create({ id, peaceful, tame, inventory = [] }, x, y) {
             const mndx = monster_named(id)?.mndx;
             checkType(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
-            square(x, y);
+            checkSquare(x, y);
             checkType(Array.isArray(inventory), 'bad monster inventory');
-            for (const spec of inventory) objectOtyp(spec);
+            for (const spec of inventory) checkObjectSpec(spec);
             if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
                 NH.GP_AVOID_MONPOS)) return null;
             const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
