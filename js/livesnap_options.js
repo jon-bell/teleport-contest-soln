@@ -87,7 +87,7 @@ const messageRule = C.record({
     action: ["type", C.choice(["show","hide","stop for acknowledgement","suppress repeats"], ['show', 'hide', 'stop', 'norep'])],
 }, () => ({ type: null, regex: null }));
 /** Rebuild the command table from the ruleset defaults, directionKeyLayout and restOnSpace. */
-const AUTOCOMPLETE = 2, AUTOCOMP_ADJ = 0x2000, CMD_PARAM = 0x4000;
+const AUTOCOMPLETE = 2, AUTOCOMP_ADJ = 0x2000;
 function loadDefaultBindings(state) {
     delete state._command_binding_statics;
     Commands.reset_commands(true);
@@ -111,7 +111,7 @@ const commandBindings = C.orderedSet({
         }
         return [
             ...list.filter(b => b.cmd && (b.cmd !== defaults.get(b.key)?.cmd || b.param !== defaults.get(b.key)?.param))
-                .map(binding => [binding.key, binding.cmd.name + (binding.cmd.flags & CMD_PARAM ? `(${binding.param})` : '')]),
+                .map(binding => [binding.key, binding.cmd.name + (binding.param ? `(${binding.param})` : '')]),
             ...[...defaults.keys()].filter(key => !keys.has(key)).map(key => [key, 'nothing']),
             ...Commands.spkeys_binds.filter(binding => binding.name && state.Cmd.spkeys[binding.nhkf] !== binding.key)
                 .map(binding => [state.Cmd.spkeys[binding.nhkf], binding.name]),
@@ -129,6 +129,7 @@ const commandBindings = C.orderedSet({
         // The options file already gave its keys their places in C's list. Later bindings stay at the head.
         const place = binding => launchKeys.indexOf(binding.key);
         state.Cmd.cmdbinds = C.linkList(listNodes(state.Cmd.cmdbinds).sort((a, b) => place(a) - place(b)));
+        state._config_errors = [];
     },
 }, '_livesnapCommandBindingOrder', row => txt2key(row.key));
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
