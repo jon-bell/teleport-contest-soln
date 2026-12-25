@@ -79,7 +79,7 @@ const migrationFlags = C.bitFlags([
     ['doNotBreak', NH.MIGR_NOBREAK], ['doNotScatter', NH.MIGR_NOSCATTER],
     ['toSpecies', NH.MIGR_TO_SPECIES], ['leftovers', NH.MIGR_LEFTOVERS],
 ]);
-const migrationTraits = C.bitNames('migrationTrait');
+export const migrationTraits = C.bitNames('migrationTrait');
 const migrationLevels = [
     ['destination', '', levelAt('ox', 'oy')],
     ['migrationOrigin', '', levelAt('omigr_from_dnum', 'omigr_from_dlevel')],
@@ -183,8 +183,6 @@ const formerMonster = C.idOrNull('monster');
 const SADDLE = C.objectKey.dec('saddle');
 const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 const SADDLE_HISTORY = 'org.nethack.saddle-carrier-history';
-
-export { migrationTraits };
 
 /** Where an object is: obj.where plus whichever owner pointer goes with it. */
 function encodeObjectPlacement(obj, ctx) {

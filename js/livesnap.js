@@ -8,12 +8,16 @@ import {
     arrivalAreas, cemetery, delayedKillers, exclusions, fruits, glyph, lightSource, mapCell, objectDirection,
     objectTypeKnowledge, region, levelRoom, shopDamage, stairs as stairChain, waterLevel,
 } from './livesnap_map_levels.js';
-import { Commands, EXTCMDLIST, GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME, compileRulePattern, txt2key } from './livesnap_options.js';
+import { GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME } from './livesnap_options.js';
 import { COMMAND_CONTEXT, PENDING_TOPLINE_MOVE, resumableCommandWork } from './livesnap_command_context.js';
 import { DISPLAY_OPTIONS, MAP_WINDOW, symbolNames } from './livesnap_presentation.js';
 import { MODULES, COLUMN_DEFAULTS, bundleDefaults } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import * as Tty from './livesnap_tty.js';
+import { spkeys_binds } from './cmd.js';
+import { EXTCMDLIST } from './cmd_extcmd_data.js';
+import { txt2key } from './options.js';
+import { regcomp } from './posixregex.js';
 import { NH, game, ext, types, idsOf as ids } from './runtime.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
@@ -1104,7 +1108,7 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
     const flags = global.gameplayFlags;
     const { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] } = presentation?.displayOptions ?? {};
     for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
-        for (const { pattern } of rules ?? []) compileRulePattern(C.nativeText.dec(pattern));
+        for (const { pattern } of rules ?? []) regcomp(C.nativeText.dec(pattern));
     for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
     // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
     const boundKeys = new Set();
@@ -1115,7 +1119,7 @@ function validatePortableSettings(record, config, global, presentation, refuse) 
             || !code || boundKeys.has(code))
             refuse('invalid or duplicate command binding key');
         boundKeys.add(code);
-        if (command === 'nothing' || Commands.spkeys_binds.some(binding => binding.name === command)) continue;
+        if (command === 'nothing' || spkeys_binds.some(binding => binding.name === command)) continue;
         const match = /^([^()]+)(?:\((.+)\))?$/.exec(command);
         const entry = EXTCMDLIST.find(e => e.name === match?.[1] && !(e.flags & NH.INTERNALCMD));
         if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (match[2] !== undefined) || (match[2]?.length ?? 0) > 30)

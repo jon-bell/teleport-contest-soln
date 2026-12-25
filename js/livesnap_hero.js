@@ -67,7 +67,7 @@ const heroTrap = {
     enc: u => ({ kind: u.utrap ? HERO_TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
     dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = Math.max(HERO_TRAP_KINDS.indexOf(wire.kind), 0); },
 };
-const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
+export const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
 const SKILL = C.fieldsOf(C.int, { current: "skill", maximum: "max_skill", advance: true });
 const skillMap = {
     enc: (skills, ctx) => C.mapEntries(SKILL_SLOTS, ([key, index]) => [key, C.encode(SKILL, skills?.[index] ?? {}, ctx)]),
@@ -304,5 +304,3 @@ export const HERO = [
         handedness: ["uhandedness", C.choice(C.vocabulary.handedness.keys, [1, 0], 0)],
     }, 'u'),
 ];
-
-export { HUNGER };
