@@ -84,7 +84,7 @@ const inSpecRanges = (spec, kind) => SPEC_RANGES[kind].every(([field, low, high]
     spec[field] === undefined || intRange(spec[field], low, high));
 
 function object_type(spec) {
-    const like = find_objtype(spec.like, 0) || named({}, spec.like, 'object');
+    const like = find_objtype(spec.like, 0) || unknownName(spec.like, 'object');
     const oclass = MKOBJ_OC_CLASS[like];
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id) };
     // Disallow spellbooks other than "novel", plus coins, ball, chain, and venom.
@@ -106,13 +106,14 @@ function object_type(spec) {
 // `type` is the finished spec and `like` is the native template's mndx.
 // Note: pmnames uses [female, neutral, default] so monPmname() returns `name`
 // for every gender; has_weap_atk is derived from the overridden `mattk`.
+const inherited = table => [table, (type, like) => table[like]];
 const column = (table, field) => [table, (type, like) => type[field] ?? table[like]];
 const MONSTER_COLUMNS = [
     [MONS, t => t.row],
     column(MONS_AC, 'ac'),
     column(MONS_MR, 'magic_resistance'),
-    column(MONS_MSIZE),
-    column(MONS_MCONVEYS),
+    inherited(MONS_MSIZE),
+    inherited(MONS_MCONVEYS),
     [MONS_MATTK, t => t.mattk],
     [MON_HAS_WEAP_ATK, t => Number(t.mattk.some(a => a.aatyp === ATTACK_TYPE.weapon))],
     column(MONS_MSOUND, 'sound'),
@@ -124,20 +125,18 @@ const MONSTER_COLUMNS = [
 const type_error = id => invalid(`${id} has a field out of range or a name in use`);
 const canonicalJson = v => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
     ? Object.fromEntries(Object.entries(x).sort()) : x));
-const named = (table, word, what) => {
-    if (!(word in table)) invalid(`no ${what} "${word}"`);
-    return table[word];
-};
+const unknownName = (word, what) => invalid(`no ${what} "${word}"`);
+const named = (table, word, what) => word in table ? table[word] : unknownName(word, what);
 const default_name = (id) => id.slice(id.indexOf(':') + 1).replaceAll('_', ' ');
 const color_of = (name) => colornames.find((entry) => entry.name === name && entry.color !== NO_COLOR)?.color
-    ?? named({}, name, 'color');
+    ?? unknownName(name, 'color');
 
 export const monster_named = id => Object.values(types.monsters).find(type => type.id === id);
 
 function monster_type(spec) {
     // Only native species (< NUMMONS) qualify as `like` templates (API.md Section 2).
     const like = MONS_PMNAMES.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
-    const row = [...(MONS[like] ?? named({}, spec.like, 'monster'))];
+    const row = [...(MONS[like] ?? unknownName(spec.like, 'monster'))];
     const type = { ...spec, like, name: spec.name ?? default_name(spec.id), row };
     if (row[GENO] & G_UNIQ) invalid(`${spec.id} is like a unique monster`);
     if (!inSpecRanges(spec, 'monster')
@@ -181,7 +180,7 @@ function monster_type(spec) {
 function registerArtifact(mod, spec) {
     const { id, name, object: objectId, cost, identified } = spec;
     const object = types.objects[objectId];
-    if (!object?.mods.has(mod)) named({}, objectId, 'object type of the module');
+    if (!object?.mods.has(mod)) unknownName(objectId, 'object type of the module');
     const type = { ...spec, identified: Boolean(identified), object, index: ARTILIST.length + 1 };
     if (!isPlain(name) || !inSpecRanges(spec, 'artifact')
         || ARTILIST.some((other) => other.name.toLowerCase() === name.toLowerCase()))
@@ -220,8 +219,8 @@ export function ext_build_types(loaded) {
             types.monsters[mndx] = type;
         });
         addAll(artifacts, (id) => types.artifacts[id], (s) => {
-            const art = registerArtifact(mod.id, s);
-            types.artifacts[s.id] = types.artifactsByIndex[art.index] = art;
+            const type = registerArtifact(mod.id, s);
+            types.artifacts[s.id] = types.artifactsByIndex[type.index] = type;
         });
     }
 }
