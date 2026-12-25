@@ -156,7 +156,8 @@ function check_arguments(rectangles, order, options) {
     const validRectangles = Array.isArray(rectangles) && rectangles.length > 0
         && rectangles.every(r => exactKeys(r, 'height,width,x,y')
             && intRange(r.width, 1, NH.COLNO) && intRange(r.height, 1, NH.ROWNO)
-            && NH.isok(r.x, r.y) && NH.isok(r.x + r.width - 1, r.y + r.height - 1)
+            && intRange(r.x, 1, NH.COLNO - 1) && intRange(r.y, 0, NH.ROWNO - 1)
+            && NH.isok(r.x + r.width - 1, r.y + r.height - 1)
             && r.width === rectangles[0].width && r.height === rectangles[0].height)
         && distinct(rectangles.flatMap(squaresOf).map(String));
     const validOrder = Array.isArray(order) && order.length === rectangles?.length
