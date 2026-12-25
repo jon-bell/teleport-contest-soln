@@ -472,7 +472,10 @@ export const LEVEL_MEMORY = fields({
 });
 /** The prices quoted for a type so far (shk.js record_price_quote); never quoted is C's reversed pair, written null. */
 const REVERSED_PRICE_SENTINEL = { oc_sell_minseen: Infinity, oc_sell_maxseen: 0, oc_buy_minseen: Infinity, oc_buy_maxseen: 0 };
-const priceOrdered = (q, side) => q?.[`oc_${side}_minseen`] <= q?.[`oc_${side}_maxseen`];
+const PRICE_BOUNDS = [
+    ['sellPriceMinimumSeen', 'oc_sell_minseen', 'sell'], ['sellPriceMaximumSeen', 'oc_sell_maxseen', 'sell'],
+    ['buyPriceMinimumSeen', 'oc_buy_minseen', 'buy'], ['buyPriceMaximumSeen', 'oc_buy_maxseen', 'buy'],
+];
 export const objectTypeKnowledge = {
     wireDefaults: {
         nameKnown: false, encountered: false, userName: null,
@@ -480,16 +483,13 @@ export const objectTypeKnowledge = {
         buyPriceMinimumSeen: null, buyPriceMaximumSeen: null,
     },
     enc(cIndex) {
-        const q = game._oc_price_seen?.[cIndex];
-        const bound = (side, end) => priceOrdered(q, side) ? String(q[`oc_${side}_${end}seen`]) : null;
+        const seen = game._oc_price_seen?.[cIndex];
+        const quoted = { sell: seen?.oc_sell_minseen <= seen?.oc_sell_maxseen, buy: seen?.oc_buy_minseen <= seen?.oc_buy_maxseen };
         return {
             nameKnown: !!game._oc_name_known?.[cIndex],
             encountered: !!game._oc_encountered?.[cIndex],
             userName: optionalText.enc(game._oc_uname?.[cIndex]),
-            sellPriceMinimumSeen: bound('sell', 'min'),
-            sellPriceMaximumSeen: bound('sell', 'max'),
-            buyPriceMinimumSeen: bound('buy', 'min'),
-            buyPriceMaximumSeen: bound('buy', 'max'),
+            ...mapEntries(PRICE_BOUNDS, ([field, native, side]) => [field, quoted[side] ? String(seen[native]) : null]),
         };
     },
     dec(wire, cIndex) {
@@ -497,14 +497,8 @@ export const objectTypeKnowledge = {
         game._oc_encountered[cIndex] = Number(wire.encountered);
         const uname = optionalText.dec(wire.userName);
         if (uname != null) game._oc_uname[cIndex] = uname;
-        let q;
-        for (const [field, prop] of [
-            ['sellPriceMinimumSeen', 'oc_sell_minseen'], ['sellPriceMaximumSeen', 'oc_sell_maxseen'],
-            ['buyPriceMinimumSeen', 'oc_buy_minseen'], ['buyPriceMaximumSeen', 'oc_buy_maxseen'],
-        ]) {
-            if (wire[field] !== null) (q ??= { ...REVERSED_PRICE_SENTINEL })[prop] = BigInt(wire[field]);
-        }
-        if (q) game._oc_price_seen[cIndex] = q;
+        for (const [field, native] of PRICE_BOUNDS)
+            if (wire[field] !== null) (game._oc_price_seen[cIndex] ??= { ...REVERSED_PRICE_SENTINEL })[native] = BigInt(wire[field]);
     },
 };
 
@@ -684,8 +678,8 @@ export const TIMER = fields({
 export const lightSource = {
     enc: (light, ctx) => {
         const isObject = light.type === NH.LS_OBJECT;
-        const hero = light.type === NH.LS_MONSTER && light.id.a_monst === ctx.game.youmonst;
         const target = isObject ? light.id.a_obj : light.id.a_monst;
+        const hero = !isObject && target === ctx.game.youmonst;
         return {
             id: hero ? 'light:hero' : `light:${entityId(isObject ? 'object' : 'monster', target)}`,
             target: hero ? null : (isObject ? objectRef : monsterRef).enc(target, ctx),

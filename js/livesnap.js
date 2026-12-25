@@ -898,8 +898,7 @@ function restoreDungeonMetadata(ctx) {
         const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
         if (seen.br) seen.br = game._dungeon_branches.find(entry => entry.id === seen.br.id);
         const key = levelKey(seen.lev);
-        const { oracle, castle, castletune, ludios } = seen.flags;
-        game._mapseen_features[key] = { ...seen.feat, oracle, castle, castletune, ludios };
+        game._mapseen_features[key] = { ...seen.feat, ...C.pick(seen.flags, ['oracle', 'castle', 'castletune', 'ludios']) };
         game._level_msrooms[key] = seen.msrooms;
         for (const [flag, table] of OVERVIEW_FLAGS) game[table][key] = seen.flags[flag];
         return assign(seen, seen.lev);
