@@ -802,7 +802,8 @@ function exportContext(config, current) {
     ctx.timerLevels = new Map(batches.flatMap(([ledger, view]) =>
         (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
     ctx.timers = [...ctx.timerLevels.keys()].map(t => encode(TIMER, t, ctx));
-    ctx.lights = batches.flatMap(([, view]) => view.light_sources ?? []).map(light => {
+    const isLiveLight = ({ id }) => owners.has(id.a_obj ?? id.a_monst) || id.a_monst === game.youmonst;
+    ctx.lights = batches.flatMap(([, view]) => view.light_sources ?? []).filter(isLiveLight).map(light => {
         const part = owners.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
         return { part, record: lightSource.enc(light, { ...ctx, part }) };
     });
