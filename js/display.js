@@ -10420,16 +10420,16 @@ export function status_cursor_after_time(old) {
 }
 /** A direct bot() paint moves the tty cursor too (mhitu.c:935), without a map flush. */
 export function status_cursor_after_bot(prevRows, statusRows, reset) {
-    const last = statusRows.at(-1);
-    const col = reset ? _status_plain_len(last) : _status_changed_end(prevRows, last);
+    const last = statusRows.at(-1), lastEnd = _status_plain_len(last);
+    const col = reset ? lastEnd : _status_changed_end(prevRows, last);
     // Map row 20 can cover status row 1; compare its text only when that status row is intact.
     if (col >= 0 || statusRows.some((row, i) => (statusRows.length !== 3 || i > 0 || game._status1Whole)
         && row !== prevRows[24 - statusRows.length + i])) {
         // C check_fields/render_status re-indent conditions even when their text is unchanged.
         const parts = statusRows.length === 3 ? _statusLine2Parts() : null;
-        const indented = _painted_version_text() || (parts?.conds && _status_plain_len(last)
-            > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
-        return set_status_cursor(Math.max(0, indented ? _status_plain_len(last) : col));
+        const indented = _painted_version_text() || (parts?.conds
+            && lastEnd > _status_plain_len(`${parts.desc}${parts.time}${_statusExtras()}${parts.conds}`));
+        return set_status_cursor(Math.max(0, indented ? lastEnd : col));
     }
 }
 function _status_plain_len(status1) {
