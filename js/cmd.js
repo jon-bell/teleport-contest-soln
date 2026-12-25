@@ -19406,26 +19406,15 @@ async function pooleffects_lava_destroy_inventory(usurvive = false, bootsBurned 
     g._lavaBurnCount = count;
     if (usurvive && count > burnmesgcount) {
         g._lavaSummaryEmitted = true;
-        /* C topl.c update_topl:262-266 — a message that does not fit beside the
-           pending topline raises its more() BEFORE it is drawn; an ESC there
-           sets WIN_STOP, which the urgent_pline("You burn to a crisp...") that
-           follows in lava_effects wipes.  The 63-char summary never fits
-           beside the burst line, so page that line now. */
         const other = count - burnmesgcount;
         const prefix = burnmesgcount > 0
             ? (other === 1 ? 'Another' : 'Other')
             : (count === 1 ? 'An' : 'Some');
         const summary = `${prefix} item${other === 1 ? '' : 's'} in your inventory `
             + `${other === 1 ? 'has' : 'have'} been destroyed.`;
-        const _pend = String(g._pending_message || '');
-        /* pline.c:266-272 recalculates vision (a destroyed lit lamp's
-           del_light_source set vision_full_recalc) before putmesg() raises
-           the more(), so the frozen --More-- frame already shows the hero. */
-        if (_pend && g.vision_full_recalc)
-            vision_recalc(0);
-        if (_pend && summary.length + _pend.length + 3 >= 80 - 8)
-            await force_more(_pend);
         await pline(summary);
+        if (_topline_more_pending())
+            await flush_screen(1, false);
     }
 }
 
