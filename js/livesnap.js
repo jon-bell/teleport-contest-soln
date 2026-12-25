@@ -18,7 +18,7 @@ import { spkeys_binds } from './cmd.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import { txt2key } from './options.js';
 import { regcomp } from './posixregex.js';
-import { NH, game, ext, types, idsOf as ids } from './runtime.js';
+import { NH, game, listNodes, ext, types, idsOf as ids } from './runtime.js';
 import { ledger_no, In_hell } from './dungeon.js';
 import { isaac64_init } from './isaac64.js';
 import { PM_MONK } from './pm.generated.js';
@@ -41,7 +41,7 @@ import * as Worm from './worm.js';
 import * as Region from './region.js';
 import * as Objects from './o_init.js';
 
-const { encode, decode, members, int64, nativeText, mapEntries, idNum } = C;
+const { encode, decode, int64, nativeText, mapEntries, idNum } = C;
 // A settled command boundary becomes a portable bundle; Undo remains owned by the session.
 const RULESET = C.registry.ruleset;
 const SESSION_FORMAT = 'mazes-phase2-session-3';
@@ -204,7 +204,7 @@ export async function importPortableSave(record) {
     if (activePart.waterLevel) waterLevel.dec(activePart.waterLevel);
     Worm.worms_rest_snapshot(view.worms);
     Region.regions_rest_snapshot(view.regions, 0, true);
-    const activeMons = members(game.fmon, 'nmon');
+    const activeMons = listNodes(game.fmon, 'nmon');
     for (const mon of activeMons) if (levelWorm(mon)) await Worm.place_wsegs(mon, null);
     iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & (NH.nonflyer_vs_liquid | NH.candrown_vs_liquid)), 0);
@@ -373,7 +373,7 @@ function collectActiveAndStoredLevels(current) {
     views.set(current, {
         ...C.pick(game, LEVEL_PIECES), omoves: game.moves, track: game._track, engravings: _engr_map,
         worms: Worm.worms_save_snapshot(), regions: { ...Region.regions_save_snapshot(), current: true },
-        timers: members(game.gt?.timer_base), light_sources: members(light_chain()),
+        timers: listNodes(game.gt?.timer_base), light_sources: listNodes(light_chain()),
     });
     if (!game._livesnapLevelOrder) return views;
     game._livesnapLevelOrder = [...new Set([...game._livesnapLevelOrder, ...views.keys()])].filter(l => views.has(l));
@@ -459,15 +459,15 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     ctx.roomIds = new Map(rooms.map((record, i) => [record, `room:${i < level.nroom ? i : NH.SUBROOM_BASE + i - level.nroom}`]));
     const roomRecords = rooms.map(record => ({ id: ctx.roomIds.get(record), ...levelRoom.enc(record, ctx) }));
     const stairs = stairChain.enc(view.stairs, ctx);
-    const traps = members(view.ftrap, 'ntrap').map(t => encode(TRAP, t, ctx));
+    const traps = listNodes(view.ftrap, 'ntrap').map(t => encode(TRAP, t, ctx));
     // the port's engraving table is in creation order; C's chain has the newest first
     const engravings = [...view.engravings ?? []].reverse().map(([positionKey, engr]) => {
         const [engr_x, engr_y] = positionKey.split(',').map(Number);
         return encode(ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
-        id: `worm:${n}`, monster: C.monsterRef.enc(members(view.fmon, 'nmon').find(m => levelWorm(m) === n), ctx),
-        segments: members(tail, 'nseg').map(seg => [seg.wx, seg.wy]), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
+        id: `worm:${n}`, monster: C.monsterRef.enc(listNodes(view.fmon, 'nmon').find(m => levelWorm(m) === n), ctx),
+        segments: listNodes(tail, 'nseg').map(seg => [seg.wx, seg.wy]), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
     }] : []);
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
     const regions = live.map((reg, i) => ({ id: `region:${i + 1}`,
@@ -636,7 +636,7 @@ function exportTutorialState(ctx) {
     const gg = game.gg;
     let suspension = null;
     if (gg.gmst_stored) {
-        const parked = suspendedRealGame(), inv = members(parked.invent, 'nobj');
+        const parked = suspendedRealGame(), inv = listNodes(parked.invent, 'nobj');
         const isEmbeddedSkin = o => (o.owornmask & (NH.W_ARM | NH.I_SPECIAL)) === (NH.W_ARM | NH.I_SPECIAL);
         parked.u.uskin = inv.find(isEmbeddedSkin) ?? null;
         for (const [mask, slot] of worn)
@@ -764,7 +764,7 @@ function exportContext(config, current) {
     // Both chains own objects. Recurse through contents or a monster's
     // inventory immediately so the registry retains depth-first order.
     function own(part, head, next = 'nobj') {
-        for (const entity of members(head, next)) {
+        for (const entity of listNodes(head, next)) {
             owners.set(entity, part);
             own(part, next === 'nmon' ? entity.minvent : entity.cobj);
         }
@@ -773,7 +773,7 @@ function exportContext(config, current) {
     // During the tutorial gmst_invent orders the suspended real hero's free objects.
     for (const head of [game.invent, game.gg.gmst_invent, game.migrating_objs]) own('global', head);
     for (const head of [game.migrating_mons, game.mydogs]) own('global', head, 'nmon');
-    ctx.following = new Set(members(game.mydogs, 'nmon'));
+    ctx.following = new Set(listNodes(game.mydogs, 'nmon'));
     for (const [ledger, view] of views) {
         const part = `level:${ledger}`;
         own(part, view.fmon, 'nmon');
@@ -949,7 +949,7 @@ function importWorms(part) {
 // in that chain without occupying a map square.
 function restoreMonsterOccupancy(fmon) {
     const grid = new Map();
-    for (const mon of members(fmon, 'nmon')) {
+    for (const mon of listNodes(fmon, 'nmon')) {
         if (mon === game.u.usteed || mon.mstate & (NH.MON_LIMBO | NH.MON_DETACH)) {
             mon._mapRemoved = true;
             continue;

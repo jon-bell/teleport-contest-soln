@@ -2,7 +2,7 @@
 import * as C from './livesnap_codecs.js';
 import { savedTerrain } from './livesnap_map_levels.js';
 import { depth, ledger_no } from './dungeon.js';
-import { NH, game, stateRoot } from './runtime.js';
+import { NH, game, listNodes, stateRoot } from './runtime.js';
 import { permonstTemplate } from './makemon.js';
 
 export const levelAddress = {
@@ -11,7 +11,7 @@ export const levelAddress = {
 };
 export const arrival = C.vocabulary.arrivalMode;
 const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [NH.MSLOW, 0, NH.MFAST], 0);
-const carriedWorn = mon => C.members(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
+const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 const transit = C.bitFlags([
     ["bubbleMoving", NH.MON_BUBBLEMOVE], ["endgameFree", NH.MON_ENDGAME_FREE], ["endgameMigrating", NH.MON_ENDGAME_MIGR],
     ["obliterate", NH.MON_OBLITERATE], ["stillArriving", NH.MON_STILL_ARRIVING],

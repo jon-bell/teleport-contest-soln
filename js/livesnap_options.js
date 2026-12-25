@@ -1,5 +1,6 @@
 // Player identity, time, counters, gameplay options and command bindings.
 import * as C from './livesnap_codecs.js';
+import { listNodes } from './runtime.js';
 import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import * as Commands from './cmd.js';
@@ -94,7 +95,7 @@ const messageRule = C.record({
 /** BIND lines: non-default bindings and unbound default keys (cmd.c:2257), by key. */
 const commandBindings = {
     enc: state => {
-        const list = C.members(state.Cmd.cmdbinds), keys = new Set(list.map(binding => binding.key));
+        const list = listNodes(state.Cmd.cmdbinds), keys = new Set(list.map(binding => binding.key));
         const { Cmd, _command_binding_statics: saved } = state, flags = EXTCMDLIST.map(e => e.flags);
         let defaults;
         try {
@@ -102,7 +103,7 @@ const commandBindings = {
             delete state._command_binding_statics;
             Commands.reset_commands(true);
             Commands.reset_commands(false);
-            defaults = new Map(C.members(state.Cmd.cmdbinds).map(b => [b.key, b]));
+            defaults = new Map(listNodes(state.Cmd.cmdbinds).map(b => [b.key, b]));
         } finally {
             state.Cmd = Cmd;
             if (saved === undefined) delete state._command_binding_statics;

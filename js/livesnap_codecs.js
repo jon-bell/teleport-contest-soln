@@ -13,7 +13,7 @@
 
 import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 import { frameTextUtf8 } from './frame_utf8.js';
-import { NH, game, listNodes as members, ext } from './runtime.js';
+import { NH, game, listNodes, ext } from './runtime.js';
 import { ledger_no } from './dungeon.js';
 
 export { registry };
@@ -295,7 +295,6 @@ const entityRef = kind => ({
 });
 export const objectRef = entityRef('object'), monsterRef = entityRef('monster');
 export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
-export { members };
 /** Link an array of nodes in place via `next` and return its head (or null if empty). */
 export function linkList(nodes, next = 'next') {
     nodes.forEach((n, i) => { n[next] = nodes[i + 1] ?? null; });
@@ -303,7 +302,7 @@ export function linkList(nodes, next = 'next') {
 }
 /** A linked list (its head) as an array of `codec` records. */
 export const linked = (codec, next = 'next') => ({
-    enc: (head, ctx) => members(head, next).map(n => codec.enc(n, ctx)),
+    enc: (head, ctx) => listNodes(head, next).map(n => codec.enc(n, ctx)),
     dec: (wire, ctx) => linkList(wire.map(value => codec.dec(value, ctx)), next),
 });
 /** A chain of entities (nobj, nmon, ...) as an array of ids, head first. */
