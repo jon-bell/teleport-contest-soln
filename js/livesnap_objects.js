@@ -5,6 +5,47 @@ import * as C from './livesnap_codecs.js';
 import { levelAt, arrival, MONSTER, restoreMonster } from './livesnap_monsters.js';
 import { NH, ext } from './runtime.js';
 
+function conditionWhen(appliesToType, codec) {
+    return { enc: (value, ctx, obj) => !!value && appliesToType(C.objectType(obj.otyp).conditionSemantics), dec: codec.dec };
+}
+// Hazard, damage and lock bits belong to condition only when the type
+// gives them that meaning. Otherwise they survive in unmodeledState.
+const condition = C.record({
+    primaryDamage: ["oeroded", C.int],
+    secondaryDamage: ["oeroded2", C.int],
+    damageProof: ["oerodeproof", C.flag],
+    rechargeCount: ["recharged", C.int],
+    onIce: ["", C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged), false],
+    locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', C.bool), false],
+    broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', C.flag), false],
+    hazardActive: ["otrapped", conditionWhen(semantics => semantics.hazard !== 'none', C.flag), false],
+});
+
+const formerMonster = C.idOrNull('monster');
+// A glob uses oextra.omid for its billing weight; other objects store a historical monster id.
+const objectExtra = {
+    wireDefaults: { givenName: null, attachedMonster: null, associatedIdentity: null, billingWeight: null },
+    enc: (obj, ctx) => {
+        const extra = obj.oextra;
+        return {
+            givenName: C.optionalText.enc(extra?.oname),
+            attachedMonster: extra?.omonst ? C.encode(MONSTER, extra.omonst, ctx) : null,
+            associatedIdentity: obj.globby ? null : formerMonster.enc(extra?.omid),
+            billingWeight: obj.globby ? extra?.omid || null : null,
+        };
+    },
+    dec: (wire, ctx, obj) => {
+        const extra = {
+            oname: C.optionalText.dec(wire.givenName),
+            omonst: wire.attachedMonster ? restoreMonster(wire.attachedMonster, ctx) : undefined,
+            omid: obj.globby ? wire.billingWeight || undefined
+                : wire.associatedIdentity ? formerMonster.dec(wire.associatedIdentity) : undefined,
+        };
+        for (const [field, value] of Object.entries(extra))
+            if (value !== undefined) (obj.oextra ??= {})[field] = value;
+    },
+};
+
 export const OBJECT = C.fieldsOf(C.flag, {
     id: ["o_id", C.prefixed('object')],
     placement: ["", {
@@ -21,7 +62,7 @@ export const OBJECT = C.fieldsOf(C.flag, {
     propertiesMask: ["", C.constant('0')],
     nutritionRemaining: ["oeaten", C.int],
     timersAttached: ["timed", C.int],
-    condition: ["", C.record(objectConditionFields())],
+    condition: ["", condition],
     blessed: C.bool,
     cursed: C.bool,
     knownExact: "known",
@@ -41,7 +82,7 @@ export const OBJECT = C.fieldsOf(C.flag, {
     lossReason: ["how_lost", C.choice(C.vocabulary.objectLossReason.keys, [0, 5, 4, 3, 6, 2, 7, 1], 0)],
     nameSource: ["", C.derived(obj => obj.oextra?.oname == null ? 'none' : obj.oartifact ? 'artifact' : obj.ghostly ? 'bones' : 'player')],
     contents: ["cobj", C.objChain, []],
-    extra: ["", objectExtraCodec()],
+    extra: ["", objectExtra],
     extensions: ["", C.derived(obj => obj.otyp === SADDLE && obj.where !== NH.OBJ_MIGRATING && obj.corpsenm > 0
         ? { [SADDLE_HISTORY]: { formerCarrier: `monster:${obj.corpsenm}` } } : {}), {}],
     type: ["", C.derived(obj => C.moduleKey(ext.obj(obj)) ?? C.objectKey.enc(obj.otyp))],
@@ -176,11 +217,6 @@ function unmodeledState(obj, typedFields, condition, ctx) {
     if (obj.bypass) raw.bypass = 1;
     return raw;
 }
-function conditionWhen(appliesToType, codec) {
-    return { enc: (value, ctx, obj) => !!value && appliesToType(C.objectType(obj.otyp).conditionSemantics), dec: codec.dec };
-}
-
-const formerMonster = C.idOrNull('monster');
 const SADDLE = C.objectKey.dec('saddle');
 const onMap = obj => obj.where === NH.OBJ_FLOOR || obj.where === NH.OBJ_BURIED;
 const SADDLE_HISTORY = 'org.nethack.saddle-carrier-history';
@@ -216,42 +252,3 @@ function decodeObjectPlacement(wire, ctx, obj) {
     if (wire.toSpecies) obj.corpsenm = migrationTraits.dec(wire.migrationTraits);
 }
 
-// Hazard, damage and lock bits belong to condition only when the type
-// gives them that meaning. Otherwise they survive in unmodeledState.
-function objectConditionFields() {
-    return C.fields({
-        primaryDamage: ["oeroded", C.int],
-        secondaryDamage: ["oeroded2", C.int],
-        damageProof: ["oerodeproof", C.flag],
-        rechargeCount: ["recharged", C.int],
-        onIce: ["", C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged), false],
-        locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', C.bool), false],
-        broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', C.flag), false],
-        hazardActive: ["otrapped", conditionWhen(semantics => semantics.hazard !== 'none', C.flag), false],
-    });
-}
-
-// A glob uses oextra.omid for its billing weight; other objects store a historical monster id.
-function objectExtraCodec() {
-    return {
-        wireDefaults: { givenName: null, attachedMonster: null, associatedIdentity: null, billingWeight: null },
-        enc: (obj, ctx) => {
-            const extra = obj.oextra;
-            return {
-                givenName: C.optionalText.enc(extra?.oname),
-                attachedMonster: extra?.omonst ? C.encode(MONSTER, extra.omonst, ctx) : null,
-                associatedIdentity: obj.globby ? null : formerMonster.enc(extra?.omid),
-                billingWeight: obj.globby ? extra?.omid || null : null,
-            };
-        },
-        dec: (wire, ctx, obj) => {
-            const oname = C.optionalText.dec(wire.givenName);
-            const omonst = wire.attachedMonster ? restoreMonster(wire.attachedMonster, ctx) : undefined;
-            const omid = obj.globby ? (wire.billingWeight || undefined)
-                : (wire.associatedIdentity ? formerMonster.dec(wire.associatedIdentity) : undefined);
-            if (oname !== undefined) (obj.oextra ??= {}).oname = oname;
-            if (omonst !== undefined) (obj.oextra ??= {}).omonst = omonst;
-            if (omid !== undefined) (obj.oextra ??= {}).omid = omid;
-        },
-    };
-}
