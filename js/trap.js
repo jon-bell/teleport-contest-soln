@@ -521,7 +521,7 @@ export async function monkilled_dies(mtmp, fltxt, nocorpse) {
          * flush behind the --More-- still shows it (mon.c:3376, pline.c:266). */
         const _hadZero = !!mtmp._zeroHpOnGrid;
         if ((mtmp.mhp | 0) < 1) mtmp._zeroHpOnGrid = true;
-        void pline(`${Monnam_t(mtmp)} is ${_verb}`
+        await pline(`${Monnam_t(mtmp)} is ${_verb}`
                    + (fltxt ? ` by the ${fltxt}` : '') + '!');
         mtmp._zeroHpOnGrid = _hadZero;
     } else {
