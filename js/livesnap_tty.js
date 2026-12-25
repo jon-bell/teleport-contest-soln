@@ -176,36 +176,54 @@ export function presentationDocument(level, topline, history, ctx) {
     };
 }
 
+/** Match worn engraving text to its original bytes. Wear turns one byte at a time into ASCII. */
+function alignWornText(text, original) {
+    if (!text) return '';
+    const { enc, dec } = nativeText;
+    const char = String.fromCodePoint(text.codePointAt(0)), rest = text.slice(char.length);
+    // One U+FFFD can stand for up to three bytes of a cut character.
+    const choices = char === '\uFFFD' ? [1, 2, 3].map(length => original.slice(0, length)) : [dec(char)];
+    for (const bytes of choices) {
+        const fits = [...bytes].every((byte, i) => byte === original[i]
+            || (original[i] > '\x7f' ? byte === '?' || byte === ' ' : i < original.length && byte <= '\x7f'));
+        if (!fits || String(enc(bytes)) !== char) continue;
+        const tail = alignWornText(rest, original.slice(bytes.length));
+        if (tail !== null) return bytes + tail;
+    }
+    return null;
+}
+
 export function restoreSplitText(parts) {
-    const { player, history } = parts.global, { name } = player;
+    const { player, history, hero, commandContext: { engraving: writing } } = parts.global, { name } = player;
     const { messages, pendingMessage, gameLog: [entry] } = history;
     const lines = [...messages, pendingMessage].filter(Boolean);
     const { enc, dec } = nativeText, { plname } = game, launch = enc(plname);
     const repair = (line, from, to) => { line.text = enc(dec(line.text).replace(from, () => to)); };
-    if (name.endsWith('\uFFFD') && String(launch) === name && dec(name).length > plname.length) {
+    if (String(launch) === name && dec(name) !== plname) {
         // Only the entry log and greeting identify copies of the launch name.
         player.name = launch;
         if (entry?.text.startsWith(name + ' the ')) repair(entry, dec(name), plname);
         for (const line of lines)
             if (line.move != null && line.text.includes(name + ', welcome ')) repair(line, dec(name), plname);
     }
-    // Wear can replace one byte of a two-byte character with '?' or a space.
-    // The surviving byte must still line up with its pristine offset.
+    // An interrupted engraving can end inside a character whose remaining bytes are still to be written.
+    const unfinished = parts[hero.level].entities.engravings[`engraving:${writing.position.join(':')}`];
+    const written = dec(writing.text).slice(0, writing.nextCharacterIndex), writtenText = String(enc(written));
+    if (writtenText.endsWith('\uFFFD') && unfinished?.pristineText.endsWith(writtenText))
+        unfinished.pristineText = enc(dec(unfinished.pristineText.slice(0, -writtenText.length)) + written);
     for (const e of Object.values(parts).flatMap(p => Object.values(p.entities?.engravings ?? {}))) {
-        if (e.recoverableText || e.recoverableRememberedText || /[\u0800-\uffff]/.test(e.pristineText)) continue;
-        for (const field of ['actualText', 'rememberedText']) {
-            const text = e[field];
-            if (!text.includes('\uFFFD')) continue;
-            const original = dec(e.pristineText), expanded = dec(text);
-            if (expanded.length <= original.length || expanded.length > original.length + 2) continue;
-            const bytes = expanded.replace(dec('\uFFFD'), (_, i) => original[i]);
-            if ([...bytes].some((c, i) => c !== original[i] && c !== '?' && c !== ' ')) continue;
-            const restored = enc(bytes);
-            if (String(restored) !== text) continue;
-            e[field] = restored;
+        const original = dec(e.pristineText);
+        for (const [visible, recoverable] of [['actualText', 'recoverableText'], ['rememberedText', 'recoverableRememberedText']]) {
+            const text = e[visible], stored = e[recoverable] ?? text;
+            const bytes = text.includes('\uFFFD') ? alignWornText(stored, original) : null;
+            if (bytes === null || String(enc(bytes)) !== stored) continue;
+            // Only erased leading spaces separate the stored text from its visible suffix.
+            const shown = bytes.slice(stored.length - text.length);
+            if (e[recoverable] !== undefined) e[recoverable] = enc(bytes);
+            e[visible] = enc(shown);
             for (const line of lines)
                 if (line.text.includes('You read: "' + text + '"') || line.text.includes('You feel the words: "' + text + '"'))
-                    repair(line, expanded, bytes);
+                    repair(line, dec(text), shown);
         }
     }
 }

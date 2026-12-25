@@ -25,7 +25,9 @@ export const nativeText = {
         const bytes = value ?? '', wire = frameTextUtf8(bytes);
         return wire === bytes ? wire : Object.assign(new String(wire), { bytes });
     },
-    dec: wire => wire?.bytes ?? String.fromCharCode(...new TextEncoder().encode(wire ?? '')),
+    // U+FFFD usually stood for one invalid byte. Keep its C length with a lone continuation byte.
+    dec: wire => wire?.bytes
+        ?? String.fromCharCode(...new TextEncoder().encode(wire ?? '')).replaceAll('\xef\xbf\xbd', '\xbf'),
 };
 
 /** Registry data for a native object type or a module's native template.
