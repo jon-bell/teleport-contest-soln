@@ -581,13 +581,15 @@ function overviewEntry(seen, ctx) {
     const flags = { ...seen.flags, oracle: feat.oracle };
     for (const [flag, table] of OVERVIEW_FLAGS)
         flags[flag] = game[table]?.[key] ?? seen.flags?.[flag];
-    return [`level:${ledger}`, encode(LEVEL_MEMORY, {
+    const memory = encode(LEVEL_MEMORY, {
         // The mapseen entry already has the dnum and dlevel needed by the level codec.
         ...seen, lev: seen, feat, flags,
         custom: game._level_custom?.[key], msrooms: game._level_msrooms?.[key],
         // FIELDS 11.2: recalc_mapseen has not necessarily cloned this cemetery yet.
         final_resting_place: seen.final_resting_place ?? ctx.views.get(ledger)?.level?.bonesinfo,
-    }, ctx)];
+    }, ctx);
+    memory.rooms.push(...seen.anonymousRoomMemory ?? []);
+    return [`level:${ledger}`, memory];
 }
 function exportKnowledgeState(ctx) {
     return {
@@ -901,7 +903,8 @@ function restoreDungeonMetadata(ctx) {
     game._level_msrooms = {};
     for (const [, table] of OVERVIEW_FLAGS) game[table] = {};
     game._mapseen_entries = values(knowledge.levelOverview).map(mem => {
-        const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, mem, ctx);
+        const seen = decode(LEVEL_MEMORY, { feat: {}, flags: {} }, { ...mem, rooms: mem.rooms.filter(room => room.room !== null) }, ctx);
+        seen.anonymousRoomMemory = mem.rooms.filter(room => room.room === null);
         if (seen.br) seen.br = game._dungeon_branches.find(entry => entry.id === seen.br.id);
         const key = levelKey(seen.lev);
         game._mapseen_features[key] = { ...seen.feat, ...C.pick(seen.flags, ['oracle', 'castle', 'castletune', 'ludios']) };
