@@ -4,7 +4,9 @@ import { regcomp } from './posixregex.js';
 import { EXTCMDLIST } from './cmd_extcmd_data.js';
 import * as Commands from './cmd.js';
 import { txt2key } from './options.js';
-import { AUTOCOMPLETE, AUTOCOMP_ADJ, CMD_PARAM } from './const.js';
+import {
+    AUTOCOMPLETE, AUTOCOMP_ADJ, AUTOUNLOCK_APPLY_KEY, CMD_PARAM, PARANOID_PRAY, PARANOID_SWIM, PARANOID_TRAP,
+} from './const.js';
 import { def_oc_syms_chars } from './drawing.js';
 
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
@@ -69,7 +71,7 @@ const directionKeyLayout = {
     },
 };
 /** options.c:3021: pray, trap and swim are confirmed unless the rc says otherwise. */
-const NATIVE_PARANOID_DEFAULT = 0xc20;
+const PARANOID_DEFAULT = PARANOID_PRAY | PARANOID_SWIM | PARANOID_TRAP;
 
 /** The four rule lists of an options file, each in the order the game tests it (newest rule first). */
 // Launch, preflight and restore all use GNU ERE, independent of tty state.
@@ -218,9 +220,9 @@ export const GAMEPLAY_FLAGS = [
     }, 'a11y'),
     ['statusUpdates', 'iflags.status_updates', C.trueByDefault, true],
     ...C.fields({
-        paranoidConfirmations: ["paranoia_bits", C.withDefault(C.int64, NATIVE_PARANOID_DEFAULT)],
+        paranoidConfirmations: ["paranoia_bits", C.withDefault(C.int64, PARANOID_DEFAULT)],
         versionComponents: ["versinfo", C.withDefault(C.int64, 1)],
-        autoUnlockActions: ["autounlock", C.withDefault(C.int64, 2)],
+        autoUnlockActions: ["autounlock", C.withDefault(C.int64, AUTOUNLOCK_APPLY_KEY)],
         pileLimit: ["pile_limit", C.withDefault(C.int, 5)],
         scoreListTop: ["end_top", C.withDefault(C.int, 3)],
         scoreListAround: ["end_around", C.withDefault(C.int, 2)],
