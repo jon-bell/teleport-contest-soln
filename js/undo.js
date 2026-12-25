@@ -32,8 +32,8 @@ const BARE_UNDO_IS_ONE_MOVE = 1;
 const PLAIN_COUNT = /^\d+$/, NUMBER_PAD_COUNT = /^n\d*$/;
 function currentUndoKey() {
     if (!undoCommandsEnabled()) return null;
-    const number_padMinusOneKeepsCtrlZRush = Boolean(game.Cmd.swap_yz);
-    return number_padMinusOneKeepsCtrlZRush ? CTRL_Y_KEY : CTRL_Z_KEY;
+    const yAndZKeysSwapped = Boolean(game.Cmd.swap_yz);
+    return yAndZKeysSwapped ? CTRL_Y_KEY : CTRL_Z_KEY;
 }
 
 // What the command just finished asks of history: a signed number of moves

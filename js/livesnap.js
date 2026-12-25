@@ -1111,6 +1111,9 @@ function validateRulesAndSymbols(flags, { menuColorRules, primarySymbolOverrides
     for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
 }
 
+// cmd.js bind_key() keeps only this much of a parameter.
+const MAX_COMMAND_PARAMETER_LENGTH = 30;
+
 // FIELDS.md 760-773: bindings and autocomplete overrides name real commands.
 function validateCommandBindings(bindings) {
     const boundKeys = new Set();
@@ -1124,7 +1127,7 @@ function validateCommandBindings(bindings) {
         if (command === 'nothing' || spkeys_binds.some(binding => binding.name === command)) continue;
         const [, name, parameter] = /^([^()]+)(?:\((.+)\))?$/.exec(command) ?? [];
         const entry = EXTCMDLIST.find(e => e.name === name && !(e.flags & NH.INTERNALCMD));
-        if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (parameter !== undefined) || parameter?.length > 30)
+        if (!entry || !!(entry.flags & NH.CMD_PARAM) !== (parameter !== undefined) || parameter?.length > MAX_COMMAND_PARAMETER_LENGTH)
             refuse(`invalid command binding ${command}`);
     }
 }
