@@ -15,17 +15,30 @@ import { glyph, drawnDescriptor } from './livesnap_map_levels.js';
 import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
 import { resumableCommandWork } from './livesnap_command_context.js';
 
-const { entries, values, assign } = Object;
+const { entries, assign } = Object;
 export const TTY_FIRST_X = 1;
-// _rawCursorFrozen: raw-print mode reports a cursor independently of the tty window's cursor.
 const TTY_FIELDS = [
     '_messageStarts', '_msg_semantics', '_ckptToplSlot', '_ckptToplHistoryLength', '_ckptToplMove',
-    '_blTemp', 'bl_hilite_moves', '_blTimeBank', '_blPctSlots', '_blExpPercent', '_blOldGoldSym',
-    '_blRndencodeNew', '_goldLabelCache', '_statusFieldColors', '_hpbarPlain', '_hpbarTitleHl',
-    '_statusHiliteHeld', '_statusHeldUhs', '_statusHeldRow', '_ttyDismissMore', '_status1Whole',
-    '_status1FinalX', '_ttyClipY', '_ttyClipYmax', '_redrawClean', '_rawCursorFrozen',
-    'nomovemsg', 'nhrect', 'n_rects', 'rect_cnt',
+    'bl_hilite_moves', '_goldLabelCache', '_hpbarPlain', '_hpbarTitleHl', '_ttyDismissMore',
+    '_ttyClipY', '_ttyClipYmax', '_redrawClean', '_rawCursorFrozen', '_lastPaintedBotl',
+    '_timeBotlFrozenMoves', '_st3', '_map_blanked', 'nhrect', 'n_rects', 'rect_cnt', 'nomovemsg',
 ];
+const isStatusCacheField = key => key.startsWith('_botl')
+    || key.startsWith('_status')
+    || (key.startsWith('_bl') && key[3] >= 'A' && key[3] <= 'Z');
+const ttyFieldNames = () => [...TTY_FIELDS, ...Object.keys(game).filter(isStatusCacheField)];
+const encodePrivateValue = value => JSON.parse(JSON.stringify(value, (_, entry) => (
+    typeof entry === 'bigint' ? { $big: String(entry) }
+    : entry instanceof Map ? { $map: [...entry] }
+    : entry instanceof Set ? { $set: [...entry] }
+    : entry
+)));
+const decodePrivateValue = value => JSON.parse(JSON.stringify(value), (_, entry) => (
+    entry?.$big ? BigInt(entry.$big)
+    : entry?.$map ? new Map(entry.$map)
+    : entry?.$set ? new Set(entry.$set)
+    : entry
+));
 // These two caches index the port's unbounded history. Wire indices are
 // relative to its end because importing retains only the configured ring.
 function shiftHistoryIndexes(field, value, shift) {
@@ -157,15 +170,13 @@ export function presentationDocument(level, topline, history, ctx) {
                 && history.messages.length === game.iflags.msg_history
                 && { comboLength: game._msg_history.length + (game._comboSkipped || 0) },
             // A consecutive redraw reuses its settled paint; losing this cache advances the status banks again.
-            fields: mapEntries(TTY_FIELDS.filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])),
-                key => [key, shiftHistoryIndexes(key, game[key], -game._msg_history.length)]),
+            fields: encodePrivateValue(mapEntries(
+                ttyFieldNames().filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])),
+                key => [key, shiftHistoryIndexes(key, game[key], -game._msg_history.length)],
+            )),
             options: definedFields(game.iflags, TTY_OPTIONS),
             // A new symbol set changes this only at the next check_gold_symbol().
             ...game.iflags.invis_goldsym && { goldLabelFallback: true },
-            // Per-field changes already request the next paint. Retain a lone
-            // text/condition notification after unhilite has started running.
-            ...game._blChg && game.bl_hilite_moves != null
-                && !values(game._blTemp ?? {}).some(h => h.chg) && { statusChanged: true },
             paint: [...painted ?? []].map(([cellIndex, cell]) => [cellIndex, ...cellPaint(cell)]), buffer,
             epyx: game._epyxPhys ? [...game._epyxPhys] : null,
             ...backdrops.length && { backdrops },
@@ -248,7 +259,8 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
     Vision.restoreStaleVisionState(tty.staleVision);
     game._getlin_hist = new Set(tty.unwrappedMessages ?? []);
     for (const [target, fields, src] of [
-        [game, TTY_FIELDS, tty.fields],
+        [game, ttyFieldNames(), {}],
+        [game, Object.keys(tty.fields), decodePrivateValue(tty.fields)],
         [game.iflags, TTY_OPTIONS, tty.options],
     ]) {
         for (const key of fields) {
@@ -257,9 +269,7 @@ export function restorePrivateTty(tty, history, historyLength, ctx) {
         }
     }
     game.iflags.invis_goldsym = !!tty.goldLabelFallback;
-    // Restored field changes request their own paint; docrt's initial
-    // notification belongs only to games before their first unhilite turn.
-    game._blChg = !!tty.statusChanged || tty.fields.bl_hilite_moves == null;
+    if (game._lastFlushFrame) game._lastFlushFrame.botlSeq = game._botlPaintSeq;
     game._r1wipe = convertRowOneWipe(tty.r1wipe, true) ?? null;
     // Painted glyphs can differ from the buffer after a menu as well as a cached redraw.
     const painted = Display.capture_painted_frame()?.cells;
