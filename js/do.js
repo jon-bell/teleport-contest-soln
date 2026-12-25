@@ -2927,7 +2927,7 @@ export async function goto_level(newlevel, at_stairs, falling, portal) {
     /* flush_screen(-1)'s bot() runs BEFORE the gnew loop (display.c:2236-2250),
      * which reprints docrt's whole map, y=20 included, over the BL_RESET row. */
     g._docrtMapAfterBot = true;
-    try { tty_repaint(-1); } finally { g._docrtMapAfterBot = false; }
+    try { tty_repaint(-1, true); } finally { g._docrtMapAfterBot = false; }
     g._prevLevelFlushFrame = null;
     if (g._plineFlushFrames) {
         g._plineFlushFrames = g._plineFlushFrames.filter(f => f.level === g.level);

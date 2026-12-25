@@ -2839,7 +2839,7 @@ async function _run_pickinv_menu(windowLines, lineItems, selectables, opts) {
     }
     if (WIN_COL === 0 && opts?.statusStaysBlank)
         g._status_blanked = true;
-    await flush_screen(1);
+    await flush_screen(1, true, WIN_COL === 0);
     /* wintty.c:3684-3687: docorner's cl_end also erases the status rows.
      * Keep that physical clipping after rebuilding the restored map; bot()
      * remains disabled here (windows.c:1861-1863). */
@@ -4546,7 +4546,7 @@ export async function doprev_message(liveTopline) {
                 g._topl_unacknowledged = false;
                 paged = true;
             } else {
-                await flush_screen(1);
+                await flush_screen(1, true, false);
                 morc = 0;
                 paged = false;
             }
@@ -16936,6 +16936,7 @@ function _result_append_join(g, msg) {
     } else {
         g._resultMessage = msg;
         g._resultMessageJoins = { src: g._resultMessage, joins: [] };
+        Display.refresh_reflections();
         /* C pline.c:273-274 / topl.c:157-160 — a lone message too wide for the
          * topline raises more() from inside its OWN redotoplin, after its own
          * flush_screen and before the turn's movemon.  display.js pline()'s
