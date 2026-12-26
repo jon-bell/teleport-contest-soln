@@ -31,6 +31,7 @@ async function openSession(config, context, record = null) {
 
 const ROWS = 24, COLS = 80, MIN_FILLED_SKIP_COLS = 5;
 const CSI = /\x1b\[([\d;]*)(.)/y;
+const SGR_RESET_ALL = 0, SGR_DEFAULT_FG = 39;
 const SGR_ATTR = { 1: 2, 4: 4, 7: 1 };
 const DEFAULT_COLOR = 16;
 const BLANK_CELL = Object.freeze({ ch: ' ', color: 'default', attr: 0 });
@@ -43,7 +44,8 @@ function styledCell(ch, color, attr) {
 }
 
 function decodeRow(line, startStyle) {
-    if (!line) return { cells: BLANK_ROW, endStyle: startStyle };
+    const carryStyleAcrossEmptyRow = startStyle;
+    if (!line) return { cells: BLANK_ROW, endStyle: carryStyleAcrossEmptyRow };
     let { color, attr, graphics } = startStyle;
     const text = frameTextUtf8(line);
     const cells = Array(COLS).fill(BLANK_CELL);
@@ -60,14 +62,16 @@ function decodeRow(line, startStyle) {
             if (match) {
                 const [, params, final] = match;
                 if (final === 'C') {
-                    const end = Math.min(col + (Number(params) || 1), COLS);
-                    const skippedCols = end - col;
-                    if (skippedCols >= MIN_FILLED_SKIP_COLS) cells.fill(styledCell(' ', color, attr), col, end);
-                    col = end;
-                } else if (final === 'm') for (const part of params.split(';')) {
-                    const code = Number(part);
-                    if (!code) { color = DEFAULT_COLOR; attr = 0; }
-                    else if (code === 39) color = DEFAULT_COLOR;
+                    const advanceCols = Number(params) || 1;
+                    const clampedEnd = Math.min(col + advanceCols, COLS);
+                    const filledSkippedCols = clampedEnd - col;
+                    if (filledSkippedCols >= MIN_FILLED_SKIP_COLS) cells.fill(styledCell(' ', color, attr), col, clampedEnd);
+                    col = clampedEnd;
+                } else if (final === 'm') for (const independentCodeText of params.split(';')) {
+                    const code = Number(independentCodeText);
+                    const onlyZeroResetsAttr = code === SGR_RESET_ALL;
+                    if (onlyZeroResetsAttr) { color = DEFAULT_COLOR; attr = 0; }
+                    else if (code === SGR_DEFAULT_FG) color = DEFAULT_COLOR;
                     else if (code >= 30 && code <= 37) color = code - 30;
                     else if (code >= 90 && code <= 97) color = code - 82;
                     else attr |= SGR_ATTR[code] ?? 0;
@@ -112,8 +116,8 @@ class Session {
         if (liveSession !== this) throw new Error('phase2-adapter: this session is closed');
         const { history } = this;
         if (this.ended || String(key) === '') return this.observe();
-        const code = String(key).charCodeAt(0) & 0xff;
-        const undoMoves = history.rawUndoMoves(code);
+        const firstCharLowByte = String(key).charCodeAt(0) & 0xff;
+        const undoMoves = history.rawUndoMoves(firstCharLowByte);
         let observation;
         if (undoMoves) {
             observation = history.seek(-undoMoves);
@@ -121,7 +125,7 @@ class Session {
             if (game._importedPresentation?.messageWindow) game._topl_show_only = null;
             game._importedPresentation = null;
             history.beforeGameKey();
-            await this.advance(code);
+            await this.advance(firstCharLowByte);
             observation = history.settle(this.observe(), this.storage);
         }
         if (!history.live) await this.restoreCheckpoint();
@@ -143,7 +147,7 @@ class Session {
             if (history.live) await this.bootstrap();
             else await moveloop_core(true);
             game._captureUndo = () => {
-                history.captureGameStateAtBoundary(this.finishImportAtPrompt);
+                history.captureFullGameSnapshot(this.finishImportAtPrompt);
             };
             for (;;) {
                 if (history.live && history.requestedSeek !== null) {
@@ -154,7 +158,8 @@ class Session {
             }
         } catch (error) {
             const expected = this.unwinding || String(error?.message).startsWith('nh_terminate: ');
-            if (!expected) this.crash = error;
+            const crashThrownOnlyDuringOpenSession = !expected;
+            if (crashThrownOnlyDuringOpenSession) this.crash = error;
         }
         this.ended = !this.unwinding;
     }
@@ -179,7 +184,7 @@ class Session {
 
     async restoreCheckpoint() {
         await this.unwindParser();
-        this.finishImportAtPrompt = this.history.restoreGameStateFromPoint();
+        this.finishImportAtPrompt = this.history.restoreFullGameSnapshot();
         await this.advance();
         clearHistoryRequest();
         this.rngSeen = getRngLog().length;
@@ -226,7 +231,8 @@ class Session {
         });
         display.readFuzzerKey = display.readKey;
         this.display = this.nhGame._pendingDisplay = display;
-        this.history = new UndoHistory(config.historyLimit);
+        const freshUndoHistoryWithoutPriorPoints = new UndoHistory(config.historyLimit);
+        this.history = freshUndoHistoryWithoutPriorPoints;
         this.rngSeen = 0;
         this.ended = false;
     }

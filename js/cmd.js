@@ -885,7 +885,7 @@ async function doextcmd() {
     let command, outcome;
     do {
         const idx = await tty_get_ext_cmd();
-        if (idx === EXT_CMD_UNKNOWN) return ECMD_OK; // commit the unknown command
+        if (idx === EXT_CMD_UNKNOWN_COMMITS_MOVE) return ECMD_OK;
         if (idx < 0) {
             Undo.cancelExtcmd();
             return ECMD_OK;
@@ -1155,7 +1155,7 @@ async function tty_menu_pick_one_ext(entries, title, statusClipCol) {
 
 /* C ref: getline.c:303 suppress_history = TRUE, honoured at :217-220 — the "# cmd"
  * echo is never remembered in the message history. */
-const EXT_CMD_UNKNOWN = -2;
+const EXT_CMD_UNKNOWN_COMMITS_MOVE = -2;
 async function tty_get_ext_cmd() {
     const saved = game._topl_suppress_history;
     try {
@@ -1461,7 +1461,7 @@ async function tty_get_ext_cmd_inner() {
     if (match) return EXTCMDLIST.indexOf(match);
     if (buf === '') return -1;
     await pline(`#${buf.slice(0, 60)}: unknown extended command.`);
-    return EXT_CMD_UNKNOWN;
+    return EXT_CMD_UNKNOWN_COMMITS_MOVE;
 }
 
 // ── C cmd.c:1560 domonability() — #monster: use the poly'd form's ability. ────

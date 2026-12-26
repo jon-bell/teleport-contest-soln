@@ -1353,8 +1353,10 @@ export async function show_conduct(final) {
     }
 
     /* phase2/UNDO.md "Undo conduct": the last conduct line */
-    if (uconduct.reserved1 > 0)
-        enl_msg(final, _CONDUCT_You_, 'have ', '', `used undo ${_N_times(uconduct.reserved1)}`, '');
+    if (uconduct.reserved1 > 0) {
+        const presentUndoVerb = 'have ', endOfGamePastUndoVerb = '';
+        enl_msg(final, _CONDUCT_You_, presentUndoVerb, endOfGamePastUndoVerb, `used undo ${_N_times(uconduct.reserved1)}`, '');
+    }
 
     await show_achievements(final);
 
