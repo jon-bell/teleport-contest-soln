@@ -1820,34 +1820,36 @@ export async function playChargen(ctx) {
         const items = ext.list().map((mod, i) => ({ ...mod, mark: mod.enabled ? '*' : '-',
             letter: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || '' }));
         let counted = false, searchBlankedRow0 = false;
-        const set = (x, on, mark = on ? '+' : '-') => { x.enabled = on; x.mark = mark; x.colorMarker = true; };
-        const toggle = (x) => set(x, counted || !x.enabled, counted ? '#' : undefined);
+        const set = (module, enabled, mark = enabled ? '+' : '-') => {
+            module.enabled = enabled; module.mark = mark; module.colorMarker = true;
+        };
+        const toggle = (module) => set(module, counted || !module.enabled, counted ? '#' : undefined);
         while (items.length) {
             const lines = [{}, { content: 'Selected extensions are enabled for this game.' }, {}];
-            for (const x of items) {
-                lines.push({ content: `${x.letter || ' '} ${x.mark} ${x.name}`, colorMarker: x.colorMarker });
-                for (const row of ext.wrap_description(x.description))
+            for (const module of items) {
+                lines.push({ content: `${module.letter || ' '} ${module.mark} ${module.name}`, colorMarker: module.colorMarker });
+                for (const row of ext.wrap_description(module.description))
                     lines.push({ content: '    ' + row });
             }
             lines.push({ content: '(end)' });
             const menu = renderMenu('Enable which game extensions?', lines, true);
             if (searchBlankedRow0) menu.screen = menu.screen.replace(/^[^\n]*/, '');
             const raw = await read(menu.screen, menu.cursor);
-            const item = items.find((x) => x.letter === String.fromCharCode(raw));
+            const item = items.find((module) => module.letter === String.fromCharCode(raw));
             const key = item ? raw : map_menu_cmd(raw), ch = String.fromCharCode(key);
             if (item) toggle(item);
             else if (ch >= '0' && ch <= '9') { counted ||= ch !== '0'; continue; }
             else if (isMenuDefaultKey(key) || !key) { ext.selector_accept(ext.idsOf(ext.enabled(items))); break; }
             else if (key === K_ESC) { if (!counted) break; }
             else if ('.-,\\@~'.includes(ch)) {
-                for (const x of items) {
-                    const on = '.,'.includes(ch) ? true : '-\\'.includes(ch) ? false : !x.enabled;
-                    if (on !== x.enabled) set(x, on);
+                for (const module of items) {
+                    const enabled = '.,'.includes(ch) ? true : '-\\'.includes(ch) ? false : !module.enabled;
+                    if (enabled !== module.enabled) set(module, enabled);
                 }
             } else if (ch === ':') {
-                const buf = await searchPickAny(menu, '');
+                const pattern = await searchPickAny(menu, '');
                 searchBlankedRow0 = true;
-                if (buf) for (const x of items) if (pmatchi(`*${buf}*`, `${x.letter} - ${x.name}`)) toggle(x);
+                if (pattern) for (const module of items) if (pmatchi(`*${pattern}*`, `${module.letter} - ${module.name}`)) toggle(module);
             } else if (!'<>^|'.includes(ch)) continue;
             counted = false;
         }

@@ -5033,8 +5033,10 @@ async function mktrap_victim(trap) {
     // C mklev.c:1939 — otmp->age -= (INEDIBLE_AGE + 1); died too long ago to safely eat.
     // No RNG. Makes the trap-victim corpse "old" so dogfood()/eat classify it as
     // rotted (peek_at_iced_corpse_age(obj) + 50 <= moves is always true at age=-50).
-    if (otmp)
-        otmp.age -= (NH.INEDIBLE_AGE + 1);
+    if (otmp) {
+        const deadAdventurerCorpseAge = otmp.age - (NH.INEDIBLE_AGE + 1);
+        otmp.age = deadAdventurerCorpseAge;
+    }
 }
 async function mktrap_room(croom) {
     const mktrapflags = MKTRAP_NOFLAGS;

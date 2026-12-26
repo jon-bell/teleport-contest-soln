@@ -1271,8 +1271,9 @@ export function noit_Monnam(mtmp) {
 
 /* C do_name.c:1062, 1100 — noit_Monnam() with "The" in place of "Your" */
 export function noit_or_your_Monnam(mtmp) {
+    const hideSaddleIfNamed = xm_has_mgivenname(mtmp) ? SUPPRESS_SADDLE : 0;
     return xm_highc_first(x_monnam(mtmp, ARTICLE_THE, null,
-        xm_has_mgivenname(mtmp) ? (SUPPRESS_SADDLE | SUPPRESS_IT) : SUPPRESS_IT,
+        SUPPRESS_IT | hideSaddleIfNamed,
         false));
 }
 

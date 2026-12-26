@@ -771,7 +771,8 @@ function extcmd_candidates(wizard) {
             continue;
         if (!wizard && (flags & WIZMODECMD_F))
             continue;
-        if (!(flags & AUTOCOMPLETE_F))
+        const autocompletes = !!(flags & AUTOCOMPLETE_F);
+        if (!autocompletes)
             continue;
         out.push(e.name);
     }
@@ -933,8 +934,9 @@ async function extcmd_via_menu() {
         for (let k = 0; k < EXTCMDLIST.length; k++) {
             const efp = EXTCMDLIST[k];
             const flags = efp.flags | 0;
+            const includedInExtmenu = !!(flags & AUTOCOMPLETE_F);
             if ((flags & (CMD_NOT_AVAILABLE_F | INTERNALCMD_F))
-                || !(flags & AUTOCOMPLETE_F)
+                || !includedInExtmenu
                 || (!wizard && (flags & WIZMODECMD_F)))
                 continue;
             if (!matchlevel || efp.name.startsWith(cbuf.slice(0, matchlevel))) {
@@ -1829,14 +1831,14 @@ export async function get_count(allowchars, inkey, maxcount, count, gc_flags) {
                 // is display bookkeeping, not an extra command-count value.
                 /* clear_nhwindow erases (and homes to) row 0 only when it holds
                  * something (toplin not EMPTY, wintty.c:1047-1057) */
-                const _row0Held = String(g._screen_output || '').split('\n')[0].replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim() !== '';
+                const toplineHeld = String(g._screen_output || '').split('\n')[0].replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim() !== '';
                 g._pending_message = '';
                 g._resultMessage = null;
                 g._topl_suppress_history = true;
-                const _hidden = msgtype_suppressed(qbuf);
+                const echoHidden = msgtype_suppressed(qbuf);
                 await pline(qbuf);
-                if (_hidden) {
-                    if (_row0Held) {
+                if (echoHidden) {
+                    if (toplineHeld) {
                         g._topl_sticky = null;
                         g._topl_empty_sticky = null;
                         await flush_screen(1);
@@ -7007,7 +7009,8 @@ async function readchar_core(cc) {
     g._redrawClean = sym === C('r') && g.program_state.command_boundary && g._redrawClean
         && g._screen_output?.startsWith('\n')
         ? g._screen_output : false;
-    g.program_state.command_boundary = false;
+    const commandBoundaryAfterKeyOrCountPrefix = false;
+    g.program_state.command_boundary = commandBoundaryAfterKeyOrCountPrefix;
     if (sym === -1)
         throw new Error('readchar: end_of_input/hangup is not ported');
     if (sym === 27 && g.iflags?.altmeta && g.program_state.input_state !== 0) {
@@ -12064,11 +12067,11 @@ function loot_sort(items, mode) {
     const half = items.length >> 1;
     const left = loot_sort(items.slice(0, half), mode);
     const right = loot_sort(items.slice(half), mode);
-    let a = 0, b = 0;
+    let leftAt = 0, rightAt = 0;
     for (let i = 0; i < items.length; i++) {
-        const takeLeft = b === right.length
-            || (a < left.length && sortloot_cmp(left[a], right[b], mode) <= 0);
-        items[i] = takeLeft ? left[a++] : right[b++];
+        const takeLeft = rightAt === right.length
+            || (leftAt < left.length && sortloot_cmp(left[leftAt], right[rightAt], mode) <= 0);
+        items[i] = takeLeft ? left[leftAt++] : right[rightAt++];
     }
     return items;
 }
@@ -12385,9 +12388,9 @@ async function _pickup_lift_list(pickOrder, _oldcap) {
                 }
                 const _coinCount = (obj.quan | 0);
                 if (coinNode) {
-                    const _q = (coinNode.quan | 0) + _coinCount;
-                    if (_q) coinNode.age = Math.trunc(((coinNode.age ?? 0) * (coinNode.quan | 0) + (obj.age ?? 0) * _coinCount) / _q);
-                    coinNode.quan = _q;
+                    const mergedQuantity = (coinNode.quan | 0) + _coinCount;
+                    if (mergedQuantity) coinNode.age = Math.trunc(((coinNode.age ?? 0) * (coinNode.quan | 0) + (obj.age ?? 0) * _coinCount) / mergedQuantity);
+                    coinNode.quan = mergedQuantity;
                     /* C invent.c:838-839 merged(): coin weight rounds per stack. */
                     coinNode.owt = weight(coinNode);
                     _addedInvNode = coinNode;
@@ -12752,7 +12755,7 @@ async function doborn_cmd() {
     const pad = (n, w) => String(n).padStart(w);
     const fmt = (died, born, c, name) => `${pad(died, 4)} ${pad(born, 4)} ${c} ${name.padEnd(30)}`;
     const lines = ['died born'];
-    let totalBorn = 0, totalDied = 0;
+    let wizbornTotalBorn = 0, wizbornTotalDied = 0;
     for (let i = LOW_PM; i < NUMMONS; i++) {
         const mv = g.mvitals?.[i];
         if (!mv) continue;
@@ -12761,11 +12764,11 @@ async function doborn_cmd() {
             lines.push(fmt(mv.died | 0, mv.born | 0,
                 gone === G_EXTINCT ? 'E' : gone === G_GENOD ? 'G' : gone !== 0 ? 'X' : ' ',
                 monPmnamesPack.pmnames[i]?.[NEUTRAL] ?? ''));
-            totalBorn += mv.born | 0;
-            totalDied += mv.died | 0;
+            wizbornTotalBorn += mv.born | 0;
+            wizbornTotalDied += mv.died | 0;
         }
     }
-    lines.push('', fmt(totalDied, totalBorn, ' ', ''));
+    lines.push('', fmt(wizbornTotalDied, wizbornTotalBorn, ' ', ''));
     await display_text_window(lines);
     return ECMD_OK;
 }
@@ -14340,10 +14343,10 @@ export async function rhack(key, resuming = false) {
                         g._topl_suppress_history = saved;
                     }
                 } else {
-                    const up = tlist.key === 60 || tlist.func === 'doup';
-                    const down = tlist.key === 62 || tlist.func === 'dodown';
+                    const isUpCommand = tlist.key === 60 || tlist.func === 'doup';
+                    const isDownCommand = tlist.key === 62 || tlist.func === 'dodown';
                     await pline("The '%s' prefix should be followed by a movement command%s.",
-                        which, up || down ? ' other than up or down' : '');
+                        which, isUpCommand || isDownCommand ? ' other than up or down' : '');
                 }
                 res = ECMD_FAIL;
                 prefix_seen = null;
@@ -17779,7 +17782,8 @@ async function there_cmd_menu_self(x, y) {
         items.push({ act: 'QUAFF', txt: `Drink from the ${IS_FOUNTAIN(typ) ? 'fountain' : 'sink'}` });
     if (IS_FOUNTAIN(typ) && can_reach_floor(false))
         items.push({ act: 'DIP', txt: 'Dip something into the fountain' });
-    if (IS_THRONE(typ))
+    const hereMenuHasThrone = IS_THRONE(typ);
+    if (hereMenuHasThrone)
         items.push({ act: 'SIT', txt: 'Sit on the throne' });
     if (IS_ALTAR(typ))
         items.push({ act: 'OFFER', txt: 'Sacrifice something on the altar' });
@@ -17804,7 +17808,8 @@ async function there_cmd_menu_self(x, y) {
             items.push({ act: 'EAT', txt: `Eat ${(await doname(pileTop))}` });
     }
 
-    if (g.invent) {
+    const hereMenuHasInventory = g.invent;
+    if (hereMenuHasInventory) {
         items.push({ act: 'INVENTORY', txt: 'Inventory' });
         items.push({ act: 'DROP', txt: 'Drop items' });
     }
@@ -17819,7 +17824,8 @@ async function there_cmd_menu_self(x, y) {
             items.push({ act: 'UNTRAP_HERE', txt: 'Attempt to disarm trap' });
     }
     const jumping = u.uprops?.[JUMPING];
-    if (jumping?.intrinsic || jumping?.extrinsic || u.HJumping)
+    const heroCanJump = jumping?.intrinsic || jumping?.extrinsic || u.HJumping;
+    if (heroCanJump)
         items.push({ command: 'dojump', txt: 'Jump' });
 
     if (Upolyd(u) || !glyph_matches_hero_at(x, y))
@@ -20235,12 +20241,16 @@ async function handler_rebind_keys_add(keyfirst) {
         /* Save the old command before bind_key overwrites or frees
            the binding returned by cmdbind_get. */
         const binding = cmdbind_get(key);
-        const prevcmd = binding && { cmd: binding.cmd };
+        const previousBinding = binding && { cmd: binding.cmd };
         if (bind_key(key, cmdstr, true)) {
-            if (prevcmd && prevcmd.cmd !== ec)
-                flushed = true, await pline(`Changed key '${key2txt(key)}' from "${prevcmd.cmd.name}" to "${cmdstr}".`);
-            else if (!prevcmd)
-                flushed = true, await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
+            const rebinding = previousBinding && previousBinding.cmd !== ec;
+            if (rebinding) {
+                flushed = true;
+                await pline(`Changed key '${key2txt(key)}' from "${previousBinding.cmd.name}" to "${cmdstr}".`);
+            } else if (!previousBinding) {
+                flushed = true;
+                await pline(`Bound key '${key2txt(key)}' to "${cmdstr}".`);
+            }
         } else {
             await pline('Key binding failed?!');
             flushed = true;
