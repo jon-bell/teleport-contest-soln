@@ -171,8 +171,8 @@ export function material(obj) {
 const LARGE_BOX = 214, CHEST = 215, BAG_OF_TRICKS = 220;
 const isNativeBox = (obj) => obj.otyp === LARGE_BOX || obj.otyp === CHEST;
 const isNativeContainer = (obj) => obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS;
-export const Is_box = (obj) => ext_obj(obj)?.box ?? isNativeBox(obj);
-export const Is_container = (obj) => ext_obj(obj)?.box ?? isNativeContainer(obj);
+export const Is_box = (obj) => ext_obj(obj)?.isBoxContainer ?? isNativeBox(obj);
+export const Is_container = (obj) => ext_obj(obj)?.isBoxContainer ?? isNativeContainer(obj);
 
 // Weight of one uneaten item before quantity, contents or special-case adjustments.
 export const unit_weight = (obj) => ext_obj(obj)?.weight ?? (OC_WEIGHT[obj.otyp | 0] | 0);
@@ -192,6 +192,19 @@ export function invalid(message) {
 export const distinct = values => new Set(values).size === values.length;
 export const idsOf = items => items.map(entry => entry.id);
 const find_listed = (id) => listing.find((m) => m.id === id);
+
+const PASSAGE_WRAP_WIDTH = 76, SELECTOR_DESCRIPTION_WRAP_WIDTH = 72;
+export const wrap_passage = line => wrap_line(line, PASSAGE_WRAP_WIDTH, 0);
+export const wrap_description = text => wrap_line(text, SELECTOR_DESCRIPTION_WRAP_WIDTH, 1).filter(Boolean);
+function wrap_line(line, width, firstBreak) {
+    const rows = [];
+    while (line.length > width) {
+        const space = line.lastIndexOf(' ', width), breaksAtSpace = space >= firstBreak;
+        rows.push(line.slice(0, breaksAtSpace ? space : width));
+        line = line.slice(breaksAtSpace ? space + 1 : width);
+    }
+    return [...rows, line];
+}
 
 // Read the configured modules' listings; no module code runs.  A module that
 // breaks a rule refuses the launch, naming itself and the rule.
@@ -227,21 +240,6 @@ export function new_game() {
     select(idsOf(listing.filter(m => m.defaultEnabled)));
 }
 
-// Passage lines and indented selector descriptions end at column 76.
-// Only a passage can break at a leading space or end with an empty row.
-const PASSAGE_WIDTH = 76, DESCRIPTION_WIDTH = 72;
-export const wrap_passage = line => wrap_line(line, PASSAGE_WIDTH, 0);
-export const wrap_description = text => wrap_line(text, DESCRIPTION_WIDTH, 1).filter(Boolean);
-function wrap_line(line, width, firstBreak) {
-    const rows = [];
-    while (line.length > width) {
-        const space = line.lastIndexOf(' ', width), breaksAtSpace = space >= firstBreak;
-        rows.push(line.slice(0, breaksAtSpace ? space : width));
-        line = line.slice(breaksAtSpace ? space + 1 : width);
-    }
-    return [...rows, line];
-}
-
 // The configured modules, each with whether this game has it enabled.
 export const list = () => listing.map((m) => ({ ...m, enabled: game.ext.enabled.includes(m.id) }));
 export const enabled = (items = list()) => items.filter(m => m.enabled);
@@ -262,19 +260,20 @@ function select(ids, conflict = () => {}) {
 
 // OPTIONS=mods:<ids separated by spaces or '+'>.  The list is the whole
 // selection; an empty value gives the default and `none` alone gives none.
-export function mods_option(value, config_error) {
+export function mods_option(value, recordConfigError) {
     const names = value.split(/[ +]+/).filter(Boolean);
     if (!names.length) return new_game();
-    if (names.length === 1 && names[0].toLowerCase() === 'none') return select([]);
+    const isSoleNoneToken = names.length === 1 && names[0].toLowerCase() === 'none';
+    if (isSoleNoneToken) return select([]);
     const seen = new Set(), ids = [];
     for (const raw of names) {
         const id = raw.toLowerCase();
         if (seen.has(id)) continue;
         seen.add(id);
         if (find_listed(id)) ids.push(id);
-        else config_error(`mods: no extension named '${raw}'`);
+        else recordConfigError(`mods: no extension named '${raw}'`);
     }
-    select(ids, (second, first) => config_error(`mods: '${second.id}' replaces the same branch as '${first.id}'`));
+    select(ids, (second, first) => recordConfigError(`mods: '${second.id}' replaces the same branch as '${first.id}'`));
 }
 
 export function selector_accept(ids) {
@@ -327,19 +326,20 @@ function check_definition({ definition: branch, replaces }) {
     };
     const waterArea = a => isArray(a) && a.length === 4 && a.every(Number.isInteger)
         && a[0] >= 0 && a[2] <= 79 && a[0] <= a[2] && a[1] >= 0 && a[3] <= 20 && a[1] <= a[3];
-    const nativeLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
+    const isNativeDungeonLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
         id === l.name || Array.from({ length: l.nlevels ?? 0 }, (_, i) => `${l.name}-${i + 1}`).includes(id)));
-    const valid = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
+    const validHeader = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
         && title(branch.displayName) && optional(branch.rulesName, title) && branch.direction === 'up'
         && isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
         && LEVEL_STATE_KEYS.every(uniqueStateKeys)
         && isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
-        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text))
-        && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id) && !nativeLevel(level.id)
-            && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
-            && optional(level.waterNames, (names) => isArray(names) && names.length > 0
-                && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
-    if (!valid) invalid('its definition is not a valid one-to-five level branch');
+        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text));
+    const validLevels = isArray(levels) && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id)
+        && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
+        && optional(level.waterNames, (names) => isArray(names) && names.length > 0
+            && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
+    if (!validHeader || !validLevels || levels.some((level) => isNativeDungeonLevel(level.id)))
+        invalid('its definition is not a valid one-to-five level branch');
     if (branch.nativeRole !== (replaces ?? 'sokoban'))
         invalid(`its definition replaces ${branch.nativeRole}, but module.json says ${replaces}`);
 }
@@ -487,13 +487,13 @@ export const object_hook = view_hook('object');
 
 // Only module-defined entities trigger these hooks. Dispatch still visits
 // the event's listeners across all loaded modules.
-export const own_monster_hook = view_hook('monster', mon => ext_mon(mon.mnum));
+export const module_monster_hook = view_hook('monster', mon => ext_mon(mon.mnum));
 export const own_object_hook = view_hook('object', ext_obj);
 
 // Whether an attack of `kind` on `mon` is refused by the module-monster
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
 export async function attack_refused(mon, kind, heroAttack = true) {
-    return await own_monster_hook('attack_monster', mon, { kind }) === false
+    return await module_monster_hook('attack_monster', mon, { kind }) === false
         || (heroAttack && await monster_hook('hero_attack_monster', mon, { kind }) === false);
 }
 

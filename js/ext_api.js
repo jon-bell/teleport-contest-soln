@@ -277,7 +277,7 @@ export function ext_api(mod) {
         if (!LOCK_STATES.includes(lock) || ![undefined, null, true, false].includes(known))
             throw new TypeError(`bad lock "${lock}"`);
         const obj = levelObject(oid)?.obj, type = ext.obj(obj);
-        if (!type?.box || !type.mods.has(mod.id)) return false;
+        if (!type?.isBoxContainer || !type.mods.has(mod.id)) return false;
         obj.olocked = Number(lock === 'locked');
         obj.obroken = Number(lock === 'broken');
         if (known != null) obj.lknown = Number(known);

@@ -4791,7 +4791,7 @@ export async function mattacku(mtmp) {
                 && mattk.adtyp === AD_DRIN_))
             continue;
         if (mattk.aatyp !== AT_NONE_) { /* monster_attack_hero (mhitu.c:791) */
-            const monsterAttackRefusedByModule = await ext.own_monster_hook('monster_attack_hero', mtmp, { slot: i + 1 }) === false;
+            const monsterAttackRefusedByModule = await ext.module_monster_hook('monster_attack_hero', mtmp, { slot: i + 1 }) === false;
             if (DEADMONSTER(mtmp)) return 1;
             if (monsterAttackRefusedByModule) continue;
         }
