@@ -16655,6 +16655,7 @@ export function reset_glyphmap(trigger) {
     const objroguecolor = idx => MKOBJ_OC_CLASS[idx] === 12 ? CLR_YELLOW
         : MKOBJ_OC_CLASS[idx] === 7 ? CLR_RED : CLR_BRIGHT_BLUE;
     const wallcolors = game.wallcolors ?? [CLR_GRAY, CLR_GRAY, CLR_GRAY, CLR_GRAY, CLR_GRAY];
+    let changed = false;
     for (let glyph = 0; glyph < MAX_GLYPH; ++glyph) {
         const gmap = glyphmap[glyph] ||= {};
         let offset, symidx, color = NO_COLOR, flags = 0;
@@ -16776,12 +16777,15 @@ export function reset_glyphmap(trigger) {
         }
         if (color < 0 || color >= 16 || ((gg.glyphmap_perlevel_flags & 2) && !has_rogue_color)
             || game.iflags?.use_color === false) color = NO_COLOR;
-        gmap.glyphflags = flags;
-        gmap.sym = { symidx, color };
+        if (gmap.glyphflags !== flags) { gmap.glyphflags = flags; changed = true; }
+        if (!gmap.sym) { gmap.sym = { symidx, color }; changed = true; }
+        else if (gmap.sym.symidx !== symidx || gmap.sym.color !== color) {
+            gmap.sym.symidx = symidx; gmap.sym.color = color; changed = true;
+        }
     }
     gg.glyph_reset_timestamp = game.moves ?? 0;
     game._gm_use_color = game._gm_corner = undefined;
-    _gmVer = ++_gmSeq;
+    if (changed || !_gmVer) _gmVer = ++_gmSeq;
 }
 stateRoot(() => _gmVer, saved => {
     if (saved === _gmVer) return;
