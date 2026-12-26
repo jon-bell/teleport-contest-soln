@@ -455,9 +455,6 @@ const levelWorm = mon => !(mon.mstate & NH.MON_MIGRATING) && mon.wormno;
 // including the row runs a previous permutation may have produced.
 function exportLevelEntitiesAndOrdering(ledger, view, base) {
     const part = `level:${ledger}`, uz = C.ledgerLevel(ledger), { level } = view;
-    // C getlev() reconstructs a stored level's doorindex from its last main room.
-    const lastRoom = level.rooms[level.nroom - 1], doorindex = view.stored
-        ? (lastRoom?.fdoor | 0) + (lastRoom?.doorct | 0) : level.doorindex;
     const ctx = { ...base, part, wallSet: wallSet(uz) };
     // The sentinel after the 40 main slots puts the first subroom at room:41.
     const rooms = [...level.rooms.slice(0, level.nroom), ...(level._subrooms ?? []).slice(0, level._nsubroom | 0)];
@@ -493,7 +490,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         // save.c:570: a stored level keeps stasis_until relative to the move it was left on
         flags: encode(LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0) }, ctx),
         arrival: arrivalAreas.enc(view, ctx),
-        map: compressMapColumns(level, ctx), doors: level.doors.slice(0, doorindex).map(C.point.enc),
+        map: compressMapColumns(level, ctx), doors: level.doors.slice(0, level.doorindex).map(C.point.enc),
         rooms: keyRecordsById(roomRecords), roomOrder: ids(roomRecords),
         entities: {
             ...ownedEntities(ctx),
