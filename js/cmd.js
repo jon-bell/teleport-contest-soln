@@ -1459,7 +1459,7 @@ async function tty_get_ext_cmd_inner() {
      * resolved and before it is quoted in the "unknown extended command"
      * message. */
     buf = mungspaces(buf);
-    const match = extcmd_exact_match(Undo.stripValidSeekCount(buf));
+    const match = extcmd_exact_match(Undo.stripSeekCountOrLeaveUnknown(buf));
     if (match) return EXTCMDLIST.indexOf(match);
     if (buf === '') return -1;
     await pline(`#${buf.slice(0, 60)}: unknown extended command.`);

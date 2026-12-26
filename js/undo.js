@@ -19,7 +19,7 @@ const CANCEL_EXTCMD_PROMPT_DURING_REPEAT = Symbol('cancel-extcmd-repeat');
 let seekRequest = null;
 let seekCount = 1;
 
-export function stripValidSeekCount(line) {
+export function stripSeekCountOrLeaveUnknown(line) {
     seekCount = 1;
     const match = /^(undo|redo) (\d+)$/i.exec(line);
     const positiveMoveCount = match ? Number(match[2]) : 0;
@@ -89,11 +89,11 @@ export class UndoHistory {
         return count > 0 ? count : PASS_THROUGH_TO_GAME;
     }
 
-    captureBoundaryFrame(finishImportAtPrompt) {
+    captureGameStateAtBoundary(finishImportAtPrompt) {
         if (this.live) this.frame = { state: captureState(), finishImportAtPrompt };
     }
 
-    restoreSelectedFrame() {
+    restoreGameStateFromPoint() {
         const { state, finishImportAtPrompt } = this.point.frame;
         applyState(state);
         return finishImportAtPrompt;
@@ -113,7 +113,7 @@ export class UndoHistory {
         clearHistoryRequest();
         if (moves !== null) return this.seek(moves);
 
-        if (!cancelledExtcmdAtTip) this.commitMove(storage);
+        if (!cancelledExtcmdAtTip) this.commitCommandPoint(storage);
 
         const { screen, turn } = observation;
         this.points[this.cursor] = {
@@ -126,7 +126,7 @@ export class UndoHistory {
         return observation;
     }
 
-    commitMove(storage) {
+    commitCommandPoint(storage) {
         this.discardRedoPoints(storage);
         this.cursor++;
         if (this.cursor === this.maxPoints) {
@@ -143,8 +143,8 @@ export class UndoHistory {
     seek(moves) {
         const lastRetainedPoint = this.points.length - 1;
         const clampedCursor = Math.min(Math.max(this.cursor + moves, 0), lastRetainedPoint);
-        const needsStateRestore = this.keySent || clampedCursor !== this.cursor;
-        if (needsStateRestore) this.live = false;
+        const mustRestoreGameState = this.keySent || clampedCursor !== this.cursor;
+        if (mustRestoreGameState) this.live = false;
         this.countBuf = AT_COMMAND_BOUNDARY;
         this.keySent = false;
         this.cursor = clampedCursor;

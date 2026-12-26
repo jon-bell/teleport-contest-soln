@@ -143,7 +143,7 @@ class Session {
             if (history.live) await this.bootstrap();
             else await moveloop_core(true);
             game._captureUndo = () => {
-                history.captureBoundaryFrame(this.finishImportAtPrompt);
+                history.captureGameStateAtBoundary(this.finishImportAtPrompt);
             };
             for (;;) {
                 if (history.live && history.requestedSeek !== null) {
@@ -179,7 +179,7 @@ class Session {
 
     async restoreCheckpoint() {
         await this.unwindParser();
-        this.finishImportAtPrompt = this.history.restoreSelectedFrame();
+        this.finishImportAtPrompt = this.history.restoreGameStateFromPoint();
         await this.advance();
         clearHistoryRequest();
         this.rngSeen = getRngLog().length;
