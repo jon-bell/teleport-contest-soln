@@ -4947,8 +4947,10 @@ function _capture_painted_cells() {
     const ux = game.u?.ux | 0, uy = game.u?.uy | 0;
     const heroMon = lvl.at(ux, uy)?.disp_cls === GLYPHCLS_MON;
     const cacheable = !game._getpos_frame_sel && !game._epyxPhys;
+    const showRace = cacheable && rogueClear && heroMon && rogue_hero_showrace_cell(ux, uy, null);
+    const useDarkgray = game.iflags?.wc2_darkgray !== false;
     const cellsKey = cacheable
-        ? `${paint.epoch}|${ux}|${uy}|${+heroMon}|${+rogueClear}|${+(rogueClear && heroMon && rogue_hero_showrace_cell(ux, uy, null))}|${+(game.iflags?.wc2_darkgray !== false)}`
+        ? `${paint.epoch}|${ux}|${uy}|${+heroMon}|${+rogueClear}|${+showRace}|${+useDarkgray}`
         : null;
     if (cellsKey && paint.cellsKey === cellsKey) return paint.cells;
     const cells = new Map();
@@ -6136,9 +6138,10 @@ export function render_map_row(y, xlo = 1, xhi = COLNO - 1, noGap = false) {
     if (live && cache.live && cache.phys === phys && cache.level === game.level
         && cache.version === version && sameMode) return cache.output;
     const trackEpyx = _needs_epyx_phys();
+    const useDarkgray = game.iflags?.wc2_darkgray !== false;
     const rowKey = live && !phys && !game._getpos_frame_sel && !trackEpyx
         && xlo === 1 && xhi === COLNO - 1 && !noGap && paint
-        ? `${version}|${+rogueMap}|${+rogueColor}|${+decAllowed}|${+heroColor}|${heroX}|${heroY}|${petAttrVal}|${+(game.iflags?.wc2_darkgray !== false)}`
+        ? `${version}|${+rogueMap}|${+rogueColor}|${+decAllowed}|${+heroColor}|${heroX}|${heroY}|${petAttrVal}|${+useDarkgray}`
         : null;
     if (rowKey && paint.rows[y]?.key === rowKey) return paint.rows[y].output;
     const saveRow = (rowOutput) => (rowKey && (paint.rows[y] = { key: rowKey, output: rowOutput }), rowOutput);

@@ -45,13 +45,13 @@ export const HISTORY = C.fields({
 });
 
 /** 12.2: the ^P ring, gt.toplines (not yet in the ring) and the game log. */
-const HIGH_BIT_LEAD = /^[\x0e\x0f]([\s\S])\x0f/;
-const WIRE_HIGH_LEAD = /^([\x80-\xff]) {8}/;
+const FARLOOK_GLYPH_TAG = /^[\x0e\x0f]([\s\S])\x0f/;
+const ENCODED_FARLOOK_GLYPH = /^([\x80-\xff]) {8}/;
 
 function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(text)) {
     let wire = semantic.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
-    const highLead = HIGH_BIT_LEAD.exec(wire);
-    if (highLead) wire = String.fromCharCode(0x80 | highLead[1].charCodeAt(0)) + wire.slice(highLead[0].length);
+    const farlookGlyph = FARLOOK_GLYPH_TAG.exec(wire);
+    if (farlookGlyph) wire = String.fromCharCode(0x80 | farlookGlyph[1].charCodeAt(0)) + wire.slice(farlookGlyph[0].length);
     if (!unwrapped) {
         const rows = [];
         while (wire.length >= 80) {
@@ -63,16 +63,16 @@ function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(te
         }
         wire = [...rows, wire].join('\n');
     }
-    wire = highLead ? wire[0] + String(C.nativeText.enc(wire.slice(1))) : C.nativeText.enc(wire);
+    wire = farlookGlyph ? wire[0] + String(C.nativeText.enc(wire.slice(1))) : C.nativeText.enc(wire);
     return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
 }
 function decodeRecallText(wire) {
     if (wire?.bytes != null) return wire.bytes;
-    const highLead = WIRE_HIGH_LEAD.exec(wire ?? '');
+    const farlookGlyph = ENCODED_FARLOOK_GLYPH.exec(wire ?? '');
     const isUtf8Symset = game.gs?.symset?.[game.gc?.currentgraphics ?? 0]?.handling === 5;
-    if (!highLead || isUtf8Symset) return C.nativeText.dec(wire);
+    if (!farlookGlyph || isUtf8Symset) return C.nativeText.dec(wire);
     const tag = Display.dec_mode() ? '\x0e' : '\x0f';
-    const ch = String.fromCharCode(highLead[1].charCodeAt(0) & 0x7f);
+    const ch = String.fromCharCode(farlookGlyph[1].charCodeAt(0) & 0x7f);
     return `${tag}${ch}\x0f\x1b[8C${C.nativeText.dec(wire.slice(9))}`;
 }
 const decodeLine = line => ({ ...line, text: decodeRecallText(line.text) });

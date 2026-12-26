@@ -1197,8 +1197,8 @@ function validateModules(savedSources, savedState, launchModules) {
     }
     for (const list of [savedState.objectTypes, savedState.monsterTypes, savedState.artifactTypes]) {
         for (const entry of list ?? []) {
-            const ns = typeof entry?.key === 'string' && entry.key.startsWith('mod:') ? entry.key.split(':')[1] : null;
-            if (!ns || !savedNamespaces.has(ns)) refuse(`type ${entry?.key} outside saved namespaces`);
+            const typeNamespace = typeof entry?.key === 'string' && entry.key.startsWith('mod:') ? entry.key.split(':')[1] : null;
+            if (!typeNamespace || !savedNamespaces.has(typeNamespace)) refuse(`type ${entry?.key} outside saved namespaces`);
         }
     }
 }
