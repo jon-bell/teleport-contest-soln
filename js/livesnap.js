@@ -273,10 +273,7 @@ export async function importPortableSave(record) {
     const savedTty = presentation?.extensions?.[Tty.TTY_EXTENSION];
     // Restore byte strings before the field codecs see their Unicode values.
     if (!savedTty) Tty.restoreSplitText(parts);
-    for (const [path, bytes] of savedTty?.nativeText ?? []) {
-        const key = path.at(-1), owner = path.slice(0, -1).reduce((value, fieldKey) => value[fieldKey], { manifest, parts });
-        owner[key] = Object.assign(new String(owner[key]), { bytes });
-    }
+    Tty.restoreNativeText({ manifest, parts }, savedTty);
     const modules = extensions?.[MODULES];
     const saved = modules?.modules ?? [], loaded = enabledModuleIdentities();
     // Check the identity fields in launch order, regardless of JSON property order.
@@ -388,7 +385,7 @@ export async function importPortableSave(record) {
     if (statusLines !== (iflags.wc2_statuslines ?? 2)) Display.newclipping();
     // Reuse the saved viewport before docrt parks the import cursor on the hero.
     const ttyFields = savedTty?.fields;
-    if (ttyFields) for (const key of ['_ttyClipY', '_ttyClipYmax']) if (key in ttyFields) game[key] = ttyFields[key];
+    if (ttyFields) for (const key of ['_ttyClipY', '_ttyClipYmax', '_dfr_pre_msg', '_dfr_post_msg']) if (key in ttyFields) game[key] = ttyFields[key];
     // Sync aliased color flag and drop stale bootstrap terrain status before redraw.
     iflags.use_color = iflags.wc_color !== false;
     delete game._gm_use_color;
@@ -432,10 +429,9 @@ export async function importPortableSave(record) {
     if (repeat === 'clicklook'
         && !NH.Upolyd(game.u) && Display.glyph_matches_hero_at(ux, uy))
         game.clicklook_cc = { x: ux + dx, y: uy + dy };
-    const { pendingToplineMove = null, gotoMessages = [], transferLanding } = savedTty ?? {};
+    const { pendingToplineMove = null, transferLanding } = savedTty ?? {};
     // A standing message's move is not the resumable action's fallback clock.
     if (resumableCommandWork(game)) game._topl_move = pendingToplineMove;
-    [game._dfr_pre_msg, game._dfr_post_msg] = gotoMessages;
     if (transferLanding) game.ext.transfer = structuredClone(transferLanding);
     // Input housekeeping can file the standing message and draw again.
     // Wait for it before setting recall offsets, RNG streams and tty paint.
@@ -456,7 +452,7 @@ export async function importPortableSave(record) {
         });
         game.coreCtx = restoreIsaac64Stream(global.rng.core);
         game.dispCtx = restoreIsaac64Stream(global.rng.display);
-        if (savedTty) return Tty.restorePrivateTty(structuredClone(savedTty), history, len, ctx);
+        if (savedTty) return Tty.restorePrivateTty(savedTty, history, len, ctx);
 
         // Portable-only import keeps the redraw. It populated just one
         // status bank. Seed both so the next HP or Pw drop compares correctly.
@@ -784,17 +780,19 @@ function restoreTutorialSuspension(tutorial, ctx) {
         gmst_mvitals: vitality.dec(saved.monsterVitality ?? {}, ctx, saved.eggKnowledge) });
 }
 
-function exportProgressState(ctx) {
-    const killer = game.svk?.killer;
-    return {
-        quest: encode(QUEST, game.quest_status, ctx),
-        artifacts: artifacts.enc(game._artiexist, ctx),
-        artifactDiscoveryOrder: (game.artidisco ?? []).filter(Boolean).map(C.artifactKey.enc),
-        monsterVitality: vitality.enc(game.mvitals, ctx), remainingOracles: oracle_keys(), castleTune: game._tune ?? '',
-        immediateKiller: killer?.name ? encode(KILLER, killer, ctx) : null,
-        delayedKillers: delayedKillers.enc(killer?.next, ctx),
-    };
-}
+const PROGRESS = C.fields({
+    quest: ['quest_status', C.record(QUEST)],
+    artifacts: ['_artiexist', artifacts],
+    artifactDiscoveryOrder: ['artidisco', { enc: list => (list ?? []).filter(Boolean).map(C.artifactKey.enc), dec: wire => wire.map(C.artifactKey.dec) }],
+    monsterVitality: ['mvitals', { enc: (v, ctx) => vitality.enc(v, ctx), dec: (w, ctx) => vitality.dec(w ?? {}, ctx, ctx.global.knowledge.eggKnowledge) }],
+    remainingOracles: ['', C.moduleVariable(oracle_keys, C.same)],
+    castleTune: ['_tune', C.text],
+    immediateKiller: ['svk.killer', {
+        enc: (k, ctx) => k?.name ? encode(KILLER, k, ctx) : null,
+        dec: (w, ctx) => ({ id: 0, format: 0, name: '', ...w && decode(KILLER, {}, w, ctx), next: null }),
+    }],
+    delayedKillers: ['svk.killer.next', delayedKillers],
+});
 
 // o_init keeps these three tables live across shuffles and restores.
 // Read the wand direction separately, since that scalar changes on each reset.
@@ -859,7 +857,7 @@ function exportGlobalDocument(ctx) {
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: exportPortablePrngStreams(),
         tutorial: exportTutorialState(ctx), dungeon: exportDungeonState(ctx), knowledge: exportKnowledgeState(ctx),
-        progress: exportProgressState(ctx), staticOverlays: exportStaticOverlays(), scriptState: upstreamScriptState(), history: exportMessageHistory(ctx),
+        progress: encode(PROGRESS, game, ctx), staticOverlays: exportStaticOverlays(), scriptState: upstreamScriptState(), history: exportMessageHistory(ctx),
         entities: {
             ...ownedEntities(ctx),
             timers: keyRecordsById(ctx.timers), lightSources: keyRecordsById(partLights(ctx)),
@@ -1161,17 +1159,7 @@ function importKnowledge(ctx) {
     }
     restoreObjectDefinitionsAndAppearances(staticOverlays);
     game._disco = discoveries(knowledge.objectDiscoveries);
-    game.quest_status = decode(QUEST, game.quest_status, progress.quest, ctx);
-    game._tune = progress.castleTune;
-    game.artidisco = progress.artifactDiscoveryOrder.map(C.artifactKey.dec);
-    oracle_keys(progress.remainingOracles);
-    // end.c save_killers: immediate attribution and the ordered delayed chain are independent.
-    (game.svk ??= {}).killer = {
-        id: 0, format: 0, name: '', ...progress.immediateKiller && decode(KILLER, {}, progress.immediateKiller, ctx),
-        next: delayedKillers.dec(progress.delayedKillers, ctx),
-    };
-    game.mvitals = vitality.dec(progress.monsterVitality ?? {}, ctx, knowledge.eggKnowledge);
-    game._artiexist = artifacts.dec(progress.artifacts, ctx);
+    decode(PROGRESS, game, progress, ctx);
 }
 
 /** 11.4: the shuffled appearances, materials and probabilities of the object table. */
