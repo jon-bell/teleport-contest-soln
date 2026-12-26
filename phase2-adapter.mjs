@@ -15,7 +15,7 @@ export const createSession = (config, context = {}) =>
 
 export async function importLivesnap(record, config, context = {}) {
     config ??= record?.config;
-    (await loadLivesnap()).validatePortableSaveBeforeSessionClose(record, config);
+    (await loadLivesnap()).preflightEnvelopeAndConfigBeforeClose(record, config);
     const { session, observation } = await openSession(config, context, record);
     return { session, observation: { ...observation, rng: [], animationFrames: [] } };
 }
