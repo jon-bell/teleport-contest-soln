@@ -187,7 +187,7 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     dropGoldDemandCount: "dropgoldcnt",
     released: ["gddone", C.flag],
     witnessFlags: ["witness", C.int64],
-    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { liveLength: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
+    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { padDecodedTo: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
 });
 const extraRecord = table => C.orNull(C.record(table, Object));
 const EXTRA = C.fields({
@@ -199,7 +199,48 @@ const EXTRA = C.fields({
     pet: ["edog", extraRecord(PET), null],
     bones: ["ebones", extraRecord(BONES), null],
 }, 'mextra');
-const whenMigrating = fn => C.derived((mon, ctx) => hasMigrationRoute(mon) ? fn(mon, ctx) : undefined);
+const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
+function placementOf(mon, ctx) {
+    return mon.mstate & MON_LIMBO ? 'limbo'
+        : mon.mstate & MON_MIGRATING ? 'migrating'
+        : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
+        : ctx.following?.has(mon) ? 'following' : 'floor';
+}
+const isMigratingMonster = mon => !!(mon.mstate & MON_MIGRATING);
+const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
+const whenMigrating = fn => C.derived((mon, ctx) => isMigratingMonster(mon) ? fn(mon, ctx) : undefined);
+
+const MONSTER_STATUSES = C.recordOf(C.flag, {
+    female: true,
+    invisible: "minvis",
+    invisibilityBlocked: "invis_blkd",
+    intrinsicallyInvisible: "perminvis",
+    cancelled: "mcan",
+    buried: "mburied",
+    undetected: "mundetected",
+    canSee: "mcansee",
+    revived: "mrevived",
+    cloned: "mcloned",
+    vengeful: "mavenge",
+    fleeing: "mflee",
+    sleeping: "msleeping",
+    stunned: "mstun",
+    canMove: "mcanmove",
+    confused: "mconf",
+    peaceful: "mpeaceful",
+    trapped: "mtrapped",
+    leashed: "mleashed",
+    shopkeeper: "isshk",
+    minion: "isminion",
+    vaultGuard: "isgd",
+    priest: "ispriest",
+    wizard: "iswiz",
+    temporarilyLit: "mtemplit",
+    everSeen: "meverseen",
+    currentlySpotted: "mspotted",
+    wandExperienced: "mwandexp",
+    generatedWithLevel: "mgenmklev",
+});
 
 // Stateful fields (mstate, misc_worn_check, and the migrating vs on-level split
 // on mux/muy/mtrack) are encoded in wire order here and restored explicitly in
@@ -208,9 +249,12 @@ export const MONSTER = C.fieldsOf(C.int, {
     id: ["m_id", C.prefixed('monster')],
     species: ["mnum", C.monsterKey],
     originalShapechangerSpecies: ["cham", C.species, null],
-    position: ["", { enc: (mon, ctx) => placementOf(mon, ctx) === 'floor' || mon.mx || mon.my ? [mon.mx | 0, mon.my | 0] : null, dec: (wire, ctx, mon) => { [mon.mx, mon.my] = wire ?? [0, 0]; } }, null],
-    believedHeroPosition: ["", C.derived(mon => hasMigrationRoute(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0])],
-    track: ["", C.derived(mon => hasMigrationRoute(mon) ? [] : trackSlots((_, i) => C.point.enc(mon.mtrack?.[i]))), []],
+    position: ["", {
+        enc: (mon, ctx) => placementOf(mon, ctx) === 'floor' || mon.mx || mon.my ? [mon.mx | 0, mon.my | 0] : null,
+        dec: (wire, ctx, mon) => { [mon.mx, mon.my] = wire ?? [0, 0]; },
+    }, null],
+    believedHeroPosition: ["", C.derived(mon => isMigratingMonster(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0])],
+    track: ["", C.derived(mon => isMigratingMonster(mon) ? [] : trackSlots((_, i) => C.point.enc(mon.mtrack?.[i]))), []],
     goal: ["mgoal", C.point],
     hitPoints: "mhp",
     maximumHitPoints: "mhpmax",
@@ -232,37 +276,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     intrinsicResistances: ["mintrinsics", C.int64],
     extrinsicResistances: ["mextrinsics", C.int64],
     observedHeroResistances: ["seen_resistance", C.int64],
-    statuses: ["", C.recordOf(C.flag, {
-        female: true,
-        invisible: "minvis",
-        invisibilityBlocked: "invis_blkd",
-        intrinsicallyInvisible: "perminvis",
-        cancelled: "mcan",
-        buried: "mburied",
-        undetected: "mundetected",
-        canSee: "mcansee",
-        revived: "mrevived",
-        cloned: "mcloned",
-        vengeful: "mavenge",
-        fleeing: "mflee",
-        sleeping: "msleeping",
-        stunned: "mstun",
-        canMove: "mcanmove",
-        confused: "mconf",
-        peaceful: "mpeaceful",
-        trapped: "mtrapped",
-        leashed: "mleashed",
-        shopkeeper: "isshk",
-        minion: "isminion",
-        vaultGuard: "isgd",
-        priest: "ispriest",
-        wizard: "iswiz",
-        temporarilyLit: "mtemplit",
-        everSeen: "meverseen",
-        currentlySpotted: "mspotted",
-        wandExperienced: "mwandexp",
-        generatedWithLevel: "mgenmklev",
-    })],
+    statuses: ["", MONSTER_STATUSES],
     appearance: ["", appearance],
     inventory: ["minvent", C.objChain, []],
     wielded: ["mw", C.objectRef, null],
@@ -271,7 +285,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     weaponPreference: ["weapon_check", C.vocabulary.weaponCheck],
     wormState: ["wormno", {
         // keepdogs also parks the segment count in wormno until mon_arrive.
-        enc: (n, ctx, mon) => (hasMigrationRoute(mon) || ctx.following.has(mon)) && (n || mon.emptyDetachedTail)
+        enc: (n, ctx, mon) => (isMigratingMonster(mon) || ctx.following.has(mon)) && (n || mon.emptyDetachedTail)
             ? { kind: 'detached segments', segmentCount: n }
             : n ? { kind: 'level worm', wormId: `worm:${n}` } : { kind: 'none' },
         dec: (wire, ctx, mon) => {
@@ -304,7 +318,7 @@ export function restoreMonster(wire, ctx, mon = { ...MONSTER_SHELL }) {
     mon.mstate = wire.unmodeledState.mstate ?? (PLACEMENT_BITS[wire.placement] | transit.dec(wire.transitState));
     C.decode(MONSTER, mon, wire, ctx);
     mon.misc_worn_check = Number(wire.wornMask) | (wire.gearRecheckPending ? NH.I_SPECIAL : 0);
-    if (hasMigrationRoute(mon)) restoreMigrationRoute(wire, mon);
+    if (isMigratingMonster(mon)) restoreMigrationRoute(wire, mon);
     else {
         if (wire.believedHeroPosition !== undefined) [mon.mux, mon.muy] = wire.believedHeroPosition;
         if (wire.track !== undefined) mon.mtrack = wire.track.map(C.point.dec);
@@ -332,16 +346,4 @@ export function levelAt(dungeon, level) {
         dec: (wire, ctx, owner, target) => { ({ dnum: target[dungeon], dlevel: target[level] } = levelAddress.dec(wire)); },
     };
 }
-
-// ── 6 Monster ──────────────────────────────────────────────────────────────
-const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
-
-function placementOf(mon, ctx) {
-    return mon.mstate & MON_LIMBO ? 'limbo'
-        : mon.mstate & MON_MIGRATING ? 'migrating'
-        : mon.mstate & MON_DETACH ? (mon.mhp > 0 ? 'detached' : 'deleted')
-        : ctx.following?.has(mon) ? 'following' : 'floor';
-}
-const hasMigrationRoute = mon => !!(mon.mstate & MON_MIGRATING);
-const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
 

@@ -24,9 +24,15 @@ const gameLog = C.listOf(C.record({
 }));
 
 /** The facts of 12.2 beside the message ring: one-time notices given, message cooldowns, and what the last message was about. */
+const LAST_MESSAGE_KINDS = [
+    "none", "one item here", "tower of flame", "caught in explosion",
+    "enveloped in gas", "object glows", "object name only", "okay do not die",
+    "back on ground", "growl", "hide under", "monster removes item",
+    "not a specific message",
+];
 export const HISTORY = C.fields({
     repeatSuppressionMessage: ["_prevmsg", C.nativeText, ""],
-    lastMessageKind: ["iflags.last_msg", C.choice(["none","one item here","tower of flame","caught in explosion","enveloped in gas","object glows","object name only","okay do not die","back on ground","growl","hide under","monster removes item","not a specific message"]), "none"],
+    lastMessageKind: ["iflags.last_msg", C.choice(LAST_MESSAGE_KINDS), "none"],
     lastHidingMonster: ["l.last_hider", C.idOrNull("monster"), null],
     whatDoesIntroShown: ["_whatdoes_once", C.bool],
     versionInformationInitialized: ["", { enc: Lua.lua_version_known, dec: wire => { if (wire) Lua.get_lua_version(); } }, false],
@@ -48,14 +54,15 @@ export const HISTORY = C.fields({
 const FARLOOK_GLYPH_TAG = /^[\x0e\x0f]([\s\S])\x0f/;
 const ENCODED_FARLOOK_GLYPH = /^([\x80-\xff]) {8}/;
 
-function recallText(text, semantic = text, unwrapped = game._getlin_hist?.has(text)) {
+const RECALL_WRAP_COLS = 80;
+function wrapRecallText(text, semantic = text, unwrapped = game._getlin_hist?.has(text)) {
     let wire = semantic.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
     const farlookGlyph = FARLOOK_GLYPH_TAG.exec(wire);
     if (farlookGlyph) wire = String.fromCharCode(0x80 | farlookGlyph[1].charCodeAt(0)) + wire.slice(farlookGlyph[0].length);
     if (!unwrapped) {
         const rows = [];
-        while (wire.length >= 80) {
-            let i = wire.lastIndexOf(' ', 79);
+        while (wire.length >= RECALL_WRAP_COLS) {
+            let i = wire.lastIndexOf(' ', RECALL_WRAP_COLS - 1);
             if (i < 0) i = wire.indexOf(' ');
             if (i < 0) break;
             rows.push(wire.slice(0, i));
@@ -76,7 +83,7 @@ function decodeRecallText(wire) {
     return `${tag}${ch}\x0f\x1b[8C${C.nativeText.dec(wire.slice(9))}`;
 }
 const decodeLine = line => ({ ...line, text: decodeRecallText(line.text) });
-const messageEntry = (text, move, semantic) => ({ text: recallText(text, semantic), move: nullableInt64.enc(move) });
+const messageEntry = (text, move, semantic) => ({ text: wrapRecallText(text, semantic), move: nullableInt64.enc(move) });
 
 // A suppressed line may still be waiting to enter history. Put it last
 // before separating the standing message from the bounded ring.
@@ -131,7 +138,7 @@ export function restoreMessageHistory(history, messageWindow, checkpointDisplace
     const longLines = new Set([...checkpointCopied ? [savedMessages[0]] : [], ...lines].map(l => l.text).filter(t => Display._topl_visualLen(t) >= 80));
     const unwrap = s => {
         const flat = s.replace(/\n/g, ' ');
-        return !longLines.has(flat) && String(recallText(flat, flat, false)) === String(recallText(s, s, true)) ? flat : s;
+        return !longLines.has(flat) && String(wrapRecallText(flat, flat, false)) === String(wrapRecallText(s, s, true)) ? flat : s;
     };
     Object.assign(game, {
         _ckptToplSlot: checkpointCopied ? unwrap(savedMessages[0].text) : null,
