@@ -54,25 +54,6 @@ export const HISTORY = C.fields({
 const FARLOOK_GLYPH_TAG = /^[\x0e\x0f]([\s\S])\x0f/;
 const ENCODED_FARLOOK_GLYPH = /^([\x80-\xff]) {8}/;
 
-const RECALL_WRAP_COLS = 80;
-function wrapRecallText(text, semantic = text, unwrapped = game._getlin_hist?.has(text)) {
-    let wire = semantic.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
-    const farlookGlyph = FARLOOK_GLYPH_TAG.exec(wire);
-    if (farlookGlyph) wire = String.fromCharCode(0x80 | farlookGlyph[1].charCodeAt(0)) + wire.slice(farlookGlyph[0].length);
-    if (!unwrapped) {
-        const rows = [];
-        while (wire.length >= RECALL_WRAP_COLS) {
-            let i = wire.lastIndexOf(' ', RECALL_WRAP_COLS - 1);
-            if (i < 0) i = wire.indexOf(' ');
-            if (i < 0) break;
-            rows.push(wire.slice(0, i));
-            wire = wire.slice(i + 1);
-        }
-        wire = [...rows, wire].join('\n');
-    }
-    wire = farlookGlyph ? wire[0] + String(C.nativeText.enc(wire.slice(1))) : C.nativeText.enc(wire);
-    return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
-}
 function decodeRecallText(wire) {
     if (wire?.bytes != null) return wire.bytes;
     const farlookGlyph = ENCODED_FARLOOK_GLYPH.exec(wire ?? '');
@@ -115,6 +96,26 @@ export function exportMessageHistory(ctx) {
         oldestAtNextWrite: checkpointCopied || ringFull,
         ...C.encode(HISTORY, game, ctx),
     };
+}
+
+const RECALL_WRAP_COLS = 80;
+function wrapRecallText(text, semantic = text, unwrapped = game._getlin_hist?.has(text)) {
+    let wire = semantic.replace(/\x1b\[(\d+)C/g, (_, n) => ' '.repeat(Number(n)));
+    const farlookGlyph = FARLOOK_GLYPH_TAG.exec(wire);
+    if (farlookGlyph) wire = String.fromCharCode(0x80 | farlookGlyph[1].charCodeAt(0)) + wire.slice(farlookGlyph[0].length);
+    if (!unwrapped) {
+        const rows = [];
+        while (wire.length >= RECALL_WRAP_COLS) {
+            let i = wire.lastIndexOf(' ', RECALL_WRAP_COLS - 1);
+            if (i < 0) i = wire.indexOf(' ');
+            if (i < 0) break;
+            rows.push(wire.slice(0, i));
+            wire = wire.slice(i + 1);
+        }
+        wire = [...rows, wire].join('\n');
+    }
+    wire = farlookGlyph ? wire[0] + String(C.nativeText.enc(wire.slice(1))) : C.nativeText.enc(wire);
+    return String(wire) === text ? wire : Object.assign(new String(wire), { bytes: text });
 }
 
 export function restoreMessageHistory(history, messageWindow, checkpointDisplaced) {

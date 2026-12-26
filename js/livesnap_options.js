@@ -61,23 +61,26 @@ const DISCLOSURE_MODES = [
     ['prompt choose order', '?'],
 ];
 const DISCLOSE = C.choicePairs(DISCLOSURE_MODES);
-const DISCLOSURE_POLICY_FIELDS = ["inventory", "attributes", "vanquished", "genocided", "conduct", "overview"];
+const DISCLOSURE_POLICY_FIELDS = [
+    [0, "inventory"], [1, "attributes"], [2, "vanquished"],
+    [3, "genocided"], [4, "conduct"], [5, "overview"],
+];
 const disclosurePolicy = {
-    enc: letters => C.mapEntries(DISCLOSURE_POLICY_FIELDS, (topic, i) => [topic, DISCLOSE.enc(letters === 'none' ? '-' : letters?.[i] ?? 'n')]),
-    dec: wire => DISCLOSURE_POLICY_FIELDS.map(topic => DISCLOSE.dec(wire[topic])).join(''),
+    enc: letters => C.mapEntries(DISCLOSURE_POLICY_FIELDS, ([index, topic]) => [topic, DISCLOSE.enc(letters === 'none' ? '-' : letters?.[index] ?? 'n')]),
+    dec: wire => DISCLOSURE_POLICY_FIELDS.map(([, topic]) => DISCLOSE.dec(wire[topic])).join(''),
 };
-const VI_LAYOUTS = ["vi", "vi with y-z swap"];
+const VI_LAYOUTS_BY_NUM_PAD_MODE = ["vi", "vi with y-z swap"];
 const KEYPAD_LAYOUTS = [
     "numeric keypad", "numeric keypad with pc compatibility",
     "phone keypad", "phone keypad with pc compatibility",
 ];
-const KEY_LAYOUTS = [...VI_LAYOUTS, ...KEYPAD_LAYOUTS];
+const KEY_LAYOUTS = [...VI_LAYOUTS_BY_NUM_PAD_MODE, ...KEYPAD_LAYOUTS];
 const directionKeyLayout = {
-    enc: iflags => (iflags.num_pad ? KEYPAD_LAYOUTS : VI_LAYOUTS)[iflags.num_pad_mode | 0],
+    enc: iflags => (iflags.num_pad ? KEYPAD_LAYOUTS : VI_LAYOUTS_BY_NUM_PAD_MODE)[iflags.num_pad_mode | 0],
     dec: (wire, ctx, state, iflags) => {
         const target = KEY_LAYOUTS.indexOf(wire);
-        iflags.num_pad = target >= VI_LAYOUTS.length;
-        iflags.num_pad_mode = iflags.num_pad ? target - VI_LAYOUTS.length : target;
+        iflags.num_pad = target >= VI_LAYOUTS_BY_NUM_PAD_MODE.length;
+        iflags.num_pad_mode = iflags.num_pad ? target - VI_LAYOUTS_BY_NUM_PAD_MODE.length : target;
     },
 };
 const MENU_INVERT_BEHAVIORS = [

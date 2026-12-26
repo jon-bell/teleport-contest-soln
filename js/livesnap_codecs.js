@@ -134,7 +134,7 @@ export const bool = { wireDefault: false, enc: value => !!value, dec: wire => wi
 /** A JS string, already in the form used on the wire. */
 export const text = { enc: value => value ?? '', dec: value => value };
 /** A single ASCII code (0 when absent) encoded as a 0-or-1-character string. */
-export const charCode = { enc: value => value ? String.fromCharCode(value) : '', dec: wire => wire.charCodeAt(0) || 0 };
+export const charCodeOrEmpty = { enc: value => value ? String.fromCharCode(value) : '', dec: wire => wire.charCodeAt(0) || 0 };
 /** A C long or unsigned long, as a decimal string. */
 export const int64 = { enc: value => String(BigInt(Math.trunc(int.enc(value)))), dec: int.enc };
 /** A value the port keeps as-is and the wire keeps as-is. */
@@ -193,11 +193,11 @@ export const bitFlags = pairs => ({
     dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
 });
 /** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
-export const countedList = (list, encodedCountField, item, { setCount = false, padDecodedTo = 0, empty = null } = {}) => ({
+export const sliceToCountOnExport = (list, encodedCountField, item, { setCount = false, padOnImportTo = 0, empty = null } = {}) => ({
     enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[encodedCountField] | 0).map(value => item.enc(value, ctx)),
     dec: (wire, ctx, owner) => {
         const items = wire.map(value => item.dec(value, ctx));
-        owner[list] = padDecodedTo ? Array.from({ length: padDecodedTo }, (_, i) => items[i] ?? empty()) : items;
+        owner[list] = padOnImportTo ? Array.from({ length: padOnImportTo }, (_, i) => items[i] ?? empty()) : items;
         if (setCount) owner[encodedCountField] = items.length;
     },
 });

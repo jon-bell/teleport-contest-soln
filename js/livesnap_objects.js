@@ -68,7 +68,7 @@ export const OBJECT = C.fieldsOf(C.flag, {
     position: ["", { enc: obj => onMap(obj) ? [obj.ox, obj.oy] : null, dec: (wire, ctx, obj) => { if (wire) [obj.ox, obj.oy] = wire; } }, null],
     quantity: ["quan", C.int64],
     weight: ["owt", C.int],
-    inventoryLetter: ["invlet", C.charCode],
+    inventoryLetter: ["invlet", C.charCodeOrEmpty],
     artifact: ["oartifact", C.orNull(C.artifactKey, 0), null],
     age: C.int64,
     wornMask: ["", C.derived(obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask))],
@@ -167,7 +167,7 @@ const tin = {
         obj.spe = wire.tinContents === 'spinach' ? SPINACH : wire.preparation ? -tinPreparation.dec(wire.preparation) - 1 : 0;
     },
 };
-const zeroOutside0To7 = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: C.int.dec };
+const zeroOutside0To7RawSpeSavedInUnmodeledState = { enc: spe => spe >= 0 && spe <= 7 ? spe : 0, dec: C.int.dec };
 function preserveUnmodeledRawFields(obj, typedFields, condition, ctx) {
     const projected = { otyp: obj.otyp, usecount: 0 };
     decodeTypeFields(typedFields, ctx, projected);
@@ -193,9 +193,9 @@ const OBJECT_STATE_FIELDS = {
     'egg': [['species', 'corpsenm', C.species, null], ['laidByHero', 'spe', speIs(1)], ['royalJellyUpgraded', 'spe', speIs(2)]],
     'fruit': [['fruit', 'spe', C.idOrNull('fruit')]],
     'candy wrapper': [['wrapper', 'spe', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')]],
-    'towel': [['wetness', 'spe', zeroOutside0To7, 0]],
-    'candelabrum': [['attachedCandles', 'spe', zeroOutside0To7, 0]],
-    'stack variant': [['stackVariant', 'spe', zeroOutside0To7, 0]],
+    'towel': [['wetness', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
+    'candelabrum': [['attachedCandles', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
+    'stack variant': [['stackVariant', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
     'magic lamp': [['djinniPresent', 'spe', speIs(1)]],
     'venom': [['createdByHero', 'spe', speIs(1)]],
     'special container': speEnum('specialContents', ["ordinary", "Schrodinger's cat", "royal coffers"]),

@@ -168,7 +168,7 @@ export const COMMAND_CONTEXT = [
         novel: C.record({
             object: ["id", C.idOrNull("object"), null],
             passageCount: ["count", C.int],
-            passageIndices: ["", C.countedList('pasg', 'count', C.same), []],
+            passageIndices: ["", C.sliceToCountOnExport('pasg', 'count', C.same), []],
         }),
         achievementTracking: ["achieveo", C.record({
             minesPrize: ["mines_prize_oid", C.idOrNull("object"), null],

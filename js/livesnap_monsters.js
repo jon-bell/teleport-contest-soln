@@ -146,7 +146,7 @@ const SHOPKEEPER = C.fieldsOf(C.int64, {
     homePosition: ["shk", C.point],
     doorPosition: ["shd", C.point],
     shopLevel: ["shoplevel", C.levelId],
-    bill: ["", C.countedList('bill', 'billct', billEntry, { setCount: true }), []],
+    bill: ["", C.sliceToCountOnExport('bill', 'billct', billEntry, { setCount: true }), []],
     occupancyRecheckPending: ["bill_p", { enc: value => value === BILL_RECHECK, dec: (wire, ctx, eshk) => wire ? BILL_RECHECK : eshk.bill }, false],
     breakSequence: ["break_seq", C.int],
     sequenceWasPeaceful: ["seq_peaceful", C.flag],
@@ -175,10 +175,12 @@ const fakeCorridorCell = C.record({
     position: ["", C.coord('fx', 'fy')],
     state: ["", savedTerrain('ftyp')],
 });
+const constructedLengthField = 'fcend';
+const emptyCorridorCell = () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 });
 const VAULT_GUARD = C.fieldsOf(C.int, {
     parentMonster,
     restoreCursor: "fcbeg",
-    constructedLength: "fcend",
+    constructedLength: constructedLengthField,
     vaultRoom: ["vroom", C.prefixed('room')],
     goal: ["", C.coord('gdx', 'gdy')],
     previousPosition: ["", C.coord('ogx', 'ogy')],
@@ -187,7 +189,7 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     dropGoldDemandCount: "dropgoldcnt",
     released: ["gddone", C.flag],
     witnessFlags: ["witness", C.int64],
-    fakeCorridor: ["", C.countedList('fakecorr', 'fcend', fakeCorridorCell, { padDecodedTo: NH.FCSIZ, empty: () => ({ fx: 0, fy: 0, ftyp: 0, flags: 0 }) }), []],
+    fakeCorridor: ["", C.sliceToCountOnExport('fakecorr', constructedLengthField, fakeCorridorCell, { padOnImportTo: NH.FCSIZ, empty: emptyCorridorCell }), []],
 });
 const extraRecord = table => C.orNull(C.record(table, Object));
 const EXTRA = C.fields({
@@ -271,7 +273,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     blindTurns: "mblinded",
     frozenTurns: "mfrozen",
     strategy: ["mstrategy", { enc: value => String(value < 0 ? value >>> 0 : value ?? 0), dec: Number }],
-    trapKnowledge: ["mtrapseen", { enc: mask => mask === ~0 ? '-1' : C.int64.enc(mask), dec: C.int64.dec }],
+    trapKnowledge: ["mtrapseen", { enc: mask => mask === -1 ? '-1' : C.int64.enc(mask), dec: C.int64.dec }],
     transitState: ["", C.derived(mon => transit.enc(mon.mstate))],
     intrinsicResistances: ["mintrinsics", C.int64],
     extrinsicResistances: ["mextrinsics", C.int64],
@@ -281,7 +283,10 @@ export const MONSTER = C.fieldsOf(C.int, {
     inventory: ["minvent", C.objChain, []],
     wielded: ["mw", C.objectRef, null],
     /* A statue trap's model dies with its pack emptied by hand (trap.c:404-413): only carried bits are an aggregate. */
-    wornMask: ["", C.derived(mon => C.int64.enc(mon.misc_worn_check & ~NH.I_SPECIAL & (mon.mhp > 0 ? -1 : carriedWorn(mon))))],
+    wornMask: ["", C.derived(mon => {
+        const baseMask = mon.misc_worn_check & ~NH.I_SPECIAL;
+        return C.int64.enc(mon.mhp > 0 ? baseMask : (baseMask & carriedWorn(mon)));
+    })],
     weaponPreference: ["weapon_check", C.vocabulary.weaponCheck],
     wormState: ["wormno", {
         // keepdogs also parks the segment count in wormno until mon_arrive.

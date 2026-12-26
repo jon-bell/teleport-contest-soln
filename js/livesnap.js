@@ -649,9 +649,10 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
 
 // The runtime uses coordinate keys. The level extension uses row-major positions.
 function mapDescriptions(level) {
+    const sortByRowYThenColX = (a, b) => a.position[1] - b.position[1] || a.position[0] - b.position[0];
     const descriptions = entries(level.mapdesc ?? {})
         .map(([positionKey, d]) => ({ position: positionKey.split(',').map(Number), ...d }))
-        .sort((a, b) => a.position[1] - b.position[1] || a.position[0] - b.position[0]);
+        .sort(sortByRowYThenColX);
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
 
