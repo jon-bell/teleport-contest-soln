@@ -124,11 +124,11 @@ const PRIEST = C.fieldsOf(C.int64, {
     lastHostileMove: "hostile_time",
     lastPeacefulMove: "peaceful_time",
 });
-const billEntry = C.record({
+const billEntry = C.recordOf(C.int64, {
     objectId: ["bo_id", C.idOrNull('object')],
     usedUp: ["useup", C.flag],
-    unitPrice: ["price", C.int64],
-    usedQuantity: ["bquan", C.int64],
+    unitPrice: "price",
+    usedQuantity: "bquan",
 });
 /** eshk.bill_p is C's (struct bill_x *) -1000 while occupancy must be rechecked. */
 const BILL_RECHECK = -1000;
@@ -154,21 +154,21 @@ const SHOPKEEPER = C.fieldsOf(C.int64, {
     customerName: ["customer", C.nativeText],
     shopkeeperName: ["shknam", C.nativeText],
 });
-const BONES = C.fields({
+const BONES = C.fieldsOf(C.flag, {
     parentMonster,
     role: C.vocabulary.role,
     race: C.vocabulary.race,
-    oldAlignment: ["oldalign", C.record({
+    oldAlignment: ["oldalign", C.recordOf(C.int, {
         type: C.vocabulary.alignment,
-        record: C.int,
-        abuse: C.int,
+        record: true,
+        abuse: true,
     })],
     experienceLevelAtDeath: ["deathlevel", C.int],
     luck: C.int,
     species: ["mnum", C.monsterKey],
-    female: C.flag,
-    demigod: C.flag,
-    crowned: C.flag,
+    female: true,
+    demigod: true,
+    crowned: true,
 });
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
 const fakeCorridorCell = C.record({
@@ -191,15 +191,15 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     released: ["gddone", C.flag],
     witnessFlags: ["witness", C.int64],
 });
-const extraRecord = table => C.orNull(C.record(table, Object));
+const extraRecord = (path, table) => [path, C.orNull(C.record(table, Object)), null];
 const EXTRA = C.fields({
     givenName: ["mgivenname", C.optionalText, null],
-    vaultGuard: ["egd", extraRecord(VAULT_GUARD), null],
-    priest: ["epri", extraRecord(PRIEST), null],
-    shopkeeper: ["eshk", extraRecord(SHOPKEEPER), null],
-    minion: ["emin", extraRecord(MINION), null],
-    pet: ["edog", extraRecord(PET), null],
-    bones: ["ebones", extraRecord(BONES), null],
+    vaultGuard: extraRecord("egd", VAULT_GUARD),
+    priest: extraRecord("epri", PRIEST),
+    shopkeeper: extraRecord("eshk", SHOPKEEPER),
+    minion: extraRecord("emin", MINION),
+    pet: extraRecord("edog", PET),
+    bones: extraRecord("ebones", BONES),
 }, 'mextra');
 const PLACEMENT_BITS = { floor: 0, following: 0, migrating: MON_MIGRATING, limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH };
 function placementOf(mon, ctx) {

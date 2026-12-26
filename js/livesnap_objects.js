@@ -10,11 +10,11 @@ function conditionWhen(appliesToType, codec) {
 }
 // Hazard, damage and lock bits belong to condition only when the type
 // gives them that meaning. Otherwise they survive in unmodeledState.
-const condition = C.record({
-    primaryDamage: ["oeroded", C.int],
-    secondaryDamage: ["oeroded2", C.int],
+const condition = C.recordOf(C.int, {
+    primaryDamage: "oeroded",
+    secondaryDamage: "oeroded2",
     damageProof: ["oerodeproof", C.flag],
-    rechargeCount: ["recharged", C.int],
+    rechargeCount: "recharged",
     onIce: ["", C.derived(obj => C.objectType(obj.otyp).conditionSemantics.recharge === 'on ice' && !!obj.recharged), false],
     locked: ["olocked", conditionWhen(semantics => semantics.broken === 'broken lock', C.bool), false],
     broken: ["obroken", conditionWhen(semantics => semantics.broken !== 'none', C.flag), false],
@@ -35,14 +35,11 @@ const objectExtra = {
         };
     },
     dec: (wire, ctx, obj) => {
-        const extra = {
-            oname: C.optionalText.dec(wire.givenName),
-            omonst: wire.attachedMonster ? restoreMonster(wire.attachedMonster, ctx) : undefined,
-            omid: obj.globby ? wire.billingWeight || undefined
-                : wire.associatedIdentity ? formerMonster.dec(wire.associatedIdentity) : undefined,
-        };
-        for (const [field, value] of Object.entries(extra))
-            if (value !== undefined) (obj.oextra ??= {})[field] = value;
+        const set = (field, value) => { if (value !== undefined) (obj.oextra ??= {})[field] = value; };
+        set('oname', C.optionalText.dec(wire.givenName));
+        set('omonst', wire.attachedMonster ? restoreMonster(wire.attachedMonster, ctx) : undefined);
+        set('omid', obj.globby ? wire.billingWeight || undefined
+            : wire.associatedIdentity ? formerMonster.dec(wire.associatedIdentity) : undefined);
     },
 };
 
@@ -78,7 +75,10 @@ export const OBJECT = C.fieldsOf(C.flag, {
     inventoryLetter: ["invlet", C.charCodeOrEmpty],
     artifact: ["oartifact", C.orNull(C.artifactKey, 0), null],
     age: C.int64,
-    wornMask: ["", C.derived(obj => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(obj.owornmask))],
+    wornMask: ["owornmask", {
+        enc: (mask, ctx, obj) => obj.where === NH.OBJ_MIGRATING ? '0' : C.int64.enc(mask),
+        dec: (wire, ctx, obj) => obj.where === NH.OBJ_MIGRATING ? undefined : Number(wire),
+    }],
     propertiesMask: ["", C.constant('0')],
     nutritionRemaining: ["oeaten", C.int],
     timersAttached: ["timed", C.int],
@@ -125,7 +125,6 @@ export const object = {
         obj.otyp = moduleType ? moduleType.like : C.objectKey.dec(wire.type);
         if (moduleType) obj.mod_id = moduleType.id;
         decodeObjectPlacement(wire.placement, ctx, obj);
-        if (wire.placement.kind !== 'migrating') obj.owornmask = Number(wire.wornMask);
         C.decode(OBJECT, obj, wire, ctx);
         decodeTypeFields(wire, ctx, obj);
         const carrier = wire.extensions[SADDLE_HISTORY]?.formerCarrier;

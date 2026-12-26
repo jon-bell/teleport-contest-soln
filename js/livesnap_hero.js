@@ -147,10 +147,10 @@ export const HERO = [
         moved: ["u.umoved", C.flag],
         corridorTurnBias: "u.last_str_turn",
         movementPoints: "u.umovement",
-        experience: ["u", C.record({
-            currentLevel: ["ulevel", C.int],
-            highestRecoverableLevel: ["ulevelmax", C.int],
-            highestLevelEver: ["ulevelpeak", C.int],
+        experience: ["u", C.recordOf(C.int, {
+            currentLevel: "ulevel",
+            highestRecoverableLevel: "ulevelmax",
+            highestLevelEver: "ulevelpeak",
             experiencePoints: ["uexp", experience],
             scoreExperience: ["urexp", experience],
             levelHpGains: ["uhpinc", C.same],
@@ -158,13 +158,13 @@ export const HERO = [
         })],
         health: ["u", C.recordOf(C.int, { current: "uhp", maximum: "uhpmax", peakMaximum: "uhppeak" })],
         energy: ["u", C.recordOf(C.int, { current: "uen", maximum: "uenmax", peakMaximum: "uenpeak" })],
-        polymorph: ["", C.record({
+        polymorph: ["", C.recordOf(C.int, {
             baseSpecies: ["u.umonster", C.monsterKey],
             currentSpecies: ["u.umonnum", C.monsterKey],
             chameleonBaseSpecies: ["youmonst.cham", C.species, null],
-            currentHp: ["u.mh", C.int],
-            maximumHp: ["u.mhmax", C.int],
-            remainingTurns: ["u.mtimedone", C.int],
+            currentHp: "u.mh",
+            maximumHp: "u.mhmax",
+            remainingTurns: "u.mtimedone",
             savedHumanCurrentAttributes: ["u.macurr", attributeSet],
             savedHumanMaximumAttributes: ["u.mamax", attributeSet],
             savedHumanGender: ["u.mfemale", C.vocabulary.gender],
@@ -181,10 +181,10 @@ export const HERO = [
             nutrition: ["uhunger", C.int],
             category: ["uhs", HUNGER],
         })],
-        alignment: ["u", C.record({
+        alignment: ["u", C.recordOf(C.int, {
             type: ["ualign.type", C.vocabulary.alignment],
-            record: ["ualign.record", C.int],
-            abuse: ["ualign.abuse", C.int],
+            record: "ualign.record",
+            abuse: "ualign.abuse",
             baseOriginal: ["ualignbase.1", C.vocabulary.alignment],
             baseCurrent: ["ualignbase.0", C.vocabulary.alignment],
         })],
@@ -251,12 +251,12 @@ export const HERO = [
                 facewear: "ublindf",
                 skin: "uskin",
             }, 'u', null),
-            ['showBashingReminder', 'unweapon', C.bool, false],
+            ['showBashingReminder', 'unweapon', C.bool],
         ])],
         inventory: ["invent", C.objChain, []],
-        skills: ["u", C.record({
-            slots: ["weapon_slots", C.int],
-            advances: ["skills_advanced", C.int],
+        skills: ["u", C.recordOf(C.int, {
+            slots: "weapon_slots",
+            advances: "skills_advanced",
             advancementHistory: ["", C.sliceToCountOnExport('skill_record', 'skills_advanced', C.vocabulary.skill), []],
             skills: ["weapon_skills", skillMap],
             twoWeaponing: ["twoweap", C.flag],

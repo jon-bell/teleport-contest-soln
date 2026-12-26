@@ -10,21 +10,18 @@ import { def_oc_syms_chars } from './drawing.js';
 // ── 4.2-4.5 identity, time, player ─────────────────────────────────────────
 // Note: `identity.gameId` is added by js/livesnap.js `globalDocument()` from `ctx.gameId`
 // (`game._livesnapGameId ?? 'game:'+seed+':'+datetime`) and restored from `manifest.gameId`.
-export const IDENTITY = C.fields({
-    nextEntity: ["context.ident", C.int64],
+export const IDENTITY = C.fieldsOf(C.int64, {
+    nextEntity: "context.ident",
     nextTimer: ["svt.timer_id", C.withDefault(C.int64, 1)],
     nextLightSource: ["_livesnapNextLightSource", {
-        enc: (next, ctx, state) => {
-            const importedNextLight = next ?? 0, nextEntity = state.context.ident;
-            return C.int64.enc(Math.max(importedNextLight, nextEntity));
-        },
+        enc: (next, ctx, state) => C.int64.enc(Math.max(next ?? 0, state.context.ident)),
         dec: C.int64.dec,
     }],
     nextDungeonBranch: ["context.branch_id", {
         enc: (allocated, ctx, state) => String(allocated ?? state._dungeon_branches.length),
         dec: C.int64.dec,
     }],
-    heroSequence: ["hero_seq", C.int64],
+    heroSequence: "hero_seq",
 });
 export const TIME = C.fields({
     moves: C.int64,
@@ -136,8 +133,10 @@ const commandBindings = C.orderedSet({
             EXTCMDLIST.forEach((e, i) => { e.flags = flags[i]; });
         }
         return [
-            ...list.filter(b => b.cmd && (b.cmd !== defaults.get(b.key)?.cmd || b.param !== defaults.get(b.key)?.param))
-                .map(binding => [binding.key, binding.cmd.name + (binding.param ? `(${binding.param})` : '')]),
+            ...list.filter(binding => {
+                const def = defaults.get(binding.key);
+                return binding.cmd && (binding.cmd !== def?.cmd || binding.param !== def?.param);
+            }).map(binding => [binding.key, binding.cmd.name + (binding.param ? `(${binding.param})` : '')]),
             ...[...defaults.keys()].filter(key => !keys.has(key)).map(key => [key, 'nothing']),
             ...Commands.spkeys_binds.filter(binding => binding.name && state.Cmd.spkeys[binding.nhkf] !== binding.key)
                 .map(binding => [state.Cmd.spkeys[binding.nhkf], binding.name]),
@@ -171,7 +170,7 @@ const on = path => [path, C.trueByDefault];
 
 export const GAMEPLAY_FLAGS = [
     ...C.fieldsOf(C.bool, {
-        acoustics: on("acoustics"),
+        acoustics: C.trueByDefault,
         autoDig: "autodig",
         autoQuiver: "autoquiver",
         autoOpen: on("autoopen"),
@@ -214,7 +213,7 @@ export const GAMEPLAY_FLAGS = [
         standoutMore: "standout",
         terrainStatus: "terrainstatus",
         showTime: "time",
-        tombstone: on("tombstone"),
+        tombstone: C.trueByDefault,
         verboseCombat: on("verbose"),
         weaponStatus: "weaponstatus",
         showHeroAsRace: "showrace",
@@ -226,7 +225,7 @@ export const GAMEPLAY_FLAGS = [
         fireAssist: on("fireassist"),
         autoDescribe: on("autodescribe"),
     }, 'iflags'),
-    ['accessibleMessages', 'a11y.accessiblemsg', C.bool, false],
+    ['accessibleMessages', 'a11y.accessiblemsg', C.bool],
     ...C.fieldsOf(C.bool, {
         combineMetaEscape: "altmeta",
         eightBitInput: "wc_eight_bit_input",

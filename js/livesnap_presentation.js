@@ -26,11 +26,7 @@ const customGlyphOverrides = slot => ({
     enc: () => custom_glyph_overrides(slot),
     dec: (rows, ctx, state) => {
         const field = custom_glyph_field(slot), selectedSet = state.gs.symset[slot].name;
-        if (!rows?.length && !custom_glyph_overrides(slot).length) {
-            delete state[field];
-            return;
-        }
-        // Discard bootstrap glyph options; the portable rows are authoritative.
+        if (!rows?.length && !custom_glyph_overrides(slot).length) { delete state[field]; return; }
         purge_custom_entries(slot, false);
         delete state[field];
         if (rows?.length) {
@@ -40,8 +36,7 @@ const customGlyphOverrides = slot => ({
         }
         const otherSets = new Set((rows ?? []).map(row => row.symbolSet));
         otherSets.delete(selectedSet);
-        const loadOrderEndingWithSelected = [...otherSets, selectedSet];
-        for (const symbolSet of loadOrderEndingWithSelected) loadSymbolSet(symbolSet, slot);
+        for (const symbolSet of [...otherSets, selectedSet]) loadSymbolSet(symbolSet, slot);
     },
 });
 const BOULDER_IDX = Symbols.SYM_OFFSETS.X + SYM_BOULDER, BOULDER_DEFAULT = 96;
@@ -117,13 +112,13 @@ export const DISPLAY_OPTIONS = [
                 Symbols.init_ov_primary_symbols(); Symbols.init_ov_rogue_symbols();
                 if (wire !== BOULDER_DEFAULT) state.go.ov_primary_syms[BOULDER_IDX] = state.go.ov_rogue_syms[BOULDER_IDX] = wire;
             },
-        }, 96],
+        }, BOULDER_DEFAULT],
         primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols), []],
         rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols), []],
         warningCodePoints: ["", {
             enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length),
             dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); },
-        }, [48, 49, 50, 51, 52, 53]],
+        }, DEF_WARN],
         primaryCustomGlyphOverrides: ["", customGlyphOverrides(0), []],
         rogueCustomGlyphOverrides: ["", customGlyphOverrides(1), []],
         hitPointBar: "wc2_hitpointbar",
