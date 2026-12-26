@@ -211,7 +211,6 @@ export function ext_build_types(loaded) {
                 for (const spec of specs) {
                     const id = typeof spec?.id === 'string' ? spec.id : '';
                     if (!id.startsWith(`${namespace}:`)) invalid(`${spec?.id} outside ${namespace}`);
-                    if (!isIdSegment(id.slice(namespace.length + 1))) invalid(`bad type id ${id}`);
                     const text = sortedKeysJson(spec), existing = find(id);
                     if (existing) {
                         if (existing.mods.has(mod.id) || existing.specText !== text) invalid(`${id} conflicts across modules`);
@@ -232,6 +231,11 @@ export function ext_build_types(loaded) {
                 const type = registerArtifact(mod.id, s);
                 types.artifacts[s.id] = types.artifactsByIndex[type.index] = type;
             });
+        }
+        for (const table of [types.objects, types.monsters, types.artifacts]) {
+            for (const { id } of Object.values(table)) {
+                if (!isIdSegment(id.slice(id.indexOf(':') + 1))) invalid(`bad type id ${id}`);
+            }
         }
     } catch (error) {
         ext_forget_types();
