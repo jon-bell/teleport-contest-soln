@@ -1354,7 +1354,7 @@ export async function show_conduct(final) {
 
     /* phase2/UNDO.md "Undo conduct": the last conduct line */
     if (uconduct.reserved1 > 0)
-        you_have_X(final, `used undo ${_N_times(uconduct.reserved1)}`);
+        enl_msg(final, _CONDUCT_You_, 'have ', '', `used undo ${_N_times(uconduct.reserved1)}`, '');
 
     await show_achievements(final);
 
