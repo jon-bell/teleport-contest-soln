@@ -33,7 +33,7 @@ export const TIME = C.fields({
     birthDatetime: ["u.ubirthday", { enc: s => new Date(s * 1000).toISOString().replace('.000', ''), dec: wire => Date.parse(wire) / 1000 }],
     realTimeSeconds: ["urealtime.realtime", C.int64],
 });
-const preferredPet = C.choice([null, 'little dog', 'kitten', 'pony'], [undefined, 'd', 'c', 'h']);
+const preferredPet = C.choicePairs([[null, undefined], ['little dog', 'd'], ['kitten', 'c'], ['pony', 'h']]);
 export const PLAYER = C.fieldsOf(C.nativeText, {
     name: "plname",
     role: ["flags.initrole", C.vocabulary.role],
@@ -61,38 +61,34 @@ const DISCLOSURE_MODES = [
     ['prompt choose order', '?'],
 ];
 const DISCLOSE = C.choicePairs(DISCLOSURE_MODES);
-const DISCLOSURE_POLICY_FIELDS = [
-    [0, "inventory"], [1, "attributes"], [2, "vanquished"],
-    [3, "genocided"], [4, "conduct"], [5, "overview"],
-];
+const discloseChar = (letters, idx) => DISCLOSE.enc(letters === 'none' ? '-' : letters?.[idx] ?? 'n');
 const disclosurePolicy = {
-    enc: letters => C.mapEntries(DISCLOSURE_POLICY_FIELDS, ([index, topic]) => [topic, DISCLOSE.enc(letters === 'none' ? '-' : letters?.[index] ?? 'n')]),
-    dec: wire => DISCLOSURE_POLICY_FIELDS.map(([, topic]) => DISCLOSE.dec(wire[topic])).join(''),
+    enc: letters => ({
+        inventory: discloseChar(letters, 0), attributes: discloseChar(letters, 1), vanquished: discloseChar(letters, 2),
+        genocided: discloseChar(letters, 3), conduct: discloseChar(letters, 4), overview: discloseChar(letters, 5),
+    }),
+    dec: wire => ['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview'].map(k => DISCLOSE.dec(wire[k])).join(''),
 };
-const VI_LAYOUTS_BY_NUM_PAD_MODE = ["vi", "vi with y-z swap"];
-const KEYPAD_LAYOUTS = [
-    "numeric keypad", "numeric keypad with pc compatibility",
-    "phone keypad", "phone keypad with pc compatibility",
+const DIRECTION_KEY_LAYOUTS = [
+    { key: 'vi', num_pad: false, num_pad_mode: 0 },
+    { key: 'vi with y-z swap', num_pad: false, num_pad_mode: 1 },
+    { key: 'numeric keypad', num_pad: true, num_pad_mode: 0 },
+    { key: 'numeric keypad with pc compatibility', num_pad: true, num_pad_mode: 1 },
+    { key: 'phone keypad', num_pad: true, num_pad_mode: 2 },
+    { key: 'phone keypad with pc compatibility', num_pad: true, num_pad_mode: 3 },
 ];
-const KEY_LAYOUTS = [...VI_LAYOUTS_BY_NUM_PAD_MODE, ...KEYPAD_LAYOUTS];
 const directionKeyLayout = {
-    enc: iflags => (iflags.num_pad ? KEYPAD_LAYOUTS : VI_LAYOUTS_BY_NUM_PAD_MODE)[iflags.num_pad_mode | 0],
+    enc: iflags => DIRECTION_KEY_LAYOUTS.find(r => r.num_pad === Boolean(iflags.num_pad) && r.num_pad_mode === (iflags.num_pad_mode | 0))?.key,
     dec: (wire, ctx, state, iflags) => {
-        const target = KEY_LAYOUTS.indexOf(wire);
-        iflags.num_pad = target >= VI_LAYOUTS_BY_NUM_PAD_MODE.length;
-        iflags.num_pad_mode = iflags.num_pad ? target - VI_LAYOUTS_BY_NUM_PAD_MODE.length : target;
+        const entry = DIRECTION_KEY_LAYOUTS.find(r => r.key === wire);
+        iflags.num_pad = entry.num_pad;
+        iflags.num_pad_mode = entry.num_pad_mode;
     },
 };
 const MENU_INVERT_BEHAVIORS = [
     "toggle every row",
     "skip protected rows when selecting",
     "never toggle protected rows",
-];
-const PREVIOUS_MESSAGE_DISPLAY_MODES = [
-    ["single message", "s"],
-    ["combination", "c"],
-    ["full history", "f"],
-    ["reversed history", "r"],
 ];
 /** options.c:3021: pray, trap and swim are confirmed unless the rc says otherwise. */
 const PARANOID_PRAY = 0x20, PARANOID_SWIM = 0x400, PARANOID_TRAP = 0x800;
@@ -110,12 +106,11 @@ const pattern = {
 };
 const AUTOPICKUP_EXCEPTION = C.fields({
     pattern: ["", pattern],
-    action: ["grab", C.choice(["always pick up","never pick up"], [true, false])],
+    action: ["grab", C.choicePairs([["always pick up", true], ["never pick up", false]])],
 });
-// Reserve the native type and regex slots in their original order.
 const messageRule = C.record({
     pattern: ["", pattern],
-    action: ["type", C.choice(["show","hide","stop for acknowledgement","suppress repeats"], ['show', 'hide', 'stop', 'norep'])],
+    action: ["type", C.choicePairs([["show", "show"], ["hide", "hide"], ["stop for acknowledgement", "stop"], ["suppress repeats", "norep"]])],
 }, () => ({ type: null, regex: null }));
 /** Rebuild the command table from the ruleset defaults, directionKeyLayout and restOnSpace. */
 const AUTOCOMPLETE = 2, AUTOCOMP_ADJ = 0x2000;
@@ -270,8 +265,10 @@ export const GAMEPLAY_FLAGS = [
                 return (major << 24) | (minor << 16) | (patch << 8);
             },
         }],
-        discoverySort: ["discosort", C.withDefault(C.choice(C.vocabulary.discoverySort.keys, [...'osca'], 0), 'o')],
-        lootSort: ["sortloot", C.choice(C.vocabulary.lootSort.keys, [...'nlf'], 0)],
+        discoverySort: ["discosort", C.withDefault(C.choicePairs([
+            ["discovery order", "o"], ["loot order", "s"], ["alphabetical within class", "c"], ["alphabetical across classes", "a"],
+        ], 0), "o")],
+        lootSort: ["sortloot", C.choicePairs([["none", "n"], ["loot", "l"], ["full", "f"]], 0)],
         inventoryClassOrder: ["inv_order", C.listOf(objectClass)],
         pickupClasses: ["pickup_types", {
             enc: syms => [...syms ?? ''].map(s => objectClass.enc(def_oc_syms_chars.indexOf(s))),
@@ -285,7 +282,9 @@ export const GAMEPLAY_FLAGS = [
     ...C.fields({
         directionKeyLayout: ["iflags", directionKeyLayout, "vi"],
         menuInvertBehavior: ["iflags.menuinvertmode", C.withDefault(C.choice(MENU_INVERT_BEHAVIORS), 1), "skip protected rows when selecting"],
-        previousMessageDisplay: ["iflags.prevmsg_window", C.withDefault(C.choicePairs(PREVIOUS_MESSAGE_DISPLAY_MODES), "s"), "single message"],
+        previousMessageDisplay: ["iflags.prevmsg_window", C.withDefault(C.choicePairs([
+            ["single message", "s"], ["combination", "c"], ["full history", "f"], ["reversed history", "r"],
+        ]), "s"), "single message"],
         autopickupExceptions: ["apelist", C.listOf(C.record(AUTOPICKUP_EXCEPTION), { emptyAsNull: true }), []],
         messageRules: ["msgtypes", C.listOf(messageRule), []],
         commandBindings: ["", commandBindings, []],

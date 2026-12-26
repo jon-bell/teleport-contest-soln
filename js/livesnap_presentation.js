@@ -79,7 +79,7 @@ const MENU_COLORS = [
     ["light magenta", 13], ["light cyan", 14], ["white", 15], ["no color", 8],
 ];
 export const menuColor = withDefault(choicePairs(MENU_COLORS), 8);
-export const menuAttribute = withDefault(choice(["none","bold","dim","italic","underline","blink","inverse"], [0, 1, 2, 3, 4, 5, 7]), 7);
+export const menuAttribute = withDefault(choicePairs([["none", 0], ["bold", 1], ["dim", 2], ["italic", 3], ["underline", 4], ["blink", 5], ["inverse", 7]]), 7);
 const DEFAULT_STATUS_CONDITIONS = [
     "blind", "conf", "deaf", "iron", "fly", "foodPois", "grab", "hallucinat",
     "lava", "levitate", "ride", "slime", "stone", "strngl", "stun", "termIll",
@@ -127,7 +127,7 @@ export const DISPLAY_OPTIONS = [
         primaryCustomGlyphOverrides: ["", customGlyphOverrides(0), []],
         rogueCustomGlyphOverrides: ["", customGlyphOverrides(1), []],
         hitPointBar: "wc2_hitpointbar",
-        statusLines: ["wc2_statuslines", choice(["two","three"], [2, 3]), "two"],
+        statusLines: ["wc2_statuslines", choicePairs([["two", 2], ["three", 3]]), "two"],
         statusHighlightTurns: ["hilite_delta", int, 0],
         statusHighlightRules: ["", {
             enc: () => status_hilite_linestr_gather().map(line => nativeText.enc(line.str)),
@@ -170,7 +170,7 @@ export const DISPLAY_OPTIONS = [
         topScoresWindow: "toptenwin",
     }, 'iflags'),
 ];
-const COORD_DISPLAY = choice(["none","map","compass","full compass","screen"], [...'nmcfs']);
+const COORD_DISPLAY = choicePairs([["none", "n"], ["map", "m"], ["compass", "c"], ["full compass", "f"], ["screen", "s"]]);
 export const MAP_WINDOW = fieldsOf(bool, {
     highlightPets: "wc_hilite_pet",
     highlightObjectPiles: "hilite_pile",

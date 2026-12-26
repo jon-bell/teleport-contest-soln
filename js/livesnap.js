@@ -11,7 +11,7 @@ import {
 import { GAMEPLAY_FLAGS, IDENTITY, PLAYER, TIME } from './livesnap_options.js';
 import { COMMAND_CONTEXT, resumableCommandWork } from './livesnap_command_context.js';
 import { DISPLAY_OPTIONS, MAP_WINDOW, menuColor, menuAttribute, symbolNames } from './livesnap_presentation.js';
-import { MODULES, allDefaultColumnsPresentInImport, bundleDefaults, columnDefault } from './livesnap_defaults.js';
+import { MODULES, preservedAllDefaultColumnsFromImport, bundleDefaults, columnDefault } from './livesnap_defaults.js';
 import { exportMessageHistory, restoreMessageHistory } from './livesnap_history.js';
 import * as Tty from './livesnap_tty.js';
 import { spkeys_binds } from './cmd.js';
@@ -76,11 +76,12 @@ export function exportPortableSave(config, topline) {
         ].sort(),
         presentation: partRef(parts.presentation),
     };
+    const enabledJsModules = config.jsModules?.filter(m => game.ext.enabled.includes(m.id));
     const record = {
         format: SESSION_FORMAT,
         config: {
             tzOffset: 0, ...C.definedFields(withLaunchDefaults(config), EXPORTED_CONFIG_KEYS),
-            ...ext.loaded().length && { jsModules: config.jsModules.filter(m => game.ext.enabled.includes(m.id)) },
+            ...ext.loaded().length && { jsModules: enabledJsModules },
         },
         settings: { historyEnabled: game.iflags.undo !== false },
         game: { ...header('bundle'), manifest, parts },
@@ -125,8 +126,10 @@ function validateLaunchConfig(record, config) {
     for (const key of EXPORTED_CONFIG_KEYS) if (savedConfig[key] !== launchConfig[key]) refuse(`launch setting ${key} differs from the record`);
 }
 
-const enabledModuleIdentities = () => ext.loaded().map(({ id, version, content }) =>
-    ({ id, version, namespace: content?.namespace ?? null }));
+function enabledModuleIdentities() {
+    const enabledLoadedModules = ext.loaded();
+    return enabledLoadedModules.map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null }));
+}
 function modulesExtension() {
     const typeList = (table, like) => values(table).map(t => ({ key: C.moduleKey(t), ...like && { like: like.enc(t.like) } }));
     const modules = enabledModuleIdentities();
@@ -619,12 +622,12 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     C.forEachCell(level.levelObjects, LEVEL_FIRST_X, (pile, cellIndex, x, y) => {
         if (pile) piles.push({ at: [x, y], objects: pileChain.enc(pile) });
     });
+    const exportedStasisUntilMove = (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0);
     return {
         ...header('level'), ruleset: RULESET, partId: part, levelId: part,
         identity: levelAddress.enc(uz, ctx), lastActiveMove: int64.enc(view.omoves),
         regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
-        // save.c:570: a stored level keeps stasis_until relative to the move it was left on
-        flags: encode(LEVEL_FLAGS, { ...level.flags, stasis_until: (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0) }, ctx),
+        flags: encode(LEVEL_FLAGS, { ...level.flags, stasis_until: exportedStasisUntilMove }, ctx),
         arrival: arrivalAreas.enc(view, ctx),
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, level.doorindex).map(C.point.enc),
         rooms: keyRecordsById(roomRecords), roomOrder: ids(roomRecords),
@@ -649,10 +652,8 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
 
 // The runtime uses coordinate keys. The level extension uses row-major positions.
 function mapDescriptions(level) {
-    const sortByRowYThenColX = (a, b) => a.position[1] - b.position[1] || a.position[0] - b.position[0];
-    const descriptions = entries(level.mapdesc ?? {})
-        .map(([positionKey, d]) => ({ position: positionKey.split(',').map(Number), ...d }))
-        .sort(sortByRowYThenColX);
+    const byYThenX = ({ position: [x1, y1] }, { position: [x2, y2] }) => y1 - y2 || x1 - x2;
+    const descriptions = entries(level.mapdesc ?? {}).map(([xy, d]) => ({ position: xy.split(',').map(Number), ...d })).sort(byYThenX);
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
 
@@ -1058,8 +1059,8 @@ function restoreLevelView(part, base) {
     const ctx = { ...base, part: part.partId, room }, level = new GameMap();
     restoreMapMemoryAndDrawnGlyphs(level, part.map, null, ctx, LEVEL_FIRST_X);
     level._livesnapDefaultColumnsPresentInImport = {
-        columns: allDefaultColumnsPresentInImport(part.map.columns, 'mapColumns'),
-        memory: allDefaultColumnsPresentInImport(part.map.memory, 'cellMemoryColumns'),
+        columns: preservedAllDefaultColumnsFromImport(part.map.columns, 'mapColumns'),
+        memory: preservedAllDefaultColumnsFromImport(part.map.memory, 'cellMemoryColumns'),
     };
     const rooms = part.roomOrder.map(id => assign(
         levelRoom.dec(part.rooms[id], ctx, ctx.room(id)), { roomnoidx: idNum(id) }));

@@ -65,10 +65,10 @@ const levelTransition = {
     enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
     dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
 };
-const HERO_TRAP_KINDS = ["none", "bear trap", "pit", "web", "lava", "embedded in floor", "buried ball"];
+const HERO_TRAP_KINDS = C.choicePairs([["none", 0], ["bear trap", 1], ["pit", 2], ["web", 3], ["lava", 4], ["embedded in floor", 5], ["buried ball", 6]], 0);
 const heroTrap = {
-    enc: u => ({ kind: u.utrap ? HERO_TRAP_KINDS[u.utraptype | 0] : 'none', remainingTurns: u.utrap ?? 0 }),
-    dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = Math.max(HERO_TRAP_KINDS.indexOf(wire.kind), 0); },
+    enc: u => ({ kind: u.utrap ? HERO_TRAP_KINDS.enc(u.utraptype | 0) : 'none', remainingTurns: u.utrap ?? 0 }),
+    dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = HERO_TRAP_KINDS.toValue.get(wire.kind) ?? 0; },
 };
 export const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
 const SKILL = C.fieldsOf(C.int, { current: "skill", maximum: "max_skill", advance: true });
@@ -313,6 +313,6 @@ export const HERO = [
         lastCleansedMove: ["ucleansed", C.int64],
         buried: ["uburied", C.flag],
         undetected: ["uundetected", C.flag],
-        handedness: ["uhandedness", C.choice(C.vocabulary.handedness.keys, [1, 0], 0)],
+        handedness: ["uhandedness", C.choicePairs([["left-handed", 1], ["right-handed", 0]], 0)],
     }, 'u'),
 ];

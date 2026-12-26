@@ -12,7 +12,7 @@ export const levelAddress = {
 export const arrival = C.vocabulary.arrivalMode;
 const MIGR_LEFTOVERS = 8192;
 const MSLOW = 1, MFAST = 2;
-const monsterSpeed = C.choice(C.vocabulary.monsterSpeed.keys, [MSLOW, 0, MFAST], 0);
+const monsterSpeed = C.choicePairs([['slowed', MSLOW], ['normal', 0], ['fast', MFAST]], 0);
 const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 // mon.mstate bits: where the monster is, then what it is doing on the way.
 const MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8;
@@ -181,6 +181,7 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     parentMonster,
     restoreCursor: "fcbeg",
     constructedLength: constructedLengthField,
+    fakeCorridor: ["", C.sliceToCountOnExport('fakecorr', constructedLengthField, fakeCorridorCell, { padOnImportTo: NH.FCSIZ, empty: emptyCorridorCell }), []],
     vaultRoom: ["vroom", C.prefixed('room')],
     goal: ["", C.coord('gdx', 'gdy')],
     previousPosition: ["", C.coord('ogx', 'ogy')],
@@ -189,7 +190,6 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     dropGoldDemandCount: "dropgoldcnt",
     released: ["gddone", C.flag],
     witnessFlags: ["witness", C.int64],
-    fakeCorridor: ["", C.sliceToCountOnExport('fakecorr', constructedLengthField, fakeCorridorCell, { padOnImportTo: NH.FCSIZ, empty: emptyCorridorCell }), []],
 });
 const extraRecord = table => C.orNull(C.record(table, Object));
 const EXTRA = C.fields({

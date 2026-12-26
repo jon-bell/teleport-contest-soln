@@ -1,6 +1,6 @@
 // Terrain, glyphs, rooms, dungeon metadata and ordered level entities.
 import {
-    idNum, alignMask, bool, charCodeOrEmpty, choice, constant, coord, coordId, sliceToCountOnExport, decode, derived,
+    idNum, alignMask, bool, charCodeOrEmpty, choice, choicePairs, constant, coord, coordId, sliceToCountOnExport, decode, derived,
     dungeonName, encode, enums, fields, fieldsOf, highestPriorityFlag, flag, idOrNull, int, int64,
     levelId, linked, listOf, mapEntries, mapSymbol, maskBit, moduleObjectTypeByKey, monsterKey,
     monsterRef, nativeText, objectKey, objectRef, objectSlot, objectType, optionalText, orNull, point,
@@ -24,7 +24,7 @@ const TERRAIN_FLAGS = {
     'stone': WALL_BITS,
     'iron bars': WALL_BITS,
     'tree': [['treeLooted', 1, bool], ['treeSwarmReleased', 2, bool], ['wallNonDiggable', 8, bool], ['wallNonPassable', 16, bool]],
-    'secret door': [['wallMode', 7, same], ['doorState', 8, zeroAsNull(choice(['locked'], [8]))], ['doorTrapped', 16, bool]],
+    'secret door': [['wallMode', 7, same], ['doorState', 8, zeroAsNull(choicePairs([['locked', 8]]))], ['doorTrapped', 16, bool]],
     'door': [['doorState', DOOR_STATE_MASK, doorState], ['doorTrapped', 16, bool]],
     'drawbridge up': [maskEnum('drawbridgeDirection', 3), maskEnum('drawbridgeSubstrate', 0x1c)],
     'altar': [['altarAlignment', 7, zeroAsNull(alignMask)], ['altarShrine', 8, bool], ['altarSanctum', 16, bool]],
@@ -41,14 +41,14 @@ for (const key of vocabulary.terrain.keys) if (key.endsWith(' wall') && key !== 
 const terrainFlags = {
     enc: (typ, flags) => {
         const key = terrain.enc(typ), rows = TERRAIN_FLAGS[key] ?? [];
-        // Only a non-null field claims its bits. Unknown values stay in the residue.
-        let unmodeledResidue = flags & 31;
         const cell = { terrain: key, terrainTransitionResidue: 0 };
-        for (const [field, bits, codec] of rows) {
-            cell[field] = codec.enc(flags & bits);
-            if (cell[field] != null) unmodeledResidue &= ~bits;
+        let modeledBits = 0;
+        for (const [field, bitMask, codec] of rows) {
+            const encoded = codec.enc(flags & bitMask);
+            cell[field] = encoded;
+            if (encoded !== null && encoded !== undefined) modeledBits |= bitMask;
         }
-        cell.terrainTransitionResidue = unmodeledResidue;
+        cell.terrainTransitionResidue = (flags & 31) & ~modeledBits;
         return cell;
     },
     dec: wire => (TERRAIN_FLAGS[wire.terrain] ?? []).reduce((flags, [field, bits, codec]) => {
@@ -365,7 +365,7 @@ export const BRANCH = fields({
     endpointA: ["", floatingEndpoint],
     endpointB: ["end2", endpoint],
     type: choice(["stairs","no endpoint A","no endpoint B","portal"]),
-    endOrientation: ["end1_up", choice(["endpoint A upward","endpoint B upward"], [1, 0])],
+    endOrientation: ["end1_up", choicePairs([["endpoint A upward", 1], ["endpoint B upward", 0]])],
 });
 export const SPECIAL_LEVEL = fields({
     key: ["proto", text],
@@ -558,7 +558,7 @@ export const MONSTER_VITALITY = fields({
     photographed: flag,
 });
 const KILLED_BY_AN = 0, KILLED_BY = 1, NO_KILLER_PREFIX = 2;
-const KILLER_FORMAT = choice(["killed by an", "killed by", "no prefix"], [KILLED_BY_AN, KILLED_BY, NO_KILLER_PREFIX]);
+const KILLER_FORMAT = choicePairs([["killed by an", KILLED_BY_AN], ["killed by", KILLED_BY], ["no prefix", NO_KILLER_PREFIX]]);
 export const KILLER = fields({
     format: KILLER_FORMAT,
     name: nativeText,
