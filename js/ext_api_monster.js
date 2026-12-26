@@ -51,14 +51,14 @@ export function buildMonsterApi(mod) {
         return mon ? { ...monsterView(mon), hp: mon.mhp, max_hp: mon.mhpmax } : null;
     };
     monster.create = async function create({ id, peaceful, tame, inventory = [] }, x, y) {
-        const mndx = monster_named(id)?.mndx;
-        assertTypeError(ext.mon(mndx)?.mods.has(mod.id), `bad monster ${id}`);
+        const customMonsterMndx = monster_named(id)?.mndx;
+        assertTypeError(ext.mon(customMonsterMndx)?.mods.has(mod.id), `bad monster ${id}`);
         requireMapSquareOrThrowTypeError(x, y);
         assertTypeError(Array.isArray(inventory), 'bad monster inventory');
         for (const spec of inventory) checkObjectSpec(spec);
-        if (!goodpos(x, y, { data: Makemon.permonstTemplate(mndx), mnum: mndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
+        if (!goodpos(x, y, { data: Makemon.permonstTemplate(customMonsterMndx), mnum: customMonsterMndx, m_id: 0, wormno: 0, mx: 0, my: 0, minvent: null },
             NH.GP_AVOID_MONPOS)) return null;
-        const mon = await Makemon.makemon(mndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
+        const mon = await Makemon.makemon(customMonsterMndx, x, y, NH.NO_MINVENT | NH.MM_NOMSG | (peaceful === false ? NH.MM_ANGRY : 0));
         if (!mon) return null;
         if (tame === true) {
             if (!await tamedog(mon, null, false)) {
