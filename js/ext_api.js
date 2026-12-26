@@ -38,8 +38,8 @@ const BUC = {
         await Obj.uncurse(obj);
     },
 };
-const MAX_SAVE_DEPTH = 256;
-const STATE_DEPTH = 5;
+const MAX_TOTAL_DEPTH = 256;
+const INITIAL_VALUE_DEPTH = 5;
 const MAX_STRING_POINTS = 1048576;
 
 export function objectView(obj) {
@@ -82,17 +82,7 @@ export function levelNamed(mod, id, branchOnly) {
     return level;
 }
 
-function refuseUnknownApi(id, path) {
-    throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
-}
-
 export function ext_api(mod) {
-    const guardApi = (path, members) => new Proxy(members, {
-        get(target, name) {
-            if (hasOwn(target, name)) return target[name];
-            if (typeof name === 'string' && name !== 'then') refuseUnknownApi(mod.id, `${path}.${name}`);
-        },
-    });
     const { map, des, selection } = buildMapApi();
     const monster = buildMonsterApi(mod);
     const state = {};
@@ -103,14 +93,14 @@ export function ext_api(mod) {
     state.set = function set(key, value) {
         const storedValue = value === undefined ? null : value;
         const jsonClone = JSON.parse(JSON.stringify(storedValue));
-        assertSavable(key, jsonClone, STATE_DEPTH);
+        assertSavable(key, jsonClone, INITIAL_VALUE_DEPTH);
         game.ext.state[mod.id][key] = jsonClone;
     };
     const api = {};
     api.on = function on(event, listener) {
         return ext.listen(mod, event, listener);
     };
-    api.state = guardApi('api.state', state);
+    api.state = guardApi(mod.id, 'api.state', state);
     api.moves = () => game.moves;
     api.rn2 = n => rn2(n);
     api.displayRn2 = n => rn2_on_display_rng(n);
@@ -303,11 +293,11 @@ export function ext_api(mod) {
         newsym(ox, oy);
         return true;
     };
-    api.monster = guardApi('api.monster', monster);
-    api.map = guardApi('api.map', map);
-    api.des = guardApi('api.des', des);
-    api.selection = guardApi('api.selection', selection);
-    return guardApi('api', api);
+    api.monster = guardApi(mod.id, 'api.monster', monster);
+    api.map = guardApi(mod.id, 'api.map', map);
+    api.des = guardApi(mod.id, 'api.des', des);
+    api.selection = guardApi(mod.id, 'api.selection', selection);
+    return guardApi(mod.id, 'api', api);
 }
 
 
@@ -353,7 +343,7 @@ function unsavable(name) {
 // Walk a value as JSON holds it, with the key or member name it is kept under.
 function assertSavable(name, value, depth) {
     if (name === '__proto__') unsavable(name);
-    if (depth > MAX_SAVE_DEPTH) unsavable(name);
+    if (depth > MAX_TOTAL_DEPTH) unsavable(name);
     // Only a string over the limit in UTF-16 units can be over it in code points.
     if (typeof value === 'string' && value.length > MAX_STRING_POINTS
         && [...value].length > MAX_STRING_POINTS) unsavable(name);
@@ -450,7 +440,20 @@ function expandFlatDestructuring(code) {
     return code;
 }
 
-export function refuseUnknownApisInSource({ id, files }) {
+function refuseUnknownApi(id, path) {
+    throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
+}
+
+function guardApi(id, path, members) {
+    return new Proxy(members, {
+        get(target, name) {
+            if (hasOwn(target, name)) return target[name];
+            if (typeof name === 'string' && name !== 'then') refuseUnknownApi(id, `${path}.${name}`);
+        },
+    });
+}
+
+export function refuseUnknownApisInSourceBeforeInstall({ id, files }) {
     const api = ext_api({ id });
     for (const [path, source] of entries(files)) {
         if (path === 'module.json' || typeof source !== 'string') continue;

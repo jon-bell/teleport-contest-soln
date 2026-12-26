@@ -55,23 +55,15 @@ import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 const NROFARTIFACTS = ARTILIST.length;
 
 // The spec words of API.md, in the order of the C enums they name.
-const ATTACK_TYPE = {
-    claw: 1, bite: 2, kick: 3, butt: 4, touch: 5, sting: 6, hug: 7,
-    spit: 10, breath: 12, gaze: 15, tentacle: 16, weapon: 254,
-};
-const DAMAGE_TYPE = {
-    physical: 0, magic_missile: 1, fire: 2, cold: 3, sleep: 4, shock: 6, poison: 7, acid: 8,
+const ATTACK_TYPE = { claw: 1, bite: 2, kick: 3, butt: 4, touch: 5, sting: 6, hug: 7,
+    spit: 10, breath: 12, gaze: 15, tentacle: 16, weapon: 254 };
+const DAMAGE_TYPE = { physical: 0, magic_missile: 1, fire: 2, cold: 3, sleep: 4, shock: 6, poison: 7, acid: 8,
     blind: 11, stun: 12, slow: 13, paralyze: 14, drain_life: 15, drain_energy: 16, wound_legs: 17,
     stick: 19, rust: 24, confuse: 25, drain_dexterity: 30, drain_constitution: 31,
-    disease: 33, decay: 34, hallucinate: 36, corrode: 42,
-};
-const RESISTANCE = {
-    fire: 0, cold: 1, sleep: 2, disintegration: 3, shock: 4, poison: 5, acid: 6, stone: 7,
-};
-const SOUND = {
-    silent: 0, bark: 1, mew: 2, roar: 3,
-    growl: 5, squeak: 6, squawk: 7, chirp: 8, hiss: 9, buzz: 10, grunt: 11, neigh: 12, moo: 13, wail: 14,
-};
+    disease: 33, decay: 34, hallucinate: 36, corrode: 42 };
+const RESISTANCE = { fire: 0, cold: 1, sleep: 2, disintegration: 3, shock: 4, poison: 5, acid: 6, stone: 7 };
+const SOUND = { silent: 0, bark: 1, mew: 2, roar: 3, growl: 5, squeak: 6, squawk: 7, chirp: 8,
+    hiss: 9, buzz: 10, grunt: 11, neigh: 12, moo: 13, wail: 14 };
 export const MATERIAL_NAMES = registry.enums.material.map((m) => m.key);
 const MATERIAL = Object.fromEntries(MATERIAL_NAMES.map((k, i) => [k, i]));
 const BALL_CLASS = 15, CHAIN_CLASS = 16, VENOM_CLASS = 17;   // objclass.h
@@ -88,10 +80,8 @@ const isIdSegment = isString(/^[a-z][a-z0-9_]{1,31}$/);
 const MODULE_SPEC_LIMITS = {
     objectSpec: { weight: [0, 30000], cost: [0, 30000] },
     artifactSpec: { cost: [0, 100000] },
-    monsterSpec: {
-        level: [0, 49], speed: [0, 60], ac: [-40, 10], magic_resistance: [0, 100],
-        alignment: [-20, 20], weight: [0, 30000], nutrition: [0, 30000],
-    },
+    monsterSpec: { level: [0, 49], speed: [0, 60], ac: [-40, 10], magic_resistance: [0, 100],
+        alignment: [-20, 20], weight: [0, 30000], nutrition: [0, 30000] },
 };
 const inSpecLimits = (spec, kind) => Object.entries(MODULE_SPEC_LIMITS[kind]).every(([field, [low, high]]) =>
     spec[field] === undefined || intRange(spec[field], low, high));
