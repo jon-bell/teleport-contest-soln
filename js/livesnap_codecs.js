@@ -55,20 +55,15 @@ export function forEachCell(grid, startX, visit, afterRow) {
 // when the wire key equals the native field name. A wire default is omitted on export and
 // restored before decode (livesnap_defaults.js); withDefault separately supplies a native
 // value when the game has none. An optional prefix prepends `${prefix}.` to non-empty paths.
-export function fields(declarations, prefix = '') {
+export function fieldsOf(shared, declarations, prefix = '', sharedDefault) {
     return Object.entries(declarations).map(([wire, spec]) => {
-        const [raw, codec, wireDefault = codec.wireDefault] = Array.isArray(spec) ? spec : [wire, spec];
+        const [raw, codec, wireDefault = codec.wireDefault] = spec === true ? [wire, shared, sharedDefault]
+            : typeof spec === 'string' ? [spec, shared, sharedDefault]
+            : Array.isArray(spec) ? spec : [wire, spec];
         return [wire, prefix && raw ? `${prefix}.${raw}` : raw, codec, wireDefault];
     });
 }
-
-// A table can share one scalar codec (and optional wire default) without repeating it:
-// `true` uses the wire key as the native path; strings name another path;
-// tuples or bare codecs override the shared codec.
-export const fieldsOf = (codec, declarations, prefix, wireDefault) => fields(
-    mapEntries(Object.entries(declarations), ([wire, spec]) =>
-        [wire, spec === true ? [wire, codec, wireDefault] : typeof spec === 'string' ? [spec, codec, wireDefault] : spec]),
-    prefix);
+export const fields = (declarations, prefix = '') => fieldsOf(null, declarations, prefix);
 export const recordOf = (codec, declarations, prefix, wireDefault) => record(fieldsOf(codec, declarations, prefix, wireDefault));
 
 // Most rows name a direct field; avoid allocating a path array for each entity.
@@ -206,6 +201,10 @@ export const dualSync = (ownerPath, gamePath, codec) => ({
     enc: (owner, ctx) => codec.enc(readPath(owner, ownerPath) || readPath(ctx.game, gamePath), ctx),
     dec: (wire, ctx, owner) => { const value = codec.dec(wire, ctx); writePath(owner, ownerPath, value); writePath(ctx.game, gamePath, value); },
 });
+export const moduleVariable = (accessor, codec) => ({
+    enc: (state, ctx) => codec.enc(accessor(), ctx),
+    dec: (wire, ctx) => { accessor(codec.dec(wire, ctx)); },
+});
 
 // ── registry and enum codecs ─────────────────────────────────────────────
 /** An inline vocabulary, in the order of its port values. */
@@ -221,13 +220,15 @@ export function choice(keys, values = keys.map((_, i) => i), initial = values[0]
 }
 export const choicePairs = (pairs, initial = pairs[0][1]) =>
     choice(pairs.map(([key]) => key), pairs.map(([, value]) => value), initial);
+const enumChoice = (entries, initial = 0) =>
+    choice(entries.map(entry => entry.key), entries.map((entry, index) => entry.cValue ?? entry.cIndex ?? index), initial);
+const registryChoice = (name, enumName = name) => enumChoice(enums[enumName]);
 export const vocabulary = buildVocabulary();
 vocabulary.pantheon = vocabulary.role;
 
 /** A ruleset enum extended by modules as mod:<content id> keys. */
 function extended(kind, index) {
-    const entries = enums[kind];
-    const base = choice(entries.map(entry => entry.key), entries.map((entry, index) => entry.cValue ?? entry.cIndex ?? index), 0);
+    const base = enumChoice(enums[kind]);
     // The host replaces its tables on load, so look up the live one each time.
     const added = () => Object.values(ext.types[kind + 's']).map(type => [type[index], type]);
     return {
@@ -247,7 +248,7 @@ export const mapSymbol = vocabulary.mapSymbol;
 /** C's AM_* mask (align.h Amask2align). */
 export const alignMask = choicePairs([["lawful", 4], ["neutral", 2], ["chaotic", 1], ["unaligned", 0]], 0);
 /** Every slot of the object table: object types and appearance-only slots. */
-export const objectKey = choice(enums.object.map(entry => entry.key), enums.object.map(entry => entry.cIndex), 0);
+export const objectKey = enumChoice(enums.object);
 const looks = vocabulary.objectAppearance;
 export const objectSlot = {
     enc: value => objectKey.toKey.get(value) ?? looks.toKey.get(value),
@@ -266,7 +267,7 @@ export const bitNames = name => {
 /** A dungeon's name in a record: a branch a module replaces keeps Sokoban's (FIELDS.md 4.1.1). */
 export const dungeonName = dnum => ext.branch() && dnum === game.sokoban_dnum ? 'Sokoban' : game.dungeons[dnum].dname;
 /** A numeric id formatted as "<prefix>:<n>". */
-export const prefixed = p => ({ enc: value => `${p}:${value}`, dec: wire => Number(wire.slice(p.length + 1)) });
+export const prefixed = p => ({ enc: value => `${p}:${value}`, dec: idNum });
 /** A coordinate-derived id "<prefix>:<x>:<y>" (discarded on decode; position holds x/y). */
 export const coordId = (p, x, y) => derived(owner => `${p}:${owner[x]}:${owner[y]}`);
 /** A d_level; a level that was never set (dlevel 0) is null. */
@@ -326,6 +327,10 @@ export const roomString = {
 // ── static wire vocabularies ─────────────────────────────────────────────
 function buildVocabulary() {
     return {
+        ...mapEntries([
+            'mapSymbol', 'terrain', 'skill', 'trap', 'roomType', 'material', 'color', 'role',
+            'monsterSpeed', 'handedness', 'lootSort', 'discoverySort', 'objectLossReason',
+        ], name => [name, registryChoice(name)]),
         objectAppearance: choicePairs([
             ["scroll appearance: FOOBIE BLETCH", 344], ["scroll appearance: TEMOV", 345], ["scroll appearance: GARVEN DEH", 346],
             ["scroll appearance: READ ME", 347], ["scroll appearance: ETAOIN SHRDLU", 348], ["scroll appearance: LOREM IPSUM", 349],
@@ -340,54 +345,6 @@ function buildVocabulary() {
             ["strange object", 1], ["weapon", 2], ["armor", 3], ["ring", 4], ["amulet", 5], ["tool", 6], ["food", 7], ["potion", 8],
             ["scroll", 9], ["spellbook", 10], ["wand", 11], ["coin", 12], ["gem", 13], ["rock", 14], ["iron ball", 15], ["chain", 16], ["venom", 17],
         ], 0),
-        material: choice([
-            "mysterious", "liquid", "wax", "organic", "flesh", "paper", "cloth", "leather", "wooden", "bone",
-            "dragonhide", "iron", "metal", "copper", "silver", "gold", "platinum", "mithril", "plastic", "glass",
-            "gemstone", "stone",
-        ]),
-        mapSymbol: choice([
-            "solid stone", "vertical wall", "horizontal wall", "top left corner wall", "top right corner wall",
-            "bottom left corner wall", "bottom right corner wall", "cross wall", "tuwall", "tdwall", "tlwall",
-            "trwall", "no door", "vertical open door", "horizontal open door", "vertical closed door",
-            "horizontal closed door", "iron bars", "tree", "floor of a room", "dark part of a room",
-            "engraving in a room", "dark corridor", "lit corridor", "engraving in a corridor", "up stairs",
-            "down stairs", "up ladder", "down ladder", "branch staircase up", "branch staircase down",
-            "branch ladder up", "branch ladder down", "altar", "grave", "throne", "sink", "fountain", "pool", "ice",
-            "molten lava", "wall of lava", "vertical open drawbridge", "horizontal open drawbridge",
-            "vertical closed drawbridge", "horizontal closed drawbridge", "air", "cloud", "water", "arrow trap",
-            "dart trap", "falling rock trap", "squeaky board", "bear trap", "land mine", "rolling boulder trap",
-            "sleeping gas trap", "rust trap", "fire trap", "pit", "spiked pit", "hole", "trap door",
-            "teleportation trap", "level teleporter", "magic portal", "web", "statue trap", "magic trap",
-            "anti magic trap", "polymorph trap", "vibrating square", "trapped door", "trapped chest",
-            "vertical beam", "horizontal beam", "left slant beam", "right slant beam", "dig beam", "flash beam",
-            "boom left", "boom right", "shield1", "shield2", "shield3", "shield4", "poison cloud", "valid position",
-            "swallow top left", "swallow top center", "swallow top right", "swallow middle left",
-            "swallow middle right", "swallow bottom left", "swallow bottom center", "swallow bottom right",
-            "explosion top left", "explosion top center", "explosion top right", "explosion middle left",
-            "explosion middle center", "explosion middle right", "explosion bottom left", "explosion bottom center",
-            "explosion bottom right",
-        ]),
-        terrain: choice([
-            "stone", "vertical wall", "horizontal wall", "top-left corner wall", "top-right corner wall",
-            "bottom-left corner wall", "bottom-right corner wall", "cross wall", "tee-up wall", "tee-down wall",
-            "tee-left wall", "tee-right wall", "drawbridge wall", "tree", "secret door", "secret corridor", "pool",
-            "moat", "water", "drawbridge up", "lava pool", "lava wall", "iron bars", "door", "corridor", "room",
-            "stairs", "ladder", "fountain", "throne", "sink", "grave", "altar", "ice", "drawbridge down", "air",
-            "cloud",
-        ]),
-        trap: choice([
-            "none", "arrow trap", "dart trap", "falling rock trap", "squeaky board", "bear trap", "land mine",
-            "rolling boulder trap", "sleeping gas trap", "rust trap", "fire trap", "pit", "spiked pit", "hole",
-            "trap door", "teleportation trap", "level teleporter", "magic portal", "web", "statue trap",
-            "magic trap", "anti-magic field", "polymorph trap", "vibrating square", "trapped door memory",
-            "trapped chest memory",
-        ]),
-        roomType: choice([
-            "ordinary room", "themed room", "court", "swamp", "vault", "beehive", "morgue", "barracks", "zoo",
-            "Delphi", "temple", "leprechaun hall", "cockatrice nest", "anthole", "shop base", "armor shop",
-            "scroll shop", "potion shop", "weapon shop", "food shop", "ring shop", "wand shop", "tool shop",
-            "book shop", "health food shop", "candle shop",
-        ]),
         property: choicePairs([
             ["fire resistance", 1], ["cold resistance", 2], ["sleep resistance", 3], ["disintegration resistance", 4],
             ["shock resistance", 5], ["poison resistance", 6], ["acid resistance", 7], ["stoning resistance", 8],
@@ -406,17 +363,6 @@ function buildVocabulary() {
             ["polymorph control", 62], ["unchanging", 63], ["speed", 64], ["reflection", 65], ["free action", 66],
             ["fixed abilities", 67], ["life saving", 68],
         ], 0),
-        skill: choice([
-            "no skill", "dagger", "knife", "axe", "pick-axe", "short sword", "broadsword", "long sword",
-            "two-handed sword", "saber", "club", "mace", "morning star", "flail", "hammer", "quarterstaff",
-            "polearms", "spear", "trident", "lance", "bow", "sling", "crossbow", "dart", "shuriken", "boomerang",
-            "whip", "unicorn horn", "attack spells", "healing spells", "divination spells", "enchantment spells",
-            "clerical spells", "escape spells", "matter spells", "bare handed combat", "two weapon combat", "riding",
-        ]),
-        role: choice([
-            "archeologist", "barbarian", "caveman", "healer", "knight", "monk", "priest", "rogue", "ranger",
-            "samurai", "tourist", "valkyrie", "wizard",
-        ]),
         race: choice(["human", "elf", "dwarf", "gnome", "orc"]),
         alignment: choicePairs([["lawful", 1], ["neutral", 0], ["chaotic", -1], ["unaligned", -128]], 0),
         gender: choice(["male", "female", "neuter", "unspecified"]),
@@ -428,7 +374,6 @@ function buildVocabulary() {
         migrationTrait: choicePairs([
             ["undead", 2], ["werecreature", 4], ["human", 8], ["elf", 16], ["dwarf", 32], ["gnome", 64], ["orc", 128], ["demon", 256], ["giant", 8192],
         ], 0),
-        monsterSpeed: choice(["slowed", "normal", "fast"]),
         roomMembershipSearch: choicePairs([["diagonal neighbors", 1], ["all neighbors", 2]], 0),
         drawbridgeDirection: choice(["north", "south", "east", "west"]),
         drawbridgeSubstrate: choicePairs([["moat", 0], ["lava", 4], ["ice", 8], ["floor", 16]], 0),
@@ -453,16 +398,9 @@ function buildVocabulary() {
             ["Nilla Crunchie", 7], ["Berry Bar", 8], ["Choco Nummer", 9], ["Om-nom", 10], ["Fruity Oaty", 11], ["Wonka Bar", 12],
         ], 0),
         sicknessKind: choicePairs([["food poisoning", 1], ["illness", 2]], 0),
-        handedness: choice(["left-handed", "right-handed"]),
-        color: choice([
-            "black", "red", "green", "brown", "blue", "magenta", "cyan", "gray", "no color", "orange",
-            "bright green", "yellow", "bright blue", "bright magenta", "bright cyan", "white",
-        ]),
         burden: choice(["unencumbered", "burdened", "stressed", "strained", "overtaxed", "overloaded"]),
         runDisplayMode: choice(["teleport", "run", "walk", "crawl"]),
         menuStyle: choice(["traditional", "combination", "full", "partial"]),
-        lootSort: choice(["none", "loot", "full"]),
-        discoverySort: choice(["discovery order", "loot order", "alphabetical within class", "alphabetical across classes"]),
         vanquishedSort: choice([
             "traditional monster level", "monster difficulty", "alphabetical with uniques separate",
             "alphabetical with uniques intermixed", "monster class high-to-low", "monster class low-to-high",
@@ -477,7 +415,6 @@ function buildVocabulary() {
             "piercing and slashing", "whacking", "piercing and whacking", "slashing and whacking",
             "piercing, slashing, and whacking",
         ]),
-        objectLossReason: choice(["none", "used", "destroyed", "stolen", "sold", "dropped", "migrated", "other"]),
         achievement: choicePairs([
             ["acquired the Bell of Opening", 1], ["entered Gehennom", 2], ["acquired the Candelabrum of Invocation", 3],
             ["acquired the Book of the Dead", 4], ["performed the invocation", 5], ["acquired the Amulet of Yendor", 6],

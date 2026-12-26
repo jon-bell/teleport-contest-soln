@@ -77,7 +77,6 @@ export function exportMessageHistory(ctx) {
     };
 }
 
-const moduleVariable = (accessor, codec) => ({ enc: (state, ctx) => codec.enc(accessor(), ctx), dec: (wire, ctx) => { accessor(codec.dec(wire, ctx)); } });
 const gameLog = C.listOf(C.record({
     move: ["turn", C.int64],
     text: C.nativeText,
@@ -100,14 +99,14 @@ export const HISTORY = C.fields({
     warningArtifactVisibleMonsterCount: ["warn_obj_cnt", C.int, 0],
     autoSelectHintWithoutConfirmationCount: ["ga.A_first_hint", C.int, 0],
     autoSelectHintWithConfirmationCount: ["ga.A_second_hint", C.int, 0],
-    returningWeaponMessageCooldownMove: ["", moduleVariable(mtoss_annoy_move, C.int64), "0"],
+    returningWeaponMessageCooldownMove: ["", C.moduleVariable(mtoss_annoy_move, C.int64), "0"],
     elementalSiegeMessageCooldownMove: ["", { enc: () => C.int64.enc(msgmv), dec: wire => set_msgmv(Number(wire)) }, "0"],
-    nextCleaverSweepDirection: ["", moduleVariable(cleave_clockwise, C.withDefault(C.choicePairs([["clockwise", true], ["counterclockwise", false]]), false)), "counterclockwise"],
+    nextCleaverSweepDirection: ["", C.moduleVariable(cleave_clockwise, C.withDefault(C.choicePairs([["clockwise", true], ["counterclockwise", false]]), false)), "counterclockwise"],
     pendingDelayedShapeChange: ["mvl_change", C.choice(["none","polymorph","lycanthropy"]), "none"],
-    lastCannibalismCheckMove: ["", moduleVariable(cannibal_check_move, C.int64), "0"],
+    lastCannibalismCheckMove: ["", C.moduleVariable(cannibal_check_move, C.int64), "0"],
     lastMentionedDecor: ["iflags.prev_decor", C.vocabulary.terrain, "stone"],
     gameLog: ["gamelog", gameLog, []],
-    wishHistory: ["", moduleVariable(wish_history_list, C.listOf(C.nativeText)), []],
+    wishHistory: ["", C.moduleVariable(wish_history_list, C.listOf(C.nativeText)), []],
 });
 
 export function restoreMessageHistory(history, messageWindow, checkpointDisplaced) {
