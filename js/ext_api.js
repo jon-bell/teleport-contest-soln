@@ -81,7 +81,10 @@ export function levelNamed(mod, id, branchOnly) {
     return level;
 }
 
-// Each operation closes over mod and stays usable when passed as a bare function.
+function refuseUnknownApi(id, path) {
+    throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
+}
+
 export function ext_api(mod) {
     const guardApi = (path, members) => new Proxy(members, {
         get(target, name) {
@@ -386,11 +389,6 @@ export async function extractObject({ obj, within }) {
     if (within[0]?.where === NH.OBJ_INVENT) Invent.update_inventory();
 }
 
-function refuseUnknownApi(id, path) {
-    throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`);
-}
-
-// Catch recognizable references before install; dynamic names still use the API proxies.
 const SOURCE_TOKEN = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\+\+|--|\s+|./gy;
 const TEMPLATE_TEXT = /[`}](?:\\[\s\S]|[^\\`$]|\$(?!\{))*(?:`|\$\{)/y;
 const REGEX_LITERAL = /\/(?:\\[^\r\n]|\[(?:\\.|[^\]\\])*\]|[^/\\[\r\n])+\/[a-z]*/y;
@@ -436,7 +434,8 @@ function codeTokens(source) {
 
 function expandApiAliases(code) {
     for (const [, alias, members] of code.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*api((?:\.\w+)*)(?!\w)/g)) {
-        if ((code.match(new RegExp(`(?<!\\.)\\b${alias}\\b(?!\\.| [(:])`, 'g'))?.length ?? 0) === 1)
+        const plainMentions = code.match(new RegExp(`(?<!\\.)\\b${alias}\\b(?!\\.| [(:])`, 'g'))?.length ?? 0;
+        if (plainMentions === 1)
             code = code.replace(new RegExp(`(?<!\\.)\\b${alias}(?=\\.)`, 'g'), `api${members}`);
     }
     return code;

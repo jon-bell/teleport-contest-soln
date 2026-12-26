@@ -55,23 +55,37 @@ const STOP_ON_TRUE         = answer => answer === true;
 const ADMISSION_HOOKS   = 'hero_step hero_kick hero_climb pick_lock '
                         + 'monster_action monster_attack_hero attack_monster hero_attack_monster';
 const OBSERVATION_HOOKS = 'hero_bump pickup monster_killed level_leave level_travel end_turn';
-const OBSERVATION_ONLY_USES = ['loot', 'broken'];
 
 const hookGroup = (names, rule) => fromEntries(names.split(' ').map((n) => [n, rule]));
 const HOOK_STOP_RULES = {
     ...hookGroup(ADMISSION_HOOKS, STOP_ON_FALSE),
     cmd_before:   answer => answer === false || answer === 'handled',
     ...hookGroup('monster_lifesave chat', STOP_ON_TRUE),
-    object_used:  (answer, { how }) =>
-        !OBSERVATION_ONLY_USES.includes(how) && (answer === true || answer === 'used_up'),
+    object_used:  (answer, { how }) => !['loot', 'broken'].includes(how) && (answer === true || answer === 'used_up'),
     door_message: answer => typeof answer === 'string' && answer !== '',
     ...hookGroup(OBSERVATION_HOOKS, () => false),
 };
 const stopsLaterListeners = (event, answer, payload) => HOOK_STOP_RULES[event](answer, payload);
 
-// Import and install the enabled modules, in listing order, once the
-// selection is final.  Nothing here draws a random number.  A module that
-// cannot be loaded refuses the game.
+export function listen(mod, event, listener) {
+    if (!HOOK_STOP_RULES[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
+    (mod.listeners[event] ??= []).push(listener);
+    delete listenersByEvent[event];
+}
+
+export function ext_hook(event, payload) {
+    if (!loaded.length) return;
+    const listeners = listenersByEvent[event] ??= loaded.flatMap((mod) => mod.listeners[event] ?? []);
+    if (!listeners.length) return;
+    return (async () => {
+        for (const listener of listeners) {
+            let answer = listener(cloneData(payload));
+            if (answer && typeof answer.then === 'function') answer = await answer;
+            if (stopsLaterListeners(event, answer, payload)) return answer;
+        }
+    })();
+}
+
 export async function load() {
     resetModules();
     for (const id of game.ext.enabled)
@@ -87,8 +101,6 @@ export async function load() {
             else if (mod.replaces) invalid('replaces requires definition');
             for (const [name, build] of entries(mod.levels ?? {}))
                 if (!/^[\w-]{1,31}$/.test(name) || typeof build !== 'function') invalid(`bad level "${name}"`);
-            // Seed state and push to `loaded` before install(api) so install can
-            // call api.state.set() and api.on() synchronously.
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
@@ -102,36 +114,12 @@ export async function load() {
             throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);
         }
     }
-    // Build all custom types once every enabled module's install(api) has run
-    // (API.md Section 2); if no modules loaded after a prior modded game, reset.
     if (loaded.length || typesBuilt) {
         const { ext_build_types } = await import('./ext_types.js');
         typesBuilt = true;
         try { ext_build_types(loaded); } catch (error) { throw new ExtensionError(`extension: ${error.message}`); }
         typesBuilt = loaded.length > 0;
     }
-}
-
-export function listen(mod, event, listener) {
-    if (!HOOK_STOP_RULES[event] || typeof listener !== 'function') throw new TypeError(`api.on: no event ${event}`);
-    (mod.listeners[event] ??= []).push(listener);
-    delete listenersByEvent[event];
-}
-
-// Keep the unobserved path synchronous. Callers such as end_turn_callbacks
-// use the presence of a promise to decide whether a screen flush is due.
-// A registration invalidates the next lookup, leaving this dispatch intact.
-export function ext_hook(event, payload) {
-    if (!loaded.length) return;
-    const listeners = listenersByEvent[event] ??= loaded.flatMap((mod) => mod.listeners[event] ?? []);
-    if (!listeners.length) return;
-    return (async () => {
-        for (const listener of listeners) {
-            let answer = listener(cloneData(payload));
-            if (answer && typeof answer.then === 'function') answer = await answer;
-            if (stopsLaterListeners(event, answer, payload)) return answer;
-        }
-    })();
 }
 
 // door_message (API.md Section 3): `print(...args)` prints one of NetHack's
@@ -289,46 +277,32 @@ export function mods_option(value, config_error) {
     select(ids, (second, first) => config_error(`mods: '${second.id}' replaces the same branch as '${first.id}'`));
 }
 
-// The selector's answer: `ids` are the modules left selected.  One the player
-// has just turned on wins a branch from one that was on before.
 export function selector_accept(ids) {
     const wasEnabled = id => game.ext.enabled.includes(id);
-    const newlyEnabled = ids.filter(id => !wasEnabled(id));
-    select([...newlyEnabled, ...ids.filter(wasEnabled)]);
+    const newlySelectedFirst = [...ids.filter(id => !wasEnabled(id)), ...ids.filter(wasEnabled)];
+    select(newlySelectedFirst);
 }
 
-// ── Loading (API.md, "Module identity and loading") ───────────────────────
-// A module tree is imported from in-memory `files`: each file becomes a percent-encoded
-// data: URL whose static relative `import`/`export ... from` specifiers are
-// recursively rewritten to the data: URLs of their targets.  Virtual resolution
-// via `new URL(specifier, "module:/" + path)` normalizes `./` and `../` while
-// MODULE_PATH + `files[target]` confine imports strictly to the module tree
-// (forbidding bare specifiers, dynamic `import()`, and cycles, which data: URLs
-// cannot represent).  Equal text yields equal URLs, so Node's ESM cache shares
-// one module instance across games in this process without retaining 4.5 MB/run.
 const IMPORT_FROM = /(?<=^[ \t]*|;[ \t]*|\*\/[ \t]*)(?:(?:import\b|export\s*[*{])(?:\/\/.*|\/\*[\s\S]*?\*\/|[^'"`;/])*?\bfrom\s*(['"])(.+?)\1|import\s*(['"])(.+?)\3)/gm;
-function module_url(files, path, id, urls = new Map(), importers = []) {
+function inlineModuleImports(files, path, id, urls = new Map(), importStack = []) {
     if (urls.has(path)) return urls.get(path);
-    if (importers.includes(path)) invalid(`${path} imports itself`);
+    if (importStack.includes(path)) invalid(`${path} imports itself`);
     const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
         const specifier = from ?? bare;
         const target = specifier.startsWith('.') && new URL(specifier, `module:/${path}`).pathname.slice(1);
         if (!MODULE_PATH.test(target) || typeof files[target] !== 'string')
             invalid(`${path} imports ${specifier}, which is not a file of the module`);
-        return statement.replace(specifier, () => module_url(files, target, id, urls, [...importers, path]));
+        return statement.replace(specifier, () => inlineModuleImports(files, target, id, urls, [...importStack, path]));
     });
-    // Keep spaces literal: repeated encoding of nested URLs otherwise balloons.
     urls.set(path, 'data:text/javascript,' + encodeURI(source).replace(/%20/g, ' ')
         .replace(/[#?']/g, c => '%' + c.charCodeAt(0).toString(16)) + '#' + id);
     return urls.get(path);
 }
 
-// Keep one compiled module tree across launches, keyed by its exact source bytes.
-// Rebuilding nested data URLs otherwise allocates several MiB on every reload.
 const cachedModules = new Map();
 function module_entry_url({ id, files, entry }) {
     const key = JSON.stringify([id, entry, entries(files).sort()]);
-    if (!cachedModules.has(key)) cachedModules.set(key, module_url(files, entry, id));
+    if (!cachedModules.has(key)) cachedModules.set(key, inlineModuleImports(files, entry, id));
     return cachedModules.get(key);
 }
 
@@ -417,7 +391,7 @@ export const branch_name = (beforeNoun) =>
 // module's own conducts that are still kept.
 export const rules_name = () => branchMod?.definition.rulesName;
 export const conducts = () => (branchMod?.definition.conducts ?? [])
-    .filter(({ state }) => branch_state(state) !== true).map(({ text }) => text);
+    .filter(({ state: brokenFlag }) => branch_state(brokenFlag) !== true).map(({ text }) => text);
 // Resolve each level's stashState container (API.md Section 2, level.stashState):
 // checks floor (`fobj`) and buried (`buriedobjlist`) on that level (live or in
 // levelStore), plus `migrating_objs` tagged with `(ox=dnum, oy=dlevel)` after

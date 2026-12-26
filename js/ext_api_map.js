@@ -28,7 +28,8 @@ export const checkType = (ok, msg) => {
     if (!ok) throw new TypeError(msg);
 };
 export const nativeText = text => Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('');
-export const isMapPair = at => Array.isArray(at) && at.length === 2 && at.every(Number.isInteger) && NH.isok(...at);
+export const isMapPair = at => Array.isArray(at) && at.length === 2
+    && ext.intRange(at[0], 1, NH.COLNO - 1) && ext.intRange(at[1], 0, NH.ROWNO - 1);
 export const checkSquare = (x, y) => {
     checkType(isMapPair([x, y]), `(${x}, ${y}) off map`);
     return game.level.at(x, y);
@@ -64,8 +65,10 @@ function checkKind(table, kind) {
     return table[kind];
 }
 
+const MAX_MAP_DESCRIPTION_LEN = 160;
 function checkDescription(text, color, glyph) {
-    checkType(ext.isString(/^[^\0\r\n]{1,160}$/)(text), 'bad text');
+    checkType(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN
+        && /^[^\0\r\n]+$/.test(text), 'bad text');
     checkType(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === NH.SYM_PCHAR && s.name === glyph))), 'bad glyph');
     checkType(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
