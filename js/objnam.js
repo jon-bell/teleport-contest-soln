@@ -997,7 +997,7 @@ export function doname_potion(obj) {
     let prefix = (obj.quan !== 1) ? (String(obj.quan) + ' ') : 'a ';
     const potWaterKnown = !!(g._oc_name_known && g._oc_name_known[POT_WATER]);
     if (bknown
-        && (obj.otyp !== POT_WATER || !!obj.mod_id || !potWaterKnown
+        && (obj.otyp !== POT_WATER || obj.mod_id || !potWaterKnown
             || (!obj.cursed && !obj.blessed))) {
         if (obj.cursed) prefix += 'cursed ';
         else if (obj.blessed) prefix += 'blessed ';
@@ -4819,7 +4819,7 @@ async function doname_base(obj, doname_flags) {
     if (cknown
         && ((otyp === BAG_OF_TRICKS || otyp === HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : ((ext.Is_container(obj) || otyp === STATUE) && !has_contents && ext.obj(obj)?.holds !== false)))
+            : ((ext.Is_container(obj) || otyp === STATUE) && !has_contents && modType?.holds !== false)))
         prefix += 'empty ';
 
     /* C:1321-1348 — the BUC word. */
@@ -5230,21 +5230,21 @@ function _xname_flags_body(obj, cxn_flags, side_effects) {
         /* C:960-994 — end-of-game disclosure text, keyed on o_id (zeroed by
          * minimal_xname so it is skipped there).
          * T_SHIRT " with text" and CANDY_BAR " labeled" follow (C:983-990). */
-        if (buf.length < 175) { // C:966: only disclose when buffer space remains.
-        if (game.program_state?.gameover && obj.o_id && c.typ === 136) {
+        if (buf.length < 175 && !obj.mod_id) {
+        if (game.program_state?.gameover && obj.o_id && (obj.otyp | 0) === 136) {
             const motif = (((obj.o_id | 0) ^ ((game.u?.ubirthday ?? 0) | 0)) >>> 0)
                 % HAWAIIAN_MOTIFS_XN.length;
             buf += ` with ${an(HAWAIIAN_MOTIFS_XN[motif])} motif`;
         }
         if (game.program_state?.gameover && obj.o_id
-            && c.typ === ALCHEMY_SMOCK) {
+            && (obj.otyp | 0) === ALCHEMY_SMOCK) {
             buf += ` with text "${apron_text(obj)}"`;
         }
 
-        if (game.program_state?.gameover && obj.o_id && c.typ === 137) {
+        if (game.program_state?.gameover && obj.o_id && (obj.otyp | 0) === 137) {
             buf += ` with text "${tshirt_text(obj)}"`;
         }
-        if (game.program_state?.gameover && obj.o_id && c.typ === 288) {
+        if (game.program_state?.gameover && obj.o_id && (obj.otyp | 0) === 288) {
             const lbl = candy_wrapper_text(obj);
             if (lbl) buf += ` labeled "${lbl}"`;
         }
