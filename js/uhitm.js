@@ -7048,8 +7048,7 @@ async function _hmon_hitmon_misc_obj(hmd, mon, obj) {
             await setmangry(mon, true);
         }
         game.thrownobj = null;
-        const lastOfStack = obj.quan <= 1;
-        hmd.obj_gone = lastOfStack;
+        hmd.obj_gone = obj.quan <= 1;
         hmd.hittxt = true;
         hmd.get_dmg_bonus = false;
         hmd.dmg = 0;
@@ -7071,8 +7070,7 @@ async function _hmon_hitmon_misc_obj(hmd, mon, obj) {
             hmd.dmg = dmgval(obj, mon);
         }
         game.thrownobj = null;
-        const lastOfStack = obj.quan <= 1;
-        hmd.obj_gone = lastOfStack;
+        hmd.obj_gone = obj.quan <= 1;
         hmd.hittxt = true;
         hmd.get_dmg_bonus = false;
         return;

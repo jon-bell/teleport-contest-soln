@@ -1495,10 +1495,6 @@ export function blank_novel(obj) {
     container_weight(obj);
 }
 
-function trackCurrentWandConsumption(obj) {
-    const wasCurrentWand = obj === game.gc_current_wand;
-    return () => wasCurrentWand && !game.gc_current_wand;
-}
 const is_extension_wand = obj => obj?.mod_id && (obj.oclass | 0) === WAND_CLASS;
 
 export async function zapyourself(obj, ordinary) {
@@ -1506,7 +1502,7 @@ export async function zapyourself(obj, ordinary) {
         return 0;
     const otyp = obj.otyp | 0;
     let learn_it = false;
-    const wandUsedUp = trackCurrentWandConsumption(obj);
+    const wasCurrentWand = obj === game.gc_current_wand;
     let damage = 0;
     let orig_dmg = 0;
     switch (otyp) {
@@ -1930,8 +1926,7 @@ export async function zapyourself(obj, ordinary) {
             /* C zap.c:2999-3001: impossible */
             break;
     }
-    const identifySurvivingWand = learn_it && !wandUsedUp();
-    if (identifySurvivingWand)
+    if (learn_it && (!wasCurrentWand || game.gc_current_wand))
         learnwand(obj);
     return damage;
 }
@@ -2522,8 +2517,8 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
             if (type >= 0)
                 mon.mstrategy = (mon.mstrategy | 0) & ~STRAT_WAITMASK;
             g.notonhead = (mon.mx !== g.bhitpos.x || mon.my !== g.bhitpos.y);
-            if (await ext.attack_refused(mon, rayKind, type >= 0)) {
-            } else if (!forcemiss && zap_hit(find_mac(mon), spell_type)) {
+            if (!await ext.attack_refused(mon, rayKind, type >= 0)) {
+            if (!forcemiss && zap_hit(find_mac(mon), spell_type)) {
                 /* C zap.c:4873-4884 — a hit can bounce off the target instead
                  * of damaging it.  This branch was MISSING entirely: every
                  * hit fell straight through to zhitm, so a ray that reached a
@@ -2559,6 +2554,7 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
                     || (canseemon(mon) && !disguised_as_non_mon(mon)))
                     await miss(flash_str(fltyp, false), mon);
             }
+            }
         } else if (_u_at(sx, sy) && range >= 0) {
             nomul(0);
             /* C zap.c:4956-4959 — a mounted hero's steed may eat the bolt:
@@ -2579,8 +2575,8 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
                  * exactly as the jump does. */
                 const steed = u.usteed;
                 g.notonhead = (steed.mx !== g.bhitpos.x || steed.my !== g.bhitpos.y);
-                if (await ext.attack_refused(steed, rayKind, false)) {
-                } else if (!forcemiss && zap_hit(find_mac(steed), spell_type)) {
+                if (!await ext.attack_refused(steed, rayKind, false)) {
+                if (!forcemiss && zap_hit(find_mac(steed), spell_type)) {
                     if (await _buzz_hit_monster(steed, type, nd, fltyp, sayhit))
                         break;
                     range -= 2;
@@ -2588,6 +2584,7 @@ export async function dobuzz(type, nd, sxIn, syIn, dxIn, dyIn, sayhit, saymiss, 
                            || (canseemon(steed) && !disguised_as_non_mon(steed))) {
                     /* C zap.c:4943-4945 — buzzmonst's miss arm, reached by goto */
                     await miss(flash_str(fltyp, false), steed);
+                }
                 }
             } else if (!forcemiss && zap_hit(u.uac | 0, 0)) {
                 range -= 2;
@@ -5391,7 +5388,7 @@ export async function weffects(obj) {
     const otyp = obj ? (obj.otyp | 0) : 0;
     g._oc_name_known = g._oc_name_known || {};
     const was_unkn = !g._oc_name_known[otyp];
-    const wandUsedUp = trackCurrentWandConsumption(obj);
+    const wasCurrentWand = obj === g.gc_current_wand;
     exercise(A_WIS, true);
     let disclose = false;
     const dir = is_extension_wand(obj) ? NODIR : oc_dir_of(otyp);
@@ -5436,7 +5433,7 @@ export async function weffects(obj) {
     }
     /* angering a temple priest brings down his god's lightning, which
        might have destroyed the wand */
-    if (wandUsedUp())
+    if (wasCurrentWand && !g.gc_current_wand)
         disclose = false;
     if (disclose) {
         learnwand(obj);
@@ -5449,7 +5446,7 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
     const g = game, u = g.u;
     let x = u.ux | 0, y = u.uy | 0;
     let shopdoor = false;
-    const wandUsedUp = trackCurrentWandConsumption(obj);
+    const wasCurrentWand = obj === g.gc_current_wand;
     g.bhitpos = (g.gb ||= {}).bhitpos = { x, y }; // one C impact position, shared by both port spellings
     while (range-- > 0) {
         x = g.bhitpos.x + ddx; y = g.bhitpos.y + ddy;
@@ -5497,7 +5494,7 @@ async function _bhit_zapped_wand(ddx, ddy, range, obj) {
                 return;
             /* angering a temple priest brings down his god's
                lightning, which might have destroyed the wand */
-            if (wandUsedUp())
+            if (wasCurrentWand && !g.gc_current_wand)
                 break;
             range -= 3;
         } else if ((obj.otyp | 0) === WAN_PROBING && glyph_is_invisible_at(x, y)) {
@@ -5571,7 +5568,7 @@ const _WAND_PM_KNIGHT = 335;
  *   return ret; -- ret is always 0 for the arms that call this helper. */
 export async function _bhitm_wand_epilogue(mtmp, helpful_gesture, reveal_invis, learn_it, obj) {
     const g = game;
-    const wandUsedUp = trackCurrentWandConsumption(obj);
+    const wasCurrentWand = obj === g.gc_current_wand;
     if (!DEADMONSTER(mtmp)) {
         await wakeup_attack(mtmp, !helpful_gesture);
         await m_respond(mtmp);
@@ -5586,7 +5583,7 @@ export async function _bhitm_wand_epilogue(mtmp, helpful_gesture, reveal_invis, 
     }
     /* angering a temple priest brings down his god's lightning, which
        might have destroyed the wand */
-    if (learn_it && obj && !wandUsedUp())
+    if (learn_it && obj && (!wasCurrentWand || g.gc_current_wand))
         learnwand(obj);
     return 0;
 }

@@ -295,7 +295,7 @@ async function _expl_engulfer_msg(adtyp, olet) {
 export async function explode(x, y, type, dam, olet, expltype) {
     let i, j, damu = dam;
     let starting = true;
-    let blastVisibleToHero = false, any_shield = false;
+    let visible = false, any_shield = false;
     let uhurt = 0; /* 0=unhurt, 1=items damaged, 2=you and items damaged */
     let str = null;
     let morphedFormName;
@@ -304,7 +304,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
     const explmask = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     let xx, yy;
     const expl_shopdamage = { v: false }; /* C explode.c:216 `boolean shopdamage` */
-    let blastUnseen = false, do_hallu = false;
+    let generic = false, do_hallu = false;
     let str_is_hallu_buf = false; /* C `str == hallu_buf` pointer identity */
     let exploding_wand_typ = 0;
     const you_exploding = (olet === MON_EXPLODE && type >= 0);
@@ -375,10 +375,8 @@ export async function explode(x, y, type, dam, olet, expltype) {
     if (olet === MON_EXPLODE && !you_exploding) {
         str = String(game.svk?.killer?.name || '');
         /* "explosion of a chameleon morphed into a gas spore" */
-        const altform = /morphed into an? (.*)/.exec(str);
-        morphedFormName = altform?.[1];
-        const isExplosionKiller = /'s explosion|s' explosion|explosion of an? /.test(str);
-        do_hallu = _Halluc() && isExplosionKiller;
+        morphedFormName = /morphed into an? (.*)/.exec(str)?.[1];
+        do_hallu = _Halluc() && /'s explosion|s' explosion|explosion of an? /.test(str);
     }
     const shownBlastName = () => morphedFormName ? `${s_suffix(morphedFormName)} explosion` : str;
     if (type === PHYS_EXPL_TYPE) {
@@ -453,12 +451,12 @@ export async function explode(x, y, type, dam, olet, expltype) {
             else if (!mtmp)
                 unmap_invisible(xx, yy);
             if (cansee(xx, yy))
-                blastVisibleToHero = true;
+                visible = true;
             if ((explmask[i][j] & (EXPL_MON | EXPL_HERO)) !== 0)
                 any_shield = true;
         }
 
-    if (blastVisibleToHero) {
+    if (visible) {
         /* C explode.c:381-393 — start the explosion.  The DISP_BEAM run records
            every covered square and the DISP_END below newsym()s each one back;
            that erase pass is what repaints the exploded monster's square before
@@ -500,7 +498,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
         /* C explode.c:432-442 */
         if (olet === MON_EXPLODE || olet === TRAP_EXPLODE) {
             str = 'explosion';
-            blastUnseen = true;
+            generic = true;
         }
         if (!_expl_deaf() && olet !== SCROLL_CLASS) {
             Soundeffect(se_blast, 75);
@@ -705,7 +703,7 @@ export async function explode(x, y, type, dam, olet, expltype) {
                        hallu_buf) Strcpy(svk.killer.name, str)`: str is the killr_buf
                        copy, never the killer.name buffer, so only the generic and
                        hallucinated-name cases skip the copy. */
-                    if (blastUnseen ? str === 'explosion' : !str_is_hallu_buf)
+                    if (generic ? str === 'explosion' : !str_is_hallu_buf)
                         game.svk.killer.name = str;
                     if (game.svk?.killer)
                         game.svk.killer.format = KILLED_BY_AN;
@@ -874,8 +872,8 @@ export async function mon_explodes(mon, mattk) {
         s_suffix(monPmname((mon.mndx ?? mon.mnum) | 0, mon.female ? FEMALE : MALE))
         + ' explosion';
     if (shapeshifterFormPm !== NH.NON_PM && is_shapeshifter_nc(mon.data)) {
-        const gender = mon.female ? FEMALE : MALE;
-        game.svk.killer.name = `explosion of ${an(monPmname((mon.mndx ?? mon.mnum) | 0, gender))} morphed into ${an(monPmname(shapeshifterFormPm, gender))}`;
+        const g = mon.female ? FEMALE : MALE;
+        game.svk.killer.name = `explosion of ${an(monPmname((mon.mndx ?? mon.mnum) | 0, g))} morphed into ${an(monPmname(shapeshifterFormPm, g))}`;
     }
     game.svk.killer.format = KILLED_BY_AN;
 

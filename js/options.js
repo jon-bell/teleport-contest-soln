@@ -330,15 +330,14 @@ export function hilite_status_config_error(op) {
             for (const sf of hsubs) {
                 const nrm = x => x.replace(/[ \-_]/g, '');
                 if (attrnames.some(a => a.name && nrm(a.name) === nrm(sf))) continue;
-                const color = match_str2clr(sf, true);
-                const unknownColor = color >= NH.CLR_MAX;
-                if (unknownColor || coloridx !== -1) {
-                    const errors = unknownColor ? ["Unknown color '%s'", sf.slice(0, 60), "bad color '%s'", `${color} ${coloridx}`]
-                        : ["bad color '%s'", `${color} ${coloridx}`];
-                    if (successes > 0) errors.accepted = hsbuf.slice(0, i).join('/');
-                    return errors;
+                const c = match_str2clr(sf, true);
+                if (c >= NH.CLR_MAX || coloridx !== -1) {
+                    const e = c >= NH.CLR_MAX ? ["Unknown color '%s'", sf.slice(0, 60), "bad color '%s'", `${c} ${coloridx}`]
+                        : ["bad color '%s'", `${c} ${coloridx}`];
+                    if (successes > 0) e.accepted = hsbuf.slice(0, i).join('/');
+                    return e;
                 }
-                coloridx = color;
+                coloridx = c;
             }
             successes++;
             i += hasPair ? 2 : 1;
@@ -1710,10 +1709,10 @@ export function parseNethackrc(rc, only = null) {
                     continue;
                 }
                 if (boolDef?.addr && boolDef.setwhere !== 'set_wiznofuz' && menuval) {
-                    const answer = menuval.toLowerCase(), number = /^\d/.test(answer) ? c_atoi(answer) : NaN;
+                    const op = menuval.toLowerCase(), num = /^\d/.test(op) ? c_atoi(op) : NaN;
                     if (menunegated) { config_error_add("Negated boolean '%s' should not have a parameter", boolDef.name); continue; }
-                    if (!boolDef.valok && !['true', 'yes', 'false', 'no'].some(word => word.startsWith(answer))
-                        && answer !== 'on' && answer !== 'off' && number !== 0 && number !== 1) {
+                    if (!boolDef.valok && !['true', 'yes', 'false', 'no'].some(w => w.startsWith(op))
+                        && op !== 'on' && op !== 'off' && num !== 0 && num !== 1) {
                         config_error_add("'%s' is not valid for a boolean", menuopts);
                         continue;
                     }
@@ -2087,9 +2086,9 @@ export function parseNethackrc(rc, only = null) {
                     }
                 }
                 else if (key === 'statuslines') {
-                    const statusLineCount = negated ? 2 : (val ? (c_atoi(val) || 0) : 0);
-                    if (statusLineCount >= 2 && statusLineCount <= 3)
-                        result.iflags.wc2_statuslines = statusLineCount;
+                    const itmp = negated ? 2 : (val ? (c_atoi(val) || 0) : 0);
+                    if (itmp >= 2 && itmp <= 3)
+                        result.iflags.wc2_statuslines = itmp;
                 }
                 else if (key === 'windowcolors') {
                     if (!val)
@@ -4542,25 +4541,23 @@ export function perminv_mode_val(op) {
 }
 
 async function handler_perminv_mode(preserveStatus = false) {
-    const { iflags } = game, oldMode = iflags.perminv_mode | 0, wasEnabled = !!iflags.perm_invent;
-    const menu = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
-    perminv_modes.forEach((mode, index) => {
-        const [name, alias, description] = mode ?? [];
-        if (!alias) return;
-        const label = iflags.menu_tab_sep ? name + '\t' : name.padEnd(11);
-        menu.add_menu(index + 1, name[0], ATR_NONE, label + description, false, index === oldMode, String(index));
+    const fl = game.iflags, oldMode = fl.perminv_mode | 0, wasEnabled = !!fl.perm_invent;
+    const m = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
+    perminv_modes.forEach((mode, i) => {
+        if (!mode?.[1]) return;
+        const [name, , description] = mode;
+        m.add_menu(i + 1, name[0], ATR_NONE, (fl.menu_tab_sep ? name + '\t' : name.padEnd(11)) + description, false, i === oldMode, String(i));
     });
-    menu.end_menu('Choose permanent inventory mode:');
-    const { count, picks } = await menu.select_menu(PICK_ONE);
+    m.end_menu('Choose permanent inventory mode:');
+    const { count, picks } = await m.select_menu(PICK_ONE);
     if (count < 0) return;
-    const pickedOtherThanOld = count > 1 && picks[0] - 1 === oldMode;
     const newMode = count > 0
-        ? (iflags.perminv_mode = picks[pickedOtherThanOld ? 1 : 0] - 1)
+        ? (fl.perminv_mode = picks[count > 1 && picks[0] - 1 === oldMode ? 1 : 0] - 1)
         : oldMode;
     await pline("'perminv_mode' %s '%s' (%s).", newMode !== oldMode ? 'changed to' : 'is still', perminv_modes[newMode][0], perminv_mode_val(null));
-    if (newMode && !wasEnabled) iflags.perm_invent = can_set_perm_invent();
-    else if (!newMode && wasEnabled) iflags.perm_invent = false;
-    if (newMode !== oldMode || !!iflags.perm_invent !== wasEnabled) game.go.opt_need_redraw = true;
+    if (newMode && !wasEnabled) fl.perm_invent = can_set_perm_invent();
+    else if (!newMode && wasEnabled) fl.perm_invent = false;
+    if (newMode !== oldMode || !!fl.perm_invent !== wasEnabled) game.go.opt_need_redraw = true;
 }
 
 /* C options.c:6123 handler_runmode. */
@@ -5764,16 +5761,16 @@ export function parsebindings(bindings) {
     bind = bindings.indexOf(':');
     if (bind < 0) return false;
     const command = trimspaces(bindings.slice(bind + 1));
-    const keyText = bindings.slice(0, bind);
+    bindings = bindings.slice(0, bind);
     const mousebtn_names = ['mouse1', 'mouse2'];
     for (let i = 0; i < mousebtn_names.length; i++) {
-        if (keyText !== mousebtn_names[i]) continue;
+        if (bindings !== mousebtn_names[i]) continue;
         if (!bind_mousebtn(i + 1, command)) config_error_add('Error binding mouse button %i', i + 1);
         else return ret;
     }
-    const key = txt2key(keyText);
+    const key = txt2key(bindings);
     if (!key) {
-        config_error_add("Unknown key binding key '%s'", keyText);
+        config_error_add("Unknown key binding key '%s'", bindings);
         return false;
     }
     if (bind_specialkey(key, command)) return ret;

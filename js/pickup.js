@@ -2056,9 +2056,9 @@ export async function query_classes(action, objs, here, menu_on_demand) {
                         if (action === 'pick up') {
                             // C pickup's 28-byte array overflows into these flags at
                             // offsets 30/31 in the Linux recorder; each append writes a NUL too.
-                            const classCount = r.oclasses.length;
-                            if (classCount >= 30) r.one_at_a_time = classCount > 30;
-                            if (classCount >= 31) r.everything = classCount > 31;
+                            const n = r.oclasses.length;
+                            if (n >= 30) r.one_at_a_time = n > 30;
+                            if (n >= 31) r.everything = n > 31;
                         }
                     } else {
                         if (where === null)
@@ -2471,10 +2471,8 @@ export async function mbag_item_gone(held, item, silent) {
 }
 
 /* C pickup.c:2515-2533 do_boh_explosion() */
-const PROTECT_EXPLODING_BAG_OVER_HOLE = 1;
-const explodeBagOfHoldingContents = do_boh_explosion;
 export async function do_boh_explosion(boh, onFloor) {
-    boh.in_use = PROTECT_EXPLODING_BAG_OVER_HOLE;
+    boh.in_use = 1;
     for (let it = boh.cobj; it;) {
         const next = it.nobj;
         if (is_boh_item_gone()) {
@@ -2840,25 +2838,22 @@ export async function in_container(obj) {
         /* keep the bag where it is until it's used up below; things
            landing at the hero's feet can knock it down a hole, and a
            change of form can drop it if it's wielded */
-        box.in_use = PROTECT_EXPLODING_BAG_OVER_HOLE;
+        box.in_use = 1;
         if ((obj.otyp | 0) === BAG_OF_HOLDING_OTYP)
-            await explodeBagOfHoldingContents(obj, (obj.where | 0) === OBJ_FLOOR);
+            await do_boh_explosion(obj, (obj.where | 0) === OBJ_FLOOR);
         await obfree(obj, null);
         if (floorContainer && costly_spot(box.ox, box.oy)) {
             const noCharge = box.no_charge;
             await addtobill(box, false, false, false);
             box.no_charge = noCharge;
         }
-        await explodeBagOfHoldingContents(box, floorContainer);
+        await do_boh_explosion(box, floorContainer);
         if (!floorContainer)
             await useup(box);
-        else {
-            const bagLeftOnFloorAfterExplosion = (box.where | 0) === OBJ_FLOOR;
-            if (bagLeftOnFloorAfterExplosion)
-                await useupf(box, box.quan);
-            else
-                throw new Error('in_container: bag not found');
-        }
+        else if ((box.where | 0) === OBJ_FLOOR)
+            await useupf(box, box.quan);
+        else
+            throw new Error('in_container: bag not found');
         await losehp(d(6, 6), 'magical explosion', KILLED_BY_AN);
         g.current_container = null;
     }
