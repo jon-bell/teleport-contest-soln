@@ -1,5 +1,5 @@
 // Map terrain, vision, descriptions, runtime design and selections (API.md Section 5).
-import { NH, ext, game, listNodes } from './runtime.js';
+import { NH, ext, game, listNodes, newsym, native_newsym, show_reflection, display_glyph_number } from './play.js';
 import * as Makemon from './makemon.js';
 import { minliquid } from './mon.js';
 import * as Cmd from './cmd.js';
@@ -7,7 +7,6 @@ import { m_at } from './uhitm.js';
 import { set_levltyp } from './mkmaze.js';
 import { _obstructed_stub as obstructed } from './lock.js';
 import { liquid_flow_ } from './dig.js';
-import { newsym, native_newsym, show_reflection, display_glyph_number } from './display.js';
 import { LOADSYMS } from './symbols.js';
 import { colornames } from './coloratt.js';
 import { cansee, recalc_block_point, vision_recalc } from './vision.js';
@@ -47,19 +46,6 @@ const STRUCTURES = { 'vertical wall': [NH.VWALL, 0], 'horizontal wall': [NH.HWAL
     'secret door': [NH.SDOOR, 0], 'closed door': [NH.DOOR, NH.D_CLOSED],
     'locked door': [NH.DOOR, NH.D_LOCKED], 'open door': [NH.DOOR, NH.D_ISOPEN] };
 const PLAIN_DES_FUNCTIONS = 'door engraving exclusion feature ladder level_flags level_init levregion map non_diggable non_passwall region stair teleport_region terrain'.split(' ');
-
-function checkKind(table, kind) {
-    assertTypeError(typeof kind === 'string' && hasOwn(table, kind), `bad kind "${kind}"`);
-    return table[kind];
-}
-
-const MAX_MAP_DESCRIPTION_LEN = 160;
-function checkDescription(text, color, glyph) {
-    assertTypeError(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN && /^[^\0\r\n]+$/.test(text), 'bad text');
-    assertTypeError(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === NH.SYM_PCHAR && s.name === glyph))), 'bad glyph');
-    assertTypeError(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
-    return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
-}
 
 export function buildMapApi() {
     const map = {};
@@ -175,7 +161,7 @@ export function buildMapApi() {
         y += inBuilder() ? game.gy.ystart : 0;
         requireMapSquareOrThrowTypeError(x, y);
         const key = mapdescKey(x, y);
-        if ((game.level.mapdesc ??= {})[key]) throw new TypeError(`map_description: ${key} exists`);
+        assertTypeError(!(game.level.mapdesc ??= {})[key], `map_description: ${key} exists`);
         game.level.mapdesc[key] = checkDescription(text, color, glyph);
     };
 
@@ -200,6 +186,17 @@ const setSquare = (x, y, typ, flags, horizontal) => {
 };
 
 const mapdescKey = (x, y) => `${x},${y}`;
+function checkKind(table, kind) {
+    assertTypeError(typeof kind === 'string' && hasOwn(table, kind), `bad kind "${kind}"`);
+    return table[kind];
+}
+const MAX_MAP_DESCRIPTION_LEN = 160;
+function checkDescription(text, color, glyph) {
+    assertTypeError(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN && /^[^\0\r\n]+$/.test(text), 'bad text');
+    assertTypeError(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === NH.SYM_PCHAR && s.name === glyph))), 'bad glyph');
+    assertTypeError(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
+    return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
+}
 
 // Arrays and records become Lua tables; native selections pass through unchanged.
 const selections = new WeakSet();

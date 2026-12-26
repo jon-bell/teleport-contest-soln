@@ -88,10 +88,12 @@ export async function load() {
     resetModules();
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
-    for (const listed of enabled()) {
+    const enabledMods = enabled();
+    const { ext_api, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = enabledMods.length
+        ? await import('./ext_api.js') : {};
+    if (apiViews) views = apiViews;
+    for (const listed of enabledMods) {
         try {
-            const { ext_api, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = await import('./ext_api.js');
-            views = apiViews;
             refuseUnknownApisInSourceBeforeInstall(listed);
             const mod = { ...await import(module_entry_url(listed)), ...listed, listeners: {} };
             if (typeof mod.install !== 'function') invalid('no install(api)');
@@ -314,24 +316,26 @@ function check_definition({ definition: branch, replaces }) {
         const names = levels.map(level => level[field]).filter(key => key !== undefined);
         return distinct(names) && names.every(stateKey);
     };
-    const waterArea = a => isArray(a) && a.length === 4 && a.every(Number.isInteger)
-        && a[0] >= 0 && a[2] <= 79 && a[0] <= a[2] && a[1] >= 0 && a[3] <= 20 && a[1] <= a[3];
+    const waterArea = a => isArray(a) && a.length === 4
+        && intRange(a[0], 0, 79) && intRange(a[2], a[0], 79) && intRange(a[1], 0, 20) && intRange(a[3], a[1], 20);
     const isNativeDungeonLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
         id === l.name || Array.from({ length: l.nlevels ?? 0 }, (_, i) => `${l.name}-${i + 1}`).includes(id)));
+    const hasLevels = isArray(levels);
+    const badBranch = 'its definition is not a valid one-to-five level branch';
     const validHeader = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
         && title(branch.displayName) && optional(branch.rulesName, title) && branch.direction === 'up'
-        && isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
+        && hasLevels && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
         && LEVEL_STATE_KEYS.every(uniqueStateKeys)
         && isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
         && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text));
-    const validLevels = isArray(levels) && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id)
+    const validLevels = hasLevels && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id)
         && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
         && optional(level.waterNames, (names) => isArray(names) && names.length > 0
             && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
-    if (levels.some((level) => isNativeDungeonLevel(level.id)))
-        invalid('its definition is not a valid one-to-five level branch: level id collides with native dungeon level (refused)');
+    if (hasLevels && levels.some((level) => isNativeDungeonLevel(level.id)))
+        invalid(`${badBranch}: level id collides with native dungeon level (refused)`);
     if (!validHeader || !validLevels)
-        invalid('its definition is not a valid one-to-five level branch');
+        invalid(badBranch);
     if (branch.nativeRole !== (replaces ?? 'sokoban'))
         invalid(`its definition replaces ${branch.nativeRole}, but module.json says ${replaces}`);
 }
@@ -444,13 +448,7 @@ export const notices = () => loaded.flatMap((mod) => mod.notices ?? [])
 // maps (restore() below) and Undo restores them with game.
 
 // Reads and event payloads already contain data values.
-export function cloneData(v) {
-    if (v == null || typeof v !== 'object') return v;
-    if (isArray(v)) return v.map(cloneData);
-    const copy = { ...v };
-    for (const k of keys(copy)) copy[k] = cloneData(copy[k]);
-    return copy;
-}
+export const cloneData = structuredClone;
 
 // ── Hooks (API.md Section 3, "Event Hooks") ───────────────────────────────
 // Engine call sites by event:

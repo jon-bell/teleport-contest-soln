@@ -1,7 +1,7 @@
 // Extension API: hero, movement, objects, state; map/design and monster domains below.
 import { buildMapApi, requireMapSquareOrThrowTypeError, isMapPair, isWater, nativeText, assertTypeError } from './ext_api_map.js';
 import { buildMonsterApi, monsterView, liveMonsters, liveMonster, canMoveMonster } from './ext_api_monster.js';
-import { NH, ext, game, listNodes } from './runtime.js';
+import { NH, ext, game, listNodes, canspotmon, Hallucination, newsym, restore_command_topline } from './play.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
 import { pline } from './pline.js';
@@ -9,7 +9,7 @@ import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';
 import { place_monster } from './steed.js';
-import { In_W_tower_wz as In_W_tower } from './dochug.js';
+import { In_W_tower_wz } from './dochug.js';
 import * as Obj from './mkobj.js';
 import * as Invent from './invent.js';
 import { oname } from './do_name.js';
@@ -18,11 +18,10 @@ import { _artiexist, The, aobjnam, OC_NAME } from './objnam.js';
 import { obfree } from './shk.js';
 import { place_lregion } from './mkmaze.js';
 import { dunlevs_in_dungeon, on_level } from './dungeon.js';
-import { canspotmon, Hallucination, newsym, restore_command_topline } from './display.js';
 import { Blind } from './vision.js';
 import { acurr } from './attrib.js';
 import { dist2 } from './hacklib.js';
-import * as SPLEV from './sp_lev.js';
+import { find_objtype } from './sp_lev.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { MATERIAL_NAMES } from './ext_types.js';
 
@@ -55,7 +54,7 @@ function heroZone() {
     const { ux, uy, uz } = game.u;
     return NH.In_endgame(uz) ? 'endgame'
         : on_level(uz, game.sanctum_level) ? 'sanctum'
-        : In_W_tower(ux, uy, uz) ? 'wizard_tower'
+        : In_W_tower_wz(ux, uy, uz) ? 'wizard_tower'
         : NH.In_sokoban(uz) && !ext.branch() ? 'sokoban' : null;
 }
 
@@ -211,8 +210,7 @@ export function ext_api(mod) {
         return true;
     };
     api.setLock = async function setLock(oid, lock, known) {
-        if (!LOCK_STATES.includes(lock) || ![undefined, null, true, false].includes(known))
-            throw new TypeError(`bad lock "${lock}"`);
+        assertTypeError(LOCK_STATES.includes(lock) && (known == null || typeof known === 'boolean'), `bad lock "${lock}"`);
         const obj = levelObject(oid)?.obj, type = ext.obj(obj);
         if (!type?.isBoxContainer || !type.mods.has(mod.id)) return false;
         obj.olocked = Number(lock === 'locked');
@@ -261,7 +259,7 @@ export const stampType = (type, fn) => {
 
 // Validate object id and BUC before creating an object or checking monster placement.
 export function checkObjectSpec({ id, buc, quantity = 1, spe = 0 }) {
-    const type = ext.types.objects[id], otyp = type ? type.like : SPLEV.find_objtype(id, 0);
+    const type = ext.types.objects[id], otyp = type ? type.like : find_objtype(id, 0);
     assertTypeError(otyp && (buc === undefined || hasOwn(BUC, buc)), `bad object "${id}"`);
     assertTypeError(quantity > 0 && Number.isInteger(quantity) && Number.isInteger(spe), 'bad quantity or spe');
     return [otyp, type];
@@ -284,17 +282,11 @@ export async function makeObject(spec) {
 // JSON state validation uses the value's depth in the Livesnap global part.
 // A Livesnap global state value sits at depth 5:
 // global -> extensions -> modules.v1 -> moduleState -> <modId> -> <key>.
-function unsavable(name) {
-    throw new TypeError(`api.state.set: a save cannot hold ${name}`);
-}
-
-// Walk a value as JSON holds it, with the key or member name it is kept under.
 function assertSavable(name, value, depth) {
-    if (name === '__proto__') unsavable(name);
-    if (depth > MAX_SAVED_VALUE_DEPTH) unsavable(name);
-    if (typeof value === 'string' && value.length > MAX_STRING_POINTS
-        && [...value].length > MAX_STRING_POINTS) unsavable(name);
-    if (name === 'constructor' && value && hasOwn(value, 'prototype')) unsavable(name);
+    assertTypeError(name !== '__proto__' && depth <= MAX_SAVED_VALUE_DEPTH
+        && !(typeof value === 'string' && value.length > MAX_STRING_POINTS && [...value].length > MAX_STRING_POINTS)
+        && !(name === 'constructor' && value && hasOwn(value, 'prototype')),
+        `api.state.set: a save cannot hold ${name}`);
     if (value && typeof value === 'object')
         for (const [memberName, member] of entries(value)) assertSavable(memberName, member, depth + 1);
 }
