@@ -1,5 +1,5 @@
+const TT_PIT = 2;
 import stateRoot from './state.js';
-import { TT_PIT } from './const.js';
 // @ts-nocheck
 // vision.js — C ref: vision.c Algorithm C shadow-casting
 // Visibility, incremental blocking, sensing, and area callbacks from vision.c.

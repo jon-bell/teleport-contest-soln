@@ -1,3 +1,4 @@
+const POT_OIL = 321, CXN_ADDGNDR = 32;
 export { OC_NAME, MKOBJ_OC_CLASS, OC_COST };
 stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
 // Phase II extension rules (API.md Section 2):
@@ -9,7 +10,7 @@ stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr
 import { is_flammable as _is_flammable, is_rottable as _is_rottable } from './mkobj.js';
 import { is_rustprone as _is_rustprone, is_corrodeable as _is_corrodeable, is_crackable as _is_crackable, is_damageable as _is_damageable } from './mklev.js';
 import { ARMOR_CLASS, TOOL_CLASS, WEAPON_CLASS } from './const.js';
-import { NH, stateRoot, ext } from './runtime.js';
+import { stateRoot, ext } from './runtime.js';
 import { is_unpaid, unpaid_cost, get_cost_of_shop_item, record_price_quote, append_price_quote, currency, obfree, delete_contents } from './shk.js';
 import { alter_cost, shk_your } from './shk.js'; // C do_name.c:410
 import { lookup_novel, mon_pmname } from './do_name.js';
@@ -991,7 +992,7 @@ export function xname_potion(obj) {
 export function doname_potion(obj) {
     const g = game;
     let bp = xname_potion(obj);
-    if (obj.otyp === NH.POT_OIL && !obj.mod_id && obj.lamplit)
+    if (obj.otyp === POT_OIL && !obj.mod_id && obj.lamplit)
         bp += ' (lit)';
     const known = !!obj.known;
     const bknown = !!obj.bknown;
@@ -3919,7 +3920,7 @@ export function corpse_xname(otmp, adjective, cxn_flags) {
         the_prefix = (cxn_flags & CXN_PFX_THE) !== 0,    /* CXN_PFX_THE */
         any_prefix = (cxn_flags & CXN_ARTICLE) !== 0,    /* CXN_ARTICLE */
         omit_corpse = (cxn_flags & CXN_NOCORPSE) !== 0,  /* CXN_NOCORPSE */
-        gndr_prefix = (cxn_flags & NH.CXN_ADDGNDR) !== 0,
+        gndr_prefix = (cxn_flags & CXN_ADDGNDR) !== 0,
         possessive = false,
         glob = (otmp.otyp !== CORPSE && otmp.globby); /* CORPSE=265 */
     let mnam;
@@ -4967,7 +4968,7 @@ async function doname_base(obj, doname_flags) {
             let cxarg = ((quan !== 1) ? 0 : CXN_ARTICLE) | CXN_NOCORPSE;
             if ((doname_flags & DONAME_MIXED_CORPSE_GENDER)
                 && g.gp?.puzzling_ilets?.[puzzling_index(obj.invlet)])
-                cxarg |= NH.CXN_ADDGNDR;
+                cxarg |= CXN_ADDGNDR;
             const cxstr = corpse_xname(obj, prefix, cxarg);
             prefix = `${cxstr} `;
             releaseobuf(cxstr);

@@ -1,3 +1,4 @@
+const CLR_MAX = 16;
 export { store_status_hilite };
 const perminv_modes = [
     ['none', 'off', 'no permanent inventory window'],
@@ -23,6 +24,7 @@ export function perminv_mode_val(noteWhenOff) {
 }
 
 async function handler_perminv_mode(preserveStatus = false) {
+    const ATR_NONE = 0, PICK_ONE = 1;
     const { iflags } = game, oldMode = iflags.perminv_mode | 0, wasEnabled = !!iflags.perm_invent;
     const menu = new TtyMenu({ overlay: true, statusClipCol: preserveStatus ? undefined : 0 });
     perminv_modes.forEach((mode, index) => {
@@ -44,7 +46,7 @@ async function handler_perminv_mode(preserveStatus = false) {
     else if (!newMode && wasEnabled) iflags.perm_invent = false;
     if (newMode !== oldMode || !!iflags.perm_invent !== wasEnabled) game.go.opt_need_redraw = true;
 }
-import { message_started, pline_more, menu_count_digit, ext, NH } from './play.js';
+import { message_started, pline_more, menu_count_digit, ext } from './play.js';
 import { reset_raw_mode } from './rawterm.js';
 import { OPTION_DEFINITIONS } from './options_data.js';
 // @ts-nocheck
@@ -378,7 +380,7 @@ export function hilite_status_config_error(op) {
                 const nrm = x => x.replace(/[ \-_]/g, '');
                 if (attrnames.some(a => a.name && nrm(a.name) === nrm(sf))) continue;
                 const color = match_str2clr(sf, true);
-                const unknownColor = color >= NH.CLR_MAX;
+                const unknownColor = color >= CLR_MAX;
                 if (unknownColor || coloridx !== -1) {
                     const errors = unknownColor ? ["Unknown color '%s'", sf.slice(0, 60), "bad color '%s'", `${color} ${coloridx}`]
                         : ["bad color '%s'", `${color} ${coloridx}`];

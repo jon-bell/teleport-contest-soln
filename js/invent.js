@@ -1,3 +1,4 @@
+const NUMMONS = 383, CORPSTAT_MALE = 2;
 export function menu_symbol(symbol, color) {
     return color === 7 || color === 8 ? symbol : `\x1b[${Display.ansiColor(color)}m${symbol}\x1b[39m`;
 }
@@ -15,7 +16,7 @@ export function mark_corpse_pairs(objchn) {
         const slot = puzzling_index(obj.invlet);
         if (slot < invlet_basic) {
             species[slot] = obj.corpsenm;
-            male[slot] = !!(obj.spe & NH.CORPSTAT_MALE);
+            male[slot] = !!(obj.spe & CORPSTAT_MALE);
         }
     }
     let puzzlingPairs = 0;
@@ -38,7 +39,6 @@ export async function ext_object_used(obj, how) {
 import { Display, NH, ext, stateRoot } from './play.js';
 import { doname_for_list, isCoreNovel, puzzling_index } from './objnam.js';
 import { show_obj_syms, menu_heads_tagged } from './tty_menu.js';
-import { NUMMONS } from './pm.generated.js';
 // invent.js — C ref: invent.c.
 import { nh_qsort } from './nhsort.js';
 import { obj_extract_self_general } from './cmd.js';

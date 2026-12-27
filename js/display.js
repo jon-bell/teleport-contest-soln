@@ -1,3 +1,4 @@
+const SYM_PCHAR = 2, AT_ENGL = 11;
 const WALL_SETS = ['main', 'Mines', 'Gehennom', 'Fort Ludios', 'Sokoban'];
 const WALL_GLYPHS_PER_SET = 11;
 export function wall_glyph_set() {
@@ -2483,7 +2484,7 @@ export function map_landmark(loc, x, y, ch, cmap) {
     if (cmap != null ? cmap !== own.cmap && !(isRoom && cmap === S_DARKROOM_C)
         : ch !== own.ch && !(isRoom && ch === cmap_glyph(S_DARKROOM_C).ch)) return;
     const sym = glyph && (glyph.length === 1 ? { ch: glyph, decgfx: false }
-        : cmap_glyph(LOADSYMS.find((entry) => entry.range === NH.SYM_PCHAR && entry.name === glyph).idx));
+        : cmap_glyph(LOADSYMS.find((entry) => entry.range === SYM_PCHAR && entry.name === glyph).idx));
     return { ch: sym?.ch, decgfx: sym?.decgfx, color: color ? match_str2clr(color, true) : undefined };
 }
 
@@ -18421,7 +18422,7 @@ export function glyphid_table(defaultColors = false) {
     for (let i = 0; i < nm; i++)
         for (let j = 0; j < 8; j++) {
             cmap('swallow ' + monNames[i] + ' ' + swallowParts[j], 88 + j, MON_MCOLOR[i]);
-            if (!monMattkPack.mattk[i].some(attack => attack.aatyp === NH.AT_ENGL))
+            if (!monMattkPack.mattk[i].some(attack => attack.aatyp === AT_ENGL))
                 glyphs[glyphs.length - 1].id = null;
         }
     for (const [i, type] of ['dark', 'noxious', 'muddy', 'wet', 'magical', 'fiery', 'frosty'].entries())

@@ -1,4 +1,5 @@
-import { NH, ext, stateRoot } from './runtime.js';
+const INEDIBLE_AGE = 50;
+import { ext, stateRoot } from './runtime.js';
 import { lspo_object, lspo_monster } from './sp_lev.js';
 import { nh_qsort } from './nhsort.js';
 import { xname } from './do_wear.js';
@@ -5034,7 +5035,7 @@ async function mktrap_victim(trap) {
     // No RNG. Makes the trap-victim corpse "old" so dogfood()/eat classify it as
     // rotted (peek_at_iced_corpse_age(obj) + 50 <= moves is always true at age=-50).
     if (otmp) {
-        const deadAdventurerCorpseAge = otmp.age - (NH.INEDIBLE_AGE + 1);
+        const deadAdventurerCorpseAge = otmp.age - (INEDIBLE_AGE + 1);
         otmp.age = deadAdventurerCorpseAge;
     }
 }

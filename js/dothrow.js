@@ -1,4 +1,5 @@
 async function tether_comes_off() {
+    const ARM = 0, DISP_END = -7;
     await pline('The tether comes off your %s.', body_part(ARM));
     tmp_at(DISP_END, 0);
 }
