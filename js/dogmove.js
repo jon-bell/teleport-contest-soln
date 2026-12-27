@@ -78,7 +78,7 @@ import { select_rwep } from './weapon.js';
 import { ammo_and_launcher as ammo_and_launcher_dm } from './hold_another_object.js';
 import { nomul as nomul_dm } from './hack.js';
 import { x_monnam, hliquid, noit_Monnam, some_mon_nam } from './do_name.js';
-import { noit_or_your_Monnam } from './do_name.js';
+import { noit_The_Monnam } from './do_name.js';
 import { game, wizard } from './gstate.js';
 /* C do_name.c Mgender()/pmname(): the real bodies, not file-local copies. */
 import { Mgender as Mgender_dm, pmname as pmname_dm } from './do_name.js';
@@ -1066,7 +1066,7 @@ export async function dog_eat(mtmp, obj, x, y, devour) {
         if (_tunnels)
             await pline_mon(mtmp, `${noit_Monnam(mtmp)} digs in.`);
         else if (devour)
-            await pline_mon(mtmp, `${noit_or_your_Monnam(mtmp)} devours ${objName}.`);
+            await pline_mon(mtmp, `${noit_The_Monnam(mtmp)} devours ${objName}.`);
         else
             await pline_mon(mtmp, `${noit_Monnam(mtmp)} eats ${objName}.`);
     } else if (seeobj) {

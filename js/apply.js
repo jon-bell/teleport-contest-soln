@@ -2886,7 +2886,7 @@ export async function doapply() {
         g.context.move = 1;
         return ECMD_TIME;
     }
-    if (ext.obj(selObj) && !ext.obj(selObj).box) {
+    if (ext.obj(selObj) && !ext.obj(selObj).isBoxContainer) {
         await pline("Sorry, I don't know how to use that.");
         g.context.move = 0;
         return ECMD_OK;

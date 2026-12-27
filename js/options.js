@@ -5663,7 +5663,7 @@ export function escapes(cp) {
 export function txt2key(txt) {
     let makemeta = false;
     // key2txt() writes meta-space with a significant trailing space.
-    if (txt === 'M- ') return 160;
+    if (txt === 'M- ') return M(' '.charCodeAt(0));
     txt = trimspaces(txt.split('\0', 1)[0]);
     if (!txt) return 0;
     if (!txt[1]) return at(txt, 0);

@@ -1392,7 +1392,7 @@ export async function revive(corpse, by_hero) {
         }
         free_omid(corpse);
     }
-    if (use_corpse_name && has_oname(corpse) && !(mon.data.geno & 0x1000 /* G_UNIQ */))
+    if (use_corpse_name && has_oname(corpse) && !(mon.data.geno & G_UNIQ))
         mon = christen_monst(mon, ONAME(corpse));
     if (corpse.oeaten) mon.mhp = eaten_stat(mon.mhp, corpse);
     mon.mrevived = 1;

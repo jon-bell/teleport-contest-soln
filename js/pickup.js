@@ -3298,7 +3298,7 @@ async function _tip_carried_contents(box, target) {
             livelog_printf(LL_ACHIEVE, 'just blew up %s bag of holding via tipping', game.flags?.female ? 'her' : 'his');
             await urgent_pline(`As ${await doname(obj)} ${otense(obj, 'tumble')} inside, you are blasted by a magical explosion!`);
             /* keep the bag until it's used up below */
-            target.in_use = 1;
+            target.in_use = PROTECT_EXPLODING_BAG_OVER_HOLE;
             if (obj.otyp === 219)
                 await do_boh_explosion(obj, !srcheld);
             await obfree(obj, null);

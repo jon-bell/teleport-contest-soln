@@ -6706,9 +6706,10 @@ export function m_harmless_trap(mtmp, ttmp) {
         case T_LANDMINE:
             break;
         case T_ROLLBOULDER:
-            /* the Sokoban rolling boulder traps are not dangerous */
-            if (In_sokoban(game.u.uz))
-                return true;
+            if (In_sokoban(game.u.uz)) {
+                const trapIsHarmless = true;
+                return trapIsHarmless;
+            }
             break;
         case T_BEAR:
             /* msize <= MZ_SMALL || amorphous || is_whirly || unsolid */

@@ -171,8 +171,8 @@ export function material(obj) {
 const LARGE_BOX = 214, CHEST = 215, BAG_OF_TRICKS = 220;
 const isNativeBox = (obj) => obj.otyp === LARGE_BOX || obj.otyp === CHEST;
 const isNativeContainer = (obj) => obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS;
-export const Is_box = (obj) => ext_obj(obj)?.isBoxContainer ?? isNativeBox(obj);
-export const Is_container = (obj) => ext_obj(obj)?.isBoxContainer ?? isNativeContainer(obj);
+export const Is_box = obj => ext_obj(obj) ? ext_obj(obj).isBoxContainer : isNativeBox(obj);
+export const Is_container = obj => ext_obj(obj) ? ext_obj(obj).isBoxContainer : isNativeContainer(obj);
 
 // Weight of one uneaten item before quantity, contents or special-case adjustments.
 export const unit_weight = (obj) => ext_obj(obj)?.weight ?? (OC_WEIGHT[obj.otyp | 0] | 0);
@@ -488,9 +488,9 @@ export const own_object_hook = view_hook('object', ext_obj);
 
 // Whether an attack of `kind` on `mon` is refused by the module-monster
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
-export async function attack_refused(mon, kind, heroAttack = true) {
+export async function attack_refused(mon, kind, checkHeroAttackHook = true) {
     if (ext_mon(mon.mnum) && await monster_hook('attack_monster', mon, { kind }) === false) return true;
-    if (!heroAttack) return false;
+    if (!checkHeroAttackHook) return false;
     return await monster_hook('hero_attack_monster', mon, { kind }) === false;
 }
 

@@ -12,6 +12,7 @@ import { cleave_clockwise } from './uhitm.js';
 import { wish_history_list } from './zap.js';
 import * as Lua from './nhlua.js';
 import { msgmv, set_msgmv } from './mon.js';
+import { H_UTF8 } from './const.js';
 
 const nullableInt64 = C.orNull(C.int64, null);
 const FARLOOK_GLYPH_TAG = /^[\x0e\x0f]([\s\S])\x0f/;
@@ -40,7 +41,7 @@ function wrapRecallText(text, semantic = text, unwrapped = game._getlin_hist?.ha
 function decodeRecallText(wire) {
     if (wire?.bytes != null) return wire.bytes;
     const farlookGlyph = ENCODED_FARLOOK_GLYPH.exec(wire ?? '');
-    const isUtf8Symset = game.gs?.symset?.[game.gc?.currentgraphics ?? 0]?.handling === 5;
+    const isUtf8Symset = game.gs?.symset?.[game.gc?.currentgraphics ?? 0]?.handling === H_UTF8;
     if (!farlookGlyph || isUtf8Symset) return C.nativeText.dec(wire);
     const tag = Display.dec_mode() ? '\x0e' : '\x0f';
     const ch = String.fromCharCode(farlookGlyph[1].charCodeAt(0) & 0x7f);
@@ -128,7 +129,7 @@ export function restoreMessageHistory(history, messageWindow, checkpointDisplace
     if (pendingMessage) lines.push(pendingMessage);
     // Hard wrapping is keyed by text. Flattening a newline onto a verbatim
     // long line would give both entries the same recall and export behavior.
-    const longLines = new Set([...checkpointCopied ? [savedMessages[0]] : [], ...lines].map(l => l.text).filter(t => Display._topl_visualLen(t) >= 80));
+    const longLines = new Set([...checkpointCopied ? [savedMessages[0]] : [], ...lines].map(l => l.text).filter(t => Display._topl_visualLen(t) >= MESSAGE_HISTORY_WRAP_COLS));
     const unwrap = s => {
         const flat = s.replace(/\n/g, ' ');
         return !longLines.has(flat) && String(wrapRecallText(flat, flat, false)) === String(wrapRecallText(s, s, true)) ? flat : s;

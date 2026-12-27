@@ -32,7 +32,8 @@ const BUC = {
     blessed: Obj.bless, cursed: Obj.curse,
     async uncursed(obj) { await Obj.unbless(obj); await Obj.uncurse(obj); },
 };
-const MAX_SAVED_VALUE_DEPTH = 252;
+const MAX_GLOBAL_STATE_DEPTH = 256, MODULE_STATE_WRAPPER_DEPTH = 4;
+const MAX_SAVED_VALUE_DEPTH = MAX_GLOBAL_STATE_DEPTH - MODULE_STATE_WRAPPER_DEPTH;
 const MAX_STRING_POINTS = 1048576;
 const PASSAGE_WRAP_WIDTH = 76;
 
@@ -152,7 +153,7 @@ export function ext_api(mod) {
             const typ = requireMapSquareOrThrowTypeError(x, y).typ;
             if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
-        await teleds(x, y, 0);
+        await teleds(x, y, NH.TELEDS_NO_FLAGS);
         return true;
     };
     api.transfer = async function transfer(levelId, message, at) {

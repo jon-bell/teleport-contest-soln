@@ -2962,7 +2962,7 @@ async function makemap_unmakemon(mtmp, migratory) {
     }
     if (migratory) {
         mtmp.mstate = ((mtmp.mstate | 0) | 0x01 /* MON_OFFMAP */)
-            & ~(0x04 | 0x08 | 0x40 | NH.TERRAIN_FALLOUT_MASK); /* ~(MIGRATING|LIMBO|ENDGAME_MIGR|...) */
+            & ~(NH.MON_MIGRATING | NH.MON_LIMBO | NH.MON_ENDGAME_MIGR | NH.TERRAIN_FALLOUT_MASK);
         mtmp.nmon = g.fmon;
         g.fmon = mtmp;
     }

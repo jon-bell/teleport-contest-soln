@@ -252,14 +252,14 @@ function validatePortableWornMasks(parts) {
         checkSlots(hero.equipment, rules.heroEquipmentSlots, inventory, 'global');
         checkSlots(hero.punishment, rules.punishmentSlots, inventory, 'global');
     }
-    const aggregateMask = bits(rules.monsterAggregateFlags);
+    const monsterNonWeaponWornMask = bits(rules.monsterAggregateFlags);
     for (const [part, body] of entries(parts)) {
         for (const object of values(body.entities?.objects ?? {}))
             if (mask(object) & ~BigInt(rules.objectWornMask.allowedMask)) refuse('unknown worn bit');
         for (const monster of values(body.entities?.monsters ?? {})) {
             const inventory = (monster.inventory ?? []).map(id => body.entities.objects[id]);
             checkSlots({ primaryWeapon: monster.wielded }, { primaryWeapon: ['primary weapon'] }, inventory, part);
-            if (mask(monster) !== inventory.reduce((m, object) => m | (mask(object) & aggregateMask), 0n))
+            if (mask(monster) !== inventory.reduce((m, object) => m | (mask(object) & monsterNonWeaponWornMask), 0n))
                 refuse('monster worn aggregate differs');
         }
     }
@@ -356,7 +356,7 @@ export async function importPortableSave(record) {
     Worm.worms_rest_snapshot(view.worms);
     Region.regions_rest_snapshot(view.regions, 0, true);
     const activeMons = listNodes(game.fmon, 'nmon');
-    for (const mon of activeMons) if (levelWorm(mon)) await Worm.place_wsegs(mon, null);
+    for (const mon of activeMons) if (onLevelWormNumber(mon)) await Worm.place_wsegs(mon, null);
     iflags.purge_monsters = activeMons.filter(m => (m.mstate & NH.MON_DETACH) && m.mhp <= 0).length;
     game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & (NH.nonflyer_vs_liquid | NH.candrown_vs_liquid)), 0);
     restoreTimerQueueAndLightSourceOrder(parts, views, currentLevel, ctx);
@@ -585,7 +585,7 @@ const wallSet = uz => NH.In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : NH.
     : NH.In_sokoban(uz) ? 'Sokoban' : 'main';
 
 // On the level chain a limbo worm carries a detached segment count.
-const levelWorm = mon => !(mon.mstate & NH.MON_MIGRATING) && mon.wormno;
+const onLevelWormNumber = mon => !(mon.mstate & NH.MON_MIGRATING) && mon.wormno;
 
 // For each chain keep the records keyed by id and the traversal order
 // separately. In particular piles and floorObjects link the same objects
@@ -606,7 +606,7 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         return encode(ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
-        id: `worm:${n}`, monster: C.monsterRef.enc(listNodes(view.fmon, 'nmon').find(m => levelWorm(m) === n), ctx),
+        id: `worm:${n}`, monster: C.monsterRef.enc(listNodes(view.fmon, 'nmon').find(m => onLevelWormNumber(m) === n), ctx),
         segments: listNodes(tail, 'nseg').map(seg => [seg.wx, seg.wy]), nextGrowthMove: int64.enc(view.worms.wgrowtime[n]),
     }] : []);
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];

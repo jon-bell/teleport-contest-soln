@@ -527,8 +527,8 @@ const ANSI_COLOR = [
     97, // CLR_WHITE     15
 ];
 // NOMUX leaves foreground zero (default) when use_darkgray is disabled.
-export const ansiColor = color => color === CLR_BLACK && game.iflags?.wc2_darkgray === false
-    ? ANSI_DEFAULT : ANSI_COLOR[color] ?? ANSI_DEFAULT;
+const ANSI_DEFAULT_FG = 39;
+export const ansiColor = color => color === CLR_BLACK && game.iflags?.wc2_darkgray === false ? ANSI_DEFAULT_FG : ANSI_COLOR[color] ?? ANSI_DEFAULT_FG;
 // ── Terrain to display character + color + DEC flag ──
 // All entries verified against nethack-c/include/defsym.h PCHAR2 entries 90-152.
 // Walls (HWALL/VWALL/corners): defsym CLR_GRAY → JS NO_COLOR (ANSI default=39).
@@ -1173,7 +1173,7 @@ export function display_glyph_number(glyph, loc = null) {
             ? GLYPH_CMAP_MAIN_OFF + WALL_GLYPHS_PER_SET * WALL_SETS.indexOf(glyph.wallSet)
             : _wall_glyph_offset()) + (cm - 1);
         if (cm >= 12 && cm <= 32) return GLYPH_CMAP_A_OFF + (cm - 12);
-        if (cm === 33) return GLYPH_ALTAR_OFF + _altar_glyph_index(glyph, loc);
+        if (cm === S_ALTAR_C) return GLYPH_ALTAR_OFF + _altar_glyph_index(glyph, loc);
         if (cm >= 34 && cm <= 73) return GLYPH_CMAP_B_OFF + (cm - 34);
         if (cm >= 74 && cm <= 77) return GLYPH_ZAP_OFF + (cm - 74);
         if (cm >= 78 && cm <= 87) return GLYPH_CMAP_C_OFF + (cm - 78);
@@ -6948,7 +6948,8 @@ function _statusLine2Parts() {
     /* C unfaint (eat.c:3341-3349) has clamped hunger and cleared temporary
      * deafness when multi reaches zero. Only an active page can retain the
      * earlier paint; a result-channel message can still hold the faint text. */
-    const _postUnfaint = (u.uhs | 0) === 4 && (game.multi | 0) >= 0
+    const FAINTING = 4;
+    const _postUnfaint = (u.uhs | 0) === FAINTING && (game.multi | 0) >= 0
         && !(game._inMovemonMore && game._paintedSnapshot);
     /* unmul's wake-up pline paged --More-- (the unfaint callback's Hear_again
      * pline raised it): unfaint already clamped u.uhs to FAINTING (eat.c:3336). */
@@ -17135,8 +17136,9 @@ export function glyph_is_statue(glyph) {
 }
 export function glyph_is_normal_piletop_obj(glyph) {
     const g = glyph | 0;
+    const MAXOCLASSES = 18;
     return g === GLYPH_OBJ_PILETOP_OFF
-        || (g >= GLYPH_OBJ_PILETOP_OFF + 18 - 1 && g < GLYPH_OBJ_PILETOP_OFF + NUM_OBJECTS);
+        || (g >= GLYPH_OBJ_PILETOP_OFF + MAXOCLASSES - 1 && g < GLYPH_OBJ_PILETOP_OFF + NUM_OBJECTS);
 }
 export function glyph_is_normal_object(glyph) {
     const g = glyph | 0;
