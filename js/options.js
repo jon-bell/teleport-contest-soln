@@ -4532,10 +4532,10 @@ const perminv_modes = [
 /* C options.c:3115-3133 optfn_perminv_mode(get_val); `op` is null when
  * handler_perminv_mode() reports the mode it has just set. */
 const PERMINV_IN_USE = 8;
-export function perminv_mode_val(op) {
+export function perminv_mode_val(noteWhenOff) {
     const { iflags } = game, mode = iflags.perminv_mode | 0;
     const [, , description] = perminv_modes[mode];
-    if (!mode || iflags.perm_invent || !op) return description;
+    if (!mode || iflags.perm_invent || !noteWhenOff) return description;
     const shortened = mode === PERMINV_IN_USE
         ? description.replace(' currently', '') : description.replace(' inventory', ' invent');
     return shortened + " ('perm_invent' is Off)";

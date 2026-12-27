@@ -3582,8 +3582,8 @@ export async function doup() {
     if (!stway || (stway && !stway.up)) {
         /* do.c:1314: no way up here; an extension module's hero_climb
          * listener may make something of the attempt, for a turn. */
-        const keepNativeClimbRefusal = await ext.hook('hero_climb', { at: { x: u.ux, y: u.uy }, level: ext.level_id() }) !== false;
-        if (!keepNativeClimbRefusal) {
+        const climbHandledByExtension = await ext.hook('hero_climb', { at: { x: u.ux, y: u.uy }, level: ext.level_id() }) === false;
+        if (climbHandledByExtension) {
             g.context.move = 1;
             return ECMD_TIME;
         }

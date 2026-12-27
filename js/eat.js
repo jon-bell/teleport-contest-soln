@@ -566,7 +566,7 @@ function nonfood_nutrition(otmp) {
     switch (otmp.oclass) {
     case 4: return 15; // RING
     case 5: return typ === FAKE_AMULET_OF_YENDOR ? 1 : 20;
-    case 6:
+    case NH.TOOL_CLASS:
         if (otmp.mod_id) return ext.unit_weight(otmp);
         return typ === CANDELABRUM_OF_INVOCATION ? 200 : typ === BELL_OF_OPENING ? 50 : ext.unit_weight(otmp);
     case 8: return 10; // POTION

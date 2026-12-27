@@ -26,8 +26,8 @@ import { MATERIAL_NAMES } from './ext_types.js';
 
 const { assign, entries, hasOwn } = Object;
 const LOCK_STATES = ['locked', 'unlocked', 'broken'];
-const ARTIFACT_ORIGINS = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
-const isKeptArtifact = record => !!record?.exists && Object.keys(ARTIFACT_ORIGINS).every(bit => !record[bit]);
+const CLEARED_ARTIFACT_ORIGINS = { wish: 0, gift: 0, viadip: 0, named: 0, lvldef: 0, bones: 0, rndm: 0 };
+const wasConsumedArtifact = record => !!record?.exists && Object.keys(CLEARED_ARTIFACT_ORIGINS).every(bit => !record[bit]);
 const BUC = {
     blessed: Obj.bless, cursed: Obj.curse,
     async uncursed(obj) { await Obj.unbless(obj); await Obj.uncurse(obj); },
@@ -35,7 +35,7 @@ const BUC = {
 const MAX_GLOBAL_STATE_DEPTH = 256, MODULE_STATE_WRAPPER_DEPTH = 4;
 const MAX_SAVED_VALUE_DEPTH = MAX_GLOBAL_STATE_DEPTH - MODULE_STATE_WRAPPER_DEPTH;
 const MAX_STRING_POINTS = 1048576;
-const PASSAGE_WRAP_WIDTH = 76;
+const PASSAGE_WRAP_WIDTH = 76, DOOR = 23, isAccessibleDoorOrOpen = typ => typ >= DOOR;
 
 export function objectView(obj) {
     const customType = ext.obj(obj), nativeName = OC_NAME[obj.otyp], moduleArtifact = ext.artifact(obj);
@@ -130,7 +130,7 @@ export function ext_api(mod) {
     api.moveObject = async function moveObject(oid, x, y) {
         const obj = objChain(game.fobj).find(o => o.o_id === oid);
         if (!obj || obj.where !== NH.OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
-            || !isMapPair([x, y]) || !NH.ACCESSIBLE(game.level.at(x, y).typ))
+            || !isMapPair([x, y]) || !isAccessibleDoorOrOpen(game.level.at(x, y).typ))
             return false;
         const old = [obj.ox, obj.oy];
         Obj.obj_extract_self(obj);
@@ -151,7 +151,7 @@ export function ext_api(mod) {
             if (!placed) return false;
         } else {
             const typ = requireMapSquareOrThrowTypeError(x, y).typ;
-            if ((!NH.ACCESSIBLE(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
+            if ((!isAccessibleDoorOrOpen(typ) && !(isWater(typ) && ext.float_at(x, y))) || m_at(x, y)) return false;
         }
         await teleds(x, y, NH.TELEDS_NO_FLAGS);
         return true;
@@ -176,7 +176,7 @@ export function ext_api(mod) {
         let obj = await makeObject(spec);
         if (artifact) {
             const existence = _artiexist();
-            if (exist_artifact(obj.otyp, artifact.name, obj.mod_id) && !isKeptArtifact(existence[artifact.index])) {
+            if (exist_artifact(obj.otyp, artifact.name, obj.mod_id) && !wasConsumedArtifact(existence[artifact.index])) {
                 await obfree(obj, null);
                 return null;
             }
@@ -206,7 +206,7 @@ export function ext_api(mod) {
         } else if (!held) await Invent.useupf(obj, 1);
         else if (obj.owornmask & ~(NH.W_WEP | NH.W_SWAPWEP | NH.W_QUIVER)) return false;
         else await Invent.useup(obj);
-        if (artifact) assign(_artiexist()[artifact.index], ARTIFACT_ORIGINS);
+        if (artifact) assign(_artiexist()[artifact.index], CLEARED_ARTIFACT_ORIGINS);
         return true;
     };
     api.setLock = async function setLock(oid, lock, known) {

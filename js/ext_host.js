@@ -26,10 +26,11 @@ export const isString = (pattern) => (value) => typeof value === 'string' && pat
 export const intRange = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 
 // module.json: every field it may hold, with the test its value must pass.
+const MAX_MODULE_NAME_LEN = 60, MAX_SOKOBAN_LEVELS = 5;
 const MODULE_JSON = {
     id: isString(/^[a-z][a-z0-9_-]{1,31}$/),
     version: (value) => Number.isSafeInteger(value) && value > 0,
-    name: isString(/^[ -~]{1,60}$/),
+    name: isString(new RegExp(`^[ -~]{1,${MAX_MODULE_NAME_LEN}}$`)),
     description: isString(/^[ -~]{0,160}$/),
     defaultEnabled: (value) => typeof value === 'boolean',
     entry: isString(MODULE_PATH),
@@ -199,9 +200,9 @@ export const wrap_description = text => wrap_line(text, SELECTOR_DESCRIPTION_WRA
 export function wrap_line(line, width, firstBreak) {
     const rows = [];
     while (line.length > width) {
-        const space = line.lastIndexOf(' ', width), breaksAtSpace = space >= firstBreak;
-        rows.push(line.slice(0, breaksAtSpace ? space : width));
-        line = line.slice(breaksAtSpace ? space + 1 : width);
+        const spaceUpToWidth = line.lastIndexOf(' ', width), breaksAtSpace = spaceUpToWidth >= firstBreak;
+        rows.push(line.slice(0, breaksAtSpace ? spaceUpToWidth : width));
+        line = line.slice(breaksAtSpace ? spaceUpToWidth + 1 : width);
     }
     return [...rows, line];
 }
@@ -316,7 +317,7 @@ const LEVEL_SCHEMA = {
 };
 const BRANCH_SCHEMA = {
     id: branchId, nativeRole: () => true, displayName: title, rulesName: optional(title), direction: value => value === 'up',
-    levels: levels => isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
+    levels: levels => isArray(levels) && intRange(levels.length, 1, MAX_SOKOBAN_LEVELS) && distinct(idsOf(levels))
         && LEVEL_STATE_KEYS.every(field => distinct(levels.map(level => level[field]).filter(key => key !== undefined)))
         && levels.every(level => matchesSchema(level, LEVEL_SCHEMA)),
     conducts: conducts => conducts == null || (isArray(conducts) && conducts.length <= 4

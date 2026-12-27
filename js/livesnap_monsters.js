@@ -2,7 +2,7 @@
 import * as C from './livesnap_codecs.js';
 import { savedVaultCorridorTerrain } from './livesnap_map_levels.js';
 import { depth, ledger_no } from './dungeon.js';
-import { NH, game, listNodes, stateRoot } from './runtime.js';
+import { game, listNodes, stateRoot } from './runtime.js';
 import { permonstTemplate } from './makemon.js';
 
 export const levelAddress = {
@@ -10,7 +10,7 @@ export const levelAddress = {
     dec: wire => C.levelId.dec(wire?.levelId ?? null),
 };
 export const arrival = C.vocabulary.arrivalMode;
-const MIGR_LEFTOVERS = 8192;
+const MIGR_LEFTOVERS = 8192, FCSIZ = 101, MTSZ = 4, I_SPECIAL = 536870912;
 const MSLOW = 1, MFAST = 2;
 const monsterSpeed = C.choicePairs([['slowed', MSLOW], ['normal', 0], ['fast', MFAST]], 0);
 const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
@@ -181,7 +181,7 @@ const VAULT_GUARD = C.fieldsOf(C.int, {
     parentMonster,
     restoreCursor: "fcbeg",
     constructedLength: constructedLengthField,
-    fakeCorridor: ["", C.sliceToCountOnExport('fakecorr', constructedLengthField, fakeCorridorCell, { padOnImportTo: NH.FCSIZ, empty: emptyCorridorCell }), []],
+    fakeCorridor: ["", C.sliceToCountOnExport('fakecorr', constructedLengthField, fakeCorridorCell, { padOnImportTo: FCSIZ, empty: emptyCorridorCell }), []],
     vaultRoom: ["vroom", C.prefixed('room')],
     goal: ["", C.coord('gdx', 'gdy')],
     previousPosition: ["", C.coord('ogx', 'ogy')],
@@ -209,7 +209,7 @@ function placementOf(mon, ctx) {
         : ctx.following?.has(mon) ? 'following' : 'floor';
 }
 const isMigratingOrLimbo = mon => !!(mon.mstate & MON_MIGRATING);
-const trackSlots = fill => Array.from({ length: NH.MTSZ }, fill);
+const trackSlots = fill => Array.from({ length: MTSZ }, fill);
 const migratingOrLimbo = (path, codec, wireDefault) => [path, {
     enc: (val, ctx, mon) => isMigratingOrLimbo(mon) ? codec.enc(val, ctx, mon) : undefined,
     dec: (wire, ctx, mon, cur) => wire !== undefined && isMigratingOrLimbo(mon) ? codec.dec(wire, ctx, mon, cur) : undefined,
@@ -299,7 +299,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     /* A statue trap's model dies with its pack emptied by hand (trap.c:404-413): only carried bits are an aggregate. */
     wornMask: ["misc_worn_check", {
         enc: (mask, ctx, mon) => {
-            const baseMask = mask & ~NH.I_SPECIAL;
+            const baseMask = mask & ~I_SPECIAL;
             return C.int64.enc(mon.mhp > 0 ? baseMask : (baseMask & carriedWorn(mon)));
         },
         dec: Number,
@@ -324,7 +324,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     arrivalMode: migratingOrLimbo('mtrack.0.x', arrival),
     preferredPosition: migratingOrLimbo('mtrack.1', C.point),
     originLevel: migratingOrLimbo('mtrack.2', levelAt('x', 'y')),
-    gearRecheckPending: ["misc_worn_check", C.maskBit(NH.I_SPECIAL), false],
+    gearRecheckPending: ["misc_worn_check", C.maskBit(I_SPECIAL), false],
     speciesLeftovers: ["migflags", C.maskBit(MIGR_LEFTOVERS), false],
     unmodeledState: ["", C.derived((mon, ctx) => {
         const modeledStateBits = PLACEMENT_BITS[placementOf(mon, ctx)] | transit.dec(transit.enc(mon.mstate));
