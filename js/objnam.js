@@ -1,3 +1,5 @@
+export { OC_NAME, MKOBJ_OC_CLASS, OC_COST };
+stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
 // Phase II extension rules (API.md Section 2):
 //   - `identified: true` artifacts: obj_is_pname() exempts `bknown` and (for Is_box) `lknown`
 //     when testing not_fully_identified(), keeping proper-name formatting without revealing curse/lock.
@@ -52,7 +54,6 @@ import { OC_NAME } from './oc_name_data.js';
 import { OC_DESCR } from './oc_descr_data.js';
 import { OC_CHARGED, OC_COST } from './oc_cost_data.js';
 // Native prototype columns for extension object and artifact names.
-export { OC_NAME, MKOBJ_OC_CLASS, OC_COST };
 import { hard_helmet, oc_armcat, doffing, donning } from './do_wear.js';
 import { permonstTemplate, monPmname } from './makemon.js';
 import { name_to_mon } from './mondata.js';
@@ -4089,6 +4090,9 @@ export function not_fully_identified(otmp) {
  *
  * LARGE_BOX / CHEST / BAG_OF_TRICKS_OTYP are already declared at the top of
  * this file with the right values, so both bodies read them by name. */
+function Is_container_otyp(otyp) {
+    return (otyp >= LARGE_BOX && otyp <= BAG_OF_TRICKS_OTYP);
+}
 function Is_box_otyp(otyp) {
     return (otyp === LARGE_BOX || otyp === CHEST);
 }
@@ -4686,6 +4690,10 @@ function _bimanual(otmp) {
  * erosion write.  js/mklev.js:1089 already exports this exact body; it is
  * retained here for naming's class filter. is_weptool (obj.h) is
  * `oclass == TOOL_CLASS && objects[otyp].oc_skill != P_NONE`. */
+const _MAT_LIQUID = 1, _MAT_WOOD = 8, _MAT_IRON = 11, _MAT_COPPER = 13,
+      _MAT_GLASS = 19, _MAT_PLASTIC = 18, _MAT_DRAGON_HIDE = 10;
+const FIRE_RES_OBJNAM = 1, WAN_FIRE_OTYP = 430;
+function _mat(otyp) { return MKOBJ_OC_MATERIAL[otyp] | 0; }
 const CRYSKNIFE_OTYP = 43;
 function _erosion_matters(o) {
     const oc = o.oclass | 0;
@@ -5184,7 +5192,6 @@ const HAND_D = 6; /* body_part.h HAND */
  * list; that is exactly what minimal_xname's own comment at :1060 says. */
 let _xname_bpoff = 80;
 let _xname_ptr = 0;
-stateRoot(() => [_xname_bpoff, _xname_ptr], saved => { [_xname_bpoff, _xname_ptr] = saved; });
 function _xname_flags_body(obj, cxn_flags, side_effects) {
     const ptr = nextobuf();
     obufWrite(ptr + PREFIX, '');

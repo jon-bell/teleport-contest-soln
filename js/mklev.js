@@ -837,7 +837,6 @@ function sgn_mklev(n) {
 }
 // C ref: engrave.c — minimal engraving storage for wipe_engr_at
 const _engr_map = new Map();
-stateRoot(_engr_map);
 
 // C ref: rumors.c get_rnd_line — pick a line from a pre-built section by random byte offset.
 // lines: array of decoded text lines, offsets: cumulative byte offset array (len = lines.length+1),
@@ -1149,6 +1148,7 @@ export function clear_level_structures(newMapseen = false) {
 
 // C ref: mklev.c makelevel()
 /* C decl.c level_status_init(): making/loading state of the current level; not saved. */
+stateRoot(_engr_map);
 export function level_status_init(phase) {
     game.level_status = { making: 0, loading: 0, shkready: 0, ready: 0, ...phase };
 }
