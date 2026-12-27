@@ -1,10 +1,9 @@
 // Extension API: hero, movement, objects, state; map/design and monster domains below.
 import { buildMapApi, requireMapSquareOrThrowTypeError, isMapPair, isWater, nativeText, assertTypeError } from './ext_api_map.js';
 import { buildMonsterApi, monsterView, liveMonsters, liveMonster, canMoveMonster } from './ext_api_monster.js';
-import { NH, ext, game, listNodes, canspotmon, Hallucination, newsym, restore_command_topline } from './play.js';
+import { NH, ext, game, listNodes, canspotmon, Hallucination, newsym, restore_command_topline, pline } from './play.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
-import { pline } from './pline.js';
 import * as Cmd from './cmd.js';
 import { m_at } from './uhitm.js';
 import { goodpos, rloc_to, teleds } from './teleport.js';

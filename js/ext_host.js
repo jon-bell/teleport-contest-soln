@@ -300,41 +300,39 @@ function module_entry_url({ id, files, entry }) {
 // ── The replaced branch ───────────────────────────────────────────────────
 // What a `definition` and each of its levels may hold.
 const LEVEL_STATE_KEYS = 'completionState floatState stashState reflectionState'.split(' ');
-const DEFINITION_FIELDS = 'id nativeRole displayName rulesName conducts direction levels'.split(' ');
-const LEVEL_FIELDS = ['id', 'displayName', 'waterNames', 'build', ...LEVEL_STATE_KEYS];
 const branchId = isString(/^[a-z][a-z0-9-]{1,31}$/);
 const stateKey = isString(/^[a-z][a-z0-9_]{1,31}$/);
 const title = isString(/^[ -~]{1,40}$/);
+const optional = test => value => value === undefined || test(value);
+const waterArea = a => isArray(a) && a.length === 4
+    && intRange(a[0], 0, 79) && intRange(a[2], a[0], 79) && intRange(a[1], 0, 20) && intRange(a[3], a[1], 20);
+const matchesSchema = (record, schema) => keys(record).every(field => hasOwn(schema, field))
+    && entries(schema).every(([field, valid]) => valid(record[field]));
+const LEVEL_SCHEMA = {
+    id: branchId, displayName: optional(title), build: value => typeof value === 'function',
+    completionState: stateKey, floatState: optional(stateKey), stashState: optional(stateKey), reflectionState: optional(stateKey),
+    waterNames: optional(names => isArray(names) && names.length > 0
+        && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(waterArea)(area))),
+};
+const BRANCH_SCHEMA = {
+    id: branchId, nativeRole: () => true, displayName: title, rulesName: optional(title), direction: value => value === 'up',
+    levels: levels => isArray(levels) && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
+        && LEVEL_STATE_KEYS.every(field => distinct(levels.map(level => level[field]).filter(key => key !== undefined)))
+        && levels.every(level => matchesSchema(level, LEVEL_SCHEMA)),
+    conducts: conducts => conducts == null || (isArray(conducts) && conducts.length <= 4
+        && distinct(conducts.map(conduct => conduct.state))
+        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text))),
+};
 
 function check_definition({ definition: branch, replaces }) {
-    const only = (record, fields) => keys(record).every((field) => fields.includes(field));
     const levels = branch.levels ?? [];
-    const optional = (value, test) => value === undefined || test(value);
-    const conducts = branch.conducts ?? [];
-    // each state key a level may name: a key, and no two levels the same one
-    const uniqueStateKeys = field => {
-        const names = levels.map(level => level[field]).filter(key => key !== undefined);
-        return distinct(names) && names.every(stateKey);
-    };
-    const waterArea = a => isArray(a) && a.length === 4
-        && intRange(a[0], 0, 79) && intRange(a[2], a[0], 79) && intRange(a[1], 0, 20) && intRange(a[3], a[1], 20);
     const isNativeDungeonLevel = (id) => DUNGEON_LUA_TABLE.some((d) => d.levels.some((l) =>
         id === l.name || Array.from({ length: l.nlevels ?? 0 }, (_, i) => `${l.name}-${i + 1}`).includes(id)));
-    const hasLevels = isArray(levels);
     const badBranch = 'its definition is not a valid one-to-five level branch';
-    const validHeader = only(branch, DEFINITION_FIELDS) && branchId(branch.id)
-        && title(branch.displayName) && optional(branch.rulesName, title) && branch.direction === 'up'
-        && hasLevels && intRange(levels.length, 1, 5) && distinct(idsOf(levels))
-        && LEVEL_STATE_KEYS.every(uniqueStateKeys)
-        && isArray(conducts) && conducts.length <= 4 && distinct(conducts.map((conduct) => conduct.state))
-        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text));
-    const validLevels = hasLevels && levels.every((level) => only(level, LEVEL_FIELDS) && branchId(level.id)
-        && level.completionState !== undefined && typeof level.build === 'function' && optional(level.displayName, title)
-        && optional(level.waterNames, (names) => isArray(names) && names.length > 0
-            && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(area, waterArea))));
-    if (hasLevels && levels.some((level) => isNativeDungeonLevel(level.id)))
+    const validBranch = matchesSchema(branch, BRANCH_SCHEMA);
+    if (isArray(levels) && levels.some(level => isNativeDungeonLevel(level.id)))
         invalid(`${badBranch}: level id collides with native dungeon level (refused)`);
-    if (!validHeader || !validLevels)
+    if (!validBranch)
         invalid(badBranch);
     if (branch.nativeRole !== (replaces ?? 'sokoban'))
         invalid(`its definition replaces ${branch.nativeRole}, but module.json says ${replaces}`);

@@ -1,4 +1,5 @@
 import ext from './ext.js';
+import { prepare_mon_detach } from './mon.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';
@@ -64,7 +65,6 @@ import { acurr, exercise, change_luck, adjalign, adjattrib, minuhpmax, setuhpmax
 import { losexp } from './exper.js';
 /* dofiretrap's Underwater/Drain_resistance guards (trap.c:4247, :4291). */
 import { HALF_PHDAM, DRAIN_RES, MON_DETACH, SHOPBASE, UTOTYPE_FALLING, UTOTYPE_NONE } from './const.js';
-import { prepare_mon_detach } from './mon.js';
 import { canseemon, canspotmon, newsym, map_trap, tmp_at, obj_to_glyph, remembered_glyph_is_invisible, unmap_object, Unaware as _trap_Unaware, feel_newsym, map_invisible, shieldeff, topl_force_break_now, flush_pending_messages } from './display.js';
 import { bot } from './botl.js';
 import { pline, pline_xy, Norep, You_hear, You_hear as _trap_You_hear, livelog_printf } from './pline.js';

@@ -214,19 +214,11 @@ const migrating = (path, codec, wireDefault) => [path, {
     enc: (val, ctx, mon) => isMigratingMonster(mon) ? codec.enc(val, ctx, mon) : undefined,
     dec: (wire, ctx, mon, cur) => wire !== undefined && isMigratingMonster(mon) ? codec.dec(wire, ctx, mon, cur) : undefined,
 }, wireDefault];
-const onLevel = (path, codec, fallback, wireDefault) => [path, {
-    enc: (val, ctx, mon) => isMigratingMonster(mon) ? fallback : codec.enc(val, ctx, mon),
-    dec: (wire, ctx, mon, cur) => wire !== undefined && !isMigratingMonster(mon) ? codec.dec(wire, ctx, mon, cur) : undefined,
-}, wireDefault];
 const levelPair = (codec, dungeon, level) => ({
     enc: target => codec.enc({ dnum: target?.[dungeon], dlevel: target?.[level] }),
     dec: (wire, ctx, owner, target) => { ({ dnum: target[dungeon], dlevel: target[level] } = codec.dec(wire)); },
 });
 export const levelAt = (dungeon, level) => levelPair(levelAddress, dungeon, level);
-const MONSTER_TRACK = {
-    enc: track => trackSlots((_, i) => C.point.enc(track?.[i])),
-    dec: wire => wire.map(C.point.dec),
-};
 
 const MONSTER_STATUSES = C.recordOf(C.flag, {
     female: true,
@@ -271,8 +263,14 @@ export const MONSTER = C.fieldsOf(C.int, {
         enc: (mon, ctx) => placementOf(mon, ctx) === 'floor' || mon.mx || mon.my ? [mon.mx | 0, mon.my | 0] : null,
         dec: (wire, ctx, mon) => { [mon.mx, mon.my] = wire ?? [0, 0]; },
     }, null],
-    believedHeroPosition: onLevel('', C.coord('mux', 'muy'), [0, 0]),
-    track: onLevel('mtrack', MONSTER_TRACK, [], []),
+    believedHeroPosition: ["", {
+        enc: mon => isMigratingMonster(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0],
+        dec: (wire, ctx, mon) => { if (wire !== undefined && !isMigratingMonster(mon)) [mon.mux, mon.muy] = wire; },
+    }],
+    track: ["mtrack", {
+        enc: (track, ctx, mon) => isMigratingMonster(mon) ? [] : trackSlots((_, i) => C.point.enc(track?.[i])),
+        dec: (wire, ctx, mon) => wire !== undefined && !isMigratingMonster(mon) ? wire.map(C.point.dec) : undefined,
+    }, []],
     goal: ["mgoal", C.point],
     hitPoints: "mhp",
     maximumHitPoints: "mhpmax",
