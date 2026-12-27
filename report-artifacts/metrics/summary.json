@@ -45,6 +45,36 @@
       "multi_burst_median_min": 9.2,
       "multi_burst_mean_min": 18.43,
       "estimated_total_keyboard_hours": 59.1
+    },
+    "deduplicated_funnel": {
+      "raw_repl_inputs": 950,
+      "ui_control_and_redacted_paste": 184,
+      "duplicate_resends_within_15m": 27,
+      "unique_substantive_inputs": 752,
+      "micro_nudges_le_3_words": 185,
+      "phrases_ge_4_words": 567,
+      "real_directives_ge_10_words": 385,
+      "paragraph_steers_ge_20_words": 201,
+      "deduplicated_typed_words": 10625,
+      "pure_typing_hours_at_40wpm": 4.4
+    },
+    "claude_active_turn_bursts_5m_gap": {
+      "idle_boundary_min": 5,
+      "deduplicated_core_inputs": 817,
+      "total_bursts": 527,
+      "single_message_dropins": 360,
+      "single_message_share_pct": 68.3,
+      "multi_turn_bursts": 167,
+      "multi_turn_median_min": 2.1,
+      "multi_turn_mean_min": 2.79,
+      "multi_turn_max_min": 15.3,
+      "sum_multi_turn_span_hours": 7.76,
+      "est_active_attention_hours_30s_to_60s_per_dropin": [
+        10.5,
+        13.2
+      ],
+      "unattended_commit_share_outside_5m_burst_pct": 93.1,
+      "deep_interactive_bursts_count": 9
     }
   },
   "automated_runs_logged_on_vm": {

@@ -48,10 +48,15 @@ This directory archives secret-scrubbed human–agent interaction histories, cle
 
 ## Directory Layout
 
+- [`REFLECTION_REVISED.md`](REFLECTION_REVISED.md) — Revised & substantiated contest reflection draft with Appendices A–E
+- [`STEERING_ANALYSIS.md`](STEERING_ANALYSIS.md) — Deep empirical analysis of prompts, deduplicated funnel (`385` directives ≥10w, `~4.4h` typing), tight 5-min active-turn bursts (`~10.5–13.2h` attention, `93.1%` unattended commits), intent taxonomy, and human-rescue tax
 - [`metrics/`](metrics/) — Machine-readable summaries and cadence tables:
-  - `summary.json` — Aggregate counts, episode statistics, and redaction log
+  - `summary.json` — Aggregate counts, deduplicated funnel, 5-min active-turn burst stats, and redaction log
   - `human-prompts-all.csv` — Unified chronological table of all 950 human inputs across Claude, Kiro, Cursor, and Codex
-  - `daily-cadence.csv`, `weekly-cadence.csv`, `episodes.csv`, `monthly-leverage.csv`
+  - `prompt-intent-coded.csv` — All 766 substantive prompts coded by mutually exclusive steering intent & friction tags
+  - `episodes.csv`, `episode-archetypes.csv` — All 527 tight 5-min active-turn bursts (May 2 – Aug 12, deduplicated)
+  - `unattended-streaks.csv` — All 86 unattended inter-prompt commit streaks (`≥10` commits)
+  - `daily-cadence.csv`, `weekly-cadence.csv`, `monthly-leverage.csv`
 - [`human-transcripts/`](human-transcripts/) — Secret-scrubbed human interaction histories and transcripts:
   - `claude/` — `history-contest.jsonl` and chronological `history-contest.md` (844 entries across `teleport-contest`, `tp-infra`, `tp2`)
   - `kiro/` — Clean Markdown + JSON transcripts for all 4 May 2 human sessions, plus scrubbed full tool-call logs in `raw/*.jsonl.gz`
