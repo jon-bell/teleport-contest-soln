@@ -1,4 +1,8 @@
 import { NH, ext } from './runtime.js';
+import { noit_The_Monnam } from './do_name.js';
+import { extract_from_minvent as stripWornExtrinsicsAndExtract } from './worn.js';
+import { prepare_mon_detach } from './mon.js';
+import { MONS_CWT } from './mklev.js';
 import { xname } from './do_wear.js'; // re-export of objnam.js
 import { Monnam, mon_nam } from './do_name.js';
 import { You_feel, You, pline_mon } from './pline.js';
@@ -78,7 +82,6 @@ import { select_rwep } from './weapon.js';
 import { ammo_and_launcher as ammo_and_launcher_dm } from './hold_another_object.js';
 import { nomul as nomul_dm } from './hack.js';
 import { x_monnam, hliquid, noit_Monnam, some_mon_nam } from './do_name.js';
-import { noit_The_Monnam } from './do_name.js';
 import { game, wizard } from './gstate.js';
 /* C do_name.c Mgender()/pmname(): the real bodies, not file-local copies. */
 import { Mgender as Mgender_dm, pmname as pmname_dm } from './do_name.js';
@@ -88,8 +91,7 @@ import { dist2, s_suffix, upstart } from './hacklib.js';
 import { couldsee as couldsee_vision, clear_path, do_clear_area, cansee, recalc_block_point } from './vision.js';
 import { gettrack, hastrack } from './track.js';
 import { t_at } from './trap.js';
-import { find_mac as find_mac_mon, extract_from_minvent as extract_from_minvent_tp,
-    extract_from_minvent as stripWornExtrinsicsAndExtract } from './worn.js';
+import { find_mac as find_mac_mon, extract_from_minvent as extract_from_minvent_tp } from './worn.js';
 import { pushRngLogEntry } from './rng.js';
 import { obj_stop_timers, obj_split_timers, end_burn } from './timeout.js';
 import { IS_ROOM, OBJ_FREE, OBJ_DELETED, OBJ_MINVENT, OBJ_FLOOR, W_WEP, W_ARMS, W_SADDLE, SHOPBASE, IRONBARS, IS_OBSTRUCTED, IS_TREE, ERODE_NONE, ERODE_CORRODE, ERODE_RUST, ERODE_BURN, EF_GREASE, EF_VERBOSE, PASSES_WALLS } from './const.js';
@@ -151,10 +153,8 @@ import { Adjmonnam as Adjmonnam_gz } from './do_name.js';
 import { resists_blnd as resists_blnd_gz } from './mondata.js';
 import { mhitm_ad_blnd as mhitm_ad_blnd_gz } from './uhitm.js';
 import { seemimic } from './mon.js';
-import { prepare_mon_detach } from './mon.js';
 import { resists_magm as resists_magm_dm, defended as defended_dm, Resists_Elem } from './mondata.js';
 import { slimeproof, M2_NEUTER, ROCK_CLASS, G_NOCORPSE, G_GENOD } from './mklev.js';
-import { MONS_CWT } from './mklev.js';
 import { erosion_matters } from './objnam.js';
 import { PM_GREEN_SLIME } from './pm.generated.js';
 import { is_rustprone, clone_mon_ml as clone_mon, split_mon_ml } from './mklev.js';

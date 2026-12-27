@@ -3,6 +3,8 @@
 //   - `ext.attack_refused()` checks `attack_monster`/`hero_attack_monster`; `ext.door()` wraps door lines.
 import { pline_started, NH, ext, stateRoot } from './play.js';
 import { OC_NAME } from './oc_name_data.js';
+import { copy_mextra } from './mon.js';
+import { YMonnam, noit_mon_nam } from './do_name.js';
 import { msgtype_type } from './options.js';
 import { nh_delay_output } from './animframes.js';
 import { fixup_oil, get_mtraits, free_omid, free_omonst, recreate_pile_at, replace_object, stone_object_type, stone_furniture_type, corpse_revive_type } from './mkobj.js';
@@ -11,7 +13,6 @@ import { sp_levchn_lookup, pline_mon } from './mklev.js';
 import { add_to_minv, set_corpsenm } from './mkobj.js';
 import { neweshk } from './shknam.js';
 import { dead_species, restore_cham, mongone, can_be_hatched } from './mon.js';
-import { copy_mextra } from './mon.js';
 import { monhp_per_lvl, container_weight, emits_light } from './makemon.js';
 import { dmgtype_fromattack } from './mondata.js';
 import { mcureblindness } from './muse.js';
@@ -237,7 +238,7 @@ import { DEAF, INVULNERABLE, PLNMSG_CAUGHT_IN_EXPLOSION, PLNMSG_TOWER_OF_FLAME,
          M_SEEN_COLD, M_SEEN_SLEEP, M_SEEN_DISINT, M_SEEN_ELEC, M_SEEN_REFL, LOST_EXPLODING,
          HALF_SPDAM } from './const.js';
 import { upstart } from './hacklib.js';
-import { YMonnam, noit_mon_nam } from './do_name.js';
+import { noname_monnam } from './do_name.js';
 import { ARTICLE_THE } from './const.js';
 import { cxname_singular } from './objnam.js';
 import { bare_artifactname, ansimpleoname } from './objnam.js';

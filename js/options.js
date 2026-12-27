@@ -1,4 +1,6 @@
 import { message_started, pline_more, menu_count_digit, ext, NH } from './play.js';
+import { reset_raw_mode } from './rawterm.js';
+import { OPTION_DEFINITIONS } from './options_data.js';
 // @ts-nocheck
 // options.js — Parse .nethackrc options.
 // C ref: options.c — handles OPTIONS=, BIND=, etc.
@@ -46,7 +48,6 @@ import { getlin, menuitem_invert_test, choose_windows } from './windows.js';
 import { c_eos, mungspaces, fuzzymatch, str_end_is, lowc } from './hacklib.js';
 import { nh_sprintf, docorner_status_rows, docorner_blank_utf8_captures, _threeStatusLines } from './display.js';
 import { pline } from './pline.js';
-import { reset_raw_mode } from './rawterm.js';
 import { optfn_sortdiscoveries_set, get_sortdisco } from './o_init.js';
 // C options.c:6768 match_optname compares names case-insensitively; keep
 // the native storage field (for example, flags.goldX) from the matched row.
@@ -2345,7 +2346,6 @@ export async function handler_autopickup_exception(preserveStatus = false) {
 // "Other settings" names, then the epilog — and display_nhwindow()s it.
 // GENERALCMD, display channel only: no turn, no RNG.
 import { ALLOPT } from './optlist.js';
-import { OPTION_DEFINITIONS } from './options_data.js';
 import { get_configfile } from './cfgfiles.js';
 import { game } from './gstate.js';
 import { display_text_window } from './com_pager.js';

@@ -11,6 +11,8 @@ import { pline_started, pline_more, checkpoint_topline, NH, ext, immutableCopy }
 //     back to enexto_out() (logging impossible() if none), then printing dfr_post_msg.
 //   - `hero_climb` hook: doup() ('<') calls ext.hook('hero_climb', ...) before "You can't go up here.".
 import { add_to_migration, extract_nobj } from './mkobj.js';
+import { maybe_set_terrain_effects } from './mon.js';
+import { menu_heads_tagged } from './tty_menu.js';
 import { Soundeffect } from './mon.js';
 import { on_level } from './dungeon.js';
 // do.js — C ref: do.c.
@@ -86,7 +88,6 @@ import { fumaroles, movebubbles } from './mkmaze.js';
 import { dmonsfree } from './mon.js';
 import { MKOBJ_OC_MATERIAL, MKOBJ_OC_OPROP, MKOBJ_OC_SKILL } from './mkobj_erosion_meta.js';
 import { healmon, iter_mons as iter_mons_real, kill_genocided_monsters, newcham, set_ustuck } from './mon.js';
-import { maybe_set_terrain_effects } from './mon.js';
 import { NHCB_LVL_LEAVE, nh_callback_run, tutorial } from './nhlua.js';
 import { oinit } from './o_init.js';
 import { an, doname, otense, vtense, yobjnam } from './objnam.js';
@@ -117,7 +118,7 @@ import { run_timers } from './timeout.js';
 import { initrack } from './track.js';
 import { selftouch as _gl_selftouch, clamp_hole_destination, climb_pit, delfloortrap, deltrap, dotrap, fill_pit, reset_utrap, seetrap, t_at, water_damage } from './trap.js';
 import { m_dowear as _fl_m_dowear, bypass_objlist, nxt_unbypassed_obj } from './worn.js';
-import { menu_heading_text, menu_heads_tagged } from './tty_menu.js';
+import { menu_heading_text } from './tty_menu.js';
 import { m_at, mon_nam, more_experienced } from './uhitm.js';
 import { monmightthrowwep as _fl_monmightthrowwep, dmgval } from './weapon.js';
 import { minstapetrify } from './trap.js';

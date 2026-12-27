@@ -5,6 +5,7 @@
 //   - Livesnap derivation: adj_erinys(abuse) is called by js/livesnap.js importRecord().
 import { NH, ext, stateRoot } from './runtime.js';
 import { Flying, Levitation } from './do_wear.js';
+import { monkilled_dies } from './trap.js';
 import { discard_minvent, obj_nexto } from './mkobj.js';
 // mon.js — C ref: mon.c.
 import { obj_resists } from './zap.js';
@@ -74,6 +75,7 @@ import { discover_object as lifesave_discover_object, objdescr_is } from './o_in
 import { The as The_rc, ansimpleoname, distant_name as distant_name_nc, doname as doname_nc, makeplural, vtense, xname } from './objnam.js';
 import { oname } from './do_name.js';
 import { is_quest_artifact, quest_info } from './questpgr.js';
+import { OC_WEIGHT } from './oc_weight.generated.js';
 import { impossible as lifecycle_impossible } from './pline.js';
 import { PM_SCORPIUS, PM_SCORPION, PM_AIR_ELEMENTAL, PM_ASMODEUS, PM_BABY_PURPLE_WORM, PM_BALROG, PM_BARBARIAN, PM_BLACK_UNICORN, PM_BLACK_UNICORN as PM_BLACK_UNICORN_MC, PM_CAVEMAN, PM_CHICKATRICE, PM_COCKATRICE, PM_DISPATER, PM_DWARF, PM_ELF, PM_FIRE_ELEMENTAL, PM_FLOATING_EYE, PM_FOG_CLOUD, PM_GELATINOUS_CUBE, PM_GIANT, PM_GNOME, PM_GRAY_DRAGON, PM_GRAY_OOZE as PM_GRAY_OOZE_MK, PM_GRAY_UNICORN, PM_GREEN_SLIME, PM_GREMLIN as PM_GREMLIN_ML, PM_GRID_BUG, PM_HEZROU, PM_HORNED_DEVIL, PM_HUMAN_WEREJACKAL, PM_HUMAN_WERERAT, PM_HUMAN_WEREWOLF, PM_IRON_GOLEM as PM_IRON_GOLEM_ML, PM_JELLYFISH, PM_KOBOLD, PM_LONG_WORM, PM_MAIL_DAEMON, PM_MANES, PM_MINOTAUR, PM_NEANDERTHAL, PM_NURSE, PM_ORC, PM_ORCUS, PM_OWLBEAR, PM_PONY, PM_PURPLE_WORM as PM_PURPLE_WORM_MK, PM_PYROLISK, PM_ROTHE, PM_SALAMANDER, PM_SHRIEKER, PM_STEAM_VORTEX, PM_VAMPIRE, PM_VAMPIRE_BAT, PM_VAMPIRE_LORD, PM_VIOLET_FUNGUS, PM_VLAD_THE_IMPALER, PM_VROCK, PM_WATCHMAN, PM_WATCH_CAPTAIN, PM_WEREJACKAL, PM_WERERAT, PM_WEREWOLF, PM_WHITE_UNICORN, PM_WHITE_UNICORN as PM_WHITE_UNICORN_MC, PM_WOLF, PM_YEENOGHU, PM_YELLOW_DRAGON as PM_YELLOW_DRAGON_MC } from './pm.generated.js';
 import { healup } from './potion.js';
@@ -5334,7 +5336,7 @@ import { PM_DEATH, PM_FLESH_GOLEM, PM_IRON_GOLEM, PM_LIZARD } from './pm.generat
 import { d } from './rnd.js'; // relocate-fns
 import { costly_spot } from './shk.js'; // relocate-fns
 import { dismount_steed } from './steed.js'; // relocate-fns
-import { monkilled_dies } from './trap.js'; // relocate-fns
+import { monkilled_trap } from './trap.js'; // relocate-fns
 import { AD_COLD, AD_DCAY, AD_DGST, AD_ELEC, AD_FIRE, AD_RUST, DEADMONSTER, M2_UNDEAD, MONS_MATTK, MZ_LARGE, NATTK_UH, POTION_CLASS, You_feel_uh, _LL_CONDUCT_UHITM, _ac_blind, _uh_dealloc_and_bump, _xk_hallu, completelyburns, completelyrots, completelyrusts, is_vampshifter_uh, sh_oc_bimanual } from './uhitm.js'; // relocate-fns
 import { wormgone } from './worm.js'; // relocate-fns
 import { mon_adjust_speed } from './worn.js'; // relocate-fns

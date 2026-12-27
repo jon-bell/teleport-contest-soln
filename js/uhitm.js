@@ -6846,6 +6846,9 @@ export async function hmon_hitmon(mon, obj, thrown, dieroll) {
 
 
 /* uhitm.c:1071 hmon_hitmon_weapon — dispatch melee vs ranged */
+async function _hmon_hitmon_do_hit(hmd, mon, obj, u, uwep) {
+    await hmon_hitmon_do_hit(hmd, mon, obj, _hmon_hitmon_weapon, _hmon_hitmon_misc_obj);
+}
 async function _hmon_hitmon_weapon(hmd, mon, obj, u, uwep) {
     if (_is_launcher_hmon(obj)
         || (!hmd.thrown && (_is_missile_hmon(obj) || _is_ammo_hmon(obj)))
@@ -7310,6 +7313,9 @@ function sticks_dm(ptr) { return sticks(ptr); }
  * exactly as C does before any of the disqualifying checks. */
 const ART_OGRESMASHER = 16; /* artilist.h */
 
+const LEATHER = 7;
+const is_flimsy_dm = (otmp) => (MKOBJ_OC_MATERIAL[otmp.otyp | 0] | 0) <= LEATHER
+    || (otmp.otyp | 0) === 78 ;
 export async function mhitm_knockback(magr, mdef, mattk, mhm, weapon_used) {
     const knockdistance = rn2(3) ? 1 : 2;
     let chance = 6;

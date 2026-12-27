@@ -1,5 +1,8 @@
 import ext from './ext.js';
 import { prepare_mon_detach } from './mon.js';
+import { o_on } from './invent.js';
+import { is_rottable as _is_rottable } from './mkobj.js';
+import { is_rustprone as _is_rustprone, is_corrodeable as _is_corrodeable, is_crackable as _is_crackable } from './mklev.js';
 import { M1_ANIMAL, M1_MINDLESS } from './mhitm.js';
 import { nh_delay_output } from './animframes.js';
 import { noit_Monnam } from './do_name.js';
@@ -77,9 +80,6 @@ import { makemon } from './makemon.js';
 import { engr_at } from './engrave.js';
 import { mpickobj } from './steal.js';
 import { sobj_at } from './invent.js';
-import { o_on } from './invent.js';
-import { is_rottable as _is_rottable } from './mkobj.js';
-import { is_rustprone as _is_rustprone, is_corrodeable as _is_corrodeable, is_crackable as _is_crackable } from './mklev.js';
 import { single_level_branch } from './dungeon.js';
 import { ordin } from './hacklib.js';
 import { maybe_unhide_at, wake_nearto } from './mon.js';
@@ -5644,6 +5644,7 @@ const _DWARVISH_CLOAK_OTYP = 141;
 const _W_ARMOR = W_ARM | W_ARMC | W_ARMH | W_ARMS | W_ARMG | W_ARMF | W_ARMU;
 const _W_ACCESSORY = W_RINGL | W_RINGR | W_AMUL | W_TOOL;
 const _W_WEP = W_WEP, _W_ART = 0x00001000;
+function _erode_material(otyp) { return MKOBJ_OC_MATERIAL[otyp | 0] | 0; }
 function _is_weptool(otmp) {
     /* C obj.h is_weptool: TOOL_CLASS && oc_skill != P_NONE (0). */
     return (otmp.oclass | 0) === _ERODE_TOOL_CLASS
@@ -5916,6 +5917,8 @@ const _IMM_M1_BREATHLESS = 0x00000400;
 const _IMM_SCROLL_CLASS = 9, _IMM_POTION_CLASS = 8, _IMM_SPBOOK_CLASS = 10;
 const _IMM_SCR_FIRE = 339, _IMM_SPE_FIREBALL = 368;
 const _IMM_AT_MAGC = 255, _IMM_AT_BREA = 12;
+const _IMM_MAT_IRON = 11;
+function _imm_is_rustprone(otmp) { return (MKOBJ_OC_MATERIAL[otmp.otyp | 0] | 0) === _IMM_MAT_IRON; }
 function _imm_is_floater(pm) { return pm.mlet === _IMM_S_EYE || pm.mlet === _IMM_S_LIGHT; }
 const is_floater = _imm_is_floater;
 function is_animal(ptr) { return !!((ptr?.mflags1 | 0) & M1_ANIMAL); }

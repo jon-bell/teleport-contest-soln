@@ -91,8 +91,12 @@ import { PLINE_NOREPEAT, OVERRIDE_MSGTYPE, MAX_MSG_HISTORY, def_warnsyms } from 
 import { game } from './gstate.js';
 import { message_started, topline_started } from './message_moves.js';
 export { matches_start, message_started, pline_started, pline_more, checkpoint_topline, topline_started } from './message_moves.js';
-import { nh_delay_output, anim_more_dismissed } from './animframes.js';
 import { utc } from './calendar.js';
+import { LOADSYMS } from './symbols.js';
+import { reset_raw_mode } from './rawterm.js';
+export { _show_remembered_glyph, _pline_stop, flush_screen_point, _show_swallow_sym, _hallucinating_dsp as Hallucination };
+import { nh_delay_output, anim_more_dismissed } from './animframes.js';
+import { getnow } from './calendar.js';
 import { nextmbuf } from './do_name.js';
 import { TER_DETECT, TER_MAP } from './const.js';
 import { nh_basename } from './files.js';
@@ -115,7 +119,6 @@ import { nh_snprintf, strNsubst, fuzzymatch, upstart, highc } from './hacklib.js
 import { Inhell } from './makemon.js';
 import { glyph_to_cmap, glyphmap } from './glyphs.js';
 import { symbol_name, primary_showsym, primary_unicode_symbol, rogue_showsyms, symset_cell, defsym_char, SYM_OFFSETS } from './symbols.js';
-import { LOADSYMS } from './symbols.js';
 import { see_wsegs, worm_seg_at, worm_known, detect_wsegs } from './worm.js';
 import { cansee, couldsee, vision_recalc, Blind, unblock_point } from './vision.js';
 import { rloc } from './teleport.js';
@@ -180,7 +183,6 @@ import { cosmic_display_push_owner as cosmic_push_owner_real, cosmic_display_pop
 import { rn2_on_display_rng } from './rnd.js';
 import { nhgetch } from './input.js';
 import { raw_print } from './rawterm.js';
-import { reset_raw_mode } from './rawterm.js';
 import { near_capacity } from './hack.js';
 import { describe_level_buf, on_level } from './dungeon.js';
 import { update_inventory, is_youmonst } from './mhitm.js';
@@ -259,7 +261,6 @@ export { bot, check_gold_symbol, max_rank_sz, rank_of, rank_to_xlev, timebot, xl
 export { COIN_CLASS_DISP, _ROLE_NAME_TO_IDX, _ROLE_RANKS, _capture_botl, _equipView, _hallucinating_dsp, _live_flying, _live_lev, _mon_mlevel, _statusLine1, _statusLine1Raw, _statusLine2, _statusLine2Parts }; // relocate-fns
 export { Norep, There, You, You_cant, You_feel, You_hear, You_see, Your, gamelog_add, livelog_printf, pline, pline_The, pline_mon, urgent_pline, verbalize } from './pline.js'; // relocate-fns
 export { _You, _disp_Blind, _live_deaf, _pline_body }; // relocate-fns
-export { _show_remembered_glyph, _pline_stop, flush_screen_point, _show_swallow_sym, _hallucinating_dsp as Hallucination };
 
 
 
