@@ -5395,7 +5395,7 @@ export async function weffects(obj) {
     const wandUsedUp = trackCurrentWandConsumption(obj);
     exercise(A_WIS, true);
     let disclose = false;
-    const dir = is_extension_wand(obj) ? NODIR : oc_dir_of(otyp);
+    const NODIR = 1, dir = is_extension_wand(obj) ? NODIR : oc_dir_of(otyp);
     if (g.u.usteed && dir !== NODIR && !(g.u.dx | 0) && !(g.u.dy | 0)
         && (g.u.dz | 0) > 0 && await zap_steed(obj)) {
         disclose = true;

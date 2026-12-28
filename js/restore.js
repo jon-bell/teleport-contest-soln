@@ -3,7 +3,8 @@ function restoreHidingUnderObjects(monster) {
     if (canHideUnderObjects && monster.mundetected)
         hideunder(monster);
 }
-import { NH, copyGraph, checkpoint_topline } from './play.js';
+import { copyGraph, checkpoint_topline } from './play.js';
+const TERRAIN_FALLOUT_MASK = 1879048192;
 import { clear_no_charge_outside_shop } from './mkobj.js';
 import * as Level from './mklev.js';
 import { regions_copy_snapshot } from './region.js';
@@ -332,7 +333,7 @@ export async function getlev(lev, restoreFloor = null) {
         if (mtmp.isshk) set_residency(mtmp, false);
     await find_lev_obj(g.fobj);
     for (let mtmp = g.fmon; mtmp; mtmp = mtmp.nmon) {
-        g.pending_terrain_effects |= mtmp.mstate & NH.TERRAIN_FALLOUT_MASK;
+        g.pending_terrain_effects |= mtmp.mstate & TERRAIN_FALLOUT_MASK;
         /* set some monst fields to sane values when coming from a bones file */
         if (ghostly)
             mtmp.movement = 0;

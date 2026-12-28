@@ -1,6 +1,6 @@
 const nonflyer_vs_liquid = 268435456, candrown_vs_liquid = 536870912, TERRAIN_FALLOUT_MASK = 1879048192;
 export function maybe_set_terrain_effects(mtmp) {
-    const mdat = mtmp.data;
+    const FOUNTAIN = 28, mdat = mtmp.data;
     if (!is_pool_or_lava(mtmp.mx, mtmp.my) && !Is_waterlevel(game.u.uz)
         && game.level.at(mtmp.mx, mtmp.my)?.typ !== FOUNTAIN)
         return;

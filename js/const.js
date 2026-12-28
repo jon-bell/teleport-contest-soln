@@ -1337,8 +1337,11 @@ export const MON_OBLITERATE = 0x80;
 export const MON_STILL_ARRIVING = 256;
 export const MON_PARKED = 512;
 export const TERRAIN_FALLOUT_MASK = 0x70000000;
-export const MON_OFF_MAP_BITS = MON_OFFMAP | MON_DETACH | MON_LIMBO | MON_MIGRATING
-    | MON_ENDGAME_FREE | MON_ENDGAME_MIGR | MON_BUBBLEMOVE | MON_PARKED;
+export const MON_OFF_MAP_BITS = (() => {
+    const MON_OFFMAP = 1, MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8, MON_BUBBLEMOVE = 16;
+    return MON_OFFMAP | MON_DETACH | MON_LIMBO | MON_MIGRATING
+        | MON_ENDGAME_FREE | MON_ENDGAME_MIGR | MON_BUBBLEMOVE | MON_PARKED;
+})();
 export const mon_offmap = (mon) => (mon.mstate & MON_OFF_MAP_BITS) !== 0;
 // Monster chain walks can still encounter dead or displaced monsters.
 // Test the native integer HP first, before consulting the placement bits.
@@ -2067,7 +2070,7 @@ export const WM_C_INNER = 2;
 
 // Maximum values
 export const MAXNROFROOMS = 40;
-export const SUBROOM_BASE = MAXNROFROOMS + 1; // leave space for the main-room sentinel
+export const SUBROOM_BASE = 41; // leave space for the main-room sentinel
 export const MAXDUNGEON = 16;
 export const MAXLEVEL = 32;
 // MAXOCLASSES: canonical home is objects.js; MAXMCLASSES: canonical home is symbols.js

@@ -4482,7 +4482,7 @@ function _xname_arm(obj, c, bufptr = null) {
          * column as a data table (js/mkobj_data.js's job, not this file's).
          * C draws NO RNG on either branch. */
         const mat = ext.material(obj);
-        const rock = (mat | 0) === MINERAL ? 'stone' : 'gem';
+        const MINERAL = 21, rock = (mat | 0) === MINERAL ? 'stone' : 'gem';
         if (!c.dknown) {
             buf = rock;
         } else if (!c.nn) {

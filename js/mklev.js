@@ -1045,6 +1045,7 @@ export function clear_level_structures(newMapseen = false) {
     carry_gbuf_across_level_rebuild(_oldLevelForGbuf, g.level);
     // lastseentyp is a separate C plane: clear_level_structures leaves it alone.
     // New levels clear it through init_mapseen; a wizard script reload keeps it.
+    const COLNO = 80, ROWNO = 21;
     for (let x = 0; x < COLNO; ++x)
         for (let y = 0; y < ROWNO; ++y)
             g.level.at(x, y).lastseentyp = newMapseen ? 0 : _oldLevelForGbuf?.at(x, y)?.lastseentyp ?? 0;
@@ -2148,7 +2149,7 @@ const MASSACRE_MONNAMES = [
 /* C sp_lev.c lspo_object — the montype name scan: the monster index and the
  * CORPSTAT gender flag of a gender-specific name. */
 function massacre_montype(name) {
-    const [MALE, FEMALE, NEUTRAL] = [0, 1, 2];
+    const MALE = 0, FEMALE = 1, NEUTRAL = 2, CORPSTAT_FEMALE = 1, CORPSTAT_MALE = 2;
     const genderFlag = [CORPSTAT_MALE, CORPSTAT_FEMALE, 0];
     for (let i = 0; i < MONS_PMNAMES_ROWS.length; i++) {
         const row = MONS_PMNAMES_ROWS[i];

@@ -703,6 +703,7 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
         /* C zap.c:3862-3867 — a tethered aklys animates as DISP_TETHER, not
          * DISP_FLASH; the glyph it leaves on the last square is the one the
          * player sees while the kill's --More-- is up (dothrow.c:1523). */
+        const DISP_TETHER = -3, DISP_FLASH = -4;
         tmp_at(_tetheredAklys ? DISP_TETHER : DISP_FLASH, obj_to_glyph(thrownObj));
     }
     /* C dothrow.c:1674 — even a zero-vector throw runs bhit (for example,
@@ -970,6 +971,7 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
         && (!_boomerangHandled || u.uswallow)) {
         const returnsToHero = rn2(100) !== 0;
         if (returnsToHero) {
+            const BACKTRACK = -1;
             if (_tetheredAklys) tmp_at(DISP_END, BACKTRACK);
             else if ((_throwDx || _throwDy) && (_lx !== u.ux || _ly !== u.uy)) {
                 tmp_at(DISP_FLASH, obj_to_glyph(_landedObj));
@@ -1011,6 +1013,7 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
                             makeplural_objnam(body_part(FOOT)));
                     }
                 } else {
+                    const KILLED_BY = 1;
                     let returnDamage = 1 + rnd(3);
                     if (_tetheredAklys)
                         await pline('Your tethered %s returns and hits your %s!',
@@ -2350,7 +2353,7 @@ async function mhurtle_step(mon, x, y) {
                 mon.mtame ? ARTICLE_YOUR : ARTICLE_A, 'hurtling',
                 EXACT_NAME | SUPPRESS_NAME, false)}`;
             // C writes the name even when instapetrify returns for resistance.
-            const killer = (game.svk ||= {}).killer ||= { format: KILLED_BY_AN };
+            const KILLED_BY_AN = 0, killer = (game.svk ||= {}).killer ||= { format: KILLED_BY_AN };
             killer.name = str;
             await instapetrify(str);
             newsym(u.ux, u.uy);

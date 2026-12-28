@@ -6,6 +6,7 @@ stateRoot(() => Uint32Array.from(EXTCMDLIST, e => e.flags), saved => {
 stateRoot(() => _getpos_menu_shown, saved => { _getpos_menu_shown = saved; });
 stateRoot(() => _win_next_id, saved => { _win_next_id = saved; });
 export function cmdq_answer(g, answer) {
+    const CQ_REPEAT = 1;
     if (!g.gi?.in_doagain) cmdq_add_key(CQ_REPEAT, answer.charCodeAt(0));
 }
 function empty_container(obj, isStatue) {
@@ -12789,6 +12790,7 @@ async function doborn_cmd() {
 
 async function doperminv_cmd() {
     const g = game;
+    const WC_PERM_INVENT = 134217728;
     if (g.windowprocs && !(g.windowprocs.wincap & WC_PERM_INVENT)) {
         await pline("Persistent inventory display is not supported by '%s'.",
                     g.windowprocs?.name || 'tty');
@@ -14334,7 +14336,7 @@ export async function rhack(key, resuming = false) {
         let tlist = cmdq_ec || g.gc.cmd_bind?.cmd;
         let res;
         if (tlist) {
-            const admitted = await can_do_extcmd(tlist);
+            const ECMD_OK = 0, ECMD_TIME = 1, admitted = await can_do_extcmd(tlist);
             if (!admitted) {
                 reset_cmd_vars(true);
                 res = ECMD_OK;
@@ -16001,7 +16003,7 @@ async function native_lookat(x, y) {
     /* pager.c:741-795 lookat() switches on glyph_at(): a secret door PAINTED as
      * a closed/open door cmap reads that door's defsym explanation ("closed
      * door"), not "wall" -- leave it to the cmap-default arm below. */
-    const _sdoorPaintedDoor = !!cell && ((cell.typ | 0) === SDOOR || (IS_WALL(cell.typ) && cell.typ !== DBWALL))
+    const SDOOR = 14, DBWALL = 12, _sdoorPaintedDoor = !!cell && ((cell.typ | 0) === SDOOR || (IS_WALL(cell.typ) && cell.typ !== DBWALL))
         && dglyph?.cls === GLYPHCLS_CMAP && _is_cmap_door(dglyph.cmap | 0);
     if (cell && !_wallPaintedCorr && !_sdoorPaintedDoor && ((IS_WALL(cell.typ) && cell.typ !== DBWALL) || (cell.typ | 0) === SDOOR || _doorAsWall)) {
         /* pager.c:707 lookat() dispatches on the PAINTED glyph.  A reveal_terrain
@@ -17836,7 +17838,7 @@ async function there_cmd_menu_self(x, y) {
         if (ttmp && ttmp.tseen && (ttmp.ttyp | 0) !== VIBRATING_SQUARE)
             items.push({ act: 'UNTRAP_HERE', txt: 'Attempt to disarm trap' });
     }
-    const jumping = u.uprops?.[JUMPING];
+    const JUMPING = 45, jumping = u.uprops?.[JUMPING];
     const heroCanJump = jumping?.intrinsic || jumping?.extrinsic || u.HJumping;
     if (heroCanJump)
         items.push({ command: 'dojump', txt: 'Jump' });
