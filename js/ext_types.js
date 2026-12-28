@@ -49,7 +49,6 @@ import { MONS, MON_HAS_WEAP_ATK, MONS_MSIZE, MONS_MR, MONS_MATTK, MONS_MSOUND, M
 import { find_objtype } from './sp_lev.js';
 import { ARTILIST, ARTI_NOGEN, OC_NAME, MKOBJ_OC_CLASS, OC_COST } from './objnam.js';
 import './artifact.js';
-import registry from '../phase2/state/nethack-5.0.0.json' with { type: 'json' };
 
 const NUM_OBJECTS = 481, NUMMONS = 383, NROFARTIFACTS = 33, NATTK = 6, NO_COLOR = 8;
 
@@ -63,7 +62,10 @@ const DEFAULT_DAMAGE_TYPE = 'physical';
 const RESISTANCE = { fire: 0, cold: 1, sleep: 2, disintegration: 3, shock: 4, poison: 5, acid: 6, stone: 7 };
 const SOUND = { silent: 0, bark: 1, mew: 2, roar: 3, growl: 5, squeak: 6, squawk: 7, chirp: 8,
     hiss: 9, buzz: 10, grunt: 11, neigh: 12, moo: 13, wail: 14 };
-export const MATERIAL_NAMES = registry.enums.material.map((m) => m.key);
+export const MATERIAL_NAMES = ['mysterious', 'liquid', 'wax', 'organic', 'flesh', 'paper',
+    'cloth', 'leather', 'wooden', 'bone', 'dragonhide', 'iron',
+    'metal', 'copper', 'silver', 'gold', 'platinum', 'mithril',
+    'plastic', 'glass', 'gemstone', 'stone'];
 const MATERIAL = Object.fromEntries(MATERIAL_NAMES.map((k, i) => [k, i]));
 const SPBOOK_CLASS = 10, COIN_CLASS = 12, BALL_CLASS = 15, CHAIN_CLASS = 16, VENOM_CLASS = 17;   // objclass.h
 // C bitmasks (monflag.h) and tuple indexes inside makemon_mons.json rows.
