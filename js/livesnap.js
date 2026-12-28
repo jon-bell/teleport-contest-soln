@@ -4,7 +4,7 @@ import { object } from './livesnap_objects.js';
 import { MONSTER, MONSTER_SHELL, levelAddress, restoreMonster } from './livesnap_monsters.js';
 import {
     ARTIFACT, BRANCH, DUNGEON, DUNGEON_NUMBERS, ENGRAVING, HERO_TRACK, KILLER, LEVEL_ANCHORS, LEVEL_FLAGS, LEVEL_MEMORY,
-    LEVEL_MEMORY_FLAGS, MONSTER_VITALITY, QUEST, SPECIAL_LEVEL, SQUEAKY_BOARD_MAX_NOTE_INDEX, TIMER, TRAP, TRAP_SHELL,
+    LEVEL_MEMORY_FLAGS, MONSTER_VITALITY, QUEST, SPECIAL_LEVEL, TIMER, TRAP, TRAP_SHELL,
     arrivalAreas, cemetery, delayedKillers, exclusions, fruits, glyph, lightSource, mapCell, objectDirection,
     objectTypeKnowledge, region, levelRoom, shopDamage, stairs as stairChain, waterLevel,
 } from './livesnap_map_levels.js';
@@ -94,6 +94,7 @@ export function exportPortableSave(config, topline) {
     return record;
 }
 
+const SQUEAKY_BOARD_MAX_NOTE_INDEX = 11;
 const refuse = why => { throw new Error(`livesnap: ${why}`); };
 
 // Preflight runs before the adapter closes the current session.

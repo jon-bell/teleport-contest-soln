@@ -6272,7 +6272,8 @@ export async function dozap() {
         obj = g.gc_current_wand;
         g.gc_current_wand = 0;
         if (damage !== 0) {
-            await losehp(_zap_Maybe_Half_Phys(damage), selfZapCause, NO_KILLER_PREFIX_ZAP);
+            await losehp(_zap_Maybe_Half_Phys(damage), selfZapCause,
+                NO_KILLER_PREFIX_ZAP);
         }
     }
     else {

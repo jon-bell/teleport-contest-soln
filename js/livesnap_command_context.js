@@ -78,27 +78,19 @@ export const resumableCommandWork = state => state.u.utotype || state.context.re
     || state.xlock?.usedtime || state.context.takeoff?.mask
     || (state.context.digging?.effort && state.context.digging.level?.dlevel > 0);
 export const COMMAND_CONTEXT = [
-    ...C.fields({
+    ...C.fieldsOf(C.flag, {
         wizardCount: ["no_of_wizards", C.int],
         runMode: ["run", C.vocabulary.commandRunMode, "none"],
         startingPet: ["startingpet_mid", C.idOrNull("monster"), null],
         startingPetSpecies: ["startingpet_typ", C.species, null],
-    }, 'context'),
-    ['currentFruit', 'svc.context.current_fruit', C.idOrNull('fruit'), null],
-    ...C.fields({
         mysteriousForceCounter: ["mysteryforce", C.int],
         randomizedEscapeIntroducer: ["rndencode", C.int],
         warningLevel: ["warnlevel", C.int],
         nextAttributeCheckMove: ["next_attrib_check", C.ifUnset(C.int64, 600)],
         nextClairvoyanceMove: ["seer_turn", C.int64],
-    }, 'context'),
-    ['lastSnickersneeMove', 'svc.context.snickersnee_turn', C.int64],
-    ['lastStethoscopeMove', 'context.stethoscope_seq', C.int64],
-    ['makeObjectTrapWarningCount', 'mkot_trap_warn_count', C.int],
-    ['tipsShown', 'context.tips', tipsShown],
-    ['jingle', 'context.jingle', C.text],
-    ['lockAttempt', 'xlock', lockAttempt, null],
-    ...C.fields({
+        lastStethoscopeMove: ["stethoscope_seq", C.int64],
+        tipsShown: ["tips", tipsShown],
+        jingle: C.text,
         digging: C.recordOf(C.flag, {
             effort: C.int,
             level: ["level", {
@@ -165,9 +157,6 @@ export const COMMAND_CONTEXT = [
                 },
             }, null],
         })],
-    }, 'context'),
-    ['polearm', 'svc.context.polearm', C.record({ lastTarget: ["hitmon", C.monsterRef, null] })],
-    ...C.fields({
         splitObjects: ["objsplit", C.recordOf(C.idOrNull("object"), {
             parent: "parent_oid",
             child: "child_oid",
@@ -195,8 +184,21 @@ export const COMMAND_CONTEXT = [
             seenUpClose: "total_seen_upclose",
             photographed: "total_photographed",
         })],
+        travel: true,
+        firstTravelStep: "travel1",
+        forceFight: "forcefight",
+        suppressPickup: "nopick",
+        monstersMoving: ["mon_moving", C.bool],
+        movementInProgress: "mv",
+        doorOpenedThisMonsterTurn: ["door_opened", C.bool],
+        resumeWish: "resume_wish",
     }, 'context'),
     ...C.fieldsOf(C.flag, {
+        currentFruit: ["svc.context.current_fruit", C.idOrNull("fruit"), null],
+        lastSnickersneeMove: ["svc.context.snickersnee_turn", C.int64],
+        makeObjectTrapWarningCount: ["mkot_trap_warn_count", C.int],
+        lockAttempt: ["xlock", lockAttempt, null],
+        polearm: ["svc.context.polearm", C.record({ lastTarget: ["hitmon", C.monsterRef, null] })],
         repeatCommand: ["gc.command_queue.1", C.linked(repeatEntry), []],
         extensions: ["", C.derived(() => ({})), {}],
         lastPushedBoulder: ["_bldrpush_oid", C.idOrNull("object"), null],
@@ -226,18 +228,8 @@ export const COMMAND_CONTEXT = [
                 state._save_hs = wire === null ? 0 : HUNGER.dec(wire);
             },
         }, null],
-    }),
-    ...C.fieldsOf(C.flag, {
-        travel: true,
-        firstTravelStep: "travel1",
-        forceFight: "forcefight",
-        suppressPickup: "nopick",
         madeAmulet: ["", C.dualSync('svc.context.made_amulet', 'context.made_amulet', C.bool), false],
-        monstersMoving: ["mon_moving", C.bool],
         heroMovesThisCycle: ["", C.constant(true), false],
-        movementInProgress: "mv",
         objectBypassesPresent: ["", C.dualSync('context.bypasses', 'svc.context.bypasses', C.flag), false],
-        doorOpenedThisMonsterTurn: ["door_opened", C.bool],
-        resumeWish: "resume_wish",
-    }, 'context'),
+    }),
 ];

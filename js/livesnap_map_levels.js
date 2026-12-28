@@ -585,7 +585,6 @@ const onlyForTrapTypes = (types, path, codec, wireDefault) => [path, {
     enc: (value, ctx, trap) => types.includes(trapKey.enc(trap.ttyp)) ? codec.enc(value, ctx) : undefined,
     dec: (wire, ctx, trap) => wire === undefined ? undefined : codec.dec(wire, ctx, trap),
 }, wireDefault];
-export const SQUEAKY_BOARD_MAX_NOTE_INDEX = 11;
 const DESTINATIONS = ['level teleporter', 'magic portal', 'trap door', 'hole'], PITS = ['pit', 'spiked pit'];
 export const TRAP = fieldsOf(flag, {
     id: ["", coordId('trap', 'tx', 'ty')],
@@ -605,14 +604,7 @@ export const TRAP = fieldsOf(flag, {
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
     adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int, 0),
-    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', {
-        enc: int.enc,
-        dec: wire => {
-            if (!Number.isInteger(wire) || wire < 0 || wire > SQUEAKY_BOARD_MAX_NOTE_INDEX)
-                throw new Error(`livesnap: squeaky board noteIndex out of range 0..${SQUEAKY_BOARD_MAX_NOTE_INDEX}`);
-            return int.dec(wire);
-        },
-    }, 0),
+    noteIndex: onlyForTrapTypes(['squeaky board'], 'tnote', int, 0),
 });
 export const TRAP_SHELL = () => ({ vl: {}, launch: { x: -1, y: -1 }, teledest: { x: -1, y: -1 }, tnote: 0, conjoined: 0,
     launch_otyp: 0, launch2: { x: 0, y: 0 }, ntrap: null });

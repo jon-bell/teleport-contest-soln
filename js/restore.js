@@ -720,7 +720,7 @@ export { first_getlev_place_monsters as restmonchn_place_diagnostics };
 async function find_lev_obj(fobj) {
     const chain = [];
     game.level_status.shkready = 1;
-    for (let obj = fobj; obj; obj = obj.nobj) chain.push(obj);
+    for (let o = fobj; o; o = o.nobj) chain.push(o);
     for (let i = chain.length - 1; i >= 0; i--) {
         const obj = chain[i];
         if (obj.no_charge && !costly_spot(obj.ox, obj.oy))

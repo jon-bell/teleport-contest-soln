@@ -4661,7 +4661,7 @@ export async function doname(obj) {
 export const DONAME_WITH_PRICE = 0x1;
 export const DONAME_VAGUE_QUAN = 0x2;
 export const DONAME_FOR_MENU = 0x4;
-const DONAME_MIXED_CORPSE_GENDER = 0x8;
+const DONAME_MIXED_CORPSE_GENDER = 8;
 export async function doname_vague_quan(obj) {
     return await doname_base(obj, DONAME_VAGUE_QUAN);
 }
