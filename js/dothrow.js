@@ -3,6 +3,7 @@ async function tether_comes_off() {
     await pline('The tether comes off your %s.', body_part(ARM));
     tmp_at(DISP_END, 0);
 }
+const THIT_MAT_GEMSTONE = 20;
 import { pline_more, msgtype_is_stop, ext } from './play.js';
 import { simpleonames } from './objnam.js';
 import { check_caitiff as checkKnightSamuraiConduct } from './uhitm.js';
@@ -998,7 +999,7 @@ export async function throwit(obj, wep_mask, twoweap, oldslot, st = null) {
                 if (_tetheredAklys) {
                     const _held = await addinv_before(_landedObj, _throwOldslot);
                     await encumber_msg();
-                    if (_held.owornmask & W_QUIVER_C) await setuqwep(null);
+                    const W_QUIVER_C = 512; if (_held.owornmask & W_QUIVER_C) await setuqwep(null);
                     if (cansee(_lx, _ly)) newsym(_lx, _ly);
                 }
                 if (!returnHitsArm) {
@@ -1547,7 +1548,6 @@ async function thit_gem_accept(mon, obj) {
 const THIT_M2_DOMESTIC = 0x00400000; /* monflag.h:144 */
 
 const THIT_MAT_VEGGY = 3;            /* objclass.h:16 VEGGY */
-const THIT_MAT_GEMSTONE = 20;
 
 const THIT_PM_MONKEY = 233, THIT_PM_APE = 234; /* pm.generated.js */
 

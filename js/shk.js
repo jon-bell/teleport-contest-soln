@@ -2790,7 +2790,7 @@ export function block_entry(x, y) {
     /* x,y must be in a shop room */
     const shops = in_rooms(x, y, SHOPBASE);
     const roomno = shops.length > 0 ? shops[0] : 0;
-    const shopIndex = roomno - ROOMOFFSET;
+    const ROOMOFFSET = 3, shopIndex = roomno - ROOMOFFSET;
     if (shopIndex < 0 || !IS_SHOP(shopIndex))
         return false;
 

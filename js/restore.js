@@ -1,5 +1,5 @@
 function restoreHidingUnderObjects(monster) {
-    const canHideUnderObjects = ((monster.data?.mflags1 | 0) & M1_CONCEAL) !== 0;
+    const M1_CONCEAL = 128, canHideUnderObjects = ((monster.data?.mflags1 | 0) & M1_CONCEAL) !== 0;
     if (canHideUnderObjects && monster.mundetected)
         hideunder(monster);
 }

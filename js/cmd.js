@@ -12,6 +12,7 @@ export function cmdq_answer(g, answer) {
 function empty_container(obj, isStatue) {
     return (Is_container(obj) || isStatue) && !obj.cobj && ext.obj(obj)?.holds !== false;
 }
+const EXT_CMD_UNKNOWN_COMMITS_MOVE = -2;
 function loot_sort(items, mode) {
     if (items.length < 2) return items;
     const half = items.length >> 1;
@@ -796,7 +797,7 @@ function extcmd_candidates(wizard) {
             continue;
         if (!wizard && (flags & WIZMODECMD_F))
             continue;
-        const autocompletes = !!(flags & AUTOCOMPLETE_F);
+        const AUTOCOMPLETE_F = 2, autocompletes = !!(flags & AUTOCOMPLETE_F);
         if (!autocompletes)
             continue;
         out.push(e.name);
@@ -1181,7 +1182,6 @@ async function tty_menu_pick_one_ext(entries, title, statusClipCol) {
 
 /* C ref: getline.c:303 suppress_history = TRUE, honoured at :217-220 — the "# cmd"
  * echo is never remembered in the message history. */
-const EXT_CMD_UNKNOWN_COMMITS_MOVE = -2;
 async function tty_get_ext_cmd() {
     const saved = game._topl_suppress_history;
     try {
@@ -3427,7 +3427,8 @@ async function flooreffects_fire_damage(obj, force, x, y) {
         return false;
 
     if (Is_container(obj) || otyp === _LD_STATUE) {
-        switch (ext.obj(obj) ? 0 : otyp) { /* a module box is neither chest nor large box */
+        const MODULE_BOX_DEFAULT_CHANCE = 0;
+        switch (ext.obj(obj) ? MODULE_BOX_DEFAULT_CHANCE : otyp) { /* a module box is neither chest nor large box */
         case _LD_STATUE:
         case _LD_ICE_BOX:
             return false; /* Immune */
@@ -5922,7 +5923,7 @@ async function getobj_pickinv_menu(allowedLets, countRef = null, xtraChoice = nu
         && !g.iflags?.force_invmenu && !g.iflags?.menu_requested) {
         const mesg = `- - ${xtraChoice}.`;
         Display.message_started(mesg);
-        const morc = await force_more(mesg, 45 /* HANDS_SYM */);
+        const HANDS_SYM = 45 /* HANDS_SYM */, morc = await force_more(mesg, HANDS_SYM);
         g._topl_win_stop = g._topl_win_stop_armed = false; /* wintty.c:2843 */
         if (morc === 45 && countRef) countRef.count = -1;
         if (morc === 45 || morc === 27 /* ESC */) return morc;
@@ -10530,7 +10531,7 @@ const _CB_TER_DETECT = 0x20; /* TER_DETECT, detect.c use_crystal_ball()/furnitur
  * (u.ulycn >= LOW_PM || hates_silver(youmonst.data)). */
 function _retouch_ag(obj) {
     const u = game.u || {};
-    return material(obj) === 14 /* SILVER */
+    const SILVER = 14 /* SILVER */; return material(obj) === SILVER
         && (((u.ulycn | 0) >= LOW_PM && (u.ulycn | 0) !== 0)
             || hates_silver(game.youmonst?.data || {}));
 }
@@ -11959,12 +11960,13 @@ function _sortloot_classify_core(obj, discovered) {
         break;
     }
     case _SL_TOOL_CLASS:
-        if (seen && discovered && !obj.mod_id && (otyp === 220 /*BAG_OF_TRICKS*/ || otyp === 252 /*HORN_OF_PLENTY*/))
+        { const BAG_OF_TRICKS = 220 /*BAG_OF_TRICKS*/, HORN_OF_PLENTY = 252 /*HORN_OF_PLENTY*/;
+        if (seen && discovered && !obj.mod_id && (otyp === BAG_OF_TRICKS || otyp === HORN_OF_PLENTY))
             k = 2; /* known pseudo-container */
         else if (Is_container(obj))
             k = 1; /* regular container or unknown bag of tricks */
         else
-            k = (!obj.mod_id && _SL_INSTRUMENTS.has(otyp)) ? 3 : 4;
+            k = (!obj.mod_id && _SL_INSTRUMENTS.has(otyp)) ? 3 : 4; }
         break;
     case _SORTLOOT_FOOD_CLASS:
         k = _sortloot_food_subclass(obj);
@@ -11984,7 +11986,7 @@ function _sortloot_classify_core(obj, discovered) {
     /* C invent.c:300-304 — discovery status. */
     // A seen module object always has its own name, even when its
     // native template has a user-assigned name.
-    if (obj.mod_id) return { subclass, disco: seen ? 4 : 1 };
+    if (obj.mod_id) { const DISCO_OWN_NAME = 4, DISCO_UNSEEN = 1; return { subclass, disco: seen ? DISCO_OWN_NAME : DISCO_UNSEEN }; }
     const un = (game._oc_uname && game._oc_uname[otyp] != null) ? game._oc_uname[otyp] : null;
     const disco = !seen ? 1
         : (discovered || !getObjDescr(otyp)) ? 4
