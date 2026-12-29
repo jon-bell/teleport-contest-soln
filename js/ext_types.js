@@ -58,7 +58,9 @@ export const MATERIAL_NAMES = ['mysterious', 'liquid', 'wax', 'organic', 'flesh'
     'plastic', 'glass', 'gemstone', 'stone'];
 const MATERIAL = Object.fromEntries(MATERIAL_NAMES.map((k, i) => [k, i]));
 const SPBOOK_CLASS = 10, COIN_CLASS = 12, BALL_CLASS = 15, CHAIN_CLASS = 16, VENOM_CLASS = 17;   // objclass.h
-const isTypeName = isString(/^[ -9;-~]{1,40}$/);
+const MAX_TYPE_NAME_LEN = 40;
+const isTypeName = value => typeof value === 'string' && value.length >= 1 && value.length <= MAX_TYPE_NAME_LEN
+    && /^[ -9;-~]+$/.test(value);
 const isIdSegment = isString(/^[a-z][a-z0-9_]{1,31}$/);
 const REFUSED_OBJECT_CLASSES = [COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS];
 

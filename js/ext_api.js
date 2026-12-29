@@ -1,6 +1,6 @@
 // Extension API: hero, movement, objects, state; map/design and monster domains below.
 import { buildMapApi, requireMapSquareOrThrowTypeError, isMapPair, isWater, nativeText, assertTypeError } from './ext_api_map.js';
-import { buildMonsterApi, monsterView, liveMonsters, liveMonster, canMoveMonster } from './ext_api_monster.js';
+import { buildMonsterApi, monsterSpeciesName, liveMonsters, liveMonster, canMoveMonster } from './ext_api_monster.js';
 import { NH, ext, game, listNodes, canspotmon, Hallucination, newsym, restore_command_topline, pline } from './play.js';
 import { frameTextUtf8 } from './frame_utf8.js';
 import { rn2, rn2_on_display_rng } from './rnd.js';
@@ -43,6 +43,15 @@ export function objectView(obj) {
     };
 }
 
+export function monsterView(mon) {
+    const speciesIndex = mon.mnum ?? mon.mndx, name = monsterSpeciesName(speciesIndex);
+    return {
+        mid: mon.m_id, name, type: ext.mon(speciesIndex)?.id ?? name,
+        called: frameTextUtf8(mon.mextra?.mgivenname) ?? null, x: mon.mx, y: mon.my,
+        peaceful: !!mon.mpeaceful, tame: !!mon.mtame,
+    };
+}
+
 export const views = { monster: monsterView, object: objectView };
 
 function heroZone() {
@@ -80,11 +89,10 @@ function assertSavable(name, value, depth = 1) {
 }
 
 export function ext_api(mod) {
-    const { map, des, selection } = buildMapApi(), monster = buildMonsterApi(mod);
     const api = {};
     api.on = (event, listener) => ext.listen(mod, event, listener);
     api.state = guardApi(mod.id, 'api.state', {});
-    api.state.get = key => hasOwn(game.ext.state[mod.id], key) ? ext.cloneData(game.ext.state[mod.id][key]) : undefined;
+    api.state.get = key => hasOwn(game.ext.state[mod.id], key) ? structuredClone(game.ext.state[mod.id][key]) : undefined;
     api.state.set = function set(key, value) {
         key = String(key);
         if (key === '__host_enabled') return;
@@ -256,10 +264,12 @@ export function ext_api(mod) {
         newsym(ox, oy);
         return true;
     };
-    api.monster = guardApi(mod.id, 'api.monster', monster);
-    api.map = guardApi(mod.id, 'api.map', map);
-    api.des = guardApi(mod.id, 'api.des', des);
-    api.selection = guardApi(mod.id, 'api.selection', selection);
+    buildMonsterApi(api, mod);
+    buildMapApi(api);
+    api.monster = guardApi(mod.id, 'api.monster', api.monster);
+    api.map = guardApi(mod.id, 'api.map', api.map);
+    api.des = guardApi(mod.id, 'api.des', api.des);
+    api.selection = guardApi(mod.id, 'api.selection', api.selection);
     return guardApi(mod.id, 'api', api);
 }
 
