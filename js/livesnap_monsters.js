@@ -12,10 +12,9 @@ export const levelAddress = {
     dec: wire => C.levelId.dec(wire?.levelId ?? null),
 };
 export const arrival = C.vocabulary.arrivalMode;
-const MIGR_LEFTOVERS = 8192, FCSIZ = 101, MTSZ = 4, I_SPECIAL = 536870912;
+const MIGR_LEFTOVERS = 8192, FCSIZ = 101;
 const MSLOW = 1, MFAST = 2;
 const monsterSpeed = C.choicePairs([['slowed', MSLOW], ['normal', 0], ['fast', MFAST]], 0);
-const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 // mon.mstate bits: where the monster is, then what it is doing on the way.
 const MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8;
 const MON_BUBBLEMOVE = 16, MON_ENDGAME_FREE = 32, MON_ENDGAME_MIGR = 64, MON_OBLITERATE = 128, MON_STILL_ARRIVING = 256;
@@ -213,18 +212,6 @@ const EXTRA = C.fields({
     pet: extraRecord("edog", PET),
     bones: extraRecord("ebones", BONES),
 }, 'mextra');
-const PLACEMENT_BITS = {
-    floor: 0, following: 0, migrating: MON_MIGRATING,
-    limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH,
-};
-function placementOf(mon, ctx) {
-    if (mon.mstate & MON_LIMBO) return 'limbo';
-    if (mon.mstate & MON_MIGRATING) return 'migrating';
-    if (mon.mstate & MON_DETACH) return mon.mhp > 0 ? 'detached' : 'deleted';
-    return ctx.following?.has(mon) ? 'following' : 'floor';
-}
-const isMigratingOrLimbo = mon => !!(mon.mstate & MON_MIGRATING);
-const trackSlots = fill => Array.from({ length: MTSZ }, fill);
 const migratingOrLimbo = (path, codec, wireDefault) => [path, {
     enc: (val, ctx, mon) => isMigratingOrLimbo(mon) ? codec.enc(val, ctx, mon) : undefined,
     dec: (wire, ctx, mon, cur) => wire !== undefined && isMigratingOrLimbo(mon) ? codec.dec(wire, ctx, mon, cur) : undefined,
@@ -266,6 +253,38 @@ const MONSTER_STATUSES = C.recordOf(C.flag, {
     wandExperienced: "mwandexp",
     generatedWithLevel: "mgenmklev",
 });
+
+const wormState = {
+    // keepdogs also parks the segment count in wormno until mon_arrive.
+    enc: (n, ctx, mon) => {
+        if ((isMigratingOrLimbo(mon) || ctx.following.has(mon)) && (n || mon.emptyDetachedTail))
+            return { kind: 'detached segments', segmentCount: n };
+        if (n) return { kind: 'level worm', wormId: `worm:${n}` };
+        return { kind: 'none' };
+    },
+    dec: (wire, ctx, mon) => {
+        if (wire.segmentCount === 0) mon.emptyDetachedTail = true;
+        return wire.segmentCount ?? C.idNum(wire.wormId ?? 'worm:0');
+    },
+};
+
+const I_SPECIAL = 536870912;
+const W_WEP_OBJECT_REF = C.objectRef;
+const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
+
+const MTSZ = 4;
+const PLACEMENT_BITS = {
+    floor: 0, following: 0, migrating: MON_MIGRATING,
+    limbo: MON_LIMBO | MON_MIGRATING, detached: MON_DETACH, deleted: MON_DETACH,
+};
+function placementOf(mon, ctx) {
+    if (mon.mstate & MON_LIMBO) return 'limbo';
+    if (mon.mstate & MON_MIGRATING) return 'migrating';
+    if (mon.mstate & MON_DETACH) return mon.mhp > 0 ? 'detached' : 'deleted';
+    return ctx.following?.has(mon) ? 'following' : 'floor';
+}
+const isMigratingOrLimbo = mon => !!(mon.mstate & MON_MIGRATING);
+const trackSlots = fill => Array.from({ length: MTSZ }, fill);
 
 // Stateful fields (mstate, misc_worn_check, and the migrating vs on-level split
 // on mux/muy/mtrack) are encoded in wire order here and restored explicitly in
@@ -316,29 +335,17 @@ export const MONSTER = C.fieldsOf(C.int, {
     statuses: ["", MONSTER_STATUSES],
     appearance: ["", appearance],
     inventory: ["minvent", C.objChain, []],
-    wielded: ["mw", C.objectRef, null],
+    wielded: ["mw", W_WEP_OBJECT_REF, null],
     /* A statue trap's model dies with its pack emptied by hand (trap.c:404-413): only carried bits are an aggregate. */
     wornMask: ["misc_worn_check", {
         enc: (mask, ctx, mon) => {
-            const baseMask = mask & ~I_SPECIAL;
-            return C.int64.enc(mon.mhp > 0 ? baseMask : (baseMask & carriedWorn(mon)));
+            const monsterAggregateFlags = mask & ~I_SPECIAL;
+            return C.int64.enc(mon.mhp > 0 ? monsterAggregateFlags : (monsterAggregateFlags & carriedWorn(mon)));
         },
         dec: Number,
     }],
     weaponPreference: ["weapon_check", C.vocabulary.weaponCheck],
-    wormState: ["wormno", {
-        // keepdogs also parks the segment count in wormno until mon_arrive.
-        enc: (n, ctx, mon) => {
-            if ((isMigratingOrLimbo(mon) || ctx.following.has(mon)) && (n || mon.emptyDetachedTail))
-                return { kind: 'detached segments', segmentCount: n };
-            if (n) return { kind: 'level worm', wormId: `worm:${n}` };
-            return { kind: 'none' };
-        },
-        dec: (wire, ctx, mon) => {
-            if (wire.segmentCount === 0) mon.emptyDetachedTail = true;
-            return wire.segmentCount ?? C.idNum(wire.wormId ?? 'worm:0');
-        },
-    }],
+    wormState: ["wormno", wormState],
     extra: ["", {
         enc: (mon, ctx) => C.encode(EXTRA, mon, { ...ctx, monsterId: `monster:${mon.m_id}` }),
         dec: C.record(EXTRA).dec,

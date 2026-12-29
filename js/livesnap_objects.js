@@ -132,7 +132,7 @@ export const object = {
         const record = C.encode(OBJECT, obj, ctx);
         const { stateKind } = C.objectType(obj.otyp);
         const typed = migratingToSpecies(obj) ? { ...obj, corpsenm: -1 } : obj;
-        const typedFields = stateKind === 'tin' ? tin.enc(typed) : C.encode(OBJECT_STATE_FIELDS[stateKind], typed, ctx);
+        const typedFields = stateKind === 'tin' ? tin.enc(typed) : C.encode(OBJECT_SPECIAL_FIELDS[stateKind], typed, ctx);
         Object.assign(record, typedFields);
         record.unmodeledState = preserveUnmodeledRawFields(obj, typedFields, record.condition, ctx);
         return record;
@@ -150,10 +150,6 @@ export const object = {
     },
 };
 
-const zeroOutside0To7RawSpeSavedInUnmodeledState = {
-    enc: spe => spe >= 0 && spe <= 7 ? spe : 0,
-    dec: C.int.dec,
-};
 function preserveUnmodeledRawFields(obj, typedFields, condition, ctx) {
     const projected = { otyp: obj.otyp, usecount: 0 };
     decodeTypeFields(typedFields, ctx, projected);
@@ -220,8 +216,13 @@ const tin = {
         else obj.spe = 0;
     },
 };
+const zeroOutside0To7RawSpeSavedInUnmodeledState = {
+    enc: spe => spe >= 0 && spe <= 7 ? spe : 0,
+    dec: C.int.dec,
+};
+const fracturedStatueRockSpe = zeroOutside0To7RawSpeSavedInUnmodeledState;
 const speEnum = (wire, keys) => [[wire, 'spe', C.withFallback(C.choice(keys), keys[0]), keys[0]]];
-const OBJECT_STATE_FIELDS = {
+const OBJECT_SPECIAL_FIELDS = {
     'none': [],
     'tin': [],
     'enchantment': [['enchantment', 'spe', C.int, 0]],
@@ -234,7 +235,7 @@ const OBJECT_STATE_FIELDS = {
     'candy wrapper': [['wrapper', 'spe', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')]],
     'towel': [['wetness', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
     'candelabrum': [['attachedCandles', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
-    'stack variant': [['stackVariant', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
+    'stack variant': [['stackVariant', 'spe', fracturedStatueRockSpe, 0]],
     'magic lamp': [['djinniPresent', 'spe', speIs(1)]],
     'venom': [['createdByHero', 'spe', speIs(1)]],
     'special container': speEnum('specialContents', ["ordinary", "Schrodinger's cat", "royal coffers"]),
@@ -267,7 +268,7 @@ function decodeTypeFields(wire, ctx, obj) {
         obj.corpsenm = m;
     }
     if (stateKind === 'tin') tin.dec(wire, ctx, obj);
-    else C.decode(OBJECT_STATE_FIELDS[stateKind], obj, wire, ctx);
+    else C.decode(OBJECT_SPECIAL_FIELDS[stateKind], obj, wire, ctx);
     if (traits !== null) obj.corpsenm = traits;
 }
 const onMap = obj => obj.where === OBJ_FLOOR || obj.where === OBJ_BURIED;

@@ -102,6 +102,16 @@ const achievements = {
 
 // The experience system keeps both C longs as BigInts, including after resume.
 const experience = { enc: value => String(value ?? 0), dec: BigInt };
+const fixed30LevelGains = C.same;
+const heroExperience = C.recordOf(C.int, {
+    currentLevel: "ulevel",
+    highestRecoverableLevel: "ulevelmax",
+    highestLevelEver: "ulevelpeak",
+    experiencePoints: ["uexp", experience],
+    scoreExperience: ["urexp", experience],
+    levelHpGains: ["uhpinc", fixed30LevelGains],
+    levelEnergyGains: ["ueninc", fixed30LevelGains],
+});
 const BCPOS_DIFFER = 0, BCPOS_CHAIN_ON_BALL = 1, BCPOS_BALL_ON_CHAIN = 2;
 const BC_ORDERS = Object.assign([], {
     [BCPOS_DIFFER]: [],
@@ -148,15 +158,7 @@ export const HERO = [
         moved: ["u.umoved", C.flag],
         corridorTurnBias: "u.last_str_turn",
         movementPoints: "u.umovement",
-        experience: ["u", C.recordOf(C.int, {
-            currentLevel: "ulevel",
-            highestRecoverableLevel: "ulevelmax",
-            highestLevelEver: "ulevelpeak",
-            experiencePoints: ["uexp", experience],
-            scoreExperience: ["urexp", experience],
-            levelHpGains: ["uhpinc", C.same],
-            levelEnergyGains: ["ueninc", C.same],
-        })],
+        experience: ["u", heroExperience],
         health: ["u", C.recordOf(C.int, { current: "uhp", maximum: "uhpmax", peakMaximum: "uhppeak" })],
         energy: ["u", C.recordOf(C.int, { current: "uen", maximum: "uenmax", peakMaximum: "uenpeak" })],
         polymorph: ["", C.recordOf(C.int, {
