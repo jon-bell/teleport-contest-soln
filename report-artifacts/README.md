@@ -7,17 +7,18 @@ This directory archives secret-scrubbed human–agent interaction histories, cle
 
 > **Submission exclusion:** `package.json` sets `"phase2": { "sources": ["js"] }`, so `report-artifacts/` is completely excluded from Phase II `codeDelta` and readability scoring (verified `0` added normalized bytes via `node phase2/score-diff.mjs`).
 
-- **[`REFLECTION.md`](REFLECTION.md)** — Substantiated 8-month reflection essay grounded in verbatim human steering quotes, measured outcomes, and combined two-VM cadence/leverage appendices.
-- **[`steering-explorer.html`](steering-explorer.html)** — Self-contained offline interactive calendar heatmap & episode explorer (`237` days, `568` substantive steering episodes, `1,549` verbatim messages, `18` curated landmark turning points, monthly leverage chart, and day×hour rhythm heatmap).
+- **[`REFLECTION.md`](REFLECTION.md)** — Unified 8-month final reflection essay grounded in the deduplicated two-VM tight 5-minute active-turn analysis, verbatim steering receipts, involvement boundary, and the four "revisiting old ideas as models improve" arcs culminating in `origin/asce-hybrid-testing`.
+- **[`UNIFIED_STEERING_NARRATIVE.md`](UNIFIED_STEERING_NARRATIVE.md)** — Standalone two-VM quantitative steering synthesis & involvement/revisited-ideas analysis backing `REFLECTION.md`.
+- **[`steering-explorer.html`](steering-explorer.html)** — Self-contained offline interactive calendar heatmap & episode explorer (`237` days, `1,549` verbatim messages, `18` curated landmark turning points, monthly leverage chart, and day×hour rhythm heatmap).
 - **[`combined-steering-episodes.json`](combined-steering-episodes.json)** — Unified machine-readable episode & daily dataset backing `steering-explorer.html`.
 
 ## Combined Eight-Month Human Steering Summary (`May 2 – Dec 24, 2026`)
 
-| VM / Scope | Window | Substantive / Total Human Inputs | Human Sessions | Typed Words | Key Autonomous Output |
-|---|---|---:|---:|---:|---|
-| **`coder-mazes`** | `2026-05-02 – 2026-08-12` (+ Sep 3) | **766 / 950** | 97 | 10,937 | `~4,843` commits (May–Aug 12), `1,089` Kiro/Cursor/Hermes workers |
-| **`coder-mazes-agent`** | `2026-08-05 – 2026-12-24` | **471* / 601*** | 26 | 8,359 | `15,914` commits (`14,842` P1 + `1,072` P2), `8,624` Codex threads (`~72.7B` tok), `110,763` Antigravity runs *(shared `.gemini`)* |
-| **Combined Recorded** | **`2026-05-02 – 2026-12-24`** | **1,237* / 1,551*** | **123** | **19,296** | **~20,200+ autonomous Git commits** (~11–22 words/msg across both VMs) |
+| VM / Scope | Window | Unique Substantive / Raw Inputs | Real Directives (`≥10w`) | Typed Words (Dedup) | 5-Min Active Attention | Key Autonomous Output |
+|---|---|---:|---:|---:|---|---|
+| **`coder-mazes`** | `2026-05-02 – 2026-08-12` (+ Sep 3) | **752 / 950** | 385 | 10,625 | `11.0 – 13.6h` *(Claude+Codex)* | `~4,843` commits (May–Aug 12), `1,089` Kiro/Cursor/Hermes workers |
+| **`coder-mazes-agent`** | `2026-08-05 – 2026-12-24` | **520* / 601*** | 302* | 8,603 | `7.5 – 9.3h*` *(observed)* | `15,914` commits (`14,842` P1 + `1,072` P2), `8,624` Codex threads (`~72.7B` tok), `110,763` Antigravity runs *(shared `.gemini`)* |
+| **Unified Combined (`0` overlap)** | **`2026-05-02 – 2026-12-24`** (`237` d, `123` sess) | **1,272* / 1,551*** | **687*** (`2.9/d`) | **19,228** (`~8.0h` typing) | **`18.6 – 23.0h` obs. / `~22 – 30h` cal.** (`~6–8 min/d`) | **~20,200+ autonomous Git commits** (`0` hand-written) |
 
 *\*Note on `coder-mazes-agent` completeness:* Claude Code's 30-day session retention pruned 19 earlier `.jsonl` files (`Aug 5 – Oct 31`), leaving `.claude/history.jsonl` (local terminal prompts only; `/remote-control` inputs omitted) as a strict **lower bound** for Aug 5 – Nov 11. Three interactive windows on `coder-mazes-agent` have **100% complete verbatim records**: Codex (`Sep 10 – Oct 11`, `68` substantive msgs $\to$ `72,243` shell cmds / `12.11B` tokens), Claude 35-day supervisor `85b2dd48` (`Nov 12 – Dec 17`, `130` msgs $\to$ `9,074` turns / `4,544` tool calls), and Antigravity (`Dec 17 – Dec 24`, `31` msgs). See [`coder-mazes-agent/interactions/HUMAN-INTERACTIONS.md`](coder-mazes-agent/interactions/HUMAN-INTERACTIONS.md).
 
