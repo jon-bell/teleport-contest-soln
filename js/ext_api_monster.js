@@ -35,13 +35,13 @@ const isOwnSpecies = (mod, mon) => ext.mon(mon?.mnum)?.mods.has(mod.id);
 export const canMoveMonster = mon => mon && !mon.wormno && !mon.mtrapped && mon !== game.u.usteed && mon !== game.u.ustuck;
 
 export function buildMonsterApi(mod) {
-    const ownedMonster = mid => {
+    const ownedHere = mid => {
         const mon = liveMonster(mid);
         return isOwnSpecies(mod, mon) ? mon : undefined;
     };
     const monster = {};
     monster.current = function current(mid) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         return mon ? { ...monsterView(mon), hp: mon.mhp, max_hp: mon.mhpmax } : null;
     };
     monster.create = async function create({ id, peaceful, tame, inventory = [] }, x, y) {
@@ -67,7 +67,7 @@ export function buildMonsterApi(mod) {
         return monsterView(mon);
     };
     monster.take = async function take(mid, oid) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon) return false;
         const found = findNested(game.invent, oid) ?? findNested(game.fobj, oid);
         if (!found || found.obj.owornmask) return false;
@@ -78,12 +78,12 @@ export function buildMonsterApi(mod) {
         return true;
     };
     monster.stow = async function stow(mid, oid, containerOid) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon) return false;
         const pack = objChain(mon.minvent);
         const obj = pack.find(o => o.o_id === oid), box = pack.find(o => o.o_id === containerOid);
         if (!obj || !box || obj === box || obj.owornmask || !ext.Is_container(box) || OC_NAME[box.otyp] === 'bag of tricks'
-            || ext.obj(box)?.holds === false) return false;
+            || ext.holdsNothing(box)) return false;
         Obj.obj_extract_self(obj);
         await Obj.add_to_container(box, obj);
         box.owt = Obj.weight(box);
@@ -91,7 +91,7 @@ export function buildMonsterApi(mod) {
         return true;
     };
     monster.transfer = async function transfer(mid, levelId, x, y) {
-        const level = levelNamed(mod, levelId), mon = ownedMonster(mid);
+        const level = levelNamed(mod, levelId), mon = ownedHere(mid);
         const migrating = listNodes(game.migrating_mons, 'nmon').find(m => m.m_id === mid && isOwnSpecies(mod, m));
         if (!isMapPair([x, y]) || !(mon ?? migrating)) return false;
         if (mon) await migrate_to_level(mon, ledger_no(level), MIGR_EXACT_XY, { x, y });
@@ -103,17 +103,17 @@ export function buildMonsterApi(mod) {
         return true;
     };
     monster.inventory = function inventory(mid) {
-        return objChain(ownedMonster(mid)?.minvent).map(objectView);
+        return objChain(ownedHere(mid)?.minvent).map(objectView);
     };
     monster.name = async function name(mid, text) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon || !text) return false;
         christen_monst(mon, nativeText(text));
         newsym(mon.mx, mon.my);
         return true;
     };
     monster.anger = async function anger(mid) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon || !mon.mpeaceful || mon.mtame) return false;
         mon.mpeaceful = 0;
         Makemon.set_malign(mon);
@@ -121,13 +121,13 @@ export function buildMonsterApi(mod) {
     };
     monster.flee = async function flee(mid, turns) {
         assertTypeError(ext.intRange(turns, 1, 127), `bad flee turns ${turns}`);
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon) return false;
         await Makemon.monflee(mon, turns, true, false);
         return true;
     };
     monster.remove = async function remove(mid, dropInventory) {
-        const mon = ownedMonster(mid);
+        const mon = ownedHere(mid);
         if (!mon) return false;
         if (dropInventory === true) await relobj(mon, 1, false);
         await mongone(mon);

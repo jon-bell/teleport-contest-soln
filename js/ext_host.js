@@ -26,11 +26,13 @@ export const isString = (pattern) => (value) => typeof value === 'string' && pat
 export const intRange = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 
 // module.json: every field it may hold, with the test its value must pass.
-const MAX_MODULE_NAME_LEN = 60, MAX_SOKOBAN_LEVELS = 5;
+const listingText = isString(/^[ -~]{1,60}$/);
+const branchTitle = isString(/^[ -~]{1,40}$/);
+const noticeText = isString(/^([ -~]{0,79}(\n|$))*$/);
 const MODULE_JSON = {
     id: isString(/^[a-z][a-z0-9_-]{1,31}$/),
     version: (value) => Number.isSafeInteger(value) && value > 0,
-    name: isString(new RegExp(`^[ -~]{1,${MAX_MODULE_NAME_LEN}}$`)),
+    name: listingText,
     description: isString(/^[ -~]{0,160}$/),
     defaultEnabled: (value) => typeof value === 'boolean',
     entry: isString(MODULE_PATH),
@@ -122,12 +124,9 @@ export async function load() {
             mod.api = ext_api(mod);
             mod.install(mod.api);
 
-            const MAX_NOTICE_TITLE_LEN = 60, MAX_NOTICE_LINE_LEN = 79;
             if (mod.notices !== undefined && !isArray(mod.notices)) invalid('bad notices');
-            const validTitle = isString(new RegExp(`^[ -~]{1,${MAX_NOTICE_TITLE_LEN}}$`));
-            const validText = isString(new RegExp(`^([ -~]{0,${MAX_NOTICE_LINE_LEN}}(\n|$))*$`));
             for (const { title, text } of mod.notices ?? [])
-                if (!validTitle(title) || !validText(text)) invalid(`bad notice "${title}"`);
+                if (!listingText(title) || !noticeText(text)) invalid(`bad notice "${title}"`);
         } catch (error) {
             throw error instanceof ExtensionError ? error : new ExtensionError(`extension ${listed.id}: ${error.message}`);
         }
@@ -198,6 +197,7 @@ const isNativeBox = (obj) => obj.otyp === LARGE_BOX || obj.otyp === CHEST;
 const isNativeContainer = (obj) => obj.otyp >= LARGE_BOX && obj.otyp <= BAG_OF_TRICKS;
 export const Is_box = obj => ext_obj(obj) ? ext_obj(obj).isBoxContainer : isNativeBox(obj);
 export const Is_container = obj => ext_obj(obj) ? ext_obj(obj).isBoxContainer : isNativeContainer(obj);
+export const holdsNothing = obj => ext_obj(obj)?.holds === false;
 
 // Weight of one uneaten item before quantity, contents or special-case adjustments.
 export const unit_weight = (obj) => ext_obj(obj)?.weight ?? (OC_WEIGHT[obj.otyp | 0] | 0);
@@ -324,29 +324,29 @@ function module_entry_url({ id, files, entry }) {
 
 // ── The replaced branch ───────────────────────────────────────────────────
 // What a `definition` and each of its levels may hold.
+const MAX_SOKOBAN_LEVELS = 5;
 const LEVEL_STATE_KEYS = 'completionState floatState stashState reflectionState'.split(' ');
 const branchId = isString(/^[a-z][a-z0-9-]{1,31}$/);
 const stateKey = isString(/^[a-z][a-z0-9_]{1,31}$/);
-const title = isString(/^[ -~]{1,40}$/);
 const optional = test => value => value === undefined || test(value);
 const waterArea = a => isArray(a) && a.length === 4
     && intRange(a[0], 0, 79) && intRange(a[2], a[0], 79) && intRange(a[1], 0, 20) && intRange(a[3], a[1], 20);
 const matchesSchema = (record, schema) => keys(record).every(field => hasOwn(schema, field))
     && entries(schema).every(([field, valid]) => valid(record[field]));
 const LEVEL_SCHEMA = {
-    id: branchId, displayName: optional(title), build: value => typeof value === 'function',
+    id: branchId, displayName: optional(branchTitle), build: value => typeof value === 'function',
     completionState: stateKey, floatState: optional(stateKey), stashState: optional(stateKey), reflectionState: optional(stateKey),
     waterNames: optional(names => isArray(names) && names.length > 0
         && names.every(({ name, area }) => isString(/^[a-z][a-z ]{0,29}$/)(name) && optional(waterArea)(area))),
 };
 const BRANCH_SCHEMA = {
-    id: branchId, nativeRole: () => true, displayName: title, rulesName: optional(title), direction: value => value === 'up',
+    id: branchId, nativeRole: () => true, displayName: branchTitle, rulesName: optional(branchTitle), direction: value => value === 'up',
     levels: levels => isArray(levels) && intRange(levels.length, 1, MAX_SOKOBAN_LEVELS) && distinct(idsOf(levels))
         && LEVEL_STATE_KEYS.every(field => distinct(levels.map(level => level[field]).filter(key => key !== undefined)))
         && levels.every(level => matchesSchema(level, LEVEL_SCHEMA)),
     conducts: conducts => conducts == null || (isArray(conducts) && conducts.length <= 4
         && distinct(conducts.map(conduct => conduct.state))
-        && conducts.every(({ state, text }) => stateKey(state) && MODULE_JSON.name(text))),
+        && conducts.every(({ state, text }) => stateKey(state) && listingText(text))),
 };
 
 function check_definition({ definition: branch, replaces }) {
@@ -386,6 +386,8 @@ export function builder(file) {
 // 1.  A level's ledger number, the N of its save id `level:N`, is its
 // dungeon's ledger_start plus its dungeon level.
 
+export const branchDlevel = (levels, index) => levels.length - index;
+
 function here() {
     const levels = branchLevels();
     if (!levels || game.u.uz.dnum !== game.sokoban_dnum) return;
@@ -424,7 +426,7 @@ export const conducts = () => (branchMod?.definition.conducts ?? [])
 export function stashes() {
     const result = [], levels = branchLevels() ?? [], dnum = game.sokoban_dnum;
     for (const [i, level] of levels.entries()) {
-        const oid = branch_state(level.stashState), dlevel = levels.length - i;
+        const oid = branch_state(level.stashState), dlevel = branchDlevel(levels, i);
         if (!Number.isSafeInteger(oid) || oid < 1) continue;
         const current = game.u.uz.dnum === dnum && game.u.uz.dlevel === dlevel;
         const owner = current ? game : game.levelStore?.get(game.dungeons[dnum].ledger_start + dlevel);
@@ -455,7 +457,7 @@ export const level_name = (id) =>
 export function dungeon_table(table) {
     const levels = branchLevels();
     if (!levels) return table;
-    const placed = levels.map((level, index) => ({ name: level.id, base: levels.length - index }));
+    const placed = levels.map((level, index) => ({ name: level.id, base: branchDlevel(levels, index) }));
     return table.map((dungeon) => (dungeon.name !== 'Sokoban' ? dungeon : {
         name: 'Sokoban', base: levels.length, alignment: 'neutral', flags: ['mazelike'], entry: -1, branches: [],
         levels: placed.toReversed(),
@@ -483,11 +485,6 @@ export const cloneData = structuredClone;
 //   - pick_lock:           js/lock.js pick_lock() via ext.pick_lock()
 //   - door_message:        js/pline.js pline() via ext.door()/ext.door_message()
 //                          (wrapped in lock.js, dokick.js, dig.js, zap.js, monmove.js)
-//   - attack_monster / hero_attack_monster: attack_refused(mon, kind, hero) calls
-//                          own_monster_hook('attack_monster', ...) then (if hero)
-//                          monster_hook('hero_attack_monster', ...) from uhitm.js,
-//                          dothrow.js, mthrowu.js, zap.js, explode.js, muse.js,
-//                          read.js, mhitm.js, mhitu.js
 //   - monster_lifesave:    js/mon.js lifesaved_monster() (when mlifesaver() has no amulet)
 //   - monster_killed:      js/mon.js mondead() / xkilled()
 //   - monster_action:      js/monmove.js; monster_attack_hero: js/mhitu.js
@@ -506,6 +503,7 @@ const view_hook = (kind, accepts = () => true) => (event, entity, extra) =>
     accepts(entity) && loaded.length ? ext_hook(event, { ...views[kind](entity), ...extra }) : undefined;
 export const monster_hook = view_hook('monster');
 export const object_hook = view_hook('object');
+export const floorPickup = (stack, lifted) => object_hook('pickup', stack, { quantity: lifted || stack.quan });
 
 // Only module-defined entities trigger these hooks. Dispatch still visits
 // the event's listeners across all loaded modules.
@@ -514,7 +512,7 @@ export const own_object_hook = view_hook('object', ext_obj);
 
 // Whether an attack of `kind` on `mon` is refused by the module-monster
 // attack_monster listeners or, for the hero's attacks, by hero_attack_monster.
-export async function attack_refused(mon, kind, checkHeroAttackHook = true) {
+export async function attack_monster_refused(mon, kind, checkHeroAttackHook = true) {
     if (ext_mon(mon.mnum) && await monster_hook('attack_monster', mon, { kind }) === false) return true;
     if (!checkHeroAttackHook) return false;
     return await monster_hook('hero_attack_monster', mon, { kind }) === false;

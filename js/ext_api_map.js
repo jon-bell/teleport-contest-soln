@@ -16,7 +16,7 @@ import { levltyp } from './wizcmds.js';
 import * as SPLEV from './sp_lev.js';
 import { LuaTable } from './lua/interp.js';
 import { monster_named } from './ext_types.js';
-import { permute_rectangles } from './ext_permute.js';
+import { permuteRectangles } from './ext_permute.js';
 import { objectView, stampType } from './ext_api.js';
 import { monsterView } from './ext_api_monster.js';
 
@@ -50,7 +50,36 @@ const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0],
     'locked door': [DOOR, D_LOCKED], 'open door': [DOOR, D_ISOPEN] };
 const PLAIN_DES_FUNCTIONS = 'door engraving exclusion feature ladder level_flags level_init levregion map non_diggable non_passwall region stair teleport_region terrain'.split(' ');
 
+const mapdescKey = (x, y) => `${x},${y}`;
+const MAX_MAP_DESCRIPTION_LEN = 160, SYM_PCHAR = 2;
+function checkDescription(text, color, glyph) {
+    assertTypeError(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN && /^[^\0\r\n]+$/.test(text), 'bad text');
+    assertTypeError(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
+    assertTypeError(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
+    return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
+}
+
 export function buildMapApi() {
+    async function setDescription(x, y, text, color, glyph) {
+        requireMapSquareOrThrowTypeError(x, y);
+        assertTypeError(text !== null || (color == null && glyph == null), 'bad clear');
+        const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
+        const next = text === null ? undefined : checkDescription(text, color, glyph);
+        if (['text', 'glyph', 'color'].every(field => all[key]?.[field] === next?.[field])) return false;
+        if (next) all[key] = next;
+        else delete all[key];
+        newsym(x, y);
+        return true;
+    }
+    function map_description({ x, y, text, glyph, color }) {
+        x += inBuilder() ? game.gx.xstart : 0;
+        y += inBuilder() ? game.gy.ystart : 0;
+        requireMapSquareOrThrowTypeError(x, y);
+        const key = mapdescKey(x, y);
+        assertTypeError(!(game.level.mapdesc ??= {})[key], `map_description: ${key} exists`);
+        game.level.mapdesc[key] = checkDescription(text, color, glyph);
+    }
+
     const map = {};
     map.getmap = function getmap(x, y) {
         const loc = requireMapSquareOrThrowTypeError(x, y), typ = loc.typ, bits = loc.flags | 0, flags = {};
@@ -67,17 +96,7 @@ export function buildMapApi() {
     };
     const TEMP_LIT = 4;
     map.isLit = (x, y) => !!requireMapSquareOrThrowTypeError(x, y).lit || !!(game.viz_array[y][x] & TEMP_LIT);
-    map.setDescription = async function setDescription(x, y, text, color, glyph) {
-        requireMapSquareOrThrowTypeError(x, y);
-        assertTypeError(text !== null || (color == null && glyph == null), 'bad clear');
-        const all = (game.level.mapdesc ??= {}), key = mapdescKey(x, y);
-        const next = text === null ? undefined : checkDescription(text, color, glyph);
-        if (['text', 'glyph', 'color'].every(field => all[key]?.[field] === next?.[field])) return false;
-        if (next) all[key] = next;
-        else delete all[key];
-        newsym(x, y);
-        return true;
-    };
+    map.setDescription = setDescription;
     map.setStructure = async function setStructure(x, y, kind) {
         const loc = requireMapSquareOrThrowTypeError(x, y);
         const [typ, doormask] = checkKind(STRUCTURES, kind);
@@ -127,7 +146,7 @@ export function buildMapApi() {
         if (!occupied) native_newsym(targetX, targetY);
         return occupied;
     };
-    map.permuteRectangles = permute_rectangles;
+    map.permuteRectangles = permuteRectangles;
     map.unreflect = async function unreflect(targetX, targetY) {
         requireMapSquareOrThrowTypeError(targetX, targetY);
         delete game.ext.reflect[`${targetX},${targetY}`];
@@ -161,14 +180,7 @@ export function buildMapApi() {
         else for (const t of listNodes(game.ftrap, 'ntrap'))
             if (!before.has(t) || before.get(t) !== t.vl) newsym(t.tx, t.ty);
     };
-    des.map_description = function map_description({ x, y, text, glyph, color }) {
-        x += inBuilder() ? game.gx.xstart : 0;
-        y += inBuilder() ? game.gy.ystart : 0;
-        requireMapSquareOrThrowTypeError(x, y);
-        const key = mapdescKey(x, y);
-        assertTypeError(!(game.level.mapdesc ??= {})[key], `map_description: ${key} exists`);
-        game.level.mapdesc[key] = checkDescription(text, color, glyph);
-    };
+    des.map_description = map_description;
 
     const selection = {};
     selection.area = function area(x1, y1, x2, y2) {
@@ -190,19 +202,10 @@ const setSquare = (x, y, typ, flags, horizontal) => {
     recalc_block_point(x, y);
 };
 
-const mapdescKey = (x, y) => `${x},${y}`;
 function checkKind(table, kind) {
     assertTypeError(typeof kind === 'string' && hasOwn(table, kind), `bad kind "${kind}"`);
     return table[kind];
 }
-const MAX_MAP_DESCRIPTION_LEN = 160, SYM_PCHAR = 2;
-function checkDescription(text, color, glyph) {
-    assertTypeError(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN && /^[^\0\r\n]+$/.test(text), 'bad text');
-    assertTypeError(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
-    assertTypeError(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
-    return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
-}
-
 // Arrays and records become Lua tables; native selections pass through unchanged.
 const selections = new WeakSet();
 

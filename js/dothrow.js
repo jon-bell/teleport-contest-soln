@@ -1810,7 +1810,7 @@ export async function thitmonst(mon, obj) {
                 && (MKOBJ_OC_SKILL[obj.otyp | 0] | 0) === 3;
 
             if (hmode === HMON_APPLIED) {
-                if (await ext.attack_refused(mon, 'projectile', false)) return 1; /* dothrow.c:2257 */
+                if (await ext.attack_monster_refused(mon, 'projectile', false)) return 1; /* dothrow.c:2257 */
                 u.uconduct = u.uconduct || {};
                 u.uconduct.weaphit = (u.uconduct.weaphit | 0) + 1;
             }
@@ -1878,7 +1878,7 @@ export async function thitmonst(mon, obj) {
     } else if ((obj.oclass | 0) === THIT_POTION_CLASS
                && (guaranteed_hit || acurr(u, A_DEX) > rnd(25))) {
         /* C:2262-2265; a module monster that evades the potion lets it fly on */
-        if (await ext.attack_refused(mon, 'projectile', false)) return 0;
+        if (await ext.attack_monster_refused(mon, 'projectile', false)) return 0;
         await potionhit(mon, obj, THIT_POTHIT_HERO_THROW);
         return 1;
 

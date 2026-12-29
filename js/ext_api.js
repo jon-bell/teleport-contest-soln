@@ -56,7 +56,7 @@ function heroZone() {
 export function levelNamed(mod, id, branchOnly) {
     const levels = mod.definition?.levels ?? [], at = levels.findIndex(l => l.id === id);
     const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
-    const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: levels.length - at }
+    const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: ext.branchDlevel(levels, at) }
         : { dnum: Number(dnum), dlevel: Number(dlevel) };
     assertTypeError(Number.isSafeInteger(level.dnum) && level.dnum >= 0 && level.dnum < (game._n_dgns ?? game.dungeons.length)
         && Number.isSafeInteger(level.dlevel) && level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level),
@@ -69,10 +69,10 @@ export function levelNamed(mod, id, branchOnly) {
 // global -> extensions -> modules.v1 -> moduleState -> <modId> -> <key>.
 const MAX_GLOBAL_STATE_DEPTH = 256, MODULE_STATE_WRAPPER_DEPTH = 4;
 const MAX_SAVED_VALUE_DEPTH = MAX_GLOBAL_STATE_DEPTH - MODULE_STATE_WRAPPER_DEPTH;
-const MAX_STRING_POINTS = 1048576;
-function assertSavable(name, value, depth) {
+const MAX_STRING_CODE_POINTS = 1048576;
+function assertSavable(name, value, depth = 1) {
     assertTypeError(name !== '__proto__' && depth <= MAX_SAVED_VALUE_DEPTH
-        && !(typeof value === 'string' && value.length > MAX_STRING_POINTS && [...value].length > MAX_STRING_POINTS)
+        && !(typeof value === 'string' && value.length > MAX_STRING_CODE_POINTS && [...value].length > MAX_STRING_CODE_POINTS)
         && !(name === 'constructor' && value && hasOwn(value, 'prototype')),
         `api.state.set: a save cannot hold ${name}`);
     if (value && typeof value === 'object')
@@ -89,7 +89,7 @@ export function ext_api(mod) {
         key = String(key);
         if (key === '__host_enabled') return;
         const normalizedJson = JSON.parse(JSON.stringify(value === undefined ? null : value));
-        assertSavable(key, normalizedJson, 1);
+        assertSavable(key, normalizedJson);
         game.ext.state[mod.id][key] = normalizedJson;
     };
     api.moves = () => game.moves;

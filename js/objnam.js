@@ -4832,7 +4832,7 @@ async function doname_base(obj, doname_flags) {
     if (cknown
         && ((otyp === BAG_OF_TRICKS || otyp === HORN_OF_PLENTY)
             ? ((obj.spe | 0) === 0 && !known)
-            : ((ext.Is_container(obj) || otyp === STATUE) && !has_contents && modType?.holds !== false)))
+            : ((ext.Is_container(obj) || otyp === STATUE) && !has_contents && !ext.holdsNothing(obj))))
         prefix += 'empty ';
 
     /* C:1321-1348 — the BUC word. */
