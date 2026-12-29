@@ -14,6 +14,7 @@ export const levelAddress = {
 export const arrival = C.vocabulary.arrivalMode;
 const MIGR_LEFTOVERS = 8192, FCSIZ = 101, MTSZ = 4;
 export const I_SPECIAL = 536870912;
+const GEAR_RECHECK = I_SPECIAL;
 const MSLOW = 1, MFAST = 2;
 const monsterSpeed = C.choicePairs([['slowed', MSLOW], ['normal', 0], ['fast', MFAST]], 0);
 // mon.mstate bits: where the monster is, then what it is doing on the way.
@@ -97,7 +98,7 @@ export const appearance = {
 };
 
 // Parent identity comes from the enclosing record, never a stale native cookie.
-const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.monsterId, dec: C.prefixed('monster').dec }];
+const parentMonster = ['parentmid', { enc: (id, ctx) => ctx.enclosingMonsterId, dec: C.prefixed('monster').dec }];
 const PET = C.fieldsOf(C.int, {
     parentMonster,
     lastDropMove: ["droptime", C.int64],
@@ -317,7 +318,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     /* A statue trap's model dies with its pack emptied by hand (trap.c:404-413): only carried bits are an aggregate. */
     wornMask: ["misc_worn_check", {
         enc: (mask, ctx, mon) => {
-            const worn = mask & ~I_SPECIAL;
+            const worn = mask & ~GEAR_RECHECK;
             return C.int64.enc(mon.mhp > 0 ? worn : (worn & carriedWorn(mon)));
         },
         dec: Number,
@@ -337,7 +338,7 @@ export const MONSTER = C.fieldsOf(C.int, {
         },
     }],
     extra: ["", {
-        enc: (mon, ctx) => C.encode(EXTRA, mon, { ...ctx, monsterId: `monster:${mon.m_id}` }),
+        enc: (mon, ctx) => C.encode(EXTRA, mon, { ...ctx, enclosingMonsterId: `monster:${mon.m_id}` }),
         dec: C.record(EXTRA).dec,
     }],
     placement: ["", C.derived(placementOf)],
@@ -345,7 +346,7 @@ export const MONSTER = C.fieldsOf(C.int, {
     arrivalMode: migratingOrLimbo('mtrack.0.x', arrival),
     preferredPosition: migratingOrLimbo('mtrack.1', C.point),
     originLevel: migratingOrLimbo('mtrack.2', levelAt('x', 'y')),
-    gearRecheckPending: ["misc_worn_check", C.maskBit(I_SPECIAL), false],
+    gearRecheckPending: ["misc_worn_check", C.maskBit(GEAR_RECHECK), false],
     speciesLeftovers: ["migflags", C.maskBit(MIGR_LEFTOVERS), false],
     unmodeledState: ["", C.derived((mon, ctx) => {
         const modeledStateBits = PLACEMENT_BITS[placementOf(mon, ctx)] | transit.dec(transit.enc(mon.mstate));
@@ -360,9 +361,10 @@ export const W_WEP = 256, W_QUIVER = 512, W_SWAPWEP = 1024;
 const W_ARMOR = 127, W_ART = 4096, W_ARTI = 8192;
 const W_AMUL = 65536, W_RINGL = 131072, W_RINGR = 262144, W_TOOL = 524288;
 const W_SADDLE = 1048576, W_BALL = 2097152, W_CHAIN = 4194304;
-const OBJECT_WORN_MASK = BigInt(W_ARMOR | W_WEP | W_QUIVER | W_SWAPWEP | W_ART | W_ARTI
-    | W_AMUL | W_RINGL | W_RINGR | W_TOOL | W_SADDLE | W_BALL | W_CHAIN | I_SPECIAL);
 const monsterAggregateFlags = BigInt(W_ARMOR | W_AMUL | W_SADDLE);
+const objectOnlyFlags = BigInt(W_WEP | W_QUIVER | W_SWAPWEP | W_ART | W_ARTI
+    | W_RINGL | W_RINGR | W_TOOL | W_BALL | W_CHAIN | I_SPECIAL);
+const OBJECT_WORN_MASK = monsterAggregateFlags | objectOnlyFlags;
 
 export function validatePortableWornMasks(parts) {
     const rules = C.registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));

@@ -348,6 +348,7 @@ export const roomString = {
 
 // ── static wire vocabularies ─────────────────────────────────────────────
 function buildVocabulary() {
+    const gameLogAttributes = "wish|achievement|unique monster|divine gift|life saving|conduct|artifact|genocide|killed pet|alignment|ascension dump|game dump|minor achievement|spoiler|dump only|debug".split("|");
     return {
         mapSymbol: registryChoice('mapSymbol'),
         terrain: choice([
@@ -442,12 +443,7 @@ function buildVocabulary() {
             "rot organic", "rot corpse", "revive monster", "zombify monster", "burn object", "hatch egg",
             "transform figurine", "shrink glob", "melt ice",
         ]),
-        gameLogAttribute: choicePairs([
-            ["wish", 1], ["achievement", 2], ["unique monster", 4], ["divine gift", 8],
-            ["life saving", 16], ["conduct", 32], ["artifact", 64], ["genocide", 128],
-            ["killed pet", 256], ["alignment", 512], ["ascension dump", 1024], ["game dump", 2048],
-            ["minor achievement", 4096], ["spoiler", 8192], ["dump only", 16384], ["debug", 32768],
-        ], 0),
+        gameLogAttribute: choice(gameLogAttributes, gameLogAttributes.map((_, i) => 1 << i), 0),
         tinPreparation: choicePairs([
             ["rotten", 0], ["homemade", 1], ["soup", 2], ["french fried", 3], ["pickled", 4], ["boiled", 5], ["smoked", 6],
             ["dried", 7], ["deep fried", 8], ["szechuan", 9], ["broiled", 10], ["stir fried", 11], ["sauteed", 12], ["candied", 13], ["pureed", 14],

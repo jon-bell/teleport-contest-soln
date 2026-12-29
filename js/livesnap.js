@@ -538,17 +538,17 @@ function compressMapColumns(level, ctx) {
 // list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
     const colEntries = entries(columns);
-    const overrides = drawnGlyphs && new Map(drawnGlyphs.map(e => [e.y * COLNO + e.x, e.glyph]));
+    const keepRedraw = drawnGlyphs === null;
+    const overrides = keepRedraw ? null : new Map(drawnGlyphs.map(e => [e.y * COLNO + e.x, e.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
     C.forEachCell(level.locations, startX, (loc, cellIndex, x, y) => {
         for (const [key, vals] of colEntries) cell[key] = vals[cellIndex];
         mapCell.dec(cell, ctx, loc);
-        const rem = memory.rememberedGlyph?.[cellIndex] ?? { kind: 'unexplored' };
-        loc.remembered_glyph = glyph.dec(rem, ctx);
+        const remembered = memory.rememberedGlyph?.[cellIndex] ?? { kind: 'unexplored' };
+        loc.remembered_glyph = glyph.dec(remembered, ctx);
         loc.lastseentyp = C.terrain.dec(memory.lastSeenTerrain?.[cellIndex] ?? 'stone');
-        if (drawnGlyphs === null) return;
-        Tty.drawGlyph(x, y, loc, overrides.get(cellIndex) ?? rem, ctx);
+        if (!keepRedraw) Tty.drawGlyph(x, y, loc, overrides.get(cellIndex) ?? remembered, ctx);
     });
 }
 

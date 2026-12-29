@@ -10,9 +10,9 @@ const STATUS_ATTR_INDEX = { strength: 0, dexterity: 1, constitution: 2, intellig
 const C_ATTR_INDEX = { strength: 0, intelligence: 1, wisdom: 2, dexterity: 3, constitution: 4, charisma: 5 };
 const STATUS_ORDER = Object.keys(STATUS_ATTR_INDEX);
 const C_ORDER = Object.keys(C_ATTR_INDEX);
-const baseAttribute = ['current', 'acurr', STATUS_ATTR_INDEX];
+const baseAttributeBeforeBonusAndTemporary = ['current', 'acurr', STATUS_ATTR_INDEX];
 const STORED_ATTRIBUTES = [
-    baseAttribute, ['maximum', 'amax', STATUS_ATTR_INDEX], ['bonus', 'abon', STATUS_ATTR_INDEX],
+    baseAttributeBeforeBonusAndTemporary, ['maximum', 'amax', STATUS_ATTR_INDEX], ['bonus', 'abon', STATUS_ATTR_INDEX],
     ['exercise', 'aexe', C_ATTR_INDEX], ['temporary', 'atemp', STATUS_ATTR_INDEX], ['temporaryTimeout', 'atime', STATUS_ATTR_INDEX],
 ];
 const attributes = {

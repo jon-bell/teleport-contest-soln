@@ -33,7 +33,7 @@ export const TIME = C.fields({
     }],
     realTimeSeconds: ["urealtime.realtime", C.int64],
 });
-const preferredPet = C.choicePairs([[null, undefined], ['little dog', 'd'], ['kitten', 'c'], ['pony', 'h']]);
+const nethackrcPetType = C.choicePairs([[null, undefined], ['little dog', 'd'], ['kitten', 'c'], ['pony', 'h']]);
 const HERO_BASE_ORIGINAL_ALIGNMENT = "u.ualignbase.1";
 export const PLAYER = C.fieldsOf(C.nativeText, {
     name: "plname",
@@ -43,7 +43,7 @@ export const PLAYER = C.fieldsOf(C.nativeText, {
     initialGender: ["flags.initgend", C.vocabulary.gender],
     alignment: [HERO_BASE_ORIGINAL_ALIGNMENT, C.vocabulary.alignment],
     characterCode: ["pl_character", C.text],
-    preferredPet: ["preferred_pet", C.withFallback(preferredPet, null), null],
+    preferredPet: ["preferred_pet", C.withFallback(nethackrcPetType, null), null],
     dogName: "flags.dogname",
     catName: "flags.catname",
     horseName: "flags.horsename",
@@ -115,7 +115,7 @@ const messageRule = C.record({
 }, () => ({ type: null, regex: null }));
 /** Rebuild the command table from the ruleset defaults, directionKeyLayout and restOnSpace. */
 const AUTOCOMPLETE = 2, AUTOCOMP_ADJ = 8192;
-function loadDefaultBindings(state) {
+function rebuildDefaultsWithLayoutAndRestOnSpace(state) {
     delete state._command_binding_statics;
     Commands.reset_commands(true);
     Commands.reset_commands(false);
@@ -128,7 +128,7 @@ const commandBindings = C.orderedSet({
         let defaults;
         try {
             state.Cmd = {};
-            loadDefaultBindings(state);
+            rebuildDefaultsWithLayoutAndRestOnSpace(state);
             defaults = new Map(listNodes(state.Cmd.cmdbinds).map(b => [b.key, b]));
         } finally {
             state.Cmd = Cmd;
@@ -149,7 +149,7 @@ const commandBindings = C.orderedSet({
     dec: (wire, ctx, state) => {
         const launchKeys = listNodes(state.Cmd.cmdbinds).map(binding => binding.key);
         state.Cmd.cmdbinds = null;
-        loadDefaultBindings(state);
+        rebuildDefaultsWithLayoutAndRestOnSpace(state);
         for (const { key, command } of wire) {
             const byte = txt2key(key);
             // update_rest_on_space() rebinds <space> last, no longer as a user binding.
@@ -161,6 +161,15 @@ const commandBindings = C.orderedSet({
         state._config_errors = [];
     },
 }, '_livesnapCommandBindingOrder', row => txt2key(row.key));
+
+/** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
+const commandAutocompletions = C.orderedSet({
+    enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
+        .map(({ name, flags }) => ({ command: name, enabled: !!(flags & AUTOCOMPLETE) })),
+    dec: wire => {
+        for (const { command, enabled } of wire) Commands.parseautocomplete(command, enabled);
+    },
+}, '_livesnapAutocompleteOrder', row => row.command);
 
 const MAX_COMMAND_PARAMETER_LENGTH = 30;
 const CMD_PARAM = 16384, INTERNALCMD = 64;
@@ -185,15 +194,6 @@ export function validateCommandOverrides(flags) {
         commands.add(command);
     }
 }
-
-/** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
-const commandAutocompletions = C.orderedSet({
-    enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)
-        .map(({ name, flags }) => ({ command: name, enabled: !!(flags & AUTOCOMPLETE) })),
-    dec: wire => {
-        for (const { command, enabled } of wire) Commands.parseautocomplete(command, enabled);
-    },
-}, '_livesnapAutocompleteOrder', row => row.command);
 
 export const GAMEPLAY_FLAGS = [
     ...C.fieldsOf(C.bool, {

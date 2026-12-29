@@ -66,7 +66,6 @@ const symbolOverrides = (field, init) => orderedSet({
         for (const { symbol, codePoint } of wire) state.go[field][symbolNames.dec(symbol)] = codePoint;
     },
 }, `_livesnapSymbolOverrideOrder.${field}`, row => row.symbol);
-const DEF_WARN = [48, 49, 50, 51, 52, 53];
 const MENU_COLORS = [
     ["black", 0], ["red", 1], ["green", 2], ["brown", 3],
     ["blue", 4], ["magenta", 5], ["cyan", 6], ["gray", 7],
@@ -113,6 +112,7 @@ const STATUS_CONDITION_KEYS = [
     "hallucinat", "held", "ice", "lava", "levitate", "paralyzed", "ride", "sleep", "slime", "slip",
     "stone", "strngl", "stun", "submerged", "termIll", "tethered", "trap", "unconscious", "woundedlegs", "holding",
 ];
+const DEF_WARN_LOOKUP_ALIASES = [48, 49, 50, 51, 52, 53];
 export const DISPLAY_OPTIONS = [
     ...fieldsOf(bool, {
         useColor: ["wc_color", nativeTrue, true],
@@ -133,9 +133,9 @@ export const DISPLAY_OPTIONS = [
         primarySymbolOverrides: ["", symbolOverrides('ov_primary_syms', Symbols.init_ov_primary_symbols), []],
         rogueSymbolOverrides: ["", symbolOverrides('ov_rogue_syms', Symbols.init_ov_rogue_symbols), []],
         warningCodePoints: ["", {
-            enc: state => (state.gw?.warnsyms ?? DEF_WARN).slice(0, DEF_WARN.length),
+            enc: state => (state.gw?.warnsyms ?? DEF_WARN_LOOKUP_ALIASES).slice(0, DEF_WARN_LOOKUP_ALIASES.length),
             dec: (wire, ctx, state) => { (state.gw ??= {}).warnsyms = wire.slice(); },
-        }, DEF_WARN],
+        }, DEF_WARN_LOOKUP_ALIASES],
         primaryCustomGlyphOverrides: ["", customGlyphOverrides(0), []],
         rogueCustomGlyphOverrides: ["", customGlyphOverrides(1), []],
         hitPointBar: "wc2_hitpointbar",
