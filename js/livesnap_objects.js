@@ -216,12 +216,11 @@ const tin = {
         else obj.spe = 0;
     },
 };
+const speEnum = (wire, keys) => [[wire, 'spe', C.withFallback(C.choice(keys), keys[0]), keys[0]]];
 const zeroOutside0To7RawSpeSavedInUnmodeledState = {
     enc: spe => spe >= 0 && spe <= 7 ? spe : 0,
     dec: C.int.dec,
 };
-const fracturedStatueRockSpe = zeroOutside0To7RawSpeSavedInUnmodeledState;
-const speEnum = (wire, keys) => [[wire, 'spe', C.withFallback(C.choice(keys), keys[0]), keys[0]]];
 const OBJECT_SPECIAL_FIELDS = {
     'none': [],
     'tin': [],
@@ -235,7 +234,7 @@ const OBJECT_SPECIAL_FIELDS = {
     'candy wrapper': [['wrapper', 'spe', C.withFallback(C.vocabulary.candyWrapper, 'Apollo')]],
     'towel': [['wetness', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
     'candelabrum': [['attachedCandles', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
-    'stack variant': [['stackVariant', 'spe', fracturedStatueRockSpe, 0]],
+    'stack variant': [['stackVariant', 'spe', zeroOutside0To7RawSpeSavedInUnmodeledState, 0]],
     'magic lamp': [['djinniPresent', 'spe', speIs(1)]],
     'venom': [['createdByHero', 'spe', speIs(1)]],
     'special container': speEnum('specialContents', ["ordinary", "Schrodinger's cat", "royal coffers"]),
