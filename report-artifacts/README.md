@@ -48,15 +48,12 @@ This directory archives secret-scrubbed human–agent interaction histories, cle
 
 ## Directory Layout
 
-- [`REFLECTION_REVISED.md`](REFLECTION_REVISED.md) — Revised & substantiated contest reflection draft with Appendices A–E
-- [`STEERING_ANALYSIS.md`](STEERING_ANALYSIS.md) — Deep empirical analysis of prompts, deduplicated funnel (`385` directives ≥10w, `~4.4h` typing), tight 5-min active-turn bursts (`~10.5–13.2h` attention, `93.1%` unattended commits), intent taxonomy, and human-rescue tax
+- [`UNIFIED_STEERING_NARRATIVE.md`](UNIFIED_STEERING_NARRATIVE.md) — **Unified two-VM (May–Dec) steering synthesis & final narrative** under tight 5-min active-turn boundaries (`1,551` raw → `687` real directives ≥10w, `~18.6–23.0h` observed / `~22–30h` calibrated active attention across 8 months), where the human was/wasn't involved, and the four "revisiting old ideas as models improve" arcs culminating in `origin/asce-hybrid-testing` (`82.05%` raw / `84.36%` reach-adj coverage, `4,331` certified UNSAT, `13/45` real bugs, `235/500` mutants, Vim transfer)
+- [`REFLECTION.md`](REFLECTION.md) / [`REFLECTION_REVISED.md`](REFLECTION_REVISED.md) — Contest reflection essays
+- [`STEERING_ANALYSIS.md`](STEERING_ANALYSIS.md) — Deep `coder-mazes` (May–Aug) empirical prompt/episode/unattended-commit analysis
 - [`metrics/`](metrics/) — Machine-readable summaries and cadence tables:
-  - `summary.json` — Aggregate counts, deduplicated funnel, 5-min active-turn burst stats, and redaction log
-  - `human-prompts-all.csv` — Unified chronological table of all 950 human inputs across Claude, Kiro, Cursor, and Codex
-  - `prompt-intent-coded.csv` — All 766 substantive prompts coded by mutually exclusive steering intent & friction tags
-  - `episodes.csv`, `episode-archetypes.csv` — All 527 tight 5-min active-turn bursts (May 2 – Aug 12, deduplicated)
-  - `unattended-streaks.csv` — All 86 unattended inter-prompt commit streaks (`≥10` commits)
-  - `daily-cadence.csv`, `weekly-cadence.csv`, `monthly-leverage.csv`
+  - `unified-summary.json`, `unified-prompts-all.csv`, `unified-monthly.csv` — Complete unified two-VM (May–Dec) datasets
+  - `summary.json`, `human-prompts-all.csv`, `prompt-intent-coded.csv`, `episodes.csv`, `episode-archetypes.csv`, `unattended-streaks.csv`, `daily-cadence.csv`, `weekly-cadence.csv`, `monthly-leverage.csv` — `coder-mazes` datasets
 - [`human-transcripts/`](human-transcripts/) — Secret-scrubbed human interaction histories and transcripts:
   - `claude/` — `history-contest.jsonl` and chronological `history-contest.md` (844 entries across `teleport-contest`, `tp-infra`, `tp2`)
   - `kiro/` — Clean Markdown + JSON transcripts for all 4 May 2 human sessions, plus scrubbed full tool-call logs in `raw/*.jsonl.gz`
