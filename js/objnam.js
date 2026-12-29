@@ -3921,7 +3921,7 @@ export function corpse_xname(otmp, adjective, cxn_flags) {
         the_prefix = (cxn_flags & CXN_PFX_THE) !== 0,    /* CXN_PFX_THE */
         any_prefix = (cxn_flags & CXN_ARTICLE) !== 0,    /* CXN_ARTICLE */
         omit_corpse = (cxn_flags & CXN_NOCORPSE) !== 0,  /* CXN_NOCORPSE */
-        gndr_prefix = (cxn_flags & CXN_ADDGNDR) !== 0,
+        includeSex = (cxn_flags & CXN_ADDGNDR) !== 0,
         possessive = false,
         glob = (otmp.otyp !== CORPSE && otmp.globby); /* CORPSE=265 */
     let mnam;
@@ -3953,15 +3953,15 @@ export function corpse_xname(otmp, adjective, cxn_flags) {
     if (the_prefix)
         nambuf += "the ";
 
-    const gndr = !gndr_prefix ? "" : (otmp.spe & CORPSTAT_MALE) ? "male "
+    const corpseSexPrefix = !includeSex ? "" : (otmp.spe & CORPSTAT_MALE) ? "male "
         : (otmp.spe & CORPSTAT_FEMALE) ? "female " : "";
     if (!adjective || !adjective[0]) {
-        nambuf += gndr + mnam;
+        nambuf += corpseSexPrefix + mnam;
     } else {
         if (possessive)
-            nambuf += mnam + " " + gndr + adjective;
+            nambuf += mnam + " " + corpseSexPrefix + adjective;
         else
-            nambuf += adjective + " " + gndr + mnam;
+            nambuf += adjective + " " + corpseSexPrefix + mnam;
         nambuf = mungspaces(nambuf);
         if (digit(adjective[0]))
             any_prefix = false;
