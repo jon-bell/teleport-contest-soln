@@ -811,6 +811,7 @@ function extcmd_candidates(wizard) {
 // candidate, even though tty_get_ext_cmd resolves it on Enter) nor
 // ECM_NO1CHARCMD (so the one-character "?" IS a candidate).
 function extcmd_autocomplete(buf) {
+    if (game.gi.in_doagain) return null;
     if (!buf)
         return null;
     const lower = buf.toLowerCase();
@@ -1820,7 +1821,9 @@ export async function get_count(allowchars, inkey, maxcount, count, gc_flags) {
                 inkey = 0;
             } else {
                 g.program_state.input_state = save_input_state;
+                g._readingCount = save_input_state === 1;
                 key = await readchar();
+                g._readingCount = false;
             }
             if (key >= 48 && key <= 57) {
                 const dgt = BigInt(key - 48);
@@ -21124,6 +21127,7 @@ export function reset_commands(initial) {
 
 const restonspace = { key: 32, name: 'wait',
     desc: "rest one move via 'rest_on_space' option", func: 'donull', flags: 0x0081 };
+stateShared(restonspace);
 
 export function update_rest_on_space() {
     const saved = binding_statics(), bind = cmdbind_get(32);
