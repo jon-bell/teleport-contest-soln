@@ -19,6 +19,7 @@ import { MATERIAL_NAMES } from './ext_types.js';
 
 export { registry };
 export const enums = registry.enums;
+export const refuse = why => { throw new Error(`livesnap: ${why}`); };
 
 /** Native UTF-8 byte buffers become Unicode wire strings without normalization. */
 export const nativeText = {
@@ -227,7 +228,7 @@ export function choice(keys, values = keys.map((_, i) => i), initial = values[0]
     return {
         enc: value => toKey.get(cmp(value ?? initial)),
         dec: wire => {
-            if (!toValue.has(wire)) throw new Error(`livesnap: unknown enum value "${wire}"`);
+            if (!toValue.has(wire)) refuse(`unknown enum value "${wire}"`);
             return toValue.get(wire);
         },
         keys, toKey, toValue,
@@ -314,6 +315,12 @@ const entityRef = kind => ({
 });
 export const objectRef = entityRef('object'), monsterRef = entityRef('monster');
 export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
+
+export function entityAt(parts, ref, part = 'global') {
+    const [kind, id] = ref?.$ref.split('/').slice(-2) ?? [];
+    return parts[refPart(ref, part)]?.entities[kind]?.[id];
+}
+
 /** Link an array of nodes in place via `next` and return its head (or null if empty). */
 export function linkList(nodes, next = 'next') {
     nodes.forEach((n, i) => { n[next] = nodes[i + 1] ?? null; });

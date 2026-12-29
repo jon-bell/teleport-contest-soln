@@ -161,6 +161,31 @@ const commandBindings = C.orderedSet({
         state._config_errors = [];
     },
 }, '_livesnapCommandBindingOrder', row => txt2key(row.key));
+
+const MAX_COMMAND_PARAMETER_LENGTH = 30;
+const CMD_PARAM = 16384, INTERNALCMD = 64;
+export const commandByName = name => EXTCMDLIST.find(e => e.name === name);
+export function validateCommandOverrides(flags) {
+    const boundKeys = new Set();
+    for (const { key, command } of flags.commandBindings ?? []) {
+        const code = txt2key(key);
+        if (!/^(?:(?:M-)?(?:[ -~]|\^[!-~])|<(?:space|enter|esc|del)>)$/.test(key)
+            || !code || boundKeys.has(code))
+            C.refuse('invalid or duplicate command binding key');
+        boundKeys.add(code);
+        if (command === 'nothing' || Commands.spkeys_binds.some(binding => binding.name === command)) continue;
+        const [, name, parameter] = /^([^()]+)(?:\((.+)\))?$/.exec(command) ?? [];
+        const entry = EXTCMDLIST.find(e => e.name === name && !(e.flags & INTERNALCMD));
+        if (!entry || (!(entry.flags & CMD_PARAM) && parameter !== undefined) || parameter?.length > MAX_COMMAND_PARAMETER_LENGTH)
+            C.refuse(`invalid command binding ${command}`);
+    }
+    const commands = new Set();
+    for (const { command } of flags.commandAutocompletions ?? []) {
+        if (!commandByName(command) || commands.has(command)) C.refuse(`invalid autocomplete ${command}`);
+        commands.add(command);
+    }
+}
+
 /** AUTOCOMPLETE lines: the extended commands whose autocompletion is not the default (cmd.js parseautocomplete). */
 const commandAutocompletions = C.orderedSet({
     enc: () => EXTCMDLIST.filter(command => command.flags & AUTOCOMP_ADJ)

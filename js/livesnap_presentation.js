@@ -78,6 +78,18 @@ export const menuAttribute = nativeDefault(choicePairs([
     ["none", 0], ["bold", 1], ["dim", 2], ["italic", 3],
     ["underline", 4], ["blink", 5], ["inverse", 7],
 ]), 7);
+
+export function validateRulesAndSymbols(flags, { menuColorRules, primarySymbolOverrides = [], rogueSymbolOverrides = [] }) {
+    for (const { colorSpec } of menuColorRules ?? []) {
+        const [color, attribute = 'none'] = colorSpec.split(/&(.*)/s);
+        menuColor.dec(color);
+        menuAttribute.dec(attribute);
+    }
+    for (const rules of [flags?.autopickupExceptions, flags?.messageRules, menuColorRules])
+        for (const { pattern } of rules ?? []) regcomp(nativeText.dec(pattern));
+    for (const { symbol } of [...primarySymbolOverrides, ...rogueSymbolOverrides]) symbolNames.dec(symbol);
+}
+
 const PERSISTENT_INVENTORY_MODES = [
     ["none", 0],
     ["all except gold", 1],
