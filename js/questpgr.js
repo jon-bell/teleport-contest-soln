@@ -188,6 +188,19 @@ function intermed() {
     return r < 0 ? '' : ROLE_INTERMED[r];
 }
 
+const TOURIST_ARTIFACT_PICKUP = `You feel a rich contentment as you pick up %o.
+That'll do nicely!  You'd better return it to %l as soon as possible.`;
+
+const TOURIST_CARD_OFFER = `%lC takes %o and
+flexes it in his hand, then looks up and smiles.
+
+"%pC, while you were away, %d appeared to me, and suggested I
+transfer %o to you.  Carry it with you on
+your quest for the Amulet of Yendor, and you'll travel in good company.
+
+"Remember -- there are some things gold can buy.  For everything else,
+there's %o."`;
+
 const QUESTTEXT = {
     common: {
         // Defer table access until after the mcastu/questpgr import cycle.
@@ -3064,8 +3077,7 @@ when you're a %R, and you might stand a chance.
         gotit: {
             output: 'text',
             synopsis: `[You feel contented as you pick up %o.  Now to return it to %l.]`,
-            text: `You feel a rich contentment as you pick up %o.
-That'll do nicely!  You'd better return it to %l as soon as possible.`,
+            text: TOURIST_ARTIFACT_PICKUP,
         },
         /* dat/quest.lua Tou.hasamulet */
         hasamulet: {
@@ -3179,15 +3191,7 @@ swear.  Thief's honor!
         offeredit: {
             output: 'text',
             synopsis: `[Take %o and with %ds guidance, recover the Amulet.]`,
-            text: `%lC takes %o and
-flexes it in his hand, then looks up and smiles.
-
-"%pC, while you were away, %d appeared to me, and suggested I
-transfer %o to you.  Carry it with you on
-your quest for the Amulet of Yendor, and you'll travel in good company.
-
-"Remember -- there are some things gold can buy.  For everything else,
-there's %o."`,
+            text: TOURIST_CARD_OFFER,
         },
         /* dat/quest.lua Tou.offeredit2 */
         offeredit2: {
