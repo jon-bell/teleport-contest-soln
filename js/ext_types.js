@@ -114,13 +114,13 @@ const NATTK = 6;
 
 const REFUSED_OBJECT_CLASSES = [COIN_CLASS, BALL_CLASS, CHAIN_CLASS, VENOM_CLASS];
 
+const defaultTypeName = id => id.slice(id.indexOf(':') + 1).replaceAll('_', ' ');
 const OBJECT_LIMITS = { weight: [0, 30000], cost: [0, 30000] };
 function object_type(spec) {
     const validPickupRefusal = isString(/^[ -~]{1,80}$/);
     const like = find_objtype(spec.like, 0) || unknownName(spec.like, 'object');
     const oclass = MKOBJ_OC_CLASS[like];
-    const defaultName = spec.id.slice(spec.id.indexOf(':') + 1).replaceAll('_', ' ');
-    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? defaultName };
+    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? defaultTypeName(spec.id) };
     const refusedSpellbookLike = oclass === SPBOOK_CLASS && spec.like !== 'novel';
     if (refusedSpellbookLike || REFUSED_OBJECT_CLASSES.includes(oclass))
         invalid(`${spec.id} may not be like ${spec.like}`);
@@ -145,8 +145,7 @@ function monster_type(spec) {
     // Only native species (< NUMMONS) qualify as `like` templates (API.md Section 2).
     const like = MONS_PMNAMES.findIndex((names, mndx) => mndx < NUMMONS && names.includes(spec.like));
     const row = [...(MONS[like] ?? unknownName(spec.like, 'monster'))];
-    const defaultName = spec.id.slice(spec.id.indexOf(':') + 1).replaceAll('_', ' ');
-    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? defaultName, row };
+    const type = { ...spec, like, likeName: spec.like, name: spec.name ?? defaultTypeName(spec.id), row };
     if (row[GENO] & G_UNIQ) invalid(`${spec.id} is like a unique monster`);
     if (!inSpecLimits(spec, MONSTER_LIMITS)
         || !isTypeName(type.name) || (spec.killer !== undefined && !isTypeName(spec.killer))

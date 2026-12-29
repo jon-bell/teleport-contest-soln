@@ -463,10 +463,8 @@ export const branch_name = (beforeNoun) => (branchMod?.definition.displayName ??
 // module's own conducts that are still kept.
 export const rules_name = () => branchMod?.definition.rulesName;
 export const conducts = () => (branchMod?.definition.conducts ?? [])
-    .filter(({ state: brokenStateKey }) => {
-        const isBroken = branch_state(brokenStateKey) === true;
-        return !isBroken;
-    }).map(({ text }) => text);
+    .filter(({ state: brokenStateKey }) => branch_state(brokenStateKey) !== true)
+    .map(({ text }) => text);
 // Resolve each level's stashState container (API.md Section 2, level.stashState):
 // checks floor (`fobj`) and buried (`buriedobjlist`) on that level (live or in
 // levelStore), plus `migrating_objs` tagged with `(ox=dnum, oy=dlevel)` after

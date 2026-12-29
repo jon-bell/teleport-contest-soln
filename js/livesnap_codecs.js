@@ -238,7 +238,6 @@ export const choicePairs = (pairs, initial = pairs[0][1]) =>
     choice(pairs.map(([key]) => key), pairs.map(([, value]) => value), initial);
 const enumChoice = (entries, initial = 0) =>
     choice(entries.map(entry => entry.key), entries.map((entry, index) => entry.cValue ?? entry.cIndex ?? index), initial);
-const registryChoice = (name, enumName = name) => enumChoice(enums[enumName]);
 export const vocabulary = buildVocabulary();
 vocabulary.pantheon = vocabulary.role;
 
@@ -350,7 +349,7 @@ export const roomString = {
 function buildVocabulary() {
     const gameLogAttributes = "wish|achievement|unique monster|divine gift|life saving|conduct|artifact|genocide|killed pet|alignment|ascension dump|game dump|minor achievement|spoiler|dump only|debug".split("|");
     return {
-        mapSymbol: registryChoice('mapSymbol'),
+        mapSymbol: enumChoice(enums.mapSymbol),
         terrain: choice([
             'stone', 'vertical wall', 'horizontal wall', 'top-left corner wall', 'top-right corner wall',
             'bottom-left corner wall', 'bottom-right corner wall', 'cross wall', 'tee-up wall', 'tee-down wall',

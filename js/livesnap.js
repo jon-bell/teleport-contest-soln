@@ -136,8 +136,7 @@ export function preflightEnvelopeAndConfigBeforeClose(record, config) {
 }
 
 function enabledModuleIdentities() {
-    const enabledLoadedModules = ext.loaded();
-    return enabledLoadedModules.map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null }));
+    return ext.loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null }));
 }
 function modulesExtension() {
     const typeList = (table, like) => values(table).map(t => ({ key: C.moduleKey(t), ...like && { like: like.enc(t.like) } }));
@@ -424,8 +423,7 @@ export function prepareSavedCharacterWithoutPrompts(record) {
     game.flags.initalign = C.enums.alignment.findIndex(e => e.key === player.alignment);
     game.tutorial_set_in_config = true;
     const savedIds = ids(record.config.jsModules ?? []);
-    const extraStayDisabled = ids(ext.list()).filter(id => savedIds.includes(id));
-    game.ext.enabled = extraStayDisabled;
+    game.ext.enabled = ids(ext.list()).filter(id => savedIds.includes(id));
 }
 
 const pileChain = C.chain('object', 'nexthere');
