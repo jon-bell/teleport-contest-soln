@@ -74,6 +74,8 @@ export function ext_api(mod) {
     const state = {};
     state.get = key => hasOwn(game.ext.state[mod.id], key) ? ext.cloneData(game.ext.state[mod.id][key]) : undefined;
     state.set = function set(key, value) {
+        key = String(key);
+        if (key === '__host_enabled') return;
         const jsonClone = JSON.parse(JSON.stringify(value === undefined ? null : value));
         assertSavable(key, jsonClone, 1);
         game.ext.state[mod.id][key] = jsonClone;
