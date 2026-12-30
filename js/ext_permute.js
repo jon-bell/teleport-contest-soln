@@ -53,17 +53,19 @@ function* structures() {
 
 function validateRectanglePermutation(rectangles, order, options) {
     const validRectangles = Array.isArray(rectangles) && rectangles.length > 0
-        && rectangles.every(r => exactKeys(r, 'height,width,x,y')
-            && intRange(r.width, 1, COLNO) && intRange(r.height, 1, ROWNO)
-            && intRange(r.x, 1, COLNO - 1) && intRange(r.y, 0, ROWNO - 1)
-            && NH.isok(r.x + r.width - 1, r.y + r.height - 1)
-            && r.width === rectangles[0].width && r.height === rectangles[0].height)
+        && rectangles.every(rect => exactKeys(rect, 'height,width,x,y')
+            && intRange(rect.width, 1, COLNO) && intRange(rect.height, 1, ROWNO)
+            && intRange(rect.x, 1, COLNO - 1) && intRange(rect.y, 0, ROWNO - 1)
+            && NH.isok(rect.x + rect.width - 1, rect.y + rect.height - 1)
+            && rect.width === rectangles[0].width && rect.height === rectangles[0].height)
         && distinct(rectangles.flatMap(squaresOf).map(String));
     const validOrder = Array.isArray(order) && order.length === rectangles?.length
         && order.toSorted((a, b) => a - b).every((slot, i) => slot === i + 1);
     const { animationStep, animationWeights } = options;
-    const validAnimation = exactKeys(options, 'animationStep') ? intRange(animationStep, 1, 79)
-        : exactKeys(options, 'animationWeights') && Array.isArray(animationWeights) && intRange(animationWeights.length, 1, 80)
+    const validAnimation = exactKeys(options, 'animationStep')
+        ? intRange(animationStep, 1, 79)
+        : exactKeys(options, 'animationWeights') && Array.isArray(animationWeights)
+            && intRange(animationWeights.length, 1, 80)
             && Array.from(animationWeights).every(weight => intRange(weight, 1, 79));
     if (!validRectangles || !validOrder || !validAnimation)
         throw new TypeError('api.map.permuteRectangles: bad rectangles, order or options');
@@ -130,11 +132,15 @@ function commitPermutationMoves(rectangles, level, u, moveByCell, moveOf) {
     relocate(listNodes(game.stairs, 'next'), 'sx', 'sy');
     relocate(level.doors ?? []);
     const TIMER_LEVEL = 1, MELT_ICE_AWAY = 8;
+    const X_SHIFT = 16, Y_MASK = 0xffff;
     for (const timer of listNodes(game.gt?.timer_base, 'next')) {
         if (timer.kind !== TIMER_LEVEL || timer.func_index !== MELT_ICE_AWAY) continue;
         // MELT_ICE_AWAY packs (x, y) into a_long as (x << 16) | y.
-        const [x, y] = shift([timer.arg.a_long >> 16, timer.arg.a_long & 0xffff]);
-        timer.arg.a_long = (x << 16) | y;
+        const [x, y] = shift([
+            timer.arg.a_long >> X_SHIFT,
+            timer.arg.a_long & Y_MASK
+        ]);
+        timer.arg.a_long = (x << X_SHIFT) | y;
     }
     for (const area of [...(level.rooms ?? []).filter((r) => r?.hx >= 0), game.updest, game.dndest]) {
         if (!area?.lx) continue;
@@ -187,9 +193,14 @@ const BLANK = { disp_ch: ' ', disp_cls: GLYPHCLS_CMAP, disp_cmap: S_STONE_C };
 // Show the slide.  An image is what a moving rectangle displays now; it is
 // drawn unchanged at each step of the way, in the paint order API.md gives.
 async function animatePermutation(rectangles, moves, offsets) {
-    const STONE = 0, images = rectangles.map((r, index) => ({
-        index, squares: squaresOf(r), move: moves[index], drawnAt: [0, 0],
-    })).filter(({ squares, move }) => (move[0] || move[1]) && squares.some(([x, y]) => game.level.at(x, y).typ !== STONE));
+    const STONE = 0;
+    const images = rectangles.map((rect, index) => ({
+        index,
+        squares: squaresOf(rect),
+        move: moves[index],
+        drawnAt: [0, 0],
+    })).filter(({ squares, move }) =>
+        (move[0] || move[1]) && squares.some(([x, y]) => game.level.at(x, y).typ !== STONE));
     if (!images.length) {
         // No pre-animation flush. Leave the command's line for the final cls().
         Display.restore_command_topline();

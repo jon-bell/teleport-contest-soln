@@ -46,7 +46,8 @@ const decodePrivateValue = value => JSON.parse(JSON.stringify(value), (_, entry)
 // relative to its end because importing retains only the configured ring.
 function shiftHistoryIndexes(field, value, shift) {
     if (field === '_ckptToplHistoryLength') return value + shift;
-    if (field === '_msg_semantics') return mapEntries(entries(value), ([index, text]) => [Number(index) + shift, text]);
+    if (field === '_msg_semantics')
+        return mapEntries(entries(value), ([index, text]) => [Number(index) + shift, text]);
     return value;
 }
 // EOF defers wishes. The wizard-only options have no schema field, but our own reload keeps them.
@@ -130,13 +131,16 @@ export function presentationDocument(level, topline, history, ctx) {
         if (loc.disp_backdrop) backdrops.push([cellIndex, loc.disp_backdrop]);
         // A blank stone glyph still has an identity for look and travel, even though it paints no cell.
         const buffered = bufferedGlyph(cell);
-        const drawn = held ? drawnDescriptor(held.glyph, cell)
-            : (!painted || loc.disp_ch === ' ') ? buffered : { kind: 'unexplored' };
+        const visible = held ? drawnDescriptor(held.glyph, cell) : buffered;
+        const erased = !held && painted && loc.disp_ch !== ' ';
+        const drawn = erased ? { kind: 'unexplored' } : visible;
         // Equal glyphs can still have different paint: row_refresh can erase
         // a custom unexplored character while leaving it in the glyph buffer.
         // A remembered ghost can have no character even without a redraw cache.
-        if (!jsonEqual(buffered, drawn) || (painted && loc.disp_ch != null
-            && !jsonEqual(bufferPaint(loc), held ? cellPaint(held) : UNPAINTED_CELL))) buffer.push({
+        const needsBuffer = !jsonEqual(buffered, drawn)
+            || (painted && loc.disp_ch != null
+                && !jsonEqual(bufferPaint(loc), held ? cellPaint(held) : UNPAINTED_CELL));
+        if (needsBuffer) buffer.push({
             x, y, glyph: buffered,
             paint: bufferPaint(loc),
             ...loc.disp_cls === 'mon' && loc.disp_mon_pm == null
@@ -159,8 +163,12 @@ export function presentationDocument(level, topline, history, ctx) {
         tty.comboLength = game._msg_history.length + (game._comboSkipped || 0);
     tty.fields = mapEntries(
         ttyFieldNames().filter(key => game[key] !== undefined && (key !== '_redrawClean' || game[key])),
-        key => [key, shiftHistoryIndexes(key,
-            key === '_r1wipe' && game[key] ? { ...game[key], lvl: undefined } : game[key], -game._msg_history.length)],
+        key => {
+            const value = key === '_r1wipe' && game[key]
+                ? { ...game[key], lvl: undefined }
+                : game[key];
+            return [key, shiftHistoryIndexes(key, value, -game._msg_history.length)];
+        },
     );
     for (const [wire, prop, fields] of TTY_BOXES) tty[wire] = definedFields(game[prop], fields);
     tty.paint = [...painted ?? []].map(([cellIndex, cell]) => [cellIndex, ...cellPaint(cell)]);
@@ -193,10 +201,15 @@ function alignWornText(text, original) {
     const { enc, dec } = nativeText;
     const char = String.fromCodePoint(text.codePointAt(0)), rest = text.slice(char.length);
     // One U+FFFD can stand for up to three bytes of a cut character.
-    const choices = char === '\uFFFD' ? [1, 2, 3].map(length => original.slice(0, length)) : [dec(char)];
+    const choices = char === '\uFFFD'
+        ? [1, 2, 3].map(length => original.slice(0, length))
+        : [dec(char)];
     for (const bytes of choices) {
-        const fits = [...bytes].every((byte, i) => byte === original[i]
-            || (original[i] > '\x7f' ? byte === '?' || byte === ' ' : i < original.length && byte <= '\x7f'));
+        const fits = [...bytes].every((byte, i) => {
+            if (byte === original[i]) return true;
+            if (original[i] > '\x7f') return byte === '?' || byte === ' ';
+            return i < original.length && byte <= '\x7f';
+        });
         if (!fits || String(enc(bytes)) !== char) continue;
         const tail = alignWornText(rest, original.slice(bytes.length));
         if (tail !== null) return bytes + tail;
@@ -219,19 +232,25 @@ export function restoreSplitText(parts) {
     }
     // An interrupted engraving can end inside a character whose remaining bytes are still to be written.
     const unfinished = parts[hero.level].entities.engravings[`engraving:${writing.position.join(':')}`];
-    const written = dec(writing.text).slice(0, writing.nextCharacterIndex), writtenText = String(enc(written));
+    const written = dec(writing.text).slice(0, writing.nextCharacterIndex);
+    const writtenText = String(enc(written));
     if (writtenText.endsWith('\uFFFD') && unfinished?.pristineText.endsWith(writtenText))
         unfinished.pristineText = enc(dec(unfinished.pristineText.slice(0, -writtenText.length)) + written);
-    for (const e of Object.values(parts).flatMap(p => Object.values(p.entities?.engravings ?? {}))) {
-        const original = dec(e.pristineText);
-        for (const [visible, recoverable] of [['actualText', 'recoverableText'], ['rememberedText', 'recoverableRememberedText']]) {
-            const text = e[visible], stored = e[recoverable] ?? text;
+    for (const engraving of Object.values(parts).flatMap(part =>
+        Object.values(part.entities?.engravings ?? {}))) {
+        const original = dec(engraving.pristineText);
+        for (const [visible, recoverable] of [
+            ['actualText', 'recoverableText'],
+            ['rememberedText', 'recoverableRememberedText'],
+        ]) {
+            const text = engraving[visible];
+            const stored = engraving[recoverable] ?? text;
             const bytes = text.includes('\uFFFD') ? alignWornText(stored, original) : null;
             if (bytes === null || String(enc(bytes)) !== stored) continue;
             // Only erased leading spaces separate the stored text from its visible suffix.
             const shown = bytes.slice(stored.length - text.length);
-            if (e[recoverable] !== undefined) e[recoverable] = enc(bytes);
-            e[visible] = enc(shown);
+            if (engraving[recoverable] !== undefined) engraving[recoverable] = enc(bytes);
+            engraving[visible] = enc(shown);
             for (const line of lines)
                 if (line.text.includes('You read: "' + text + '"') || line.text.includes('You feel the words: "' + text + '"'))
                     repair(line, dec(text), shown);
@@ -253,11 +272,12 @@ export function restorePrivateTty(savedTty, history, historyLength, ctx) {
         game._comboSkipped = tty.comboLength - historyLength;
         game._msg_ring_imported = false;
     }
-    for (const [target, fields, src] of [
+    const restoreOrder = [
         [game, ttyFieldNames(), {}],
         [game, Object.keys(tty.fields), tty.fields],
         ...TTY_BOXES.map(([wire, prop, fields]) => [game[prop], fields, tty[wire] ?? {}]),
-    ]) {
+    ];
+    for (const [target, fields, src] of restoreOrder) {
         for (const key of fields) {
             if (key in src) target[key] = shiftHistoryIndexes(key, src[key], historyLength);
             else delete target[key];
@@ -297,7 +317,8 @@ export function restorePrivateTty(savedTty, history, historyLength, ctx) {
         loc.disp_capture_cache = null;
         const buffered = bufferedPaint.get(cellIndex);
         // Retain physical descriptors, including erased blanks and dormant Rogue colours.
-        const physical = game._epyxPhys?.get(cellIndex), glyph = physical?.glyph;
+        const physical = game._epyxPhys?.get(cellIndex);
+        const glyph = physical?.glyph;
         if (physical && loc.disp_ch !== '\x01') {
             loc.disp_capture_cell = physical;
             loc.disp_color = physical.color;
@@ -309,10 +330,13 @@ export function restorePrivateTty(savedTty, history, historyLength, ctx) {
         if (buffered) {
             if (physical) loc.disp_flushed_cell = physical;
             // A missing raw character is already blank; an artificial held cell would erase its metadata on menu close.
-            loc.disp_capture_cell = buffered[0] == null && !painted.has(cellIndex)
-                && (!physical || (loc.disp_cls === 'mon' && glyph?.cls === 'mon')) ? null : physical ?? {
+            const skipCapture = buffered[0] == null && !painted.has(cellIndex)
+                && (!physical || (loc.disp_cls === 'mon' && glyph?.cls === 'mon'));
+            if (skipCapture) loc.disp_capture_cell = null;
+            else loc.disp_capture_cell = physical ?? {
                 ...(painted.get(cellIndex) ?? { glyph: { cls: 'unexplored' } }),
-                ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr };
+                ch: loc.disp_ch, color: loc.disp_color, dec: loc.disp_decgfx, attr: loc.disp_attr,
+            };
             applyPaint(loc, buffered);
         }
         if (backdrops.has(cellIndex)) loc.disp_backdrop = backdrops.get(cellIndex);
@@ -341,13 +365,14 @@ function showGlyph(x, y, desc) {
 export function drawGlyph(x, y, loc, wire, ctx, buffered = false) {
     if (jsonEqual(wire, bufferedGlyph({ ...ctx, loc }))) return;
     const mndx = wire.species && monsterKey.dec(wire.species);
-    if (wire.kind === 'swallow') Display._show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
-    else {
-        showGlyph(x, y, glyph.dec(wire, ctx));
-        if (wire.kind === 'monster') {
-            loc.disp_mon_kind = wire.presentation;
-            if (buffered) loc.disp_mon_pm = mndx;
-        }
+    if (wire.kind === 'swallow') {
+        Display._show_swallow_sym(x, y, mapSymbol.dec(wire.symbol), mndx, mndx);
+        return;
+    }
+    showGlyph(x, y, glyph.dec(wire, ctx));
+    if (wire.kind === 'monster') {
+        loc.disp_mon_kind = wire.presentation;
+        if (buffered) loc.disp_mon_pm = mndx;
     }
 }
 

@@ -84,7 +84,10 @@ const HOOK_STOPS_CHAIN = {
     monster_lifesave: answer => answer === true,
     chat: answer => answer === true,
     cmd_before: answer => answer === false || answer === 'handled',
-    object_used: (answer, { how }) => (how === 'loot' || how === 'broken') ? false : (answer === true || answer === 'used_up'),
+    object_used: (answer, { how }) => {
+        if (how === 'loot' || how === 'broken') return false;
+        return answer === true || answer === 'used_up';
+    },
     door_message: answer => typeof answer === 'string' && answer !== '',
 };
 
@@ -139,8 +142,15 @@ export async function attack_monster_refused(mon, kind, checkHeroAttackHook = tr
 
 // pick_lock: an attempt with `tool` (null for none) on the door at (x, y),
 // or on `box` there.
-export const pick_lock = (tool, x, y, box) => (!loaded.length ? undefined : ext_hook('pick_lock', {
-    tool: tool && views.object(tool), target: box ? 'box' : 'door', x, y, ...(box && { object: views.object(box) }) }));
+export const pick_lock = (tool, x, y, box) => {
+    if (!loaded.length) return;
+    return ext_hook('pick_lock', {
+        tool: tool && views.object(tool),
+        target: box ? 'box' : 'door',
+        x, y,
+        ...(box && { object: views.object(box) })
+    });
+};
 
 // door_message (API.md Section 3): `print(...args)` prints one of NetHack's
 // door lines about (x, y), or starts a booby trap's blast (b_trapped), whose
@@ -153,7 +163,13 @@ let doorEvent = null;
 export function door(x, y, action, command, print, ...args) {
     doorEvent = loaded.length && x !== undefined ? { x, y, level: level_id(), action, command } : null;
     if (!print) return;
-    return (async () => { try { return await print(...args); } finally { doorEvent = null; } })();
+    return (async () => {
+        try {
+            return await print(...args);
+        } finally {
+            doorEvent = null;
+        }
+    })();
 }
 // Bind only the command and square. Arm the hook when its message is due.
 export const doorAt = (x, y, command) => (action, ...args) => door(x, y, action, command, ...args);
@@ -179,16 +195,15 @@ export async function load() {
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     const enabledMods = enabled();
-    const { ext_api, checkImports, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = enabledMods.length
+    const { ext_api, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = enabledMods.length
         ? await import('./ext_api.js') : {};
     if (apiViews) views = apiViews;
 
     for (const listed of enabledMods) {
         try {
-            checkImports(listed);
+            refuseUnknownApisInSourceBeforeInstall(listed);
             const mod = { ...await import(module_entry_url(listed)), ...listed, listeners: {} };
             checkModuleExports(mod);
-            refuseUnknownApisInSourceBeforeInstall(mod);
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
@@ -284,12 +299,9 @@ export function wrap_line(line, width, firstBreak) {
 // breaks a rule refuses the launch, naming itself and the rule.
 export function ext_configure(jsModules = []) {
     resetModules();
-    const seen = new Set();
     listing = jsModules.map((record) => {
         const refuse = (rule) => { throw new ExtensionError(`extension ${record?.id}: ${rule}`); };
         const { id, entry, files } = record ?? {};
-        for (const field of keys(record ?? {}))
-            if (!['id', 'entry', 'files'].includes(field)) refuse(`bad record: unexpected field "${field}"`);
         if (!exactKeys(record, 'entry,files,id') || !files || typeof files !== 'object' || isArray(files))
             refuse('bad record');
         for (const [path, text] of entries(files)) {
@@ -300,15 +312,18 @@ export function ext_configure(jsModules = []) {
         let json;
         try { json = JSON.parse(files['module.json']); } catch { /* checked below */ }
         if (!json || typeof json !== 'object') refuse('bad module.json');
-        for (const [field, valid] of entries(MODULE_JSON))
-            if (!valid(json[field])) refuse(`bad module.json "${field}"` + (field === 'replaces' ? `: ${JSON.stringify(json[field])}` : ''));
+        for (const [field, valid] of entries(MODULE_JSON)) {
+            if (valid(json[field])) continue;
+            const detail = field === 'replaces' ? `: ${JSON.stringify(json[field])}` : '';
+            refuse(`bad module.json "${field}"` + detail);
+        }
         for (const field of keys(json))
             if (!hasOwn(MODULE_JSON, field)) refuse(`extra module.json "${field}"`);
         if (json.id !== id || json.entry !== entry) refuse('id/entry mismatch');
-        if (seen.has(id)) refuse('duplicate id');
-        seen.add(id);
         return { ...json, files };
     });
+    if (!distinct(idsOf(listing)))
+        throw new ExtensionError('extension: duplicate id');
 }
 
 // A new game starts with the modules that are enabled by default.
@@ -352,26 +367,26 @@ export function mods_option(value, configError) {
 }
 
 const IMPORT_FROM = /(?<=^[ \t]*|;[ \t]*|\*\/[ \t]*)(?:(?:import\b|export\s*[*{])(?:\/\/.*|\/\*[\s\S]*?\*\/|[^'"`;/])*?\bfrom\s*(['"])(.+?)\1|import\s*(['"])(.+?)\3)/gm;
-let moduleLoad = 0;
-function module_entry_url({ files, entry }) {
-    const urls = new Map(), nonce = ++moduleLoad;
-    function url(path) {
-        if (urls.has(path)) return urls.get(path) ?? invalid(`${path} imports itself`);
-        urls.set(path, null);
-        const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
-            const spec = from ?? bare;
-            const target = spec.startsWith('.') && new URL(spec, `module:/${path}`).pathname.slice(1);
-            if (!MODULE_PATH.test(target) || typeof files[target] !== 'string')
-                invalid(`${path} imports ${spec}, which is not a file of the module`);
-            return statement.replace(spec, () => url(target));
-        });
-        const code = encodeURI(source).replace(/%20/g, ' ')
-            .replace(/[#?']/g, c => '%' + c.charCodeAt(0).toString(16));
-        const result = `data:text/javascript,${code}#${nonce}/${path}`;
-        urls.set(path, result);
-        return result;
-    }
-    return url(entry);
+function inlineModuleImports(files, path, id, urls = new Map(), importStack = []) {
+    if (urls.has(path)) return urls.get(path);
+    if (importStack.includes(path)) invalid(`${path} imports itself`);
+    const source = files[path].replace(IMPORT_FROM, (statement, q1, from, q2, bare) => {
+        const specifier = from ?? bare;
+        const urlResolvedPath = specifier.startsWith('.') && new URL(specifier, `module:/${path}`).pathname.slice(1);
+        if (!MODULE_PATH.test(urlResolvedPath) || typeof files[urlResolvedPath] !== 'string')
+            invalid(`${path} imports ${specifier}, which is not a file of the module`);
+        return statement.replace(specifier, () => inlineModuleImports(files, urlResolvedPath, id, urls, [...importStack, path]));
+    });
+    urls.set(path, 'data:text/javascript,' + encodeURI(source).replace(/%20/g, ' ')
+        .replace(/[#?']/g, c => '%' + c.charCodeAt(0).toString(16)) + '#' + id);
+    return urls.get(path);
+}
+
+const cachedModules = new Map();
+function module_entry_url({ id, files, entry }) {
+    const key = JSON.stringify([id, entry, entries(files).sort()]);
+    if (!cachedModules.has(key)) cachedModules.set(key, inlineModuleImports(files, entry, id));
+    return cachedModules.get(key);
 }
 
 // ── The replaced branch ───────────────────────────────────────────────────
@@ -381,8 +396,9 @@ const LEVEL_STATE_KEYS = 'completionState floatState stashState reflectionState'
 const branchId = isString(/^[a-z][a-z0-9-]{1,31}$/);
 const stateKey = isString(/^[a-z][a-z0-9_]{1,31}$/);
 const optional = test => value => value === undefined || test(value);
-const waterArea = a => isArray(a) && a.length === 4
-    && intRange(a[0], 0, 79) && intRange(a[2], a[0], 79) && intRange(a[1], 0, 20) && intRange(a[3], a[1], 20);
+const waterArea = area => isArray(area) && area.length === 4
+    && intRange(area[0], 0, 79) && intRange(area[2], area[0], 79)
+    && intRange(area[1], 0, 20) && intRange(area[3], area[1], 20);
 const matchesSchema = (record, schema) => keys(record).every(field => hasOwn(schema, field))
     && entries(schema).every(([field, valid]) => valid(record[field]));
 const LEVEL_SCHEMA = {
@@ -480,11 +496,18 @@ export function stashes() {
         if (!Number.isSafeInteger(oid) || oid < 1) continue;
         const current = game.u.uz.dnum === dnum && game.u.uz.dlevel === dlevel;
         const owner = current ? game : game.levelStore?.get(game.dungeons[dnum].ledger_start + dlevel);
-        for (const [root, field] of [[owner, 'fobj'], [owner?.level, 'buriedobjlist'], [game, 'migrating_objs']])
-            for (let obj = root?.[field]; obj; obj = obj.nobj)
-                if (obj.o_id === oid && Is_container(obj)
-                    && (field !== 'migrating_objs' || (obj.ox === dnum && obj.oy === dlevel)))
-                    result.push({ obj, level: { dnum, dlevel }, owner: root, field, current });
+        for (const [root, field] of [
+            [owner, 'fobj'],
+            [owner?.level, 'buriedobjlist'],
+            [game, 'migrating_objs']
+        ]) {
+            for (let obj = root?.[field]; obj; obj = obj.nobj) {
+                if (obj.o_id !== oid || !Is_container(obj)) continue;
+                if (field === 'migrating_objs' && (obj.ox !== dnum || obj.oy !== dlevel))
+                    continue;
+                result.push({ obj, level: { dnum, dlevel }, owner: root, field, current });
+            }
+        }
     }
     return result;
 }

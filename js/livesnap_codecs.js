@@ -75,11 +75,16 @@ export const recordOf = (codec, declarations, prefix, wireDefault) => record(fie
 // Most rows name a direct field; avoid allocating a path array for each entity.
 function readPath(owner, path) {
     if (!path) return owner;
-    return path.includes('.') ? path.split('.').reduce((target, key) => target?.[key], owner) : owner?.[path];
+    if (!path.includes('.')) return owner?.[path];
+    return path.split('.').reduce((target, key) => target?.[key], owner);
 }
 function writePath(owner, path, value) {
-    if (!path.includes('.')) { owner[path] = value; return; }
-    const keys = path.split('.'), last = keys.pop();
+    if (!path.includes('.')) {
+        owner[path] = value;
+        return;
+    }
+    const keys = path.split('.');
+    const last = keys.pop();
     keys.reduce((target, key) => target[key] ??= {}, owner)[last] = value;
 }
 
@@ -147,8 +152,12 @@ export const constant = value => derived(() => value);
 *  leaves the field absent (decode skips undefined). */
 export const orNull = (codec, none) => ({
     ...codec,
-    enc: (value, ...args) => value == null || value === none ? null : codec.enc(value, ...args),
-    dec: (wire, ...args) => wire === null ? none : codec.dec(wire, ...args),
+    enc: (value, ...args) => value == null || value === none
+        ? null
+        : codec.enc(value, ...args),
+    dec: (wire, ...args) => wire === null
+        ? none
+        : codec.dec(wire, ...args),
 });
 export const optionalText = orNull(nativeText);
 /** `codec`, reading a field the port has not set yet as `initial`. */
@@ -192,7 +201,7 @@ export const maskBit = (bit, bitSet = true) => ({
 });
 /** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
 export const bitFlags = pairs => ({
-    wireDefaults: Object.fromEntries(pairs.map(([key]) => [key, false])),
+    wireDefaults: mapEntries(pairs, ([key]) => [key, false]),
     enc: mask => mapEntries(pairs, ([key, bit]) => [key, !!(mask & bit)]),
     dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
 });
@@ -201,7 +210,9 @@ export const sliceToCountOnExport = (list, encodedCountField, item, { setCount =
     enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[encodedCountField] | 0).map(value => item.enc(value, ctx)),
     dec: (wire, ctx, owner) => {
         const items = wire.map(value => item.dec(value, ctx));
-        owner[list] = padOnImportTo ? Array.from({ length: padOnImportTo }, (_, i) => items[i] ?? empty()) : items;
+        owner[list] = padOnImportTo
+            ? Array.from({ length: padOnImportTo }, (_, i) => items[i] ?? empty())
+            : items;
         if (setCount) owner[encodedCountField] = items.length;
     },
 });
@@ -248,10 +259,15 @@ function extended(kind, index) {
     const added = () => Object.values(ext.types[kind + 's']).map(type => [type[index], type]);
     return {
         ...base,
-        enc: value => base.toKey.get(value) ?? moduleKey(added().find(([val]) => val === value)?.[1]),
-        dec: wire => base.toValue.get(wire) ?? added().find(([, type]) => moduleKey(type) === wire)[0],
+        enc: value => base.toKey.get(value)
+            ?? moduleKey(added().find(([moduleIndex]) => moduleIndex === value)?.[1]),
+        dec: wire => base.toValue.get(wire)
+            ?? added().find(([, type]) => moduleKey(type) === wire)[0],
         /** Every [key, port value] of the game: the ruleset's, then the modules'. */
-        all: () => [...base.toValue, ...added().map(([val, type]) => [moduleKey(type), val])],
+        all: () => [
+            ...base.toValue,
+            ...added().map(([moduleIndex, type]) => [moduleKey(type), moduleIndex]),
+        ],
     };
 }
 export const moduleKey = type => type && `mod:${type.id}`;
@@ -310,10 +326,15 @@ const entityRef = kind => ({
         if (part === undefined) return null;    // freed with its level: C nulled the pointer (save.c:783-794)
         return { $ref: `${part === ctx.part ? '' : part}#/entities/${kind}s/${entityId(kind, value)}` };
     },
-    dec: (wire, ctx) => wire === null ? null : ctx.resolveEntity(kind, wire.$ref.slice(wire.$ref.lastIndexOf('/') + 1)),
+    dec: (wire, ctx) => {
+        if (wire === null) return null;
+        return ctx.resolveEntity(kind,
+            wire.$ref.slice(wire.$ref.lastIndexOf('/') + 1));
+    },
 });
 export const objectRef = entityRef('object'), monsterRef = entityRef('monster');
-export const entityId = (kind, e) => `${kind}:${kind === 'object' ? e.o_id : e.m_id}`;
+export const entityId = (kind, entity) =>
+    `${kind}:${kind === 'object' ? entity.o_id : entity.m_id}`;
 
 export function entityAt(parts, ref, part = 'global') {
     const [kind, id] = ref?.$ref.split('/').slice(-2) ?? [];

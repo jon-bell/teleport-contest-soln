@@ -11,10 +11,18 @@ import { bubbles_state } from './mkmaze.js';
 import { cmap_to_glyph } from './region.js';
 import { engr_text_prefix } from './mklev.js';
 import { game } from './runtime.js';
+import { MSA_NONE, SHOPBASE } from './const.js';
 
-const unmappedAsNull = codec => ({ enc: value => codec.enc(value) ?? null, dec: wire => wire === null ? 0 : codec.dec(wire) });
+const unmappedAsNull = codec => ({
+    enc: value => codec.enc(value) ?? null,
+    dec: wire => wire === null ? 0 : codec.dec(wire),
+});
 const WALL_BITS = [['wallNonDiggable', 8, bool], ['wallNonPassable', 16, bool]];
-const wallMode = { enc: v => v <= 6 ? v : null, dec: v => v ?? 0 };
+const MAX_WALL_MODE = 6;
+const wallMode = {
+    enc: mode => mode <= MAX_WALL_MODE ? mode : null,
+    dec: wire => wire ?? 0,
+};
 const WALL_FLAGS = [['wallMode', 7, wallMode], ...WALL_BITS];
 // A door's highest set state bit wins, so test them in descending order.
 const DOOR_STATE_MASK = 15;
@@ -38,6 +46,7 @@ const TERRAIN_FLAGS = {
 };
 TERRAIN_FLAGS['drawbridge down'] = TERRAIN_FLAGS['drawbridge up'];
 for (const key of vocabulary.terrain.keys) if (key.endsWith(' wall') && key !== 'lava wall') TERRAIN_FLAGS[key] = WALL_FLAGS;
+const TERRAIN_FLAG_MASK = 31;
 /** {terrain, ...named flag fields, terrainTransitionResidue} of one typ/flags pair. */
 const terrainFlags = {
     enc: (typ, flags) => {
@@ -49,7 +58,7 @@ const terrainFlags = {
             cell[field] = exactMatch;
             if (exactMatch !== null && exactMatch !== undefined) modeledBits |= bitMask;
         }
-        cell.terrainTransitionResidue = (flags & 31) & ~modeledBits;
+        cell.terrainTransitionResidue = (flags & TERRAIN_FLAG_MASK) & ~modeledBits;
         return cell;
     },
     dec: wire => (TERRAIN_FLAGS[wire.terrain] ?? []).reduce((flags, [field, bits, codec]) => {
@@ -65,7 +74,10 @@ export function savedVaultCorridorTerrain(typ) {
         wireDefaults: TERRAIN_DEFAULTS,
         enc: owner => Object.fromEntries(Object.entries(terrainFlags.enc(owner[typ], owner.flags))
             .filter(([, value]) => value !== null && value !== false)),
-        dec: (wire, ctx, owner) => { owner[typ] = terrain.dec(wire.terrain); owner.flags = terrainFlags.dec(wire); },
+        dec: (wire, ctx, owner) => {
+            owner[typ] = terrain.dec(wire.terrain);
+            owner.flags = terrainFlags.dec(wire);
+        },
     };
 }
 // A set horizontal bit survives terrain replacement, even on a floor.
@@ -82,14 +94,20 @@ export const mapCell = {
     enc: loc => {
         const cell = terrainFlags.enc(loc.typ, loc.flags | 0), key = cell.terrain;
         // roomno 1 and 2 select a neighbor search. Direct rooms start at 3.
-        const room = loc.roomno >= ROOMOFFSET ? roomNumber.enc(loc.roomno) : null;
+        const room = loc.roomno >= ROOMOFFSET
+            ? roomNumber.enc(loc.roomno)
+            : null;
         return {
             ...cell,
             orientation: orientation(key, loc.horizontal),
-            fountainBlessed: key === 'fountain' && !!loc.horizontal, graveDisturbed: key === 'grave' && !!loc.horizontal,
-            digDownAllowed: key !== 'secret door' && !!loc.candig, arborealSecretDoor: key === 'secret door' && !!loc.candig,
+            fountainBlessed: key === 'fountain' && !!loc.horizontal,
+            graveDisturbed: key === 'grave' && !!loc.horizontal,
+            digDownAllowed: key !== 'secret door' && !!loc.candig,
+            arborealSecretDoor: key === 'secret door' && !!loc.candig,
             lit: !!loc.lit, wasLit: !!loc.waslit, seenDirections: loc.seenv | 0,
-            roomMembershipSearch: room ? null : neighborSearch.enc(loc.roomno | 0),
+            roomMembershipSearch: room
+                ? null
+                : neighborSearch.enc(loc.roomno | 0),
             room, roomEdge: !!loc.edge,
         };
     },
@@ -98,7 +116,9 @@ export const mapCell = {
         horizontal: wire.orientation === 'horizontal' || !!wire.fountainBlessed || !!wire.graveDisturbed,
         candig: !!wire.digDownAllowed || !!wire.arborealSecretDoor,
         lit: !!wire.lit, waslit: !!wire.wasLit, seenv: wire.seenDirections ?? 0,
-        roomno: wire.room ? roomNumber.dec(wire.room) : neighborSearch.dec(wire.roomMembershipSearch ?? null),
+        roomno: wire.room
+            ? roomNumber.dec(wire.room)
+            : neighborSearch.dec(wire.roomMembershipSearch ?? null),
         edge: !!wire.roomEdge,
     }),
 };
@@ -125,9 +145,11 @@ const trapKey = vocabulary.trap;
 * magenta for a high altar (written null) and one gray for the three alignments, which the square itself tells apart.
 */
 const CLR_UNALIGNED_ALTAR = 1, CLR_ALIGNED_ALTAR = 7, CLR_SANCTUM_HIGH_ALTAR = 13, AM_MASK = 7;
-const altarGlyphAlignment = (desc, loc) => desc.color === CLR_UNALIGNED_ALTAR ? 'unaligned'
-    : desc.color === CLR_SANCTUM_HIGH_ALTAR ? null
-    : alignMask.enc(desc.altarAlign ?? (loc?.flags & AM_MASK));
+const altarGlyphAlignment = (desc, loc) => {
+    if (desc.color === CLR_UNALIGNED_ALTAR) return 'unaligned';
+    if (desc.color === CLR_SANCTUM_HIGH_ALTAR) return null;
+    return alignMask.enc(desc.altarAlign ?? (loc?.flags & AM_MASK));
+};
 const STATUE = 476, CORPSE = 265, PM_GIANT_ANT = 0;
 const sex = female => female ? 'female' : 'male';
 // Preserve supplied generic arms and explicit module identities. Newly
@@ -152,11 +174,22 @@ export const glyph = {
         // a descriptor that names a map symbol and no class is terrain (display.js _remembered_glyph_cell)
         switch (desc?.cls ?? (Number.isInteger(desc?.cmap) ? 'cmap' : undefined)) {
             // The remembered engraving symbol can outlive the square's current terrain.
-            case 'engr': return { kind: 'terrain', symbol: mapSymbol.enc((desc.bwengr ?? (ctx.loc?.typ === CORR)) ? S_ENGRCORR : S_ENGROOM) };
+            case 'engr': {
+                const inCorridor = desc.bwengr ?? (ctx.loc?.typ === CORR);
+                return {
+                    kind: 'terrain',
+                    symbol: mapSymbol.enc(inCorridor ? S_ENGRCORR : S_ENGROOM),
+                };
+            }
             case 'cmap': {
                 let cmap = desc.cmap;
-                if (!(cmap >= 0)) cmap = desc.wallSymbol ? WALL_NAMES.indexOf(desc.wallSymbol) : (ctx.loc?.typ === ROOM ? S_ROOM_C : S_STONE_C);
-                if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP) return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
+                if (!(cmap >= 0)) {
+                    if (desc.wallSymbol) cmap = WALL_NAMES.indexOf(desc.wallSymbol);
+                    else if (ctx.loc?.typ === ROOM) cmap = S_ROOM_C;
+                    else cmap = S_STONE_C;
+                }
+                if (cmap >= FIRST_TRAP && cmap <= LAST_TRAP)
+                    return { kind: 'trap', trap: trapKey.enc(cmap - FIRST_TRAP + 1) };
                 return {
                     kind: 'terrain', symbol: mapSymbol.enc(cmap),
                     wallSet: WALL_NAMES[cmap] ? desc.wallSet ?? ctx.wallSet : null,
@@ -182,7 +215,9 @@ export const glyph = {
                 const cell = { cls: 'cmap', cmap, ...wire.wallSet && { wallSymbol: WALL_NAMES[cmap], wallSet: wire.wallSet } };
                 if (cmap === S_ALTAR) {
                     const align = wire.altarAlignment;
-                    cell.color = align === 'unaligned' ? CLR_UNALIGNED_ALTAR : align ? CLR_ALIGNED_ALTAR : CLR_SANCTUM_HIGH_ALTAR;
+                    if (align === 'unaligned') cell.color = CLR_UNALIGNED_ALTAR;
+                    else if (align) cell.color = CLR_ALIGNED_ALTAR;
+                    else cell.color = CLR_SANCTUM_HIGH_ALTAR;
                     if (align) cell.altarAlign = alignMask.dec(align);
                 }
                 return remember(cell);
@@ -191,11 +226,18 @@ export const glyph = {
             case 'object': {
                 const { detail, pileTop } = wire, { kind, object, appearance, objectClass, gender, species } = detail;
                 const modObj = object && moduleObjectTypeByKey(object);
-                let otyp = modObj ? modObj.like : objectSlot.dec(object ?? appearance);
-                if (!modObj && kind === 'statue') otyp = STATUE;
-                else if (!modObj && kind === 'corpse') otyp = CORPSE;
-                else if (!modObj && kind === 'object class') {
-                    otyp = enums.object.find(e => e.class === objectClass && e.cIndex > 0 && e.cIndex < FIRST_OBJECT).cIndex;
+                let otyp;
+                if (modObj) {
+                    otyp = modObj.like;
+                } else {
+                    otyp = objectSlot.dec(object ?? appearance);
+                    if (kind === 'statue') otyp = STATUE;
+                    else if (kind === 'corpse') otyp = CORPSE;
+                    else if (kind === 'object class') {
+                        otyp = enums.object.find(entry =>
+                            entry.class === objectClass && entry.cIndex > 0
+                            && entry.cIndex < FIRST_OBJECT).cIndex;
+                    }
                 }
                 return remember({ cls: 'obj', otyp, objpile: pileTop, female: gender === 'female',
                     ...(modObj || (otyp > 0 && otyp < FIRST_OBJECT)) && { savedDetail: { ...detail } },
@@ -214,10 +256,16 @@ export const glyph = {
 export const drawnDescriptor = (desc, ctx) => {
     // Remembered monsters/warnings can reach the tty without their identity fields.
     // Recover the whole descriptor, including monster gender and presentation.
-    if ((desc?.cls === 'mon' && desc.pm == null || desc?.cls === 'warning' && desc.level == null)
-        && ctx.loc?.remembered_glyph?.cls === desc.cls) desc = ctx.loc.remembered_glyph;
-    return desc?.cls === 'swallow'
-        ? { kind: 'swallow', species: monsterKey.enc(desc.pm), symbol: mapSymbol.enc(desc.swallowSymbol) } : glyph.enc(desc, ctx);
+    const missingIdentity = (desc?.cls === 'mon' && desc.pm == null)
+        || (desc?.cls === 'warning' && desc.level == null);
+    if (missingIdentity && ctx.loc?.remembered_glyph?.cls === desc.cls)
+        desc = ctx.loc.remembered_glyph;
+    if (desc?.cls === 'swallow') return {
+        kind: 'swallow',
+        species: monsterKey.enc(desc.pm),
+        symbol: mapSymbol.enc(desc.swallowSymbol),
+    };
+    return glyph.enc(desc, ctx);
 };
 
 // ── 8.1, 8.3, 9 Level records ──────────────────────────────────────────────
@@ -281,7 +329,7 @@ export const levelRoom = record({
     type: ["rtype", vocabulary.roomType],
     originalType: ["orig_rtype", vocabulary.roomType],
     lit: ["rlit", flag],
-    needsFilling: ["needfill", { enc: value => !!value, dec: Number }, false],
+    needsFilling: ["needfill", flag, false],
     needsJoining: ["needjoining", bool],
     firstDoorIndex: ["fdoor", int],
     doorCount: ["doorct", int],
@@ -397,7 +445,7 @@ export const DUNGEON_NUMBERS = [
 // ── 11.2 KnowledgeState ────────────────────────────────────────────────────
 const roomType = vocabulary.roomType;
 /** cmd.js _mapseen_feat() reports a shop without its shopkeeper as SHOPBASE - 1. */
-const UNTENDED_SHOP = 13;
+const UNTENDED_SHOP = SHOPBASE - 1;
 const shopType = { enc: value => value === UNTENDED_SHOP ? 'untended' : roomType.enc(value),
     dec: wire => wire === 'untended' ? UNTENDED_SHOP : roomType.dec(wire) };
 export const LEVEL_MEMORY_FLAGS = fieldsOf(flag, {
@@ -445,7 +493,7 @@ export const LEVEL_MEMORY = fields({
         ice: int,
         shops: "nshop",
         temples: "ntemple",
-        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), 0), null],
+        altarAlignment: ["msalign", orNull(choice([null, 'chaotic', 'neutral', 'lawful']), MSA_NONE), null],
         shopType: ["shoptype", orNull(shopType, 0), null],
     })],
     flags: record(LEVEL_MEMORY_FLAGS),
@@ -453,7 +501,10 @@ export const LEVEL_MEMORY = fields({
     rooms: ["msrooms", {
         enc: rooms => Object.entries(rooms ?? {}).flatMap(([slot, room]) => room?.seen || room?.untended
             ? [{ room: `room:${slot}`, seen: !!room.seen, untended: !!room.untended }] : []),
-        dec: wire => wire.reduce((rooms, { room, seen, untended }) => { rooms[idNum(room)] = { seen, untended }; return rooms; }, []),
+        dec: wire => wire.reduce((rooms, { room, seen, untended }) => {
+            rooms[idNum(room)] = { seen, untended };
+            return rooms;
+        }, []),
     }, []],
     finalRestingPlaces: ["final_resting_place", cemetery, []],
     knownBranch: ["br.id", orNull(prefixed('branch')), null],
@@ -551,12 +602,17 @@ export const fruits = linked(record([
 ]), 'nextf');
 const DIRECTIONS = vocabulary.directionBehavior.keys;
 const ZAP_DIRECTIONS = DIRECTIONS.slice(1, 5);
+const STRIKE_OFFSET = 4;
 /** oc_dir is a zap direction for wands/spellbooks, otherwise a strike mask. */
 export const objectDirection = {
-    enc: (dir, zaps) => zaps ? ZAP_DIRECTIONS[dir] : dir ? DIRECTIONS[dir + 4] : 'none',
-    dec: (wire, zaps, fallback) => zaps
-        ? (wire === 'none' ? fallback : ZAP_DIRECTIONS.indexOf(wire))
-        : Math.max(0, DIRECTIONS.indexOf(wire) - 4),
+    enc: (dir, zaps) => {
+        if (zaps) return ZAP_DIRECTIONS[dir];
+        return dir ? DIRECTIONS[dir + STRIKE_OFFSET] : 'none';
+    },
+    dec: (wire, zaps, fallback) => {
+        if (zaps) return wire === 'none' ? fallback : ZAP_DIRECTIONS.indexOf(wire);
+        return Math.max(0, DIRECTIONS.indexOf(wire) - STRIKE_OFFSET);
+    },
 };
 
 // Trap fields depend on type. Only emit the matching fields and leave
@@ -580,7 +636,10 @@ export const TRAP = fieldsOf(flag, {
     triggeredOnce: "once",
     madeByHero: "madeby_u",
     destinationPosition: onlyForTrapTypes(['teleportation trap'], '', {
-        enc: trap => { const d = trap.teledest?.x >= 0 ? trap.teledest : trap.launch; return d?.x >= 0 ? point.enc(d) : undefined; },
+        enc: trap => {
+            const destination = trap.teledest?.x >= 0 ? trap.teledest : trap.launch;
+            return destination?.x >= 0 ? point.enc(destination) : undefined;
+        },
         dec: (wire, ctx, trap) => { trap.launch = trap.teledest = point.dec(wire); },
     }),
     adjacentPitMask: onlyForTrapTypes(PITS, 'conjoined', int, 0),
@@ -676,6 +735,11 @@ export function validateLightSourceIds(global) {
     }
 }
 
+function defaultLightId(hero, isObject, target) {
+    if (hero) return 'light:hero';
+    if (isObject) return `light:object:${target.o_id}`;
+    return `light:monster:${target.m_id}`;
+}
 /**
 * 9.4 — the target's kind stands for LS_OBJECT / LS_MONSTER; the hero is monster 1.
 * `dec`: sets `type = isObject ? LS_OBJECT : LS_MONSTER`, `target = w.heroAttached ? ctx.game.youmonst :
@@ -687,15 +751,20 @@ export const lightSource = {
         const isObject = light.type === LS_OBJECT;
         const target = isObject ? light.id.a_obj : light.id.a_monst;
         const hero = !isObject && target === ctx.game.youmonst;
-        const id = light.livesnapId ?? (hero ? 'light:hero' : isObject ? `light:object:${target.o_id}` : `light:monster:${target.m_id}`);
+        const id = light.livesnapId ?? defaultLightId(hero, isObject, target);
+        const targetRef = isObject ? objectRef : monsterRef;
         return {
-            id, target: hero ? null : (isObject ? objectRef : monsterRef).enc(target, ctx),
+            id,
+            target: hero ? null : targetRef.enc(target, ctx),
             radius: light.range, heroAttached: hero,
         };
     },
     dec: (wire, ctx) => {
         const isObject = wire.target?.$ref.includes('/objects/');
-        const target = wire.heroAttached ? ctx.game.youmonst : (isObject ? objectRef : monsterRef).dec(wire.target, ctx);
+        const targetRef = isObject ? objectRef : monsterRef;
+        const target = wire.heroAttached
+            ? ctx.game.youmonst
+            : targetRef.dec(wire.target, ctx);
         return { livesnapId: wire.id, type: isObject ? LS_OBJECT : LS_MONSTER,
             id: { a_obj: target, a_monst: target }, range: wire.radius, flags: 0, x: 0, y: 0, next: null };
     },

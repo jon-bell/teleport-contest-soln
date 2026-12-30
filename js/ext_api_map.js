@@ -10,7 +10,6 @@ import { liquid_flow_ } from './dig.js';
 import { LOADSYMS } from './symbols.js';
 import { colornames } from './coloratt.js';
 import { cansee, recalc_block_point, vision_recalc } from './vision.js';
-import { light_reaches } from './light.js';
 import { t_at } from './trap.js';
 import { premap_detect } from './detect.js';
 import { levltyp } from './wizcmds.js';
@@ -53,9 +52,15 @@ const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0],
 const mapdescKey = (x, y) => `${x},${y}`;
 const MAX_MAP_DESCRIPTION_LEN = 160, SYM_PCHAR = 2;
 function checkDescription(text, color, glyph) {
-    assertTypeError(typeof text === 'string' && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN && /^[^\0\r\n]+$/.test(text), 'bad text');
-    assertTypeError(glyph == null || (typeof glyph === 'string' && (/^[!-~]$/.test(glyph) || LOADSYMS.some(s => s.range === SYM_PCHAR && s.name === glyph))), 'bad glyph');
-    assertTypeError(color == null || (typeof color === 'string' && colornames.some(c => c.name === color)), 'bad color');
+    assertTypeError(typeof text === 'string'
+        && text.length >= 1 && text.length <= MAX_MAP_DESCRIPTION_LEN
+        && /^[^\0\r\n]+$/.test(text), 'bad text');
+    assertTypeError(glyph == null || (typeof glyph === 'string'
+        && (/^[!-~]$/.test(glyph)
+            || LOADSYMS.some(sym => sym.range === SYM_PCHAR && sym.name === glyph))),
+        'bad glyph');
+    assertTypeError(color == null || (typeof color === 'string'
+        && colornames.some(entry => entry.name === color)), 'bad color');
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
 }
 
@@ -74,7 +79,8 @@ export function buildMapApi(api) {
             roomno: loc.roomno | 0, edge: !!loc.edge, candig: !!loc.candig, has_trap: !!t_at(x, y), flags,
         };
     };
-    api.map.isLit = (x, y) => !!requireMapSquareOrThrowTypeError(x, y).lit || light_reaches(x, y);
+    const TEMP_LIT = 4;
+    api.map.isLit = (x, y) => !!requireMapSquareOrThrowTypeError(x, y).lit || !!(game.viz_array[y][x] & TEMP_LIT);
     api.map.setDescription = async function setDescription(x, y, text, color, glyph) {
         requireMapSquareOrThrowTypeError(x, y);
         assertTypeError(text !== null || (color == null && glyph == null), 'bad clear');
@@ -94,9 +100,13 @@ export function buildMapApi(api) {
         const waterInUse = isWater(loc.typ) && (here || occupied || ext.float_at(x, y));
         if (!editableSquare || waterInUse || (loc.typ === typ && (loc.flags | 0) === doormask)) return false;
         if (kind !== 'open door' && (here || await obstructed(x, y, true))) return false;
-        const wall = (dx, dy) => NH.isok(x + dx, y + dy) && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
-        setSquare(x, y, typ, doormask, typ === HWALL
-            || ((typ === DOOR || typ === SDOOR) && (wall(-1, 0) || wall(1, 0)) && !(wall(0, -1) && wall(0, 1))));
+        const wall = (dx, dy) => NH.isok(x + dx, y + dy)
+            && NH.IS_WALL(game.level.at(x + dx, y + dy).typ);
+        const horizontal = typ === HWALL
+            || ((typ === DOOR || typ === SDOOR)
+                && (wall(-1, 0) || wall(1, 0))
+                && !(wall(0, -1) && wall(0, 1)));
+        setSquare(x, y, typ, doormask, horizontal);
         await vision_recalc(0);
         newsym(x, y);
         return true;
@@ -164,26 +174,40 @@ export function buildMapApi(api) {
         const [spec] = args, customType = ext.types.objects[spec?.id ?? spec];
         const made = await stampType(customType, () => designCall('object', ...withNativeId(args, customType?.likeName)));
         const view = made.obj && objectView(made.obj);
-        try { if (typeof spec?.contents === 'function') await spec.contents(view); }
-        finally { if (made.isContainer) SPLEV.spo_pop_container(); }
+        try {
+            if (typeof spec?.contents === 'function') await spec.contents(view);
+        } finally {
+            if (made.isContainer) SPLEV.spo_pop_container();
+        }
         return view;
     };
     api.des.monster = async function monster(...args) {
         const [spec] = args, made = await designCall('monster', ...withNativeId(args, monster_named(spec?.id ?? spec)?.name));
         const view = made.mtmp && monsterView(made.mtmp);
         if (made.hasCustomInvent && typeof spec?.inventory === 'function') {
-            try { await spec.inventory(view); } finally { await SPLEV.spo_end_moninvent(); }
+            try {
+                await spec.inventory(view);
+            } finally {
+                await SPLEV.spo_end_moninvent();
+            }
         }
         return view;
     };
     api.des.trap = async function trap(spec, ...xy) {
-        const building = inBuilder(), at = typeof spec === 'string' ? xy.flat() : spec?.coord ?? [spec?.x, spec?.y];
-        const before = !building && !isMapPair(at) && new Map(listNodes(game.ftrap, 'ntrap').map(t => [t, t.vl]));
+        const building = inBuilder();
+        const at = typeof spec === 'string' ? xy.flat() : spec?.coord ?? [spec?.x, spec?.y];
+        const before = !building && !isMapPair(at)
+            && new Map(listNodes(game.ftrap, 'ntrap').map(trap => [trap, trap.vl]));
         await designCall('trap', ...(spec === undefined ? [] : [spec, ...xy]));
         if (building) return;
-        if (!before) newsym(...at);
-        else for (const t of listNodes(game.ftrap, 'ntrap'))
-            if (!before.has(t) || before.get(t) !== t.vl) newsym(t.tx, t.ty);
+        if (!before) {
+            newsym(...at);
+        } else {
+            for (const trap of listNodes(game.ftrap, 'ntrap')) {
+                if (!before.has(trap) || before.get(trap) !== trap.vl)
+                    newsym(trap.tx, trap.ty);
+            }
+        }
     };
     api.des.map_description = function map_description({ x, y, text, glyph, color }) {
         x += inBuilder() ? game.gx.xstart : 0;
@@ -269,11 +293,16 @@ async function designCall(name, ...args) {
         let result = SPLEV[`lspo_${name}`](...args.map(designValue));
         if (result?.then) result = await result;
         if (name === 'region' && result?.needsContentsCall) {
-            const r = result.troom;
+            const room = result.troom;
             try {
                 await args[0].contents({
-                    width: r.hx - r.lx + 1, height: r.hy - r.ly + 1, region: { x1: r.lx, y1: r.ly, x2: r.hx, y2: r.hy },
-                    lit: !!r.rlit, irregular: !!r.irregular, needjoining: !!r.needjoining, type: SPLEV.get_mkroom_name(r.rtype),
+                    width: room.hx - room.lx + 1,
+                    height: room.hy - room.ly + 1,
+                    region: { x1: room.lx, y1: room.ly, x2: room.hx, y2: room.hy },
+                    lit: !!room.rlit,
+                    irregular: !!room.irregular,
+                    needjoining: !!room.needjoining,
+                    type: SPLEV.get_mkroom_name(room.rtype),
                 });
             } finally { SPLEV.spo_finish_room(); }
             return 0;
@@ -288,5 +317,8 @@ async function designCall(name, ...args) {
     } finally { restore?.(); }
 }
 
-const withNativeId = (args, name) => (name === undefined ? args
-    : [typeof args[0] === 'string' ? name : { ...args[0], id: name }, ...args.slice(1)]);
+const withNativeId = (args, name) => {
+    if (name === undefined) return args;
+    const spec = typeof args[0] === 'string' ? name : { ...args[0], id: name };
+    return [spec, ...args.slice(1)];
+};

@@ -128,6 +128,7 @@ export const OBJECT = C.fieldsOf(C.flag, {
 const PLACEMENT_KINDS = ['free', 'floor', 'contained', 'hero-inventory', 'monster-inventory', 'migrating',
     'buried', 'shop-bill', 'free', 'deleted'];
 const MIGR_NOBREAK = 1024, MIGR_NOSCATTER = 2048, MIGR_TO_SPECIES = 4096, MIGR_LEFTOVERS = 8192;
+const ARRIVAL_MASK = MIGR_NOBREAK - 1;
 const migrationFlags = C.bitFlags([
     ['doNotBreak', MIGR_NOBREAK], ['doNotScatter', MIGR_NOSCATTER],
     ['toSpecies', MIGR_TO_SPECIES], ['leftovers', MIGR_LEFTOVERS],
@@ -154,8 +155,10 @@ function encodeObjectPlacement(obj, ctx) {
             return {
                 kind,
                 ...C.encode(migrationLevels, obj, ctx),
-                arrival: arrival.enc(obj.owornmask & (MIGR_NOBREAK - 1)), ...migrationFlags.enc(obj.owornmask),
-                migrationTraits: obj.owornmask & MIGR_TO_SPECIES ? migrationTraits.enc(obj.corpsenm) : [],
+                arrival: arrival.enc(obj.owornmask & ARRIVAL_MASK),
+                ...migrationFlags.enc(obj.owornmask),
+                migrationTraits: obj.owornmask & MIGR_TO_SPECIES
+                    ? migrationTraits.enc(obj.corpsenm) : [],
             };
         default: return { kind };
     }
@@ -189,15 +192,16 @@ const tinPreparation = C.vocabulary.tinPreparation;
 const SPINACH = 1;
 const tin = {
     enc: obj => {
-        const spinach = obj.spe === SPINACH, empty = !spinach && obj.corpsenm < 0;
+        const spinach = obj.spe === SPINACH;
+        const empty = !spinach && obj.corpsenm < 0;
         let kind = 'monster';
         if (spinach) kind = 'spinach';
         else if (empty) kind = 'empty';
-        return {
-            tinContents: kind,
-            species: empty ? null : C.species.enc(obj.corpsenm),
-            preparation: !empty && obj.spe < 0 ? tinPreparation.enc(-obj.spe - 1) ?? null : null,
-        };
+        const species = empty ? null : C.species.enc(obj.corpsenm);
+        let preparation = null;
+        if (!empty && obj.spe < 0)
+            preparation = tinPreparation.enc(-obj.spe - 1) ?? null;
+        return { tinContents: kind, species, preparation };
     },
     dec: (wire, ctx, obj) => {
         obj.corpsenm = C.species.dec(wire.species);
@@ -295,10 +299,12 @@ function decodeTypeFields(wire, ctx, obj) {
     const { stateKind, key } = C.objectType(obj.otyp);
     const traits = migratingToSpecies(obj) ? obj.corpsenm : null;
     if (traits === null) {
-        let m = -1;
-        if (obj.globby) m = C.monsterKey.dec(key.slice('glob of '.length));
-        else if (['boulder', 'loadstone'].includes(key)) m = 0;
-        obj.corpsenm = m;
+        let initialCorpsenm = -1;
+        if (obj.globby)
+            initialCorpsenm = C.monsterKey.dec(key.slice('glob of '.length));
+        else if (['boulder', 'loadstone'].includes(key))
+            initialCorpsenm = 0;
+        obj.corpsenm = initialCorpsenm;
     }
     if (stateKind === 'tin') tin.dec(wire, ctx, obj);
     else C.decode(OBJECT_SPECIAL_FIELDS[stateKind], obj, wire, ctx);

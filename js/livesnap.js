@@ -104,20 +104,26 @@ export function preflightEnvelopeAndConfigBeforeClose(record, config) {
     const { format, settings, config: savedConfig, game: bundle } = record ?? {};
     if (format !== SESSION_FORMAT) refuse(`not a ${SESSION_FORMAT} record`);
     if (typeof settings?.historyEnabled !== 'boolean') refuse('missing or invalid settings');
-    if (typeof savedConfig?.datetime !== 'string' || !/^\d{14}$/.test(savedConfig.datetime)) refuse('invalid datetime');
+    if (typeof savedConfig?.datetime !== 'string' || !/^\d{14}$/.test(savedConfig.datetime))
+        refuse('invalid datetime');
     const { global, presentation } = bundle?.parts ?? {};
     const ruleset = bundle?.manifest?.ruleset;
-    if (!global || ruleset?.name !== RULESET.name || ruleset.variant !== RULESET.variant
-        || !['5.0.0', '5.0.1'].includes(ruleset.version)) refuse('unsupported ruleset');
+    if (!global || ruleset?.name !== RULESET.name
+        || ruleset.variant !== RULESET.variant
+        || !['5.0.0', '5.0.1'].includes(ruleset.version))
+        refuse('unsupported ruleset');
     if (bundle.format !== 'nethack-livesnap-bundle-1') refuse('invalid bundle format');
     const levelParts = (bundle.manifest.levels ?? []).map(level => level.part?.partId);
-    if (!levelParts.includes(bundle.manifest.currentLevel)) refuse(`level part ${bundle.manifest.currentLevel} is missing`);
+    if (!levelParts.includes(bundle.manifest.currentLevel))
+        refuse(`level part ${bundle.manifest.currentLevel} is missing`);
     for (const partId of levelParts) {
         if (!bundle.parts[partId]) refuse(`level part ${partId} is missing`);
-        for (const { noteIndex } of values(bundle.parts[partId].entities?.traps ?? {}))
-            if (noteIndex !== undefined
-                && (!Number.isInteger(noteIndex) || noteIndex < 0 || noteIndex > SQUEAKY_BOARD_MAX_NOTE_INDEX))
+        for (const { noteIndex } of values(bundle.parts[partId].entities?.traps ?? {})) {
+            if (noteIndex === undefined) continue;
+            if (!Number.isInteger(noteIndex) || noteIndex < 0
+                || noteIndex > SQUEAKY_BOARD_MAX_NOTE_INDEX)
                 refuse(`squeaky board noteIndex out of range 0..${SQUEAKY_BOARD_MAX_NOTE_INDEX}`);
+        }
     }
     validatePortableWornMasks(bundle.parts);
     for (const id of global.ordering?.billObjects ?? []) {
@@ -158,8 +164,9 @@ function validateModules(savedSources, savedState, launchModules) {
     const launchSources = launchModules.map(moduleSourceFingerprint);
     let launchIdx = 0;
     for (const mod of savedSources ?? []) {
-        launchIdx = launchSources.indexOf(moduleSourceFingerprint(mod), launchIdx) + 1;
-        if (!launchIdx) refuse(`module ${mod.id} is not configured as the record has it`);
+        const matchIndex = launchSources.indexOf(moduleSourceFingerprint(mod), launchIdx);
+        if (matchIndex === -1) refuse(`module ${mod.id} is not configured as the record has it`);
+        launchIdx = matchIndex + 1;
     }
     if (!savedState) return;
     const savedModules = savedState.modules ?? [];
@@ -182,8 +189,10 @@ function validateModules(savedSources, savedState, launchModules) {
     }
     for (const list of [savedState.objectTypes, savedState.monsterTypes, savedState.artifactTypes]) {
         for (const entry of list ?? []) {
-            const typeNamespace = typeof entry?.key === 'string' && entry.key.startsWith('mod:') ? entry.key.split(':')[1] : null;
-            if (!typeNamespace || !savedNamespaces.has(typeNamespace)) refuse(`type ${entry?.key} outside saved namespaces`);
+            const isModuleKey = typeof entry?.key === 'string' && entry.key.startsWith('mod:');
+            const typeNamespace = isModuleKey ? entry.key.split(':')[1] : null;
+            if (!typeNamespace || !savedNamespaces.has(typeNamespace))
+                refuse(`type ${entry?.key} outside saved namespaces`);
         }
     }
 }
@@ -205,10 +214,12 @@ export async function importPortableSave(record) {
     if (!savedTty) Tty.restoreSplitText(parts);
     Tty.restoreNativeText({ manifest, parts }, savedTty);
     const modules = extensions?.[MODULES];
-    const saved = modules?.modules ?? [], loaded = enabledModuleIdentities();
+    const saved = modules?.modules ?? [];
+    const loaded = enabledModuleIdentities();
     // Check the identity fields in launch order, regardless of JSON property order.
-    if (saved.length !== loaded.length || saved.some((mod, i) =>
-        keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
+    if (saved.length !== loaded.length
+        || saved.some((mod, i) =>
+            keys(loaded[i]).some(key => mod[key] !== loaded[i][key])))
         refuse('saved module identity or order differs');
     const ctx = importContext(global);
 
@@ -240,7 +251,8 @@ export async function importPortableSave(record) {
     game.mydogs = C.monChain.dec(ordering.followersInTransit, ctx);
     _gm_migrating().migrating_objs = C.objChain.dec(ordering.migratingObjects, ctx);
     // The port reads punishment through both the global and hero worn-slot views.
-    game.uball = u.uball; game.uchain = u.uchain;
+    game.uball = u.uball;
+    game.uchain = u.uchain;
     let activePart, activeMons, reflections, heroCell, heroMemory;
     restoreWornSlotExtrinsics();
     importKnowledge(ctx);
@@ -282,7 +294,8 @@ export async function importPortableSave(record) {
         game.levelStore = views;
         game._livesnapLevelOrder = [...views.keys()];
         // the current level leaves the store and becomes the level in play
-        const current = ledger_no(u.uz), view = views.get(current);
+        const current = ledger_no(u.uz);
+        const view = views.get(current);
         views.delete(current);
         game.level_info[current].flags &= ~LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
         for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
@@ -297,9 +310,13 @@ export async function importPortableSave(record) {
         Worm.worms_rest_snapshot(view.worms);
         Region.regions_rest_snapshot(view.regions, 0, true);
         activeMons = listNodes(game.fmon, 'nmon');
-        for (const mon of activeMons) if (onLevelWormNumber(mon)) await Worm.place_wsegs(mon, null);
-        iflags.purge_monsters = activeMons.filter(m => (m.mstate & MON_DETACH) && m.mhp <= 0).length;
-        game.pending_terrain_effects = activeMons.reduce((mask, m) => mask | (m.mstate & (nonflyer_vs_liquid | candrown_vs_liquid)), 0);
+        for (const mon of activeMons)
+            if (onLevelWormNumber(mon)) await Worm.place_wsegs(mon, null);
+        iflags.purge_monsters = activeMons.filter(mon =>
+            (mon.mstate & MON_DETACH) && mon.mhp <= 0).length;
+        const liquidMask = nonflyer_vs_liquid | candrown_vs_liquid;
+        game.pending_terrain_effects = activeMons.reduce(
+            (mask, mon) => mask | (mon.mstate & liquidMask), 0);
         restoreTimerQueueAndLightSourceOrder(parts, views, currentLevel, ctx);
         // derivations.json monster-template-from-species, for the hero's current form
         const mnum = u.umonnum;
@@ -508,7 +525,8 @@ function compressMapColumns(level, ctx) {
             col[cellIndex] = cell[f];
         }
         glyphCtx.loc = loc;
-        if (game._epyxPhys && loc.remembered_glyph?.mod_id) ctx.moduleMemory.push([ctx.part, cellIndex, loc.remembered_glyph.mod_id]);
+        if (game._epyxPhys && loc.remembered_glyph?.mod_id)
+            ctx.moduleMemory.push([ctx.part, cellIndex, loc.remembered_glyph.mod_id]);
         rememberedGlyph.push(glyph.enc(loc.remembered_glyph, glyphCtx));
         lastSeenTerrain.push(C.terrain.enc(loc.lastseentyp));
     });
@@ -522,7 +540,9 @@ function compressMapColumns(level, ctx) {
         memory: {
             ...mapEntries((presentInImport?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
                 f => [f, mapColumn(cellMemoryColumns[f])]),
-            ...(rememberedGlyph.some(s => s.kind !== 'unexplored') || presentInImport?.memory.includes('rememberedGlyph')) && { rememberedGlyph },
+            ...(rememberedGlyph.some(entry => entry.kind !== 'unexplored')
+                || presentInImport?.memory.includes('rememberedGlyph'))
+                && { rememberedGlyph },
             ...lastSeenTerrain.some(differsFrom(cellMemoryColumns.lastSeenTerrain)) && { lastSeenTerrain },
         },
     };
@@ -537,7 +557,8 @@ function compressMapColumns(level, ctx) {
 function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
     const colEntries = entries(columns);
     const keepRedraw = drawnGlyphs === null;
-    const overrides = keepRedraw ? null : new Map(drawnGlyphs.map(e => [e.y * COLNO + e.x, e.glyph]));
+    const overrides = keepRedraw ? null
+        : new Map(drawnGlyphs.map(entry => [entry.y * COLNO + entry.x, entry.glyph]));
     // mapCell.dec consumes these scalars immediately; reuse the row across cells.
     const cell = { terrain: 'stone' };
     C.forEachCell(level.locations, startX, (loc, cellIndex, x, y) => {
@@ -546,13 +567,20 @@ function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs,
         const remembered = memory.rememberedGlyph?.[cellIndex] ?? { kind: 'unexplored' };
         loc.remembered_glyph = glyph.dec(remembered, ctx);
         loc.lastseentyp = C.terrain.dec(memory.lastSeenTerrain?.[cellIndex] ?? 'stone');
-        if (!keepRedraw) Tty.drawGlyph(x, y, loc, overrides.get(cellIndex) ?? remembered, ctx);
+        if (keepRedraw) return;
+        const drawnGlyph = overrides.get(cellIndex) ?? remembered;
+        Tty.drawGlyph(x, y, loc, drawnGlyph, ctx);
     });
 }
 
 /** The level's wall glyph family (display.c back_to_glyph). */
-const wallSet = uz => NH.In_mines(uz) ? 'Mines' : In_hell(uz) ? 'Gehennom' : NH.Is_knox_level(uz) ? 'Fort Ludios'
-    : NH.In_sokoban(uz) ? 'Sokoban' : 'main';
+const wallSet = uz => {
+    if (NH.In_mines(uz)) return 'Mines';
+    if (In_hell(uz)) return 'Gehennom';
+    if (NH.Is_knox_level(uz)) return 'Fort Ludios';
+    if (NH.In_sokoban(uz)) return 'Sokoban';
+    return 'main';
+};
 
 // On the level chain a limbo worm carries a detached segment count.
 const onLevelWormNumber = mon => !(mon.mstate & MON_MIGRATING) && mon.wormno;
@@ -591,11 +619,14 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
     C.forEachCell(level.levelObjects, LEVEL_FIRST_X, (pile, cellIndex, x, y) => {
         if (pile) piles.push({ at: [x, y], objects: pileChain.enc(pile) });
     });
-    const exportedStasisUntilMove = (level.flags.stasis_until ?? 0) + (view.stored ? view.omoves : 0);
+    const exportedStasisUntilMove = (level.flags.stasis_until ?? 0)
+        + (view.stored ? view.omoves : 0);
     return {
         ...header('level'), ruleset: RULESET, partId: part, levelId: part,
         identity: levelAddress.enc(uz, ctx), lastActiveMove: int64.enc(view.omoves),
-        regionAllocationCapacity: view.regions?.current ? view.regions.max_regions | 0 : live.length,
+        regionAllocationCapacity: view.regions?.current
+            ? view.regions.max_regions | 0
+            : live.length,
         flags: encode(LEVEL_FLAGS, { ...level.flags, stasis_until: exportedStasisUntilMove }, ctx),
         arrival: arrivalAreas.enc(view, ctx),
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, level.doorindex).map(C.point.enc),
@@ -612,11 +643,15 @@ function exportLevelEntitiesAndOrdering(ledger, view, base) {
         },
         exclusions: exclusions.enc(view.exclusion_zones, ctx),
         heroTrack: encode(HERO_TRACK, view.track, ctx),
-        waterLevel: (NH.Is_waterlevel(uz) || NH.Is_airlevel(uz)) && (!view.stored || view.bubbles)
-            ? waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null) : null,
+        waterLevel: exportPlaneBubbles(uz, view),
         specialState: { kind: 'none', data: {} },
         extensions: mapDescriptions(level),
     };
+}
+function exportPlaneBubbles(uz, view) {
+    if (!(NH.Is_waterlevel(uz) || NH.Is_airlevel(uz))) return null;
+    if (view.stored && !view.bubbles) return null;
+    return waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null);
 }
 
 // The runtime uses coordinate keys. The level extension uses row-major positions.
@@ -709,7 +744,10 @@ function exportKnowledgeState(ctx) {
 
 function importKnowledge(ctx) {
     const { knowledge, progress, staticOverlays } = ctx.global;
-    game._oc_name_known = {}; game._oc_encountered = {}; game._oc_uname = {}; game._oc_price_seen = {};
+    game._oc_name_known = {};
+    game._oc_encountered = {};
+    game._oc_uname = {};
+    game._oc_price_seen = {};
     for (const { key, cIndex = key } of [...C.enums.object, ...values(types.objects).map(t => ({ key: C.moduleKey(t) }))]) {
         if (knowledge.objectTypeKnowledge[key]) objectTypeKnowledge.dec(knowledge.objectTypeKnowledge[key], cIndex);
     }
@@ -755,7 +793,7 @@ const PROGRESS = C.fields({
         dec: wire => wire.map(C.artifactKey.dec),
     }],
     monsterVitality: ['mvitals', {
-        enc: (v, ctx) => vitality.enc(v, ctx),
+        enc: vitality.enc,
         dec: (w, ctx) => vitality.dec(w ?? {}, ctx, ctx.global.knowledge.eggKnowledge),
     }],
     remainingOracles: ['', C.moduleVariable(oracle_keys, C.same)],
@@ -894,7 +932,11 @@ function exportTutorialState(ctx) {
 function restoreTutorialSuspension(tutorial, ctx) {
     Lua.tutorial_hunger_completed(tutorial.hungerWarningCompleted);
     const saved = tutorial.suspension;
-    if (!saved) { game.gg.gmst_stored = false; game.gg.gmst_invent = null; return; }
+    if (!saved) {
+        game.gg.gmst_stored = false;
+        game.gg.gmst_invent = null;
+        return;
+    }
     const parked = suspendedRealGame();
     decode(HERO, parked, saved.hero, { ...ctx, game: parked });
     assign(game.gg, { gmst_stored: true, gmst_moves: Number(saved.moves), gmst_ubak: copy_you(parked.u),
@@ -908,7 +950,9 @@ function restoreEntityRecords(part, ctx, parts) {
         // The pending deletion must not reuse the live stack's shell.
         const deletedCollidesWithLiveStack = rec.placement.kind === 'deleted'
             && values(parts).some(p => p !== part && p.entities?.objects[id]);
-        const obj = object.dec(rec, ctx, deletedCollidesWithLiveStack ? newobj(OBJECT_SHELL) : ctx.resolveEntity('object', id));
+        const obj = object.dec(rec, ctx, deletedCollidesWithLiveStack
+            ? newobj(OBJECT_SHELL)
+            : ctx.resolveEntity('object', id));
         obj.oclass = MKOBJ_OC_CLASS[obj.otyp];
         ctx.owners.set(obj, part.partId);
         // Bootstrap drains objs_deleted before input. Keep these objects in
@@ -992,13 +1036,18 @@ function exportContext(config, current) {
  */
 function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, ctx) {
     const active = { timers: [], light_sources: [] }, { global } = parts;
-    const batchOf = part => part === 'global' || part === currentPart ? active : views.get(idNum(part)) ?? active;
+    const batchOf = part => {
+        if (part === 'global' || part === currentPart) return active;
+        return views.get(idNum(part)) ?? active;
+    };
     for (const id of global.scheduler.timerQueue) {
-        const rec = global.entities.timers[id], timer = decode(TIMER, { needs_fixup: 0, next: null }, rec, ctx);
+        const rec = global.entities.timers[id];
+        const timer = decode(TIMER, { needs_fixup: 0, next: null }, rec, ctx);
         batchOf(rec.target.level ?? ctx.owners.get(timer.arg.a_obj)).timers.push(timer);
     }
     for (const ref of global.ordering.lightSources) {
-        const part = C.refPart(ref), id = ref.$ref.split('/').at(-1);
+        const part = C.refPart(ref);
+        const id = ref.$ref.split('/').at(-1);
         batchOf(part).light_sources.push(lightSource.dec(parts[part].entities.lightSources[id], ctx));
     }
     (game.gt ??= {}).timer_base = C.linkList(active.timers);
@@ -1023,7 +1072,11 @@ function importContext(global) {
         game, global,
         owners: new Map(), made,
         resolveEntity(kind, id) {
-            return made.get(id) ?? made.set(id, kind === 'object' ? newobj(OBJECT_SHELL) : { ...MONSTER_SHELL }).get(id);
+            const existing = made.get(id);
+            if (existing != null) return existing;
+            return made.set(id, kind === 'object'
+                ? newobj(OBJECT_SHELL)
+                : { ...MONSTER_SHELL }).get(id);
         },
         command: commandByName,
     };
@@ -1148,8 +1201,13 @@ function restoreLevelView(part, base) {
         exclusion_zones: exclusions.dec(part.exclusions, ctx),
         engravings: new Map(ordered('engravings', row => decode(ENGRAVING, { off: 0, remembered_off: 0 }, row, ctx))
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
-        worms: importWorms(part), bubbles: part.waterLevel ? waterLevel.toSnapshot(part.waterLevel) : null, timers: [], light_sources: [],
-        regions: { regions: regionList, n_regions: regionList.length, max_regions: part.regionAllocationCapacity ?? regionList.length },
+        worms: importWorms(part),
+        bubbles: part.waterLevel ? waterLevel.toSnapshot(part.waterLevel) : null,
+        timers: [], light_sources: [],
+        regions: {
+            regions: regionList, n_regions: regionList.length,
+            max_regions: part.regionAllocationCapacity ?? regionList.length,
+        },
         // The bill objects whose shopkeeper lives here, in the global order (10.2).
         // One in transit left its bill on the level in play.
         billobjs: C.objChain.dec(ctx.global.ordering.billObjects.filter(id => {

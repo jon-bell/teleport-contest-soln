@@ -15,8 +15,12 @@ export const arrival = C.vocabulary.arrivalMode;
 const MIGR_LEFTOVERS = 8192, FCSIZ = 101, MTSZ = 4;
 export const I_SPECIAL = 536870912;
 const GEAR_RECHECK = I_SPECIAL;
-const MSLOW = 1, MFAST = 2;
-const monsterSpeed = C.choicePairs([['slowed', MSLOW], ['normal', 0], ['fast', MFAST]], 0);
+const MSLOW = 1, MNORMAL = 0, MFAST = 2;
+const monsterSpeed = C.choicePairs([
+    ['slowed', MSLOW],
+    ['normal', MNORMAL],
+    ['fast', MFAST]
+], MNORMAL);
 // mon.mstate bits: where the monster is, then what it is doing on the way.
 export const MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8;
 const MON_BUBBLEMOVE = 16, MON_ENDGAME_FREE = 32, MON_ENDGAME_MIGR = 64, MON_OBLITERATE = 128, MON_STILL_ARRIVING = 256;
@@ -78,7 +82,10 @@ export const appearance = {
         const kind = APPEARANCE_KINDS.indexOf(name);
         mon.m_ap_type = kind | (descriptionKnown && M_AP_F_DKNOWN);
         const type = kind === M_AP_OBJECT && C.moduleObjectTypeByKey(value);
-        mon.mappearance = type ? type.like : kind === 0 ? 0 : APPEARANCE_VALUES[kind].dec(value) ?? 0;
+        const M_AP_SELF = 0;
+        if (type) mon.mappearance = type.like;
+        else if (kind === M_AP_SELF) mon.mappearance = 0;
+        else mon.mappearance = APPEARANCE_VALUES[kind].dec(value) ?? 0;
         if (type) {
             const entries = (game.ext.mimicAppearances ??= []);
             let entry = entries.find(e => e.mon === mon);
@@ -278,11 +285,15 @@ export const MONSTER = C.fieldsOf(C.int, {
     }, null],
     believedHeroPosition: ["", {
         enc: mon => isMigratingOrLimbo(mon) ? [0, 0] : [mon.mux | 0, mon.muy | 0],
-        dec: (wire, ctx, mon) => { if (wire !== undefined && !isMigratingOrLimbo(mon)) [mon.mux, mon.muy] = wire; },
+        dec: (wire, ctx, mon) => {
+            if (wire !== undefined && !isMigratingOrLimbo(mon)) [mon.mux, mon.muy] = wire;
+        },
     }],
     track: ["mtrack", {
-        enc: (track, ctx, mon) => isMigratingOrLimbo(mon) ? [] : trackSlots((_, i) => C.point.enc(track?.[i])),
-        dec: (wire, ctx, mon) => wire !== undefined && !isMigratingOrLimbo(mon) ? wire.map(C.point.dec) : undefined,
+        enc: (track, ctx, mon) => isMigratingOrLimbo(mon)
+            ? [] : trackSlots((_, i) => C.point.enc(track?.[i])),
+        dec: (wire, ctx, mon) => wire !== undefined && !isMigratingOrLimbo(mon)
+            ? wire.map(C.point.dec) : undefined,
     }, []],
     goal: ["mgoal", C.point],
     hitPoints: "mhp",
@@ -303,10 +314,7 @@ export const MONSTER = C.fieldsOf(C.int, {
         enc: value => String(value < 0 ? value >>> 0 : value ?? 0),
         dec: Number,
     }],
-    trapKnowledge: ["mtrapseen", {
-        enc: mask => mask === -1 ? '-1' : C.int64.enc(mask),
-        dec: C.int64.dec,
-    }],
+    trapKnowledge: ["mtrapseen", C.int64],
     transitState: ["", C.derived(mon => transit.enc(mon.mstate))],
     intrinsicResistances: ["mintrinsics", C.int64],
     extrinsicResistances: ["mextrinsics", C.int64],
@@ -367,8 +375,9 @@ const objectOnlyFlags = BigInt(W_WEP | W_QUIVER | W_SWAPWEP | W_ART | W_ARTI
 const OBJECT_WORN_MASK = monsterAggregateFlags | objectOnlyFlags;
 
 export function validatePortableWornMasks(parts) {
-    const rules = C.registry.bitsets, flags = new Map(rules.objectWornMask.flags.map(f => [f.key, BigInt(f.value)]));
-    const bits = names => names.reduce((m, name) => m | flags.get(name), 0n);
+    const rules = C.registry.bitsets;
+    const flags = new Map(rules.objectWornMask.flags.map(flag => [flag.key, BigInt(flag.value)]));
+    const bits = names => names.reduce((total, name) => total | flags.get(name), 0n);
     const mask = object => BigInt(object?.wornMask ?? 0);
     const { global } = parts;
     for (const hero of [global.hero, global.tutorial?.suspension?.hero].filter(Boolean)) {
@@ -382,7 +391,9 @@ export function validatePortableWornMasks(parts) {
         for (const monster of Object.values(body.entities?.monsters ?? {})) {
             const inventory = (monster.inventory ?? []).map(id => body.entities.objects[id]);
             checkSlots({ primaryWeapon: monster.wielded }, { primaryWeapon: ['primary weapon'] }, inventory, part);
-            if (mask(monster) !== inventory.reduce((m, object) => m | (mask(object) & monsterAggregateFlags), 0n))
+            if (mask(monster) !== inventory.reduce(
+                (bits, object) => bits | (mask(object) & monsterAggregateFlags), 0n
+            ))
                 C.refuse('monster worn aggregate differs');
         }
     }

@@ -12,12 +12,21 @@ const STATUS_ORDER = Object.keys(STATUS_ATTR_INDEX);
 const C_ORDER = Object.keys(C_ATTR_INDEX);
 const baseAttributeBeforeBonusAndTemporary = ['current', 'acurr', STATUS_ATTR_INDEX];
 const STORED_ATTRIBUTES = [
-    baseAttributeBeforeBonusAndTemporary, ['maximum', 'amax', STATUS_ATTR_INDEX], ['bonus', 'abon', STATUS_ATTR_INDEX],
-    ['exercise', 'aexe', C_ATTR_INDEX], ['temporary', 'atemp', STATUS_ATTR_INDEX], ['temporaryTimeout', 'atime', STATUS_ATTR_INDEX],
+    baseAttributeBeforeBonusAndTemporary,
+    ['maximum', 'amax', STATUS_ATTR_INDEX],
+    ['bonus', 'abon', STATUS_ATTR_INDEX],
+    ['exercise', 'aexe', C_ATTR_INDEX],
+    ['temporary', 'atemp', STATUS_ATTR_INDEX],
+    ['temporaryTimeout', 'atime', STATUS_ATTR_INDEX],
 ];
 const attributes = {
-    enc: u => C.mapEntries(C_ORDER, name => [name,
-        C.mapEntries(STORED_ATTRIBUTES, ([part, field, indexByName]) => [part, u[field]?.a[indexByName[name]] ?? 0])]),
+    enc: u => C.mapEntries(C_ORDER, name => [
+        name,
+        C.mapEntries(STORED_ATTRIBUTES, ([part, field, indexByName]) => [
+            part,
+            u[field]?.a[indexByName[name]] ?? 0
+        ])
+    ]),
     dec: (wire, ctx, state, u) => STORED_ATTRIBUTES.forEach(([part, field, indexByName]) => {
         u[field] = { a: Object.keys(indexByName).map(name => wire[name][part]) };
     }),
@@ -35,7 +44,7 @@ const readSlot = (table, row, ctx) => row ? C.decode(table, {}, row, ctx)
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
 const PROPERTY_SLOTS = [...C.vocabulary.property.toValue];
-const PROPERTY = C.fieldsOf(C.int64, { intrinsic: C.int64, extrinsic: C.int64, blocked: C.int64 });
+const PROPERTY = C.fields({ intrinsic: C.int64, extrinsic: C.int64, blocked: C.int64 });
 const DEAF = 16, TIMEOUT = 0xffffff;
 /** C's one HDeaf is two words in the port: u.uprops[DEAF].intrinsic and the flat u.HDeaf its timeout counts down. */
 const properties = {
@@ -67,9 +76,14 @@ const levelTransition = {
 const HERO_TRAP_KINDS = C.choice(["none", "bear trap", "pit", "web",
     "lava", "embedded in floor", "buried ball"]);
 const heroTrap = {
-    enc: u => !u.utrap ? { kind: 'none', remainingTurns: u.utrap ?? 0 }
-        : { kind: HERO_TRAP_KINDS.enc(u.utraptype | 0), remainingTurns: u.utrap },
-    dec: (wire, ctx, state, u) => { u.utrap = wire.remainingTurns; u.utraptype = HERO_TRAP_KINDS.toValue.get(wire.kind) ?? 0; },
+    enc: u => {
+        if (!u.utrap) return { kind: 'none', remainingTurns: u.utrap ?? 0 };
+        return { kind: HERO_TRAP_KINDS.enc(u.utraptype | 0), remainingTurns: u.utrap };
+    },
+    dec: (wire, ctx, state, u) => {
+        u.utrap = wire.remainingTurns;
+        u.utraptype = HERO_TRAP_KINDS.toValue.get(wire.kind) ?? 0;
+    },
 };
 export const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
 const SKILL_NAMES = [
@@ -104,7 +118,10 @@ const ACH_ATTAINED_RANK_2 = 23, ACH_ATTAINED_RANK_9 = 30;
 const achievements = {
     enc: list => (list ?? []).filter(Boolean).map(code => {
         const rank = Math.abs(code) >= ACH_ATTAINED_RANK_2 && Math.abs(code) <= ACH_ATTAINED_RANK_9;
-        return { achievement: achievementKey.enc(Math.abs(code)), gender: rank ? (code < 0 ? 'female' : 'male') : null };
+        const achievement = achievementKey.enc(Math.abs(code));
+        let gender = null;
+        if (rank) gender = code < 0 ? 'female' : 'male';
+        return { achievement, gender };
     }),
     dec: wire => wire.map(({ achievement, gender: sex }) => achievementKey.dec(achievement) * (sex === 'female' ? -1 : 1)),
 };
@@ -150,7 +167,7 @@ export const HERO = [
     ...C.fieldsOf(C.int, {
         position: ["u", C.coord('ux', 'uy')],
         previousPosition: ["u", C.coord('ux0', 'uy0')],
-        direction: ["u", C.recordOf(C.int, { dx: C.int, dy: C.int, dz: C.int })],
+        direction: ["u", C.record({ dx: C.int, dy: C.int, dz: C.int })],
         travelTarget: ["", { enc: state => state.context.travel ? [state.u.tx | 0, state.u.ty | 0] : null,
             dec: (wire, ctx, state) => { if (wire) [state.u.tx, state.u.ty] = wire; } }, null],
         level: ["u.uz", C.levelId],
