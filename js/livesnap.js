@@ -1,8 +1,8 @@
 import * as C from './livesnap_codecs.js';
+import * as R from './livesnap_level_records.js';
 import { HERO } from './livesnap_hero.js';
 import './livesnap_objects.js';
 import * as Mon from './livesnap_monsters.js';
-import * as M from './livesnap_map_levels.js';
 import * as Opt from './livesnap_options.js';
 import * as Cmd from './livesnap_command_context.js';
 import * as P from './livesnap_presentation.js';
@@ -28,7 +28,8 @@ import { quest_text_loaded } from './nhlib.js';
 import { light_chain } from './light.js';
 import * as Worm from './worm.js';
 import * as Region from './region.js';
-import * as K from './livesnap_dungeon_knowledge.js';
+import * as Dg from './livesnap_dungeon.js';
+import * as K from './livesnap_knowledge_progress.js';
 import * as L from './livesnap_level_entities.js';
 
 // All five documents use the same format version. Only some carry a ruleset.
@@ -226,7 +227,7 @@ export async function importPortableSave(record) {
     game._livesnapRequirements = manifest.requirements;
     game._livesnapExtensions = structuredClone(fromEntries(entries(extensions ?? {}).filter(([key]) => key !== D.MODULES)));
     game.iflags.undo = record.settings?.historyEnabled !== false;
-    K.restoreDungeonMetadata(ctx);
+    Dg.restoreDungeonMetadata(ctx);
     for (const [key, tbl] of GLOBAL_TABLES) C.decode(tbl, game, global[key], ctx);
     const { u, iflags } = game;
     // Portable retravel memory supplies the executor target when travel is inactive.
@@ -295,7 +296,7 @@ export async function importPortableSave(record) {
         const current = ledger_no(u.uz);
         const view = views.get(current);
         views.delete(current);
-        game.level_info[current].flags &= ~K.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
+        game.level_info[current].flags &= ~Dg.LFILE_EXISTS;   // do.c:1651: a level is filed when it is left
         for (const stored of views.values()) stored.level.flags.stasis_until -= stored.omoves;   // save.c:570
         Mklev.clear_level_structures();
         game.gx.xstart = game.gy.ystart = 0;    // mklev.c:1555 leaves the map origin zero; nhlobj.c:424 still reads it
@@ -304,7 +305,7 @@ export async function importPortableSave(record) {
         Mklev._engr_map.clear();
         for (const [positionKey, engr] of view.engravings) Mklev._engr_map.set(positionKey, engr);
         activePart = parts[currentLevel];
-        if (activePart.waterLevel) M.waterLevel.dec(activePart.waterLevel);
+        if (activePart.waterLevel) R.waterLevel.dec(activePart.waterLevel);
         Worm.worms_rest_snapshot(view.worms);
         Region.regions_rest_snapshot(view.regions, 0, true);
         activeMons = listNodes(game.fmon, 'nmon');
@@ -419,7 +420,7 @@ export async function importPortableSave(record) {
             _prevmsg_history_length: len, _prevmsg_combo: off,
             _prevmsg_emptyTopl: !pending, _prevmsg_cycleEmpty: !pending, _prevmsg_emptyLen: len,
         });
-        K.restorePrng(global.rng);
+        Dg.restorePrng(global.rng);
         if (savedTty) return Tty.restorePrivateTty(savedTty, history, len, ctx);
 
         // Portable-only import keeps the redraw. It populated just one
@@ -467,8 +468,8 @@ function exportGlobalDocument(ctx) {
     return {
         ...header('global'), ruleset: RULESET, partId: 'global',
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
-        rng: K.exportPortablePrngStreams(),
-        tutorial: exportTutorialState(ctx), dungeon: K.exportDungeonState(ctx), knowledge: K.exportKnowledgeState(ctx),
+        rng: Dg.exportPortablePrngStreams(),
+        tutorial: exportTutorialState(ctx), dungeon: Dg.exportDungeonState(ctx), knowledge: K.exportKnowledgeState(ctx),
         progress: K.exportProgress(ctx), staticOverlays: K.exportStaticOverlays(),
         scriptState: upstreamScriptState(), history: History.exportMessageHistory(ctx),
         entities: {

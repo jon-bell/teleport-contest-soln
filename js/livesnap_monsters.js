@@ -1,6 +1,6 @@
 // Monster identity, placement, migration, disguise and extra records.
 import * as C from './livesnap_codecs.js';
-import { savedVaultCorridorTerrain } from './livesnap_map_levels.js';
+import { savedVaultCorridorTerrain } from './livesnap_map_glyphs.js';
 import { depth, ledger_no } from './dungeon.js';
 import { game, listNodes, stateRoot } from './runtime.js';
 import { permonstTemplate } from './makemon.js';

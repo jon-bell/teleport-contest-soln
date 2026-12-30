@@ -6,7 +6,7 @@
 import * as Makemon from './makemon.js';
 import * as C from './livesnap_codecs.js';
 import { migrationTraits } from './livesnap_objects.js';
-import { ENGRAVING_TYPE } from './livesnap_map_levels.js';
+import { ENGRAVING_TYPE } from './livesnap_level_records.js';
 import { HUNGER } from './livesnap_hero.js';
 
 const STALE_ALIGN_SHIFT_CACHE = [0, null];

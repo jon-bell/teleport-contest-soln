@@ -1,6 +1,6 @@
 // Hero attributes, properties, polymorph, equipment and conduct.
 import * as C from './livesnap_codecs.js';
-import { glyph as rememberedGlyph } from './livesnap_map_levels.js';
+import { glyph as rememberedGlyph } from './livesnap_map_glyphs.js';
 import { appearance } from './livesnap_monsters.js';
 
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────

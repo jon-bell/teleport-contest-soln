@@ -2,7 +2,7 @@
 // bundle first so a module key selects its native template's union arm.
 // Only properties marked x-livesnap-default can disappear on export.
 // Import fills absent defaults before any field codec reads the record.
-import { TERRAIN_DEFAULTS } from './livesnap_map_levels.js';
+import { TERRAIN_DEFAULTS } from './livesnap_map_glyphs.js';
 import { jsonEqual } from './livesnap_codecs.js';
 import schema from '../phase2/state/livesnap.schema.json' with { type: 'json' };
 export const MODULES = 'ai.mazesofmenace.phase2.modules.v1';

@@ -1,7 +1,8 @@
 import * as C from './livesnap_codecs.js';
 import { object } from './livesnap_objects.js';
 import * as Mon from './livesnap_monsters.js';
-import * as M from './livesnap_map_levels.js';
+import * as M from './livesnap_map_glyphs.js';
+import * as R from './livesnap_level_records.js';
 import * as D from './livesnap_defaults.js';
 import * as Tty from './livesnap_tty.js';
 import { NH, game, listNodes, idsOf } from './runtime.js';
@@ -111,11 +112,11 @@ export function exportContext(gameId, current, views) {
     ctx.billObjects = batches.flatMap(([, view]) => C.objChain.enc(view.billobjs));
     ctx.timerLevels = new Map(batches.flatMap(([ledger, view]) =>
         (view.timers ?? []).map(timer => [timer, `level:${ledger}`])));
-    ctx.timers = [...ctx.timerLevels.keys()].map(t => C.encode(M.TIMER, t, ctx));
+    ctx.timers = [...ctx.timerLevels.keys()].map(t => C.encode(R.TIMER, t, ctx));
     const isLiveLight = ({ id }) => owners.has(id.a_obj ?? id.a_monst) || id.a_monst === game.youmonst;
     ctx.lights = batches.flatMap(([, view]) => view.light_sources ?? []).filter(isLiveLight).map(light => {
         const part = owners.get(light.id.a_obj ?? light.id.a_monst) ?? 'global';
-        return { part, record: M.lightSource.enc(light, { ...ctx, part }) };
+        return { part, record: R.lightSource.enc(light, { ...ctx, part }) };
     });
     return ctx;
 }
@@ -136,13 +137,13 @@ export function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, 
     };
     for (const id of global.scheduler.timerQueue) {
         const rec = global.entities.timers[id];
-        const timer = C.decode(M.TIMER, { needs_fixup: 0, next: null }, rec, ctx);
+        const timer = C.decode(R.TIMER, { needs_fixup: 0, next: null }, rec, ctx);
         batchOf(rec.target.level ?? ctx.owners.get(timer.arg.a_obj)).timers.push(timer);
     }
     for (const ref of global.ordering.lightSources) {
         const part = C.refPart(ref);
         const id = ref.$ref.split('/').at(-1);
-        batchOf(part).light_sources.push(M.lightSource.dec(parts[part].entities.lightSources[id], ctx));
+        batchOf(part).light_sources.push(R.lightSource.dec(parts[part].entities.lightSources[id], ctx));
     }
     (game.gt ??= {}).timer_base = C.linkList(active.timers);
     lights_rest_snapshot({ global: active.light_sources.reverse(), local: [] });   // it prepends each in turn
@@ -171,13 +172,13 @@ export function exportLevelEntitiesAndOrdering(ledger, view, base, levelHeader, 
     // The sentinel after the 40 main slots puts the first subroom at room:41.
     const rooms = [...level.rooms.slice(0, level.nroom), ...(level._subrooms ?? []).slice(0, level._nsubroom | 0)];
     ctx.roomIds = new Map(rooms.map((record, i) => [record, `room:${i < level.nroom ? i : SUBROOM_BASE + i - level.nroom}`]));
-    const roomRecords = rooms.map(record => ({ id: ctx.roomIds.get(record), ...M.levelRoom.enc(record, ctx) }));
+    const roomRecords = rooms.map(record => ({ id: ctx.roomIds.get(record), ...R.levelRoom.enc(record, ctx) }));
     const stairs = M.stairwayChain.enc(view.stairs, ctx);
-    const traps = listNodes(view.ftrap, 'ntrap').map(t => C.encode(M.TRAP, t, ctx));
+    const traps = listNodes(view.ftrap, 'ntrap').map(t => C.encode(R.TRAP, t, ctx));
     // the port's engraving table is in creation order; C's chain has the newest first
     const engravings = [...view.engravings ?? []].reverse().map(([positionKey, engr]) => {
         const [engr_x, engr_y] = positionKey.split(',').map(Number);
-        return C.encode(M.ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
+        return C.encode(R.ENGRAVING, { ...engr, engr_x, engr_y }, ctx);
     });
     const worms = (view.worms?.wtails ?? []).flatMap((tail, n) => tail ? [{
         id: `worm:${n}`, monster: C.monsterRef.enc(listNodes(view.fmon, 'nmon').find(m => onLevelWormNumber(m) === n), ctx),
@@ -185,7 +186,7 @@ export function exportLevelEntitiesAndOrdering(ledger, view, base, levelHeader, 
     }] : []);
     const live = view.regions?.regions?.slice(0, view.regions.n_regions) ?? [];
     const regions = live.map((reg, i) => ({ id: `region:${i + 1}`,
-        ...M.region.enc(reg, { ...ctx, lastActive: view.omoves, current: !!view.regions.current }) }));
+        ...R.region.enc(reg, { ...ctx, lastActive: view.omoves, current: !!view.regions.current }) }));
     // Each of these chains supplies both a dictionary and its ordered
     // ids. Keep the same field order in both sections of the record.
     const chains = entries({ traps, engravings, stairs, regions, lightSources: lightSourcesForPart(ctx), worms });
@@ -203,22 +204,22 @@ export function exportLevelEntitiesAndOrdering(ledger, view, base, levelHeader, 
         regionAllocationCapacity: view.regions?.current
             ? view.regions.max_regions | 0
             : live.length,
-        flags: C.encode(M.LEVEL_FLAGS, { ...level.flags, stasis_until: exportedStasisUntilMove }, ctx),
-        arrival: M.arrivalAreas.enc(view, ctx),
+        flags: C.encode(R.LEVEL_FLAGS, { ...level.flags, stasis_until: exportedStasisUntilMove }, ctx),
+        arrival: R.arrivalAreas.enc(view, ctx),
         map: compressMapColumns(level, ctx), doors: level.doors.slice(0, level.doorindex).map(C.point.enc),
         rooms: C.keyRecordsById(roomRecords), roomOrder: idsOf(roomRecords),
         entities: {
             ...ownedEntities(ctx),
             ...C.mapEntries(chains, ([name, rows]) => [name, C.keyRecordsById(rows)]),
-            cemetery: M.cemetery.enc(level.bonesinfo, ctx), shopDamage: M.shopDamage.enc(level.damagelist, ctx),
+            cemetery: R.cemetery.enc(level.bonesinfo, ctx), shopDamage: R.shopDamage.enc(level.damagelist, ctx),
         },
         ordering: {
             monsters: C.monChain.enc(view.fmon), floorObjects: C.objChain.enc(view.fobj),
             buriedObjects: C.objChain.enc(level.buriedobjlist), piles,
             ...C.mapEntries(chains, ([name, rows]) => [name, idsOf(rows)]),
         },
-        exclusions: M.exclusions.enc(view.exclusion_zones, ctx),
-        heroTrack: C.encode(M.HERO_TRACK, view.track, ctx),
+        exclusions: R.exclusions.enc(view.exclusion_zones, ctx),
+        heroTrack: C.encode(R.HERO_TRACK, view.track, ctx),
         waterLevel: exportPlaneBubbles(uz, view),
         specialState: { kind: 'none', data: {} },
         extensions: mapDescriptions(level),
@@ -227,7 +228,7 @@ export function exportLevelEntitiesAndOrdering(ledger, view, base, levelHeader, 
 function exportPlaneBubbles(uz, view) {
     if (!(NH.Is_waterlevel(uz) || NH.Is_airlevel(uz))) return null;
     if (view.stored && !view.bubbles) return null;
-    return M.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null);
+    return R.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null);
 }
 const pileChain = C.chain('object', 'nexthere');
 // Global and level registries partition one graph. Use the same owner
@@ -334,7 +335,7 @@ export function restoreLevelView(part, base) {
         memory: D.preservedAllDefaultColumnsFromImport(part.map.memory, cellMemoryColumns),
     };
     const rooms = part.roomOrder.map(id => assign(
-        M.levelRoom.dec(part.rooms[id], ctx, null, ctx.room(id)), { roomnoidx: C.idNum(id) }));
+        R.levelRoom.dec(part.rooms[id], ctx, null, ctx.room(id)), { roomnoidx: C.idNum(id) }));
     const firstSubroom = rooms.findIndex(room => room.roomnoidx >= SUBROOM_BASE);
     level.nroom = firstSubroom < 0 ? rooms.length : firstSubroom;
     level.rooms = [...rooms.slice(0, level.nroom), { hx: -1 }];
@@ -344,32 +345,32 @@ export function restoreLevelView(part, base) {
     for (const record of rooms) record.nsubrooms = record.sbrooms.length;
     const described = part.extensions?.[MAP_DESCRIPTIONS]?.descriptions;
     if (described) level.mapdesc = C.mapEntries(described, ({ position, ...desc }) => [String(position), desc]);
-    level.bonesinfo = M.cemetery.dec(entities.cemetery, ctx);
-    level.damagelist = M.shopDamage.dec(entities.shopDamage, ctx);
+    level.bonesinfo = R.cemetery.dec(entities.cemetery, ctx);
+    level.damagelist = R.shopDamage.dec(entities.shopDamage, ctx);
     level.doors = part.doors.map(C.point.dec);
     level.doorindex = level.doors.length;
-    C.decode(M.LEVEL_FLAGS, level.flags, part.flags, ctx);
+    C.decode(R.LEVEL_FLAGS, level.flags, part.flags, ctx);
     const floorStacks = level.levelObjects;
     for (const { at: [x, y], objects } of ordering.piles) floorStacks[x][y] = pileChain.dec(objects, ctx);
     level.buriedobjlist = C.objChain.dec(ordering.buriedObjects, ctx);
     // Entity dictionaries have no traversal semantics. Rebuild each
     // chain in the sequence given by its corresponding ordering array.
     const ordered = (name, read = row => row) => ordering[name].map(id => read(entities[name][id]));
-    const traps = ordered('traps', row => C.decode(M.TRAP, M.TRAP_SHELL(), row, ctx));
+    const traps = ordered('traps', row => C.decode(R.TRAP, R.TRAP_SHELL(), row, ctx));
     const ftrap = C.linkList(traps, 'ntrap');
     level.traps = traps.toReversed();   // the port's array is in creation order, the chain newest first
     const stairs = M.stairwayChain.dec(ordered('stairs'), ctx);
     const fmon = C.monChain.dec(ordering.monsters, ctx);
     restoreMonsterOccupancy(fmon);
     const omoves = Number(part.lastActiveMove);
-    const regionList = ordered('regions', row => M.region.dec(row, { ...ctx, lastActive: omoves }));
+    const regionList = ordered('regions', row => R.region.dec(row, { ...ctx, lastActive: omoves }));
     return {
         level, omoves, stairs, fmon, fobj: C.objChain.dec(ordering.floorObjects, ctx), ftrap,
-        exclusion_zones: M.exclusions.dec(part.exclusions, ctx),
-        engravings: new Map(ordered('engravings', row => C.decode(M.ENGRAVING, { off: 0, remembered_off: 0 }, row, ctx))
+        exclusion_zones: R.exclusions.dec(part.exclusions, ctx),
+        engravings: new Map(ordered('engravings', row => C.decode(R.ENGRAVING, { off: 0, remembered_off: 0 }, row, ctx))
             .reverse().map(e => [`${e.engr_x},${e.engr_y}`, e])),
         worms: importWorms(part),
-        bubbles: part.waterLevel ? M.waterLevel.toSnapshot(part.waterLevel) : null,
+        bubbles: part.waterLevel ? R.waterLevel.toSnapshot(part.waterLevel) : null,
         timers: [], light_sources: [],
         regions: {
             regions: regionList, n_regions: regionList.length,
@@ -381,8 +382,8 @@ export function restoreLevelView(part, base) {
             const owner = C.refPart(ctx.global.entities.objects[id].placement.shopkeeper);
             return part.partId === (owner === 'global' ? ctx.global.hero.level : owner);
         }), ctx),
-        ...M.arrivalAreas.dec(part.arrival, ctx),
-        track: C.decode(M.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
+        ...R.arrivalAreas.dec(part.arrival, ctx),
+        track: C.decode(R.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
 }
 

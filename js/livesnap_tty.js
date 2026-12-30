@@ -12,7 +12,7 @@ import { ledger_no } from './dungeon.js';
 import {
     encode, int64, nativeText, monsterKey, mapSymbol, mapEntries, pick, definedFields, forEachCell, jsonEqual,
 } from './livesnap_codecs.js';
-import { glyph, drawnDescriptor } from './livesnap_map_levels.js';
+import { glyph, drawnDescriptor } from './livesnap_map_glyphs.js';
 import { MAP_WINDOW, DISPLAY_OPTIONS } from './livesnap_presentation.js';
 import { resumableCommandWork } from './livesnap_command_context.js';
 
