@@ -15398,6 +15398,7 @@ async function _do_look_lookat(x, y) {
     if (!text || !target || isNothing || NOT_MAP_SYMBOLS.includes(target.kind)) return target;
     const landmark = Display.map_landmark(loc, x, y, null, loc.disp_cmap);
     return { ...target, glyphDec: landmark?.decgfx ?? target.glyphDec,
+        classText: target.classCount === 1 && !target.needsLook ? text : target.classText,
         firstmatch: text, lookedFirstmatch: text, dbaseEntry: null, dbaseEntries: [] };
 }
 

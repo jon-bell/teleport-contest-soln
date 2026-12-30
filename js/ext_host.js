@@ -179,15 +179,16 @@ export async function load() {
     for (const id of game.ext.enabled)
         if (!find_listed(id)) throw new ExtensionError(`extension ${id}: not configured`);
     const enabledMods = enabled();
-    const { ext_api, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = enabledMods.length
+    const { ext_api, checkImports, refuseUnknownApisInSourceBeforeInstall, views: apiViews } = enabledMods.length
         ? await import('./ext_api.js') : {};
     if (apiViews) views = apiViews;
 
     for (const listed of enabledMods) {
         try {
-            refuseUnknownApisInSourceBeforeInstall(listed);
+            checkImports(listed);
             const mod = { ...await import(module_entry_url(listed)), ...listed, listeners: {} };
             checkModuleExports(mod);
+            refuseUnknownApisInSourceBeforeInstall(mod);
             game.ext.state[mod.id] = { __host_enabled: true };
             loaded.push(mod);
             if (!branchMod && mod.definition) branchMod = mod;
@@ -283,9 +284,12 @@ export function wrap_line(line, width, firstBreak) {
 // breaks a rule refuses the launch, naming itself and the rule.
 export function ext_configure(jsModules = []) {
     resetModules();
+    const seen = new Set();
     listing = jsModules.map((record) => {
         const refuse = (rule) => { throw new ExtensionError(`extension ${record?.id}: ${rule}`); };
         const { id, entry, files } = record ?? {};
+        for (const field of keys(record ?? {}))
+            if (!['id', 'entry', 'files'].includes(field)) refuse(`bad record: unexpected field "${field}"`);
         if (!exactKeys(record, 'entry,files,id') || !files || typeof files !== 'object' || isArray(files))
             refuse('bad record');
         for (const [path, text] of entries(files)) {
@@ -301,10 +305,10 @@ export function ext_configure(jsModules = []) {
         for (const field of keys(json))
             if (!hasOwn(MODULE_JSON, field)) refuse(`extra module.json "${field}"`);
         if (json.id !== id || json.entry !== entry) refuse('id/entry mismatch');
+        if (seen.has(id)) refuse('duplicate id');
+        seen.add(id);
         return { ...json, files };
     });
-    if (!distinct(idsOf(listing)))
-        throw new ExtensionError('extension: duplicate id');
 }
 
 // A new game starts with the modules that are enabled by default.
