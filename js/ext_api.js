@@ -24,13 +24,20 @@ import { find_objtype } from './sp_lev.js';
 import { def_oc_syms_chars } from './drawing.js';
 import { MATERIAL_NAMES } from './ext_types.js';
 
-const { assign, entries, hasOwn } = Object;
-const LOCK_STATES = ['locked', 'unlocked', 'broken'];
-const BUC = {
-    blessed: Obj.bless, cursed: Obj.curse,
-    async uncursed(obj) { await Obj.unbless(obj); await Obj.uncurse(obj); },
-};
-const OBJ_FREE = 0, OBJ_FLOOR = 1, OBJ_INVENT = 3;
+// JSON state validation uses the value's depth in the Livesnap global part.
+// A Livesnap global state value sits at depth 5:
+// global -> extensions -> modules.v1 -> moduleState -> <modId> -> <key>.
+const MAX_GLOBAL_STATE_DEPTH = 256, MODULE_STATE_WRAPPER_DEPTH = 4;
+const MAX_SAVED_VALUE_DEPTH = MAX_GLOBAL_STATE_DEPTH - MODULE_STATE_WRAPPER_DEPTH;
+const MAX_STRING_CODE_POINTS = 1048576;
+function assertSavable(name, value, depth = 1) {
+    assertTypeError(name !== '__proto__' && depth <= MAX_SAVED_VALUE_DEPTH
+        && !(typeof value === 'string' && value.length > MAX_STRING_CODE_POINTS && [...value].length > MAX_STRING_CODE_POINTS)
+        && !(name === 'constructor' && value && hasOwn(value, 'prototype')),
+        `api.state.set: a save cannot hold ${name}`);
+    if (value && typeof value === 'object')
+        for (const [memberName, member] of entries(value)) assertSavable(memberName, member, depth + 1);
+}
 
 export function objectView(obj) {
     const customType = ext.obj(obj), nativeName = OC_NAME[obj.otyp], moduleArtifact = ext.artifact(obj);
@@ -63,31 +70,10 @@ function heroZone() {
     return null;
 }
 
-export function levelNamed(mod, id, branchOnly) {
-    const levels = mod.definition?.levels ?? [], at = levels.findIndex(l => l.id === id);
-    const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
-    const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: ext.branchDlevel(levels, at) }
-        : { dnum: Number(dnum), dlevel: Number(dlevel) };
-    assertTypeError(Number.isSafeInteger(level.dnum) && level.dnum >= 0 && level.dnum < (game._n_dgns ?? game.dungeons.length)
-        && Number.isSafeInteger(level.dlevel) && level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level),
-        `no level "${id}"`);
-    return level;
-}
 
-// JSON state validation uses the value's depth in the Livesnap global part.
-// A Livesnap global state value sits at depth 5:
-// global -> extensions -> modules.v1 -> moduleState -> <modId> -> <key>.
-const MAX_GLOBAL_STATE_DEPTH = 256, MODULE_STATE_WRAPPER_DEPTH = 4;
-const MAX_SAVED_VALUE_DEPTH = MAX_GLOBAL_STATE_DEPTH - MODULE_STATE_WRAPPER_DEPTH;
-const MAX_STRING_CODE_POINTS = 1048576;
-function assertSavable(name, value, depth = 1) {
-    assertTypeError(name !== '__proto__' && depth <= MAX_SAVED_VALUE_DEPTH
-        && !(typeof value === 'string' && value.length > MAX_STRING_CODE_POINTS && [...value].length > MAX_STRING_CODE_POINTS)
-        && !(name === 'constructor' && value && hasOwn(value, 'prototype')),
-        `api.state.set: a save cannot hold ${name}`);
-    if (value && typeof value === 'object')
-        for (const [memberName, member] of entries(value)) assertSavable(memberName, member, depth + 1);
-}
+// Object construction skips random BUC/enchant/container rolls; types stamp mod_id.
+// Native object chains retain the engine order; floor queries reverse it for placement order.
+export const objChain = first => listNodes(first, 'nobj');
 
 export function ext_api(mod) {
     const api = {};
@@ -308,11 +294,63 @@ export function ext_api(mod) {
     api.selection = guardApi(mod.id, 'api.selection', api.selection);
     return guardApi(mod.id, 'api', api);
 }
+const LOCK_STATES = ['locked', 'unlocked', 'broken'];
+const OBJ_FREE = 0, OBJ_FLOOR = 1, OBJ_INVENT = 3;
 
+// Search containers outermost first; extraction reweighs them innermost first.
+// Object `oid` in the chain `first` or inside a container of it: { obj,
+// within }, `within` being the containers that hold it, outermost first.
+export function findNested(first, oid, within = []) {
+    for (const obj of objChain(first)) {
+        if (obj.o_id === oid) return { obj, within };
+        const found = findNested(obj.cobj, oid, [...within, obj]);
+        if (found) return found;
+    }
+}
 
-// Object construction skips random BUC/enchant/container rolls; types stamp mod_id.
-// Native object chains retain the engine order; floor queries reverse it for placement order.
-export const objChain = first => listNodes(first, 'nobj');
+// The same on the current level, wherever the object is: carried, on the
+// floor, buried, or with a monster.
+const levelObject = oid => [game.invent, game.fobj, game.level.buriedobjlist,
+    ...liveMonsters().map(m => m.minvent)].reduce((hit, first) => hit ?? findNested(first, oid), undefined);
+
+const refuseUnknownApi = (id, path) => { throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`); };
+const guardApi = (id, path, members) => new Proxy(members, {
+    get(target, name) {
+        if (hasOwn(target, name)) return target[name];
+        if (typeof name === 'string' && name !== 'then') refuseUnknownApi(id, `${path}.${name}`);
+    },
+});
+
+// Enclosing containers are ordered outermost first; weights update in reverse order.
+function reweigh(within) {
+    for (const box of within.toReversed()) box.owt = Obj.weight(box);
+}
+
+// Take a located object out of whatever holds it; recompute enclosing
+// containers' weights innermost-first so outer containers see updated `owt`.
+export async function extractObject({ obj, within }) {
+    if (obj.where === OBJ_INVENT) await Invent.freeinv(obj);
+    else Obj.obj_extract_self(obj);
+    reweigh(within);
+    if (within[0]?.where === OBJ_INVENT) Invent.update_inventory();
+}
+
+const { assign, entries, hasOwn } = Object;
+
+export function levelNamed(mod, id, branchOnly) {
+    const levels = mod.definition?.levels ?? [], at = levels.findIndex(l => l.id === id);
+    const [, dnum, dlevel] = (!branchOnly && /^dungeon:(\d+):(\d+)$/.exec(id)) || [];
+    const level = at >= 0 ? { dnum: game.sokoban_dnum, dlevel: ext.branchDlevel(levels, at) }
+        : { dnum: Number(dnum), dlevel: Number(dlevel) };
+    assertTypeError(Number.isSafeInteger(level.dnum) && level.dnum >= 0 && level.dnum < (game._n_dgns ?? game.dungeons.length)
+        && Number.isSafeInteger(level.dlevel) && level.dlevel >= 1 && level.dlevel <= dunlevs_in_dungeon(level),
+        `no level "${id}"`);
+    return level;
+}
+const BUC = {
+    blessed: Obj.bless, cursed: Obj.curse,
+    async uncursed(obj) { await Obj.unbless(obj); await Obj.uncurse(obj); },
+};
 
 // Stamp module ownership before creation and always clear the transient marker.
 export const stampType = (type, fn) => {
@@ -340,36 +378,6 @@ export async function makeObject(spec) {
     if (buc) await BUC[buc](obj);
     obj.owt = Obj.weight(obj);
     return obj;
-}
-
-// Search containers outermost first; extraction reweighs them innermost first.
-// Object `oid` in the chain `first` or inside a container of it: { obj,
-// within }, `within` being the containers that hold it, outermost first.
-export function findNested(first, oid, within = []) {
-    for (const obj of objChain(first)) {
-        if (obj.o_id === oid) return { obj, within };
-        const found = findNested(obj.cobj, oid, [...within, obj]);
-        if (found) return found;
-    }
-}
-
-// The same on the current level, wherever the object is: carried, on the
-// floor, buried, or with a monster.
-const levelObject = oid => [game.invent, game.fobj, game.level.buriedobjlist,
-    ...liveMonsters().map(m => m.minvent)].reduce((hit, first) => hit ?? findNested(first, oid), undefined);
-
-// Enclosing containers are ordered outermost first; weights update in reverse order.
-function reweigh(within) {
-    for (const box of within.toReversed()) box.owt = Obj.weight(box);
-}
-
-// Take a located object out of whatever holds it; recompute enclosing
-// containers' weights innermost-first so outer containers see updated `owt`.
-export async function extractObject({ obj, within }) {
-    if (obj.where === OBJ_INVENT) await Invent.freeinv(obj);
-    else Obj.obj_extract_self(obj);
-    reweigh(within);
-    if (within[0]?.where === OBJ_INVENT) Invent.update_inventory();
 }
 
 const SOURCE_TOKEN = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(['"])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w$]+|\+\+|--|\s+|./gy;
@@ -416,14 +424,6 @@ function expandFlatDestructuring(code) {
         code += ' ' + names.split(',').map(item => `api${members}.${item.trim().split(/[:=\s]/)[0]}`).join(' ');
     return code;
 }
-
-const refuseUnknownApi = (id, path) => { throw new ext.ExtensionError(`extension ${id}: it uses ${path}, which this host does not provide`); };
-const guardApi = (id, path, members) => new Proxy(members, {
-    get(target, name) {
-        if (hasOwn(target, name)) return target[name];
-        if (typeof name === 'string' && name !== 'then') refuseUnknownApi(id, `${path}.${name}`);
-    },
-});
 
 export function refuseUnknownApisInSourceBeforeInstall({ id, files }) {
     const api = ext_api({ id });

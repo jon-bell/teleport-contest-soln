@@ -3,45 +3,6 @@ import * as C from './livesnap_codecs.js';
 import { glyph as rememberedGlyph } from './livesnap_map_levels.js';
 import { appearance } from './livesnap_monsters.js';
 
-// ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
-// The port indexes its attribute arrays in status-line order, except that
-// exercise keeps C's A_STR..A_CHA order. The wire lists attributes in C order.
-const STATUS_ATTR_INDEX = { strength: 0, dexterity: 1, constitution: 2, intelligence: 3, wisdom: 4, charisma: 5 };
-const C_ATTR_INDEX = { strength: 0, intelligence: 1, wisdom: 2, dexterity: 3, constitution: 4, charisma: 5 };
-const STATUS_ORDER = Object.keys(STATUS_ATTR_INDEX);
-const C_ORDER = Object.keys(C_ATTR_INDEX);
-const baseAttributeBeforeBonusAndTemporary = ['current', 'acurr', STATUS_ATTR_INDEX];
-const STORED_ATTRIBUTES = [
-    baseAttributeBeforeBonusAndTemporary,
-    ['maximum', 'amax', STATUS_ATTR_INDEX],
-    ['bonus', 'abon', STATUS_ATTR_INDEX],
-    ['exercise', 'aexe', C_ATTR_INDEX],
-    ['temporary', 'atemp', STATUS_ATTR_INDEX],
-    ['temporaryTimeout', 'atime', STATUS_ATTR_INDEX],
-];
-const attributes = {
-    enc: u => C.mapEntries(C_ORDER, name => [
-        name,
-        C.mapEntries(STORED_ATTRIBUTES, ([part, field, indexByName]) => [
-            part,
-            u[field]?.a[indexByName[name]] ?? 0
-        ])
-    ]),
-    dec: (wire, ctx, state, u) => STORED_ATTRIBUTES.forEach(([part, field, indexByName]) => {
-        u[field] = { a: Object.keys(indexByName).map(name => wire[name][part]) };
-    }),
-};
-/** One C `struct attribs` (the values parked while polymorphed). */
-const attributeSet = {
-    enc: value => C.mapEntries(C_ORDER, name => [name, value?.a[STATUS_ATTR_INDEX[name]] ?? 0]),
-    dec: wire => ({ a: STATUS_ORDER.map(name => wire[name]) }),
-};
-
-// Properties, skills and spells have flat, zero-initialized native slots.
-// A missing row gets its own writable copy in the same field order.
-const readSlot = (table, row, ctx) => row ? C.decode(table, {}, row, ctx)
-    : C.mapEntries(table, ([, field]) => [field, 0]);
-
 // ── 3.4 Properties: u.uprops[] keyed by every ruleset property ─────────────
 const PROPERTY_SLOTS = [...C.vocabulary.property.toValue];
 const PROPERTY = C.fields({ intrinsic: C.int64, extrinsic: C.int64, blocked: C.int64 });
@@ -62,30 +23,10 @@ const properties = {
     },
 };
 
-// ── 5 Hero ─────────────────────────────────────────────────────────────────
-const UTOTYPE_ATSTAIRS = 1, UTOTYPE_FALLING = 2, UTOTYPE_PORTAL = 4, UTOTYPE_RMPORTAL = 16, UTOTYPE_DEFERRED = 32;
-const mechanism = C.highestPriorityFlag({
-    stairs: UTOTYPE_ATSTAIRS, falling: UTOTYPE_FALLING, portal: UTOTYPE_PORTAL,
-}, 'ordinary');
-const transitionFlags = C.bitFlags([['removePortal', UTOTYPE_RMPORTAL], ['deferred', UTOTYPE_DEFERRED]]);
-const levelTransition = {
-    wireDefaults: transitionFlags.wireDefaults,
-    enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
-    dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
-};
-const HERO_TRAP_KINDS = C.choice(["none", "bear trap", "pit", "web",
-    "lava", "embedded in floor", "buried ball"]);
-const heroTrap = {
-    enc: u => {
-        if (!u.utrap) return { kind: 'none', remainingTurns: u.utrap ?? 0 };
-        return { kind: HERO_TRAP_KINDS.enc(u.utraptype | 0), remainingTurns: u.utrap };
-    },
-    dec: (wire, ctx, state, u) => {
-        u.utrap = wire.remainingTurns;
-        u.utraptype = HERO_TRAP_KINDS.toValue.get(wire.kind) ?? 0;
-    },
-};
-export const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
+// Properties, skills and spells have flat, zero-initialized native slots.
+// A missing row gets its own writable copy in the same field order.
+const readSlot = (table, row, ctx) => row ? C.decode(table, {}, row, ctx)
+    : C.mapEntries(table, ([, field]) => [field, 0]);
 const SKILL_NAMES = [
     'no skill', 'dagger', 'knife', 'axe', 'pick-axe', 'short sword', 'broadsword', 'long sword', 'two-handed sword', 'saber',
     'club', 'mace', 'morning star', 'flail', 'hammer', 'quarterstaff', 'polearms', 'spear', 'trident', 'lance',
@@ -153,12 +94,71 @@ const CONDUCT_STATE = C.recordOf(C.int, {
     reserved3: C.int,
     reserved4: C.int,
 });
+const HERO_TRAP_KINDS = C.choice(["none", "bear trap", "pit", "web",
+    "lava", "embedded in floor", "buried ball"]);
+const heroTrap = {
+    enc: u => {
+        if (!u.utrap) return { kind: 'none', remainingTurns: u.utrap ?? 0 };
+        return { kind: HERO_TRAP_KINDS.enc(u.utraptype | 0), remainingTurns: u.utrap };
+    },
+    dec: (wire, ctx, state, u) => {
+        u.utrap = wire.remainingTurns;
+        u.utraptype = HERO_TRAP_KINDS.toValue.get(wire.kind) ?? 0;
+    },
+};
+
+// ── 5 Hero ─────────────────────────────────────────────────────────────────
+const UTOTYPE_ATSTAIRS = 1, UTOTYPE_FALLING = 2, UTOTYPE_PORTAL = 4, UTOTYPE_RMPORTAL = 16, UTOTYPE_DEFERRED = 32;
+const mechanism = C.highestPriorityFlag({
+    stairs: UTOTYPE_ATSTAIRS, falling: UTOTYPE_FALLING, portal: UTOTYPE_PORTAL,
+}, 'ordinary');
+const transitionFlags = C.bitFlags([['removePortal', UTOTYPE_RMPORTAL], ['deferred', UTOTYPE_DEFERRED]]);
+
+// ── 3.3 Attributes: six parallel arrays indexed A_STR..A_CHA ───────────────
+// The port indexes its attribute arrays in status-line order, except that
+// exercise keeps C's A_STR..A_CHA order. The wire lists attributes in C order.
+const STATUS_ATTR_INDEX = { strength: 0, dexterity: 1, constitution: 2, intelligence: 3, wisdom: 4, charisma: 5 };
+const C_ATTR_INDEX = { strength: 0, intelligence: 1, wisdom: 2, dexterity: 3, constitution: 4, charisma: 5 };
+const STATUS_ORDER = Object.keys(STATUS_ATTR_INDEX);
+const C_ORDER = Object.keys(C_ATTR_INDEX);
+const baseAttributeBeforeBonusAndTemporary = ['current', 'acurr', STATUS_ATTR_INDEX];
+const STORED_ATTRIBUTES = [
+    baseAttributeBeforeBonusAndTemporary,
+    ['maximum', 'amax', STATUS_ATTR_INDEX],
+    ['bonus', 'abon', STATUS_ATTR_INDEX],
+    ['exercise', 'aexe', C_ATTR_INDEX],
+    ['temporary', 'atemp', STATUS_ATTR_INDEX],
+    ['temporaryTimeout', 'atime', STATUS_ATTR_INDEX],
+];
+const attributes = {
+    enc: u => C.mapEntries(C_ORDER, name => [
+        name,
+        C.mapEntries(STORED_ATTRIBUTES, ([part, field, indexByName]) => [
+            part,
+            u[field]?.a[indexByName[name]] ?? 0
+        ])
+    ]),
+    dec: (wire, ctx, state, u) => STORED_ATTRIBUTES.forEach(([part, field, indexByName]) => {
+        u[field] = { a: Object.keys(indexByName).map(name => wire[name][part]) };
+    }),
+};
+const levelTransition = {
+    wireDefaults: transitionFlags.wireDefaults,
+    enc: mask => ({ mechanism: mechanism.enc(mask), ...transitionFlags.enc(mask) }),
+    dec: wire => (typeof wire.mechanism === 'string' && mechanism.dec(wire.mechanism)) | transitionFlags.dec(wire),
+};
+export const HUNGER = C.choice(["satiated","not hungry","hungry","weak","fainting","fainted","starved"]);
 
 // The experience system keeps both C longs as BigInts, including after resume.
 const experience = { enc: value => String(value ?? 0), dec: BigInt };
 const MAXULEV = 30;
 const padGains = list => Array.from({ length: MAXULEV }, (_, i) => list[i] ?? 0);
 const levelGains = { enc: padGains, dec: padGains };
+/** One C `struct attribs` (the values parked while polymorphed). */
+const attributeSet = {
+    enc: value => C.mapEntries(C_ORDER, name => [name, value?.a[STATUS_ATTR_INDEX[name]] ?? 0]),
+    dec: wire => ({ a: STATUS_ORDER.map(name => wire[name]) }),
+};
 
 // Every path is explicit and starts at the game or its hero record.
 // Conduct includes reserved1, the number of branches after Undo. The

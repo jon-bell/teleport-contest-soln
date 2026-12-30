@@ -18,34 +18,8 @@ import { ledger_no } from './dungeon.js';
 import { MATERIAL_NAMES } from './ext_types.js';
 
 export { registry };
-export const enums = registry.enums;
-export const refuse = why => { throw new Error(`livesnap: ${why}`); };
-
-/** Native UTF-8 byte buffers become Unicode wire strings without normalization. */
-export const nativeText = {
-    enc: value => {
-        const bytes = value ?? '', wire = frameTextUtf8(bytes);
-        return wire === bytes ? wire : Object.assign(new String(wire), { bytes });
-    },
-    // U+FFFD usually stood for one invalid byte. Keep its C length with a lone continuation byte.
-    dec: wire => wire?.bytes
-        ?? String.fromCharCode(...new TextEncoder().encode(wire ?? '')).replaceAll('\xef\xbf\xbd', '\xbf'),
-};
-
-/** Registry data for a native object type or a module's native template.
-* Appearance-only slots leave gaps, so look up cIndex explicitly. */
-export const objectType = index => enums.object.find(entry => entry.cIndex === index);
-export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
-
-export const mapEntries = (items, transform) => Object.fromEntries(items.map(transform));
-export const keyRecordsById = records => mapEntries(records, record => [record.id, record]);
-export const idNum = id => Number(id.slice(id.lastIndexOf(':') + 1));
-export const refPart = (ref, current = 'global') => ref?.$ref?.split('#')[0] || current;
 const COLNO = 80, ROWNO = 21;
 export const cellXY = index => [index % COLNO, Math.floor(index / COLNO)];
-export const pick = (source, fields) => mapEntries(fields, key => [key, source[key]]);
-export const definedFields = (source, fields) => pick(source, fields.filter(key => source[key] !== undefined));
-export const jsonEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function forEachCell(grid, startX, visit, afterRow) {
     for (let y = 0; y < ROWNO; y++) {
@@ -54,6 +28,29 @@ export function forEachCell(grid, startX, visit, afterRow) {
         afterRow?.(y);
     }
 }
+export const jsonEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export const mapEntries = (items, transform) => Object.fromEntries(items.map(transform));
+export const keyRecordsById = records => mapEntries(records, record => [record.id, record]);
+export const pick = (source, fields) => mapEntries(fields, key => [key, source[key]]);
+export const definedFields = (source, fields) => pick(source, fields.filter(key => source[key] !== undefined));
+/** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
+export const bitFlags = pairs => ({
+    wireDefaults: mapEntries(pairs, ([key]) => [key, false]),
+    enc: mask => mapEntries(pairs, ([key, bit]) => [key, !!(mask & bit)]),
+    dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
+});
+/** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
+export const sliceToCountOnExport = (list, encodedCountField, item, { setCount = false, padOnImportTo = 0, empty = null } = {}) => ({
+    enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[encodedCountField] | 0).map(value => item.enc(value, ctx)),
+    dec: (wire, ctx, owner) => {
+        const items = wire.map(value => item.dec(value, ctx));
+        owner[list] = padOnImportTo
+            ? Array.from({ length: padOnImportTo }, (_, i) => items[i] ?? empty())
+            : items;
+        if (setCount) owner[encodedCountField] = items.length;
+    },
+});
 
 // Each declaration pairs a wire key with [nativePath, codec, wireDefault?], or a bare codec
 // when the wire key equals the native field name. A wire default is omitted on export and
@@ -72,6 +69,39 @@ export function fieldsOf(shared, declarations, prefix = '', sharedDefault) {
 }
 export const fields = (declarations, prefix = '') => fieldsOf(null, declarations, prefix);
 export const recordOf = (codec, declarations, prefix, wireDefault) => record(fieldsOf(codec, declarations, prefix, wireDefault));
+/** A nested record whose fields are `table` rows read from the same owner. */
+export function record(declarations, make = null) {
+    const table = Array.isArray(declarations) ? declarations : fields(declarations);
+    return {
+        enc: (owner, ctx) => encode(table, owner ?? {}, ctx),
+        dec: (wire, ctx, owner, target) => decode(table, make ? make() : target ?? {}, wire, ctx),
+    };
+}
+
+/**
+* Walk `table` in order, reading each `path` from `owner` (or `owner` itself when
+* `path === ''`) and omitting keys whose codec returns `undefined`.
+*/
+export function encode(table, owner, ctx) {
+    const wire = {};
+    for (const [name, path, codec] of table) {
+        const value = codec.enc(readPath(owner, path), ctx, owner);
+        if (value !== undefined) wire[name] = value;
+    }
+    return wire;
+}
+
+/**
+* Walk `table` in order, decoding `wire[name]` into `owner`. Passes the current
+* value at `path` as the 4th arg so nested `record()`/`coord()` codecs can populate in place.
+*/
+export function decode(table, owner, wire, ctx) {
+    for (const [name, path, codec] of table) {
+        const value = codec.dec(wire[name], ctx, owner, readPath(owner, path));
+        if (path && value !== undefined) writePath(owner, path, value);
+    }
+    return owner;
+}
 
 // Most rows name a direct field; avoid allocating a path array for each entity.
 function readPath(owner, path) {
@@ -105,31 +135,19 @@ export const orderedSet = (codec, path, key = value => value) => ({
         return value;
     },
 });
-
-/**
-* Walk `table` in order, reading each `path` from `owner` (or `owner` itself when
-* `path === ''`) and omitting keys whose codec returns `undefined`.
-*/
-export function encode(table, owner, ctx) {
-    const wire = {};
-    for (const [name, path, codec] of table) {
-        const value = codec.enc(readPath(owner, path), ctx, owner);
-        if (value !== undefined) wire[name] = value;
-    }
-    return wire;
-}
-
-/**
-* Walk `table` in order, decoding `wire[name]` into `owner`. Passes the current
-* value at `path` as the 4th arg so nested `record()`/`coord()` codecs can populate in place.
-*/
-export function decode(table, owner, wire, ctx) {
-    for (const [name, path, codec] of table) {
-        const value = codec.dec(wire[name], ctx, owner, readPath(owner, path));
-        if (path && value !== undefined) writePath(owner, path, value);
-    }
-    return owner;
-}
+/** A field on the row owner mirrored at a second path rooted at the game. */
+export const dualSync = (ownerPath, gamePath, codec) => ({
+    enc: (owner, ctx) => codec.enc(readPath(owner, ownerPath) || readPath(ctx.game, gamePath), ctx),
+    dec: (wire, ctx, owner) => {
+        const value = codec.dec(wire, ctx);
+        writePath(owner, ownerPath, value);
+        writePath(ctx.game, gamePath, value);
+    },
+});
+export const moduleVariable = (accessor, codec) => ({
+    enc: (state, ctx) => codec.enc(accessor(), ctx),
+    dec: (wire, ctx) => { accessor(codec.dec(wire, ctx)); },
+});
 
 // ── scalars ──────────────────────────────────────────────────────────────
 export const int = { enc: value => Number(value ?? 0), dec: value => value };
@@ -146,21 +164,6 @@ export const charCodeOrEmpty = { enc: value => value ? String.fromCharCode(value
 export const int64 = { enc: value => String(BigInt(Math.trunc(int.enc(value)))), dec: int.enc };
 /** A value the port keeps as-is and the wire keeps as-is. */
 export const same = { enc: value => value, dec: value => value };
-/** Derived wire fields have no independent value to restore. */
-export const derived = enc => ({ enc, dec: () => {} });
-export const constant = value => derived(() => value);
-/** A null wire value decodes to the native sentinel. Omitting it
-*  leaves the field absent (decode skips undefined). */
-export const orNull = (codec, none) => ({
-    ...codec,
-    enc: (value, ...args) => value == null || value === none
-        ? null
-        : codec.enc(value, ...args),
-    dec: (wire, ...args) => wire === null
-        ? none
-        : codec.dec(wire, ...args),
-});
-export const optionalText = orNull(nativeText);
 /** `codec`, reading a field the port has not set yet as `initial`. */
 export const nativeDefault = (codec, initial) => ({ ...codec, enc: (value, ...rest) => codec.enc(value ?? initial, ...rest) });
 export const nativeTrue = nativeDefault(bool, true);
@@ -171,14 +174,6 @@ export const listOf = (codec, { emptyAsNull } = {}) => ({
     enc: (value, ctx, owner) => [...value ?? []].map(item => codec.enc(item, ctx, owner)),
     dec: (wire, ctx, owner) => emptyAsNull && !wire.length ? null : wire.map(item => codec.dec(item, ctx, owner)),
 });
-/** A nested record whose fields are `table` rows read from the same owner. */
-export function record(declarations, make = null) {
-    const table = Array.isArray(declarations) ? declarations : fields(declarations);
-    return {
-        enc: (owner, ctx) => encode(table, owner ?? {}, ctx),
-        dec: (wire, ctx, owner, target) => decode(table, make ? make() : target ?? {}, wire, ctx),
-    };
-}
 /** A [x, y] pair kept in two fields of the owner. */
 export const coord = (x = 'x', y = 'y') => ({
     enc: owner => [owner?.[x] | 0, owner?.[y] | 0],
@@ -200,100 +195,32 @@ export const maskBit = (bit, bitSet = true) => ({
     enc: mask => !!(mask & bit) === bitSet,
     dec: (wire, ctx, owner, mask) => mask | (!!wire === bitSet ? bit : 0),
 });
-/** Named booleans packed into a mask. As with maskBit, keep bits from earlier rows. */
-export const bitFlags = pairs => ({
-    wireDefaults: mapEntries(pairs, ([key]) => [key, false]),
-    enc: mask => mapEntries(pairs, ([key, bit]) => [key, !!(mask & bit)]),
-    dec: (wire, ctx, owner, mask = 0) => pairs.reduce((bits, [key, bit]) => bits | (wire[key] && bit), mask),
-});
-/** A prefix-counted array (`owner[list].slice(0, owner[count])`), optionally setting count or padding on decode. */
-export const sliceToCountOnExport = (list, encodedCountField, item, { setCount = false, padOnImportTo = 0, empty = null } = {}) => ({
-    enc: (owner, ctx) => (owner[list] ?? []).slice(0, owner[encodedCountField] | 0).map(value => item.enc(value, ctx)),
-    dec: (wire, ctx, owner) => {
-        const items = wire.map(value => item.dec(value, ctx));
-        owner[list] = padOnImportTo
-            ? Array.from({ length: padOnImportTo }, (_, i) => items[i] ?? empty())
-            : items;
-        if (setCount) owner[encodedCountField] = items.length;
-    },
-});
-/** A field on the row owner mirrored at a second path rooted at the game. */
-export const dualSync = (ownerPath, gamePath, codec) => ({
-    enc: (owner, ctx) => codec.enc(readPath(owner, ownerPath) || readPath(ctx.game, gamePath), ctx),
-    dec: (wire, ctx, owner) => {
-        const value = codec.dec(wire, ctx);
-        writePath(owner, ownerPath, value);
-        writePath(ctx.game, gamePath, value);
-    },
-});
-export const moduleVariable = (accessor, codec) => ({
-    enc: (state, ctx) => codec.enc(accessor(), ctx),
-    dec: (wire, ctx) => { accessor(codec.dec(wire, ctx)); },
-});
 
-// ── registry and enum codecs ─────────────────────────────────────────────
-/** An inline vocabulary, in the order of its port values. */
-export function choice(keys, values = keys.map((_, i) => i), initial = values[0]) {
-    const cmp = value => typeof value === 'boolean' ? Number(value) : value;
-    const toKey = new Map(values.map((value, i) => [cmp(value), keys[i]]));
-    const toValue = new Map(keys.map((key, i) => [key, values[i]]));
-    return {
-        enc: value => toKey.get(cmp(value ?? initial)),
-        dec: wire => {
-            if (!toValue.has(wire)) refuse(`unknown enum value "${wire}"`);
-            return toValue.get(wire);
-        },
-        keys, toKey, toValue,
-    };
-}
-export const choicePairs = (pairs, initial = pairs[0][1]) =>
-    choice(pairs.map(([key]) => key), pairs.map(([, value]) => value), initial);
-const enumChoice = (entries, initial = 0) =>
-    choice(entries.map(entry => entry.key), entries.map((entry, index) => entry.cValue ?? entry.cIndex ?? index), initial);
-export const vocabulary = buildVocabulary();
-vocabulary.pantheon = vocabulary.role;
-
-/** A ruleset enum extended by modules as mod:<content id> keys. */
-function extended(kind, index) {
-    const base = enumChoice(enums[kind]);
-    // The host replaces its tables on load, so look up the live one each time.
-    const added = () => Object.values(ext.types[kind + 's']).map(type => [type[index], type]);
-    return {
-        ...base,
-        enc: value => base.toKey.get(value)
-            ?? moduleKey(added().find(([moduleIndex]) => moduleIndex === value)?.[1]),
-        dec: wire => base.toValue.get(wire)
-            ?? added().find(([, type]) => moduleKey(type) === wire)[0],
-        /** Every [key, port value] of the game: the ruleset's, then the modules'. */
-        all: () => [
-            ...base.toValue,
-            ...added().map(([moduleIndex, type]) => [moduleKey(type), moduleIndex]),
-        ],
-    };
-}
-export const moduleKey = type => type && `mod:${type.id}`;
-export const monsterKey = extended('monster', 'mndx');
-export const artifactKey = extended('artifact', 'index');
-export const species = orNull(monsterKey, -1);
-export const terrain = vocabulary.terrain;
-export const mapSymbol = vocabulary.mapSymbol;
-/** C's AM_* mask (align.h Amask2align). */
-export const alignMask = choicePairs([["lawful", 4], ["neutral", 2], ["chaotic", 1], ["unaligned", 0]], 0);
-/** Every slot of the object table: object types and appearance-only slots. */
-export const objectKey = enumChoice(enums.object);
-const looks = vocabulary.objectAppearance;
-export const objectSlot = {
-    enc: value => objectKey.toKey.get(value) ?? looks.toKey.get(value),
-    dec: wire => objectKey.toValue.get(wire) ?? looks.toValue.get(wire),
+/** Native UTF-8 byte buffers become Unicode wire strings without normalization. */
+export const nativeText = {
+    enc: value => {
+        const bytes = value ?? '', wire = frameTextUtf8(bytes);
+        return wire === bytes ? wire : Object.assign(new String(wire), { bytes });
+    },
+    // U+FFFD usually stood for one invalid byte. Keep its C length with a lone continuation byte.
+    dec: wire => wire?.bytes
+        ?? String.fromCharCode(...new TextEncoder().encode(wire ?? '')).replaceAll('\xef\xbf\xbd', '\xbf'),
 };
-/** The keys of the set bits of a mask, in registry order. */
-export const bitNames = name => {
-    const bits = vocabulary[name];
-    return {
-        enc: value => [...bits.toValue].filter(([, bit]) => value & bit).map(([key]) => key),
-        dec: wire => wire.reduce((mask, key) => mask | bits.dec(key), 0),
-    };
-};
+/** A null wire value decodes to the native sentinel. Omitting it
+*  leaves the field absent (decode skips undefined). */
+export const orNull = (codec, none) => ({
+    ...codec,
+    enc: (value, ...args) => value == null || value === none
+        ? null
+        : codec.enc(value, ...args),
+    dec: (wire, ...args) => wire === null
+        ? none
+        : codec.dec(wire, ...args),
+});
+export const optionalText = orNull(nativeText);
+/** Derived wire fields have no independent value to restore. */
+export const derived = enc => ({ enc, dec: () => {} });
+export const constant = value => derived(() => value);
 
 // ── identities ───────────────────────────────────────────────────────────
 /** A dungeon's name in a record: a branch a module replaces keeps Sokoban's (FIELDS.md 4.1.1). */
@@ -313,6 +240,8 @@ export function ledgerLevel(ledger) {
 }
 /** A plain "<kind>:<number>" identity. Zero means null. */
 export const idOrNull = kind => orNull(prefixed(kind), 0);
+export const idNum = id => Number(id.slice(id.lastIndexOf(':') + 1));
+export const refPart = (ref, current = 'global') => ref?.$ref?.split('#')[0] || current;
 /**
 * A JSON Pointer `$ref` to an object or monster record (FIELDS.md 0 & 3.1).
 * Export writes `#/entities/<kind>s/<id>` within the same part (`ctx.part`), or
@@ -504,3 +433,74 @@ function buildVocabulary() {
         ], 0),
     };
 }
+
+// ── registry and enum codecs ─────────────────────────────────────────────
+/** An inline vocabulary, in the order of its port values. */
+export function choice(keys, values = keys.map((_, i) => i), initial = values[0]) {
+    const cmp = value => typeof value === 'boolean' ? Number(value) : value;
+    const toKey = new Map(values.map((value, i) => [cmp(value), keys[i]]));
+    const toValue = new Map(keys.map((key, i) => [key, values[i]]));
+    return {
+        enc: value => toKey.get(cmp(value ?? initial)),
+        dec: wire => {
+            if (!toValue.has(wire)) refuse(`unknown enum value "${wire}"`);
+            return toValue.get(wire);
+        },
+        keys, toKey, toValue,
+    };
+}
+export const choicePairs = (pairs, initial = pairs[0][1]) =>
+    choice(pairs.map(([key]) => key), pairs.map(([, value]) => value), initial);
+const enumChoice = (entries, initial = 0) =>
+    choice(entries.map(entry => entry.key), entries.map((entry, index) => entry.cValue ?? entry.cIndex ?? index), initial);
+export const enums = registry.enums;
+export const refuse = why => { throw new Error(`livesnap: ${why}`); };
+
+/** Registry data for a native object type or a module's native template.
+* Appearance-only slots leave gaps, so look up cIndex explicitly. */
+export const objectType = index => enums.object.find(entry => entry.cIndex === index);
+export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
+export const moduleKey = type => type && `mod:${type.id}`;
+export const vocabulary = buildVocabulary();
+vocabulary.pantheon = vocabulary.role;
+
+/** A ruleset enum extended by modules as mod:<content id> keys. */
+function extended(kind, index) {
+    const base = enumChoice(enums[kind]);
+    // The host replaces its tables on load, so look up the live one each time.
+    const added = () => Object.values(ext.types[kind + 's']).map(type => [type[index], type]);
+    return {
+        ...base,
+        enc: value => base.toKey.get(value)
+            ?? moduleKey(added().find(([moduleIndex]) => moduleIndex === value)?.[1]),
+        dec: wire => base.toValue.get(wire)
+            ?? added().find(([, type]) => moduleKey(type) === wire)[0],
+        /** Every [key, port value] of the game: the ruleset's, then the modules'. */
+        all: () => [
+            ...base.toValue,
+            ...added().map(([moduleIndex, type]) => [moduleKey(type), moduleIndex]),
+        ],
+    };
+}
+export const monsterKey = extended('monster', 'mndx');
+export const artifactKey = extended('artifact', 'index');
+export const species = orNull(monsterKey, -1);
+export const terrain = vocabulary.terrain;
+export const mapSymbol = vocabulary.mapSymbol;
+/** C's AM_* mask (align.h Amask2align). */
+export const alignMask = choicePairs([["lawful", 4], ["neutral", 2], ["chaotic", 1], ["unaligned", 0]], 0);
+/** Every slot of the object table: object types and appearance-only slots. */
+export const objectKey = enumChoice(enums.object);
+const looks = vocabulary.objectAppearance;
+export const objectSlot = {
+    enc: value => objectKey.toKey.get(value) ?? looks.toKey.get(value),
+    dec: wire => objectKey.toValue.get(wire) ?? looks.toValue.get(wire),
+};
+/** The keys of the set bits of a mask, in registry order. */
+export const bitNames = name => {
+    const bits = vocabulary[name];
+    return {
+        enc: value => [...bits.toValue].filter(([, bit]) => value & bit).map(([key]) => key),
+        dec: wire => wire.reduce((mask, key) => mask | bits.dec(key), 0),
+    };
+};

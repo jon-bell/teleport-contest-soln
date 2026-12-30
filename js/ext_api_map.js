@@ -20,35 +20,6 @@ import { permuteRectangles } from './ext_permute.js';
 import { monsterView, objectView, stampType } from './ext_api.js';
 import './ext_api_monster.js';
 
-const { assign, entries, hasOwn } = Object;
-export function assertTypeError(ok, msg) { if (!ok) throw new TypeError(msg); }
-export const nativeText = text => Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('');
-const MIN_MAP_X = 1, MAX_MAP_X = 79, MIN_MAP_Y = 0, MAX_MAP_Y = 20;
-export const isMapPair = at => Array.isArray(at) && at.length === 2 && ext.intRange(at[0], MIN_MAP_X, MAX_MAP_X) && ext.intRange(at[1], MIN_MAP_Y, MAX_MAP_Y);
-export const requireMapSquareOrThrowTypeError = (x, y) => {
-    assertTypeError(isMapPair([x, y]), `(${x}, ${y}) off map`);
-    return game.level.at(x, y);
-};
-const { STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, SCORR, POOL, MOAT, WATER, LAVAPOOL, LAVAWALL } = NH;
-const { IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER, FOUNTAIN, THRONE, SINK, ALTAR, ICE, AIR, CLOUD } = NH;
-export const isWater = typ => typ === POOL || typ === MOAT;
-const MAPCHR_BY_TYP = { [STONE]: ' ', [VWALL]: '|', [SDOOR]: 'S', [SCORR]: 'H', [POOL]: 'P', [MOAT]: '}', [TREE]: 'T',
-    [LAVAPOOL]: 'L', [IRONBARS]: 'F', [DOOR]: '+', [CORR]: '#', [FOUNTAIN]: '{', [ROOM]: '.', [THRONE]: '\\',
-    [SINK]: 'K', [AIR]: 'A', [CLOUD]: 'C', [ICE]: 'I', [WATER]: 'W', [LAVAWALL]: 'Z' };
-const UNSUPPORTED_MAPCHR = 'x';
-const mapchr = typ => MAPCHR_BY_TYP[typ] ?? (typ >= HWALL && typ <= DBWALL ? '-' : UNSUPPORTED_MAPCHR);
-const { D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED } = NH;
-const TERRAIN_FLAGS = {
-    [DOOR]: { broken: D_BROKEN, isopen: D_ISOPEN, closed: D_CLOSED, locked: D_LOCKED, trapped: D_TRAPPED },
-    [ALTAR]: { shrine: 8 }, [THRONE]: { looted: 1 }, [TREE]: { looted: 1, swarm: 2 },
-    [FOUNTAIN]: { looted: 1, warned: 2 }, [SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
-};
-const EDITABLE_TERRAIN = [STONE, ROOM, CORR, POOL, MOAT, VWALL, HWALL];
-const TERRAIN = { floor: ROOM, pool: POOL, moat: MOAT };
-const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0], 'iron bars': [IRONBARS, 0],
-    'secret door': [SDOOR, 0], 'closed door': [DOOR, D_CLOSED],
-    'locked door': [DOOR, D_LOCKED], 'open door': [DOOR, D_ISOPEN] };
-
 const mapdescKey = (x, y) => `${x},${y}`;
 const MAX_MAP_DESCRIPTION_LEN = 160, SYM_PCHAR = 2;
 function checkDescription(text, color, glyph) {
@@ -63,6 +34,37 @@ function checkDescription(text, color, glyph) {
         && colornames.some(entry => entry.name === color)), 'bad color');
     return { text, ...(glyph != null && { glyph }), ...(color != null && { color }) };
 }
+const MIN_MAP_X = 1, MAX_MAP_X = 79, MIN_MAP_Y = 0, MAX_MAP_Y = 20;
+export const isMapPair = at => Array.isArray(at) && at.length === 2 && ext.intRange(at[0], MIN_MAP_X, MAX_MAP_X) && ext.intRange(at[1], MIN_MAP_Y, MAX_MAP_Y);
+const { STONE, VWALL, HWALL, DBWALL, TREE, SDOOR, SCORR, POOL, MOAT, WATER, LAVAPOOL, LAVAWALL } = NH;
+const { IRONBARS, DOOR, CORR, ROOM, STAIRS, LADDER, FOUNTAIN, THRONE, SINK, ALTAR, ICE, AIR, CLOUD } = NH;
+const MAPCHR_BY_TYP = { [STONE]: ' ', [VWALL]: '|', [SDOOR]: 'S', [SCORR]: 'H', [POOL]: 'P', [MOAT]: '}', [TREE]: 'T',
+    [LAVAPOOL]: 'L', [IRONBARS]: 'F', [DOOR]: '+', [CORR]: '#', [FOUNTAIN]: '{', [ROOM]: '.', [THRONE]: '\\',
+    [SINK]: 'K', [AIR]: 'A', [CLOUD]: 'C', [ICE]: 'I', [WATER]: 'W', [LAVAWALL]: 'Z' };
+const UNSUPPORTED_MAPCHR = 'x';
+const mapchr = typ => MAPCHR_BY_TYP[typ] ?? (typ >= HWALL && typ <= DBWALL ? '-' : UNSUPPORTED_MAPCHR);
+const { D_NODOOR, D_BROKEN, D_ISOPEN, D_CLOSED, D_LOCKED, D_TRAPPED } = NH;
+const TERRAIN_FLAGS = {
+    [DOOR]: { broken: D_BROKEN, isopen: D_ISOPEN, closed: D_CLOSED, locked: D_LOCKED, trapped: D_TRAPPED },
+    [ALTAR]: { shrine: 8 }, [THRONE]: { looted: 1 }, [TREE]: { looted: 1, swarm: 2 },
+    [FOUNTAIN]: { looted: 1, warned: 2 }, [SINK]: { pudding: 1, dishwasher: 2, ring: 4 },
+};
+export function assertTypeError(ok, msg) { if (!ok) throw new TypeError(msg); }
+
+function checkKind(table, kind) {
+    assertTypeError(typeof kind === 'string' && hasOwn(table, kind), `bad kind "${kind}"`);
+    return table[kind];
+}
+const TERRAIN = { floor: ROOM, pool: POOL, moat: MOAT };
+const STRUCTURES = { 'vertical wall': [VWALL, 0], 'horizontal wall': [HWALL, 0], 'iron bars': [IRONBARS, 0],
+    'secret door': [SDOOR, 0], 'closed door': [DOOR, D_CLOSED],
+    'locked door': [DOOR, D_LOCKED], 'open door': [DOOR, D_ISOPEN] };
+const EDITABLE_TERRAIN = [STONE, ROOM, CORR, POOL, MOAT, VWALL, HWALL];
+export const isWater = typ => typ === POOL || typ === MOAT;
+export const requireMapSquareOrThrowTypeError = (x, y) => {
+    assertTypeError(isMapPair([x, y]), `(${x}, ${y}) off map`);
+    return game.level.at(x, y);
+};
 
 export function buildMapApi(api) {
     api.map = {};
@@ -229,32 +231,14 @@ export function buildMapApi(api) {
     };
 }
 
-// Builder coordinates use the current origin; runtime calls use an isolated coder.
-// Runtime callbacks must not become build(api), and nested calls restore their caller.
-const setSquare = (x, y, typ, flags, horizontal) => {
-    set_levltyp(x, y, typ);
-    assign(game.level.at(x, y), { flags, horizontal });
-    recalc_block_point(x, y);
-};
-
-function checkKind(table, kind) {
-    assertTypeError(typeof kind === 'string' && hasOwn(table, kind), `bad kind "${kind}"`);
-    return table[kind];
-}
-// Arrays and records become Lua tables; native selections pass through unchanged.
-const selections = new WeakSet();
-
-function designValue(value) {
-    if (typeof value === 'string') return nativeText(value);
-    if (value === null || typeof value !== 'object' || selections.has(value)) return value;
-    const table = new LuaTable();
-    for (const [key, member] of entries(value))
-        if (member !== undefined) table.set(Array.isArray(value) ? Number(key) + 1 : key, designValue(member));
-    return table;
-}
-
 let runtimeCoder = null;
 const inBuilder = () => !!game.gc.coder && game.gc.coder !== runtimeCoder;
+
+const withNativeId = (args, name) => {
+    if (name === undefined) return args;
+    const spec = typeof args[0] === 'string' ? name : { ...args[0], id: name };
+    return [spec, ...args.slice(1)];
+};
 
 function beginRuntimeDesign(createCoder = true) {
     if (inBuilder()) return;
@@ -285,6 +269,20 @@ function beginRuntimeDesign(createCoder = true) {
         }
     };
 }
+export const nativeText = text => Array.from(new TextEncoder().encode(text), byte => String.fromCharCode(byte)).join('');
+// Arrays and records become Lua tables; native selections pass through unchanged.
+const selections = new WeakSet();
+
+function designValue(value) {
+    if (typeof value === 'string') return nativeText(value);
+    if (value === null || typeof value !== 'object' || selections.has(value)) return value;
+    const table = new LuaTable();
+    for (const [key, member] of entries(value))
+        if (member !== undefined) table.set(Array.isArray(value) ? Number(key) + 1 : key, designValue(member));
+    return table;
+}
+
+const { assign, entries, hasOwn } = Object;
 
 // Region contents run while their room frame is active, then close it even on error.
 async function designCall(name, ...args) {
@@ -317,8 +315,10 @@ async function designCall(name, ...args) {
     } finally { restore?.(); }
 }
 
-const withNativeId = (args, name) => {
-    if (name === undefined) return args;
-    const spec = typeof args[0] === 'string' ? name : { ...args[0], id: name };
-    return [spec, ...args.slice(1)];
+// Builder coordinates use the current origin; runtime calls use an isolated coder.
+// Runtime callbacks must not become build(api), and nested calls restore their caller.
+const setSquare = (x, y, typ, flags, horizontal) => {
+    set_levltyp(x, y, typ);
+    assign(game.level.at(x, y), { flags, horizontal });
+    recalc_block_point(x, y);
 };

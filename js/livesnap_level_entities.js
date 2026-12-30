@@ -10,25 +10,6 @@ import { GameMap, newobj } from './game.js';
 import { MKOBJ_OC_CLASS } from './nhlobj.js';
 import { lights_rest_snapshot } from './light.js';
 
-const { entries, values, keys, fromEntries, assign } = Object;
-export const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
-const OBJ_FREE = 0, OBJ_DELETED = 9;
-const MAX_NUM_WORMS = 32;
-const SUBROOM_BASE = 41;
-const pileChain = C.chain('object', 'nexthere');
-// Global and level registries partition one graph. Use the same owner
-// index here and when resolving relative and cross-part references.
-export function ownedEntities(ctx) {
-    const rows = (field, kind, encodeRow) => C.mapEntries(
-        [...ctx.owners].filter(([entity, part]) => part === ctx.part && field in entity),
-        ([entity]) => [C.entityId(kind, entity), encodeRow(entity, ctx)]);
-    return {
-        monsters: rows('m_id', 'monster', m => C.encode(Mon.MONSTER, m, ctx)),
-        objects: rows('o_id', 'object', object.enc),
-    };
-}
-export const lightSourcesForPart = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l.record);
-
 // ── import ─────────────────────────────────────────────────────────────────
 // An import runs on a game that newgame() has just built for the same
 // character: every table and cache the port keeps exists, and the record
@@ -78,6 +59,7 @@ export function restoreEntityRecords(part, ctx, parts) {
     for (const [id, rec] of entries(part.entities.monsters ?? {}))
         Mon.restoreMonster(rec, ctx, ctx.resolveEntity('monster', id));
 }
+const OBJ_FREE = 0, OBJ_DELETED = 9;
 
 // Ownership follows the outer chain through nested containers and monster
 // inventories. Inventory, tutorial and transit chains belong to global.
@@ -166,73 +148,6 @@ export function restoreTimerQueueAndLightSourceOrder(parts, views, currentPart, 
     lights_rest_snapshot({ global: active.light_sources.reverse(), local: [] });   // it prepends each in turn
 }
 
-const COLNO = 80, ROWNO = 21, MAP_COLUMN_CELLS = 1680, LEVEL_FIRST_X = 0;
-const { mapColumns, cellMemoryColumns } = D.COLUMN_DEFAULTS;
-
-// A column covers the entire map (80 × 21 cells), one value per y * width + x.
-// Compress whole columns only. Default cells inside a present column stay.
-// Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
-// decomposed fields have no independent source. Empty object and
-// objectColor columns both use null, even for a colored remembered glyph.
-function compressMapColumns(level, ctx) {
-    const mapColumn = value => Array(MAP_COLUMN_CELLS).fill(value);
-    const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
-    C.forEachCell(level.locations, LEVEL_FIRST_X, (loc, cellIndex) => {
-        const cell = M.mapCell.enc(loc);
-        // Insertion order is the first row-major occurrence of each field.
-        for (const f of keys(cell)) {
-            const col = allColumns[f] ??= mapColumn(mapColumns[f]);
-            col[cellIndex] = cell[f];
-        }
-        glyphCtx.loc = loc;
-        if (game._epyxPhys && loc.remembered_glyph?.mod_id)
-            ctx.moduleMemory.push([ctx.part, cellIndex, loc.remembered_glyph.mod_id]);
-        rememberedGlyph.push(M.glyph.enc(loc.remembered_glyph, glyphCtx));
-        lastSeenTerrain.push(C.terrain.enc(loc.lastseentyp));
-    });
-    const differsFrom = initial => value => value !== initial;
-    const columns = fromEntries(entries(allColumns).filter(([f, col]) => col.some(differsFrom(mapColumns[f]))));
-    // Export these columns again even while every live cell holds the default.
-    const presentInImport = level._livesnapDefaultColumnsPresentInImport;
-    for (const f of presentInImport?.columns ?? []) columns[f] ??= mapColumn(mapColumns[f]);
-    return {
-        width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
-        memory: {
-            ...C.mapEntries((presentInImport?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
-                f => [f, mapColumn(cellMemoryColumns[f])]),
-            ...(rememberedGlyph.some(entry => entry.kind !== 'unexplored')
-                || presentInImport?.memory.includes('rememberedGlyph'))
-                && { rememberedGlyph },
-            ...lastSeenTerrain.some(differsFrom(cellMemoryColumns.lastSeenTerrain)) && { lastSeenTerrain },
-        },
-    };
-}
-
-// docrt() looks again at every square in view, which rewrites what the hero
-// remembers there (glyph and terrain) and draws what a fresh look shows.  The
-// record's memory is the exporter's: put it back.  With the exporter's drawnGlyphs the map
-// window becomes the exporter's too: each square shows its entry, or else
-// its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
-// list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
-export function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
-    const colEntries = entries(columns);
-    const keepRedraw = drawnGlyphs === null;
-    const overrides = keepRedraw ? null
-        : new Map(drawnGlyphs.map(entry => [entry.y * COLNO + entry.x, entry.glyph]));
-    // mapCell.dec consumes these scalars immediately; reuse the row across cells.
-    const cell = { terrain: 'stone' };
-    C.forEachCell(level.locations, startX, (loc, cellIndex, x, y) => {
-        for (const [key, vals] of colEntries) cell[key] = vals[cellIndex];
-        M.mapCell.dec(cell, ctx, loc);
-        const remembered = memory.rememberedGlyph?.[cellIndex] ?? { kind: 'unexplored' };
-        loc.remembered_glyph = M.glyph.dec(remembered, ctx);
-        loc.lastseentyp = C.terrain.dec(memory.lastSeenTerrain?.[cellIndex] ?? 'stone');
-        if (keepRedraw) return;
-        const drawnGlyph = overrides.get(cellIndex) ?? remembered;
-        Tty.drawGlyph(x, y, loc, drawnGlyph, ctx);
-    });
-}
-
 /** The level's wall glyph family (display.c back_to_glyph). */
 export const wallSet = uz => {
     if (NH.In_mines(uz)) return 'Mines';
@@ -244,6 +159,7 @@ export const wallSet = uz => {
 
 // On the level chain a limbo worm carries a detached segment count.
 export const onLevelWormNumber = mon => !(mon.mstate & Mon.MON_MIGRATING) && mon.wormno;
+export const lightSourcesForPart = ctx => ctx.lights.filter(l => l.part === ctx.part).map(l => l.record);
 
 // For each chain keep the records keyed by id and the traversal order
 // separately. In particular piles and floorObjects link the same objects
@@ -313,6 +229,18 @@ function exportPlaneBubbles(uz, view) {
     if (view.stored && !view.bubbles) return null;
     return M.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null);
 }
+const pileChain = C.chain('object', 'nexthere');
+// Global and level registries partition one graph. Use the same owner
+// index here and when resolving relative and cross-part references.
+export function ownedEntities(ctx) {
+    const rows = (field, kind, encodeRow) => C.mapEntries(
+        [...ctx.owners].filter(([entity, part]) => part === ctx.part && field in entity),
+        ([entity]) => [C.entityId(kind, entity), encodeRow(entity, ctx)]);
+    return {
+        monsters: rows('m_id', 'monster', m => C.encode(Mon.MONSTER, m, ctx)),
+        objects: rows('o_id', 'object', object.enc),
+    };
+}
 
 // The runtime uses coordinate keys. The level extension uses row-major positions.
 function mapDescriptions(level) {
@@ -321,36 +249,76 @@ function mapDescriptions(level) {
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
 
-// The invisible head helper is the last serialized segment. Reuse the
-// node in the tail chain so movement can extend it through either pointer.
-function importWorms(part) {
-    const slots = value => Array(MAX_NUM_WORMS).fill(value);
-    const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
-    for (const { id, segments, nextGrowthMove } of values(part.entities.worms)) {
-        const n = C.idNum(id);
-        const nodes = segments.map(([wx, wy]) => ({ wx, wy }));
-        wtails[n] = C.linkList(nodes, 'nseg');
-        wheads[n] = nodes.at(-1) ?? null;
-        wgrowtime[n] = Number(nextGrowthMove);
-    }
-    return { wheads, wtails, wgrowtime };
+// A column covers the entire map (80 × 21 cells), one value per y * width + x.
+// Compress whole columns only. Default cells inside a present column stay.
+// Upstream memory comes from rememberedGlyph and lastSeenTerrain. Its
+// decomposed fields have no independent source. Empty object and
+// objectColor columns both use null, even for a colored remembered glyph.
+function compressMapColumns(level, ctx) {
+    const mapColumn = value => Array(MAP_COLUMN_CELLS).fill(value);
+    const allColumns = {}, rememberedGlyph = [], lastSeenTerrain = [], glyphCtx = { ...ctx };
+    C.forEachCell(level.locations, LEVEL_FIRST_X, (loc, cellIndex) => {
+        const cell = M.mapCell.enc(loc);
+        // Insertion order is the first row-major occurrence of each field.
+        for (const f of keys(cell)) {
+            const col = allColumns[f] ??= mapColumn(mapColumns[f]);
+            col[cellIndex] = cell[f];
+        }
+        glyphCtx.loc = loc;
+        if (game._epyxPhys && loc.remembered_glyph?.mod_id)
+            ctx.moduleMemory.push([ctx.part, cellIndex, loc.remembered_glyph.mod_id]);
+        rememberedGlyph.push(M.glyph.enc(loc.remembered_glyph, glyphCtx));
+        lastSeenTerrain.push(C.terrain.enc(loc.lastseentyp));
+    });
+    const differsFrom = initial => value => value !== initial;
+    const columns = fromEntries(entries(allColumns).filter(([f, col]) => col.some(differsFrom(mapColumns[f]))));
+    // Export these columns again even while every live cell holds the default.
+    const presentInImport = level._livesnapDefaultColumnsPresentInImport;
+    for (const f of presentInImport?.columns ?? []) columns[f] ??= mapColumn(mapColumns[f]);
+    return {
+        width: COLNO, height: ROWNO, cellOrder: 'row-major-yx', columns,
+        memory: {
+            ...C.mapEntries((presentInImport?.memory ?? []).filter(f => f !== 'rememberedGlyph'),
+                f => [f, mapColumn(cellMemoryColumns[f])]),
+            ...(rememberedGlyph.some(entry => entry.kind !== 'unexplored')
+                || presentInImport?.memory.includes('rememberedGlyph'))
+                && { rememberedGlyph },
+            ...lastSeenTerrain.some(differsFrom(cellMemoryColumns.lastSeenTerrain)) && { lastSeenTerrain },
+        },
+    };
 }
 
-// The saved monster chain is the processing order. A monster can remain
-// in that chain without occupying a map square.
-function restoreMonsterOccupancy(fmon) {
-    const grid = new Map();
-    for (const mon of listNodes(fmon, 'nmon')) {
-        if (mon === game.u.usteed || mon.mstate & (Mon.MON_LIMBO | Mon.MON_DETACH)) {
-            mon._mapRemoved = true;
-            continue;
-        }
-        const cellIndex = (mon.mx | 0) * 256 + (mon.my | 0);
-        const previousOccupant = grid.get(cellIndex);
-        if (previousOccupant) previousOccupant._mapRemoved = true;
-        grid.set(cellIndex, mon);
-    }
+const { entries, values, keys, fromEntries, assign } = Object;
+
+const COLNO = 80, ROWNO = 21, MAP_COLUMN_CELLS = 1680, LEVEL_FIRST_X = 0;
+const { mapColumns, cellMemoryColumns } = D.COLUMN_DEFAULTS;
+
+// docrt() looks again at every square in view, which rewrites what the hero
+// remembers there (glyph and terrain) and draws what a fresh look shows.  The
+// record's memory is the exporter's: put it back.  With the exporter's drawnGlyphs the map
+// window becomes the exporter's too: each square shows its entry, or else
+// its remembered glyph (FIELDS.md, "Drawn glyphs"); a record without the
+// list keeps the redraw.  Also called by `restoreLevelView()` with `x0 = 0, drawnGlyphs = null`.
+export function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawnGlyphs, ctx, startX = Tty.TTY_FIRST_X) {
+    const colEntries = entries(columns);
+    const keepRedraw = drawnGlyphs === null;
+    const overrides = keepRedraw ? null
+        : new Map(drawnGlyphs.map(entry => [entry.y * COLNO + entry.x, entry.glyph]));
+    // mapCell.dec consumes these scalars immediately; reuse the row across cells.
+    const cell = { terrain: 'stone' };
+    C.forEachCell(level.locations, startX, (loc, cellIndex, x, y) => {
+        for (const [key, vals] of colEntries) cell[key] = vals[cellIndex];
+        M.mapCell.dec(cell, ctx, loc);
+        const remembered = memory.rememberedGlyph?.[cellIndex] ?? { kind: 'unexplored' };
+        loc.remembered_glyph = M.glyph.dec(remembered, ctx);
+        loc.lastseentyp = C.terrain.dec(memory.lastSeenTerrain?.[cellIndex] ?? 'stone');
+        if (keepRedraw) return;
+        const drawnGlyph = overrides.get(cellIndex) ?? remembered;
+        Tty.drawGlyph(x, y, loc, drawnGlyph, ctx);
+    });
 }
+export const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
+const SUBROOM_BASE = 41;
 
 // Decode positions and map bits before connecting the chains. A stair
 // records a local square and a destination level. Its presence neither
@@ -416,5 +384,37 @@ export function restoreLevelView(part, base) {
         ...M.arrivalAreas.dec(part.arrival, ctx),
         track: C.decode(M.HERO_TRACK.slice(1), {}, part.heroTrack, ctx),
     };
+}
+
+// The saved monster chain is the processing order. A monster can remain
+// in that chain without occupying a map square.
+function restoreMonsterOccupancy(fmon) {
+    const grid = new Map();
+    for (const mon of listNodes(fmon, 'nmon')) {
+        if (mon === game.u.usteed || mon.mstate & (Mon.MON_LIMBO | Mon.MON_DETACH)) {
+            mon._mapRemoved = true;
+            continue;
+        }
+        const cellIndex = (mon.mx | 0) * 256 + (mon.my | 0);
+        const previousOccupant = grid.get(cellIndex);
+        if (previousOccupant) previousOccupant._mapRemoved = true;
+        grid.set(cellIndex, mon);
+    }
+}
+const MAX_NUM_WORMS = 32;
+
+// The invisible head helper is the last serialized segment. Reuse the
+// node in the tail chain so movement can extend it through either pointer.
+function importWorms(part) {
+    const slots = value => Array(MAX_NUM_WORMS).fill(value);
+    const wheads = slots(null), wtails = slots(null), wgrowtime = slots(0);
+    for (const { id, segments, nextGrowthMove } of values(part.entities.worms)) {
+        const n = C.idNum(id);
+        const nodes = segments.map(([wx, wy]) => ({ wx, wy }));
+        wtails[n] = C.linkList(nodes, 'nseg');
+        wheads[n] = nodes.at(-1) ?? null;
+        wgrowtime[n] = Number(nextGrowthMove);
+    }
+    return { wheads, wtails, wgrowtime };
 }
 
