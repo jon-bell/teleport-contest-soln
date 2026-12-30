@@ -38,6 +38,7 @@ export const objectType = index => enums.object.find(entry => entry.cIndex === i
 export const moduleObjectTypeByKey = key => Object.values(ext.types.objects).find(type => moduleKey(type) === key);
 
 export const mapEntries = (items, transform) => Object.fromEntries(items.map(transform));
+export const keyRecordsById = records => mapEntries(records, record => [record.id, record]);
 export const idNum = id => Number(id.slice(id.lastIndexOf(':') + 1));
 export const refPart = (ref, current = 'global') => ref?.$ref?.split('#')[0] || current;
 const COLNO = 80, ROWNO = 21;
