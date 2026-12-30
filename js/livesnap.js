@@ -89,6 +89,14 @@ export function exportPortableSave(config, topline) {
     return record;
 }
 
+function validateLightSourceIds(global) {
+    const nextLight = Number(global.identity?.nextLightSource ?? 0);
+    for (const { $ref } of global.ordering?.lightSources ?? []) {
+        const lightNumber = /\/light:(\d+)$/.exec($ref)?.[1];
+        if (Number(lightNumber) >= nextLight) refuse('nextLightSource not above live light');
+    }
+}
+
 const SQUEAKY_BOARD_MAX_NOTE_INDEX = 11;
 
 // Preflight runs before the adapter closes the current session.
@@ -130,7 +138,7 @@ export function preflightEnvelopeAndConfigBeforeClose(record, config) {
     for (const key of MATCHED_CONFIG_KEYS)
         if (saved[key] !== launch[key]) refuse(`launch setting ${key} differs from the record`);
     validateModules(savedConfig?.jsModules, global.extensions?.[D.MODULES], config?.jsModules ?? []);
-    M.validateLightSourceIds(global);
+    validateLightSourceIds(global);
 }
 
 function enabledModuleIdentities() {
@@ -327,7 +335,7 @@ export async function importPortableSave(record) {
         game.context.move = 0;   // allmain.c:94 moveloop_preamble(): no time passes before the first command
         game.program_state.resumed_at_prompt = true;   // nor is the map redrawn for it (allmain.js faithful_input_redraw)
         game._ff_sanity_done = true;   // pre-prompt sanity check already ran before the checkpoint
-        game.ffruit = M.fruits.dec(global.staticOverlays.fruits);
+        K.restoreFruits(global.staticOverlays);
     }
 
     async function restorePresentationAndTty() {
@@ -461,7 +469,7 @@ function exportGlobalDocument(ctx) {
         ...tables, identity: { gameId: ctx.gameId, ...tables.identity },
         rng: K.exportPortablePrngStreams(),
         tutorial: exportTutorialState(ctx), dungeon: K.exportDungeonState(ctx), knowledge: K.exportKnowledgeState(ctx),
-        progress: C.encode(K.PROGRESS, game, ctx), staticOverlays: K.exportStaticOverlays(),
+        progress: K.exportProgress(ctx), staticOverlays: K.exportStaticOverlays(),
         scriptState: upstreamScriptState(), history: History.exportMessageHistory(ctx),
         entities: {
             ...L.ownedEntities(ctx),
