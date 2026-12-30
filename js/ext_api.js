@@ -118,7 +118,7 @@ export function ext_api(mod) {
         return view;
     };
     api.monsters = () => liveMonsters().filter(canspotmon).map(monsterView);
-    api.monsterAt = (x, y) => { const mon = NH.isok(x, y) && m_at(x, y); return mon ? monsterView(mon) : null; };
+    api.monsterAt = (x, y) => { const mon = NH.isok(x, y) && m_at(x, y); return mon?.mhp > 0 ? monsterView(mon) : null; };
     api.objects_at = (x, y) => objChain(game.fobj).filter(obj => obj.ox === x && obj.oy === y).reverse().map(objectView);
     api.step = async function step(mid, x, y) {
         const mon = liveMonster(mid);
@@ -127,7 +127,7 @@ export function ext_api(mod) {
         const isAnyDoorSquare = (px, py) => NH.IS_DOOR(game.level.at(px, py).typ);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
             const nx = mon.mx + dx, ny = mon.my + dy;
-            if (!NH.isok(nx, ny) || !goodpos(nx, ny, mon, 0)) continue;
+            if (!NH.isok(nx, ny) || !goodpos(nx, ny, mon, 0, true)) continue;
             if (dx !== 0 && dy !== 0 && (isAnyDoorSquare(mon.mx, mon.my) || isAnyDoorSquare(nx, ny))) continue;
             const d = dist2(nx, ny, x, y);
             if (d < bestDist) { best = [nx, ny]; bestDist = d; }
@@ -141,7 +141,7 @@ export function ext_api(mod) {
     };
     api.shove = async function shove(mid, x, y) {
         const mon = liveMonster(mid);
-        if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my) || !isMapPair([x, y]) || !goodpos(x, y, mon, 0))
+        if (!canMoveMonster(mon) || NH.u_at(x, y) || (x === mon.mx && y === mon.my) || !isMapPair([x, y]) || !goodpos(x, y, mon, 0, true))
             return false;
         await rloc_to(mon, x, y);
         return true;
@@ -149,7 +149,7 @@ export function ext_api(mod) {
     const DOOR = 23;
     api.moveObject = async function moveObject(oid, x, y) {
         const obj = objChain(game.fobj).find(o => o.o_id === oid);
-        if (!obj || obj.where !== OBJ_FLOOR || OC_NAME[obj.otyp] === 'boulder' || obj === game.uball || obj === game.uchain
+        if (!obj || obj.where !== OBJ_FLOOR || (!obj.mod_id && OC_NAME[obj.otyp] === 'boulder') || obj === game.uball || obj === game.uchain
             || !isMapPair([x, y]) || !(game.level.at(x, y).typ >= DOOR))
             return false;
         const old = [obj.ox, obj.oy];
@@ -181,7 +181,7 @@ export function ext_api(mod) {
         const level = levelNamed(mod, levelId);
         assertTypeError(!on_level(level, game.u.uz) && typeof message === 'string' && (at === undefined || isMapPair(at)), 'bad transfer');
         if (game.ext.transfer) return false;
-        game.ext.transfer = { at: at ?? null };
+        game.ext.transfer = { at: at ? [...at] : null };
         Cmd.schedule_goto(level, 0, null, message ? nativeText(message) : null);
         return true;
     };
