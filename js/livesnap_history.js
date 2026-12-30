@@ -112,9 +112,13 @@ export function exportMessageHistory(ctx) {
         messages.splice(0, ringFull ? 1 : 0, messageEntry(game._ckptToplSlot, game._ckptToplMove));
     }
     const recalling = game._prevmsg_next != null && game._prevmsg_history_length === historyLen;
-    const offset = !recalling || game._prevmsg_next === -1 ? 0
-        : game.iflags.prevmsg_window === 'c' ? game._prevmsg_combo | 0
-        : filed.length - game._prevmsg_next;
+    const NO_RECALL_INDEX = -1;
+    let offset = 0;
+    if (recalling && game._prevmsg_next !== NO_RECALL_INDEX) {
+        offset = game.iflags.prevmsg_window === 'c'
+            ? game._prevmsg_combo | 0
+            : filed.length - game._prevmsg_next;
+    }
     return {
         messages, pendingMessage,
         messageRecallOffset: Math.max(0, Math.min(messages.length, offset)),

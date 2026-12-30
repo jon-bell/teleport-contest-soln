@@ -201,6 +201,7 @@ export const waterLevel = {
 
 /** 9.5 — a timer's target is an object, or a map square packed as (x << 16) | y. */
 const TIMER_OBJECT = 3;
+const TIMER_X_SHIFT = 16, TIMER_Y_MASK = 0xffff;
 export const TIMER = fields({
     id: ["tid", prefixed('timer')],
     deadline: ["timeout", int64],
@@ -208,11 +209,12 @@ export const TIMER = fields({
     action: ["func_index", vocabulary.timerAction],
     target: ["", {
         enc: (timer, ctx) => timer.kind === TIMER_OBJECT ? objectRef.enc(timer.arg.a_obj, ctx)
-        : { level: ctx.timerLevels.get(timer), position: [timer.arg.a_long >>> 16, timer.arg.a_long & 0xffff] },
+            : { level: ctx.timerLevels.get(timer),
+                position: [timer.arg.a_long >>> TIMER_X_SHIFT, timer.arg.a_long & TIMER_Y_MASK] },
         dec: (wire, ctx, timer) => {
             const target = wire.$ref && objectRef.dec(wire, ctx);
             timer.arg = target ? { a_obj: target, a_monst: target, a_long: null }
-                : { a_long: (wire.position[0] << 16) | wire.position[1] };
+                : { a_long: (wire.position[0] << TIMER_X_SHIFT) | wire.position[1] };
         },
     }]
 });

@@ -66,7 +66,11 @@ export const preservedAllDefaultColumnsFromImport = (columns, defaults) => Objec
 // Sibling annotations describe defaults and target kinds, never the shape.
 // schemaProperties reads x-livesnap-default from the original property before this lookup.
 const resolveRef = node => node?.$ref ? schemaDefs[node.$ref.slice('#/$defs/'.length)] : node;
-const jsonValueType = v => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+const jsonValueType = value => {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return 'array';
+    return typeof value;
+};
 const EMPTY_PROPS = {}, propertyRows = new WeakMap();
 function schemaProperties(props) {
     let rows = propertyRows.get(props);

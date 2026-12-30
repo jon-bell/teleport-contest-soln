@@ -102,9 +102,11 @@ export function exportContext(gameId, current, views) {
     for (const obj of [game.u.uball, game.u.uchain])
         if (obj && !owners.has(obj)) owners.set(obj, 'global');
 
-    ctx.monsters = new Map([...owners.keys()].filter(e => 'm_id' in e).map(m => [m.m_id, m]));
-    const shopkeepers = [...ctx.monsters.values()].filter(m => m.mextra?.eshk);
-    ctx.billOwner = obj => shopkeepers.find(s => s.mextra.eshk.bill?.slice(0, s.mextra.eshk.billct | 0).some(e => e.bo_id === obj.o_id));
+    ctx.monsters = new Map([...owners.keys()].filter(entity => 'm_id' in entity).map(mon => [mon.m_id, mon]));
+    const shopkeepers = [...ctx.monsters.values()].filter(mon => mon.mextra?.eshk);
+    ctx.billOwner = obj => shopkeepers.find(shopkeeper => shopkeeper.mextra.eshk.bill
+        ?.slice(0, shopkeeper.mextra.eshk.billct | 0)
+        .some(entry => entry.bo_id === obj.o_id));
 
     // Bills, timers and lights use the same traversal. The manifest
     // has a separate ordering rule and never determines these queues.
@@ -230,7 +232,6 @@ function exportPlaneBubbles(uz, view) {
     if (view.stored && !view.bubbles) return null;
     return R.waterLevel.enc(NH.Is_waterlevel(uz), view.stored ? view.bubbles : null);
 }
-const pileChain = C.chain('object', 'nexthere');
 // Global and level registries partition one graph. Use the same owner
 // index here and when resolving relative and cross-part references.
 export function ownedEntities(ctx) {
@@ -249,6 +250,11 @@ function mapDescriptions(level) {
     const descriptions = entries(level.mapdesc ?? {}).map(([xy, d]) => ({ position: xy.split(',').map(Number), ...d })).sort(byYThenX);
     return descriptions.length ? { [MAP_DESCRIPTIONS]: { descriptions } } : {};
 }
+
+const SUBROOM_BASE = 41;
+const pileChain = C.chain('object', 'nexthere');
+const COLNO = 80, ROWNO = 21, MAP_COLUMN_CELLS = 1680, LEVEL_FIRST_X = 0;
+const { entries, values, keys, fromEntries, assign } = Object;
 
 // A column covers the entire map (80 × 21 cells), one value per y * width + x.
 // Compress whole columns only. Default cells inside a present column stay.
@@ -289,9 +295,6 @@ function compressMapColumns(level, ctx) {
     };
 }
 
-const { entries, values, keys, fromEntries, assign } = Object;
-
-const COLNO = 80, ROWNO = 21, MAP_COLUMN_CELLS = 1680, LEVEL_FIRST_X = 0;
 const { mapColumns, cellMemoryColumns } = D.COLUMN_DEFAULTS;
 
 // docrt() looks again at every square in view, which rewrites what the hero
@@ -319,7 +322,6 @@ export function restoreMapMemoryAndDrawnGlyphs(level, { memory, columns }, drawn
     });
 }
 export const MAP_DESCRIPTIONS = 'ai.mazesofmenace.phase2.map-descriptions.v1';
-const SUBROOM_BASE = 41;
 
 // Decode positions and map bits before connecting the chains. A stair
 // records a local square and a destination level. Its presence neither
@@ -390,13 +392,13 @@ export function restoreLevelView(part, base) {
 // The saved monster chain is the processing order. A monster can remain
 // in that chain without occupying a map square.
 function restoreMonsterOccupancy(fmon) {
-    const grid = new Map();
+    const grid = new Map(), OCCUPANCY_X_STRIDE = 256;
     for (const mon of listNodes(fmon, 'nmon')) {
         if (mon === game.u.usteed || mon.mstate & (Mon.MON_LIMBO | Mon.MON_DETACH)) {
             mon._mapRemoved = true;
             continue;
         }
-        const cellIndex = (mon.mx | 0) * 256 + (mon.my | 0);
+        const cellIndex = (mon.mx | 0) * OCCUPANCY_X_STRIDE + (mon.my | 0);
         const previousOccupant = grid.get(cellIndex);
         if (previousOccupant) previousOccupant._mapRemoved = true;
         grid.set(cellIndex, mon);

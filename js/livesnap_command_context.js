@@ -9,11 +9,6 @@ import { migrationTraits } from './livesnap_objects.js';
 import { ENGRAVING_TYPE } from './livesnap_level_records.js';
 import { HUNGER } from './livesnap_hero.js';
 
-const STALE_ALIGN_SHIFT_CACHE = [0, null];
-function alignShiftCacheForThisMove(state) {
-    const [cachedOnMove, cachedSpecialLevel] = Makemon.align_shift_cache();
-    return cachedOnMove === state.moves ? [cachedOnMove, cachedSpecialLevel] : STALE_ALIGN_SHIFT_CACHE;
-}
 /** lock.c xlock; picktyp is the unlocking tool's object type, or for #force 0 (a blunt weapon) or 1 (a blade). */
 const lockAttempt = {
     enc: (xlock, ctx) => !xlock || !(xlock.box || xlock.door || xlock.usedtime) ? null : {
@@ -64,12 +59,20 @@ const historicalMonsterId = C.idOrNull("monster");
 function prizeType(prefix, oid = prefix + '_oid') {
     const otyp = prefix + '_otyp', mod = prefix + '_mod';
     return {
-        enc: a => !a?.[oid] ? null : a[mod] ? `mod:${a[mod]}` : C.orNull(C.objectKey, 0).enc(a[otyp]),
-        dec: (wire, ctx, a) => {
-            if (!wire) { a[otyp] = 0; delete a[mod]; return; }
+        enc: prizes => {
+            if (!prizes?.[oid]) return null;
+            if (prizes[mod]) return `mod:${prizes[mod]}`;
+            return C.orNull(C.objectKey, 0).enc(prizes[otyp]);
+        },
+        dec: (wire, ctx, prizes) => {
+            if (!wire) {
+                prizes[otyp] = 0;
+                delete prizes[mod];
+                return;
+            }
             const type = C.moduleObjectTypeByKey(wire);
-            a[otyp] = type ? type.like : C.objectKey.dec(wire);
-            a[mod] = type?.id;
+            prizes[otyp] = type ? type.like : C.objectKey.dec(wire);
+            prizes[mod] = type?.id;
         },
     };
 }
@@ -238,3 +241,9 @@ export const COMMAND_CONTEXT = [
         objectBypassesPresent: ["", C.dualSync('context.bypasses', 'svc.context.bypasses', C.flag), false],
     }),
 ];
+
+const STALE_ALIGN_SHIFT_CACHE = [0, null];
+function alignShiftCacheForThisMove(state) {
+    const [cachedOnMove, cachedSpecialLevel] = Makemon.align_shift_cache();
+    return cachedOnMove === state.moves ? [cachedOnMove, cachedSpecialLevel] : STALE_ALIGN_SHIFT_CACHE;
+}

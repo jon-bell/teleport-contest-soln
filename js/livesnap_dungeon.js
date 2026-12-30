@@ -22,7 +22,9 @@ const isaac64Stream = C.recordOf(u64Hex, {
     results: ['r', C.listOf(u64Hex)],
 });
 /** The seed as init_isaac64() feeds it: eight little-endian bytes (rnd.c:43). */
-const littleEndianSeedBytes = seed => Array.from({ length: 8 }, (_, i) => Number((BigInt(seed) >> BigInt(8 * i)) & 0xffn));
+const SEED_BYTES = 8, BITS_PER_BYTE = 8, BYTE_MASK = 0xffn;
+const littleEndianSeedBytes = seed => Array.from({ length: SEED_BYTES }, (_, byteIndex) =>
+    Number((BigInt(seed) >> BigInt(BITS_PER_BYTE * byteIndex)) & BYTE_MASK));
 
 export function exportPortablePrngStreams() {
     const reseededLuaStream = isaac64_init(littleEndianSeedBytes(game.currentSeed));

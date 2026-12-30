@@ -164,6 +164,29 @@ export function exportProgress(ctx) {
     return C.encode(PROGRESS, game, ctx);
 }
 
+/** 11.4: the shuffled appearances, materials and probabilities of the object table. */
+function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceDefinitions }) {
+    game._objDirections = {};
+    for (const { key, cIndex } of [...C.enums.object, ...C.enums.objectAppearance]) {
+        const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
+        const shown = slot.descriptionSource ? C.objectSlot.dec(slot.descriptionSource) : cIndex;
+        materials[cIndex] = game._objMaterials[cIndex] = materialKey.dec(slot.material);
+        probabilities[cIndex] = slot.generationProbability ?? 0;
+        game._objDescrIdx[cIndex] = shown;
+        game._objDescriptions[cIndex] = slot.unidentifiedDescription;
+        game._objColors[cIndex] = colorKey.dec(slot.color);
+        game._objTough[cIndex] = slot.tough;
+        if (slot.directionBehavior !== undefined) {
+            const direction = objectDirection.dec(slot.directionBehavior, ZAP_CLASSES.includes(C.objectType(cIndex).class), OC.OC_DIR[cIndex]);
+            if (direction >= 0 && direction !== OC.OC_DIR[cIndex]) game._objDirections[cIndex] = direction;
+        }
+    }
+    classTotals.fill(0);
+    probabilities.forEach((prob, otyp) => { classTotals[OC.MKOBJ_OC_CLASS[otyp]] += prob; });
+    const wandDirection = objectDefinitions['wand of nothing'].directionBehavior;
+    if (wandDirection !== 'none') Objects.setWandDirection(objectDirection.dec(wandDirection, true));
+}
+
 // ── 11.4 StaticOverlays ────────────────────────────────────────────────────
 const fruits = C.linked(C.record([
     ['id', 'fid', C.prefixed('fruit')], ['name', 'fname', C.nativeText],
@@ -228,27 +251,4 @@ export function exportStaticOverlays() {
             return [e.key, overlay];
         }),
     };
-}
-
-/** 11.4: the shuffled appearances, materials and probabilities of the object table. */
-function restoreObjectDefinitionsAndAppearances({ objectDefinitions, appearanceDefinitions }) {
-    game._objDirections = {};
-    for (const { key, cIndex } of [...C.enums.object, ...C.enums.objectAppearance]) {
-        const slot = objectDefinitions[key] ?? appearanceDefinitions[key];
-        const shown = slot.descriptionSource ? C.objectSlot.dec(slot.descriptionSource) : cIndex;
-        materials[cIndex] = game._objMaterials[cIndex] = materialKey.dec(slot.material);
-        probabilities[cIndex] = slot.generationProbability ?? 0;
-        game._objDescrIdx[cIndex] = shown;
-        game._objDescriptions[cIndex] = slot.unidentifiedDescription;
-        game._objColors[cIndex] = colorKey.dec(slot.color);
-        game._objTough[cIndex] = slot.tough;
-        if (slot.directionBehavior !== undefined) {
-            const direction = objectDirection.dec(slot.directionBehavior, ZAP_CLASSES.includes(C.objectType(cIndex).class), OC.OC_DIR[cIndex]);
-            if (direction >= 0 && direction !== OC.OC_DIR[cIndex]) game._objDirections[cIndex] = direction;
-        }
-    }
-    classTotals.fill(0);
-    probabilities.forEach((prob, otyp) => { classTotals[OC.MKOBJ_OC_CLASS[otyp]] += prob; });
-    const wandDirection = objectDefinitions['wand of nothing'].directionBehavior;
-    if (wandDirection !== 'none') Objects.setWandDirection(objectDirection.dec(wandDirection, true));
 }

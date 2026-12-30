@@ -176,10 +176,10 @@ export const DISPLAY_OPTIONS = [
             })),
             dec: (wire, ctx, state) => {
                 state.menu_colorings = wire.length ? wire.toReversed().map(({ pattern, colorSpec }) => {
-                    const ca = {};
-                    if (!Colors.color_attr_parse_str(ca, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
-                    const p = nativeText.dec(pattern);
-                    return { match: regcomp(p), color: ca.color, attr: ca.attr, origstr: p };
+                    const colorAndAttr = {};
+                    if (!Colors.color_attr_parse_str(colorAndAttr, colorSpec)) throw new Error(`livesnap: invalid menuColorRule ${colorSpec}`);
+                    const patternText = nativeText.dec(pattern);
+                    return { match: regcomp(patternText), color: colorAndAttr.color, attr: colorAndAttr.attr, origstr: patternText };
                 }) : null;
             },
         }, []],

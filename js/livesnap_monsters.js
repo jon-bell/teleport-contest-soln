@@ -162,7 +162,7 @@ const BONES = C.fieldsOf(C.flag, {
     demigod: true,
     crowned: true,
 });
-const MIGR_LEFTOVERS = 8192, FCSIZ = 101, MTSZ = 4;
+const MIGR_LEFTOVERS = 8192, FCSIZ = 101;
 /** A fake-corridor cell: where it is and the terrain and flags the guard will put back. */
 const fakeCorridorCell = C.record({
     position: ["", C.coord('fx', 'fy')],
@@ -346,6 +346,9 @@ export const MONSTER = C.fieldsOf(C.int, {
     originWasWizardTower: migratingOrLimbo('mtrack.0.y', C.maskBit(2), false),
 });
 
+const TRACK_SLOT_COUNT = 4;
+const trackSlots = fill => Array.from({ length: TRACK_SLOT_COUNT }, fill);
+
 const carriedWorn = mon => listNodes(mon.minvent, 'nobj').reduce((mask, obj) => mask | obj.owornmask, 0);
 // mon.mstate bits: where the monster is, then what it is doing on the way.
 export const MON_DETACH = 2, MON_MIGRATING = 4, MON_LIMBO = 8;
@@ -364,7 +367,6 @@ function placementOf(mon, ctx) {
     if (mon.mstate & MON_DETACH) return mon.mhp > 0 ? 'detached' : 'deleted';
     return ctx.following?.has(mon) ? 'following' : 'floor';
 }
-const trackSlots = fill => Array.from({ length: MTSZ }, fill);
 
 export const MONSTER_SHELL = { nmon: null, minvent: null, mw: null, mextra: null, mtrack: null };
 
@@ -401,9 +403,11 @@ export function validatePortableWornMasks(parts) {
         for (const monster of Object.values(body.entities?.monsters ?? {})) {
             const inventory = (monster.inventory ?? []).map(id => body.entities.objects[id]);
             checkSlots({ primaryWeapon: monster.wielded }, { primaryWeapon: ['primary weapon'] }, inventory, part);
-            if (mask(monster) !== inventory.reduce(
-                (bits, object) => bits | (mask(object) & monsterAggregateFlags), 0n
-            ))
+            const savedMask = mask(monster);
+            const carriedMask = inventory.reduce(
+                (aggregate, object) => aggregate | (mask(object) & monsterAggregateFlags), 0n
+            );
+            if (savedMask !== carriedMask)
                 C.refuse('monster worn aggregate differs');
         }
     }

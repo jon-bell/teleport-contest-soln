@@ -67,9 +67,10 @@ const terrainFlags = {
         cell.terrainTransitionResidue = (flags & TERRAIN_FLAG_MASK) & ~modeledBits;
         return cell;
     },
-    dec: wire => (TERRAIN_FLAGS[wire.terrain] ?? []).reduce((flags, [field, bits, codec]) => {
-        const value = codec.dec(wire[field] ?? null);
-        return flags | (value === true ? bits : value & bits);
+    dec: wire => (TERRAIN_FLAGS[wire.terrain] ?? []).reduce((flags, [field, fieldMask, codec]) => {
+        const decoded = codec.dec(wire[field] ?? null);
+        const fieldBits = decoded === true ? fieldMask : decoded & fieldMask;
+        return flags | fieldBits;
     }, wire.terrainTransitionResidue ?? 0),
 };
 export const mapCell = {
