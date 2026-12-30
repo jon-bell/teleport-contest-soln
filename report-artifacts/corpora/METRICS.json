@@ -1,0 +1,245 @@
+{
+  "schema_version": 2,
+  "created_utc": "2026-12-30T03:27:35Z",
+  "recalculated_from_archived_files": true,
+  "target": {
+    "c_binary": "NetHack 5.0 (f08b2abe387955a52602b0e2e9495f402bd9b703, clang-18 llvm-cov-18 -fcoverage-mcdc)",
+    "js_port_commit": "e2f868afc0f870f53663123202aad3d56a4580c3",
+    "contest": "The Teleport Coding Challenge (mazesofmenace.ai)"
+  },
+  "corpora": {
+    "public_starter_44": {
+      "file": "public-starter-44.inputs.jsonl.gz",
+      "sessions": 44,
+      "single_segment": 40,
+      "multi_segment": 4,
+      "wizard_mode": 13,
+      "normal_mode": 31,
+      "total_keys": 11349,
+      "median_keys": 97,
+      "coverage": {
+        "total_branch_sides_covered": 47293,
+        "total_branch_sides": 161662,
+        "total_branch_pct": 29.2542,
+        "gameplay_branch_sides_covered": 45679,
+        "gameplay_branch_sides": 158336,
+        "gameplay_branch_sides_pct": 28.8494,
+        "gameplay_functions_with_covered_branch": 2992,
+        "gameplay_functions_total": 5359,
+        "mcdc_condition_sides_covered": 16929,
+        "mcdc_condition_sides": 61962,
+        "mcdc_condition_sides_pct": 27.3216,
+        "mcdc_decisions_both_sides_covered": 728,
+        "mcdc_decisions_total": 11779,
+        "mcdc_decisions_both_sides_pct": 6.1805,
+        "tests_executed": 44,
+        "timeouts": 0,
+        "errors": 0
+      },
+      "real_bugs_45": {
+        "killed": 2,
+        "total": 45,
+        "pct": 4.44,
+        "false_positives": 0
+      }
+    },
+    "phase1_combined": {
+      "file": "phase1-corpus.inputs.jsonl.gz",
+      "sessions": 49357,
+      "single_segment": 42818,
+      "multi_segment": 6539,
+      "wizard_mode": 40448,
+      "normal_mode": 8909,
+      "total_keys": 29962468,
+      "median_keys": 225,
+      "coverage": {
+        "total_branch_sides_covered": 131308,
+        "total_branch_sides": 161662,
+        "total_branch_pct": 81.2238,
+        "gameplay_branch_sides_covered": 128990,
+        "gameplay_branch_sides": 158336,
+        "gameplay_branch_sides_pct": 81.466,
+        "gameplay_functions_with_covered_branch": 4394,
+        "gameplay_functions_total": 5359,
+        "mcdc_condition_sides_covered": 49832,
+        "mcdc_condition_sides": 61962,
+        "mcdc_condition_sides_pct": 80.4235,
+        "mcdc_decisions_both_sides_covered": 6203,
+        "mcdc_decisions_total": 11779,
+        "mcdc_decisions_both_sides_pct": 52.6615,
+        "tests_executed": 49357,
+        "timeouts": 91,
+        "errors": 4
+      },
+      "real_bugs_45": {
+        "killed": 14,
+        "total": 45,
+        "pct": 31.11,
+        "false_positives": 0
+      }
+    },
+    "technique_x": {
+      "file": "technique-x-corpus.inputs.jsonl.gz",
+      "sessions": 10218,
+      "single_segment": 10117,
+      "multi_segment": 101,
+      "wizard_mode": 9806,
+      "normal_mode": 412,
+      "total_keys": 6260854,
+      "median_keys": 308,
+      "coverage": {
+        "total_branch_sides_covered": 134503,
+        "total_branch_sides": 161662,
+        "total_branch_pct": 83.2001,
+        "gameplay_branch_sides_covered": 132117,
+        "gameplay_branch_sides": 158336,
+        "gameplay_branch_sides_pct": 83.4409,
+        "gameplay_functions_with_covered_branch": 4436,
+        "gameplay_functions_total": 5359,
+        "mcdc_condition_sides_covered": 51140,
+        "mcdc_condition_sides": 61962,
+        "mcdc_condition_sides_pct": 82.5345,
+        "mcdc_decisions_both_sides_covered": 6843,
+        "mcdc_decisions_total": 11779,
+        "mcdc_decisions_both_sides_pct": 58.0949,
+        "tests_executed": 10218,
+        "timeouts": 0,
+        "errors": 0
+      },
+      "real_bugs_45": {
+        "killed": 15,
+        "total": 45,
+        "pct": 33.33,
+        "false_positives": 0
+      }
+    }
+  },
+  "mutants_500_summary": {
+    "target_js_port_commit": "e2f868afc0f870f53663123202aad3d56a4580c3",
+    "per_bucket": {
+      "public_44": {
+        "tests_used": 44,
+        "reached": 231,
+        "killed": 135,
+        "total_mutants": 500,
+        "kill_rate_pct": 27.0,
+        "kill_rate_of_reached_pct": 58.44
+      },
+      "phase1_80": {
+        "tests_used": 80,
+        "reached": 272,
+        "killed": 166,
+        "total_mutants": 500,
+        "kill_rate_pct": 33.2,
+        "kill_rate_of_reached_pct": 61.03
+      },
+      "phase1_275": {
+        "tests_used": 275,
+        "reached": 301,
+        "killed": 189,
+        "total_mutants": 500,
+        "kill_rate_pct": 37.8,
+        "kill_rate_of_reached_pct": 62.79
+      },
+      "techx_80": {
+        "tests_used": 80,
+        "reached": 312,
+        "killed": 199,
+        "total_mutants": 500,
+        "kill_rate_pct": 39.8,
+        "kill_rate_of_reached_pct": 63.78
+      },
+      "techx_275": {
+        "tests_used": 275,
+        "reached": 355,
+        "killed": 240,
+        "total_mutants": 500,
+        "kill_rate_pct": 48.0,
+        "kill_rate_of_reached_pct": 67.61
+      }
+    },
+    "comparison": {
+      "public_44_killed": 135,
+      "phase1_80_killed": 166,
+      "techx_80_killed": 199,
+      "phase1_275_killed": 189,
+      "techx_275_killed": 240,
+      "union_all_killed": 273,
+      "techx_minus_phase1": 76,
+      "phase1_minus_techx": 25
+    }
+  },
+  "coverage_venn_gameplay_branch_sides": {
+    "public_44": 45679,
+    "phase1": 128990,
+    "technique_x": 132117,
+    "phase1_union_techx": 134856,
+    "all_3_union": 134856,
+    "all_3_union_pct_raw": 85.1708,
+    "techx_minus_phase1": 5866,
+    "phase1_minus_techx": 2739,
+    "public_minus_phase1": 0,
+    "public_minus_techx": 10,
+    "only_public": 0,
+    "only_phase1": 2729,
+    "only_techx": 5866
+  },
+  "coverage_union_all_3": {
+    "total_branch_sides_covered": 137326,
+    "total_branch_sides": 161662,
+    "total_branch_pct": 84.9464,
+    "gameplay_branch_sides_covered": 134856,
+    "gameplay_branch_sides": 158336,
+    "gameplay_branch_pct": 85.1708,
+    "gameplay_functions_with_covered_branch": 4441,
+    "gameplay_functions_total": 5359,
+    "mcdc_condition_sides_covered": 52403,
+    "mcdc_condition_sides": 61962,
+    "mcdc_condition_sides_pct": 84.5728,
+    "mcdc_decisions_both_sides_covered": 7379,
+    "mcdc_decisions_total": 11779,
+    "mcdc_decisions_both_sides_pct": 62.6454
+  },
+  "real_bugs_45_comparison": {
+    "public_44_count": 2,
+    "phase1_count": 14,
+    "technique_x_count": 15,
+    "all_3_union_count": 19,
+    "all_3_union_ids": [
+      "bug_01_b86120d09",
+      "bug_02_adc9e5c79",
+      "bug_06_0067db415",
+      "bug_18_03ffe7548",
+      "bug_19_66d9a74af",
+      "bug_20_584a8cdd5",
+      "bug_21_85b6c1578",
+      "bug_24_ad7d3bac2",
+      "bug_26_273fe4898",
+      "bug_27_cd2f5acbf",
+      "bug_28_020f0f3d2",
+      "bug_29_582c2955c",
+      "bug_30_410ddee8d",
+      "bug_32_8d2de22e8",
+      "bug_34_0cf071477",
+      "bug_36_7503f3352",
+      "bug_39_0a7f33444",
+      "bug_40_5f9fb00bc",
+      "bug_41_442755653"
+    ],
+    "techx_minus_phase1": [
+      "bug_18_03ffe7548",
+      "bug_28_020f0f3d2",
+      "bug_32_8d2de22e8",
+      "bug_40_5f9fb00bc",
+      "bug_41_442755653"
+    ],
+    "phase1_minus_techx": [
+      "bug_01_b86120d09",
+      "bug_24_ad7d3bac2",
+      "bug_27_cd2f5acbf",
+      "bug_30_410ddee8d"
+    ],
+    "public_minus_phase1": [],
+    "public_minus_techx": []
+  }
+}
