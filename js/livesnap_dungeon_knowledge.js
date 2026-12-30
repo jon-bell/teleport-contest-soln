@@ -12,8 +12,6 @@ import { quest_text_loaded } from './nhlib.js';
 import * as Objects from './o_init.js';
 import { MSA_NONE, SHOPBASE } from './const.js';
 
-const { keys, values, assign, fromEntries } = Object;
-
 // ── export ─────────────────────────────────────────────────────────────────
 const u64Hex = { enc: word => word.toString(16).padStart(16, '0'), dec: hex => BigInt(`0x${hex}`) };
 const isaac64Stream = C.recordOf(u64Hex, {
@@ -202,6 +200,8 @@ export function restoreDungeonMetadata(ctx) {
     for (const l of genLevels) if (l.annotation != null)
         game._level_custom[levelKey(C.ledgerLevel(l.address.ledger))] = C.nativeText.dec(l.annotation);
 }
+
+const { keys, values, assign, fromEntries } = Object;
 
 // ── 11.2 KnowledgeState ────────────────────────────────────────────────────
 const roomType = C.vocabulary.roomType;

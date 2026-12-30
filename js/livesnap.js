@@ -31,14 +31,6 @@ import * as Region from './region.js';
 import * as K from './livesnap_dungeon_knowledge.js';
 import * as L from './livesnap_level_entities.js';
 
-const { values, keys, entries, fromEntries, assign } = Object;
-const { refuse } = C;
-// A settled command boundary becomes a portable bundle; Undo remains owned by the session.
-const RULESET = C.registry.ruleset;
-const SESSION_FORMAT = 'mazes-phase2-session-3';
-const MATCHED_CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
-const withLaunchDefaults = config => ({ ...config, tzOffset: config?.tzOffset ?? 0, nethackrc: config?.nethackrc ?? '' });
-
 // All five documents use the same format version. Only some carry a ruleset.
 const header = kind => ({ format: `nethack-livesnap-${kind}-1`, schemaVersion: 1 });
 const partRef = part => ({ partId: part.partId, format: part.format });
@@ -99,6 +91,10 @@ function validateLightSourceIds(global) {
 
 const SQUEAKY_BOARD_MAX_NOTE_INDEX = 11;
 
+const SESSION_FORMAT = 'mazes-phase2-session-3';
+const MATCHED_CONFIG_KEYS = ['seed', 'datetime', 'tzOffset', 'nethackrc', 'unix_username', 'configfile_path'];
+const withLaunchDefaults = config => ({ ...config, tzOffset: config?.tzOffset ?? 0, nethackrc: config?.nethackrc ?? '' });
+
 // Preflight runs before the adapter closes the current session.
 export function preflightEnvelopeAndConfigBeforeClose(record, config) {
     const { format, settings, config: savedConfig, game: bundle } = record ?? {};
@@ -141,20 +137,10 @@ export function preflightEnvelopeAndConfigBeforeClose(record, config) {
     validateLightSourceIds(global);
 }
 
-function enabledModuleIdentities() {
-    return ext.loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null }));
-}
-function modulesExtension() {
-    const typeList = (table, like) => values(table).map(t => ({ key: C.moduleKey(t), ...like && { like: like.enc(t.like) } }));
-    const modules = enabledModuleIdentities();
-    return modules.length ? { [D.MODULES]: {
-        modules,
-        moduleState: structuredClone(game.ext.state),
-        objectTypes: typeList(types.objects, C.objectKey), monsterTypes: typeList(types.monsters, C.monsterKey),
-        artifactTypes: typeList(types.artifacts),
-    } } : {};
-}
-
+const { values, keys, entries, fromEntries, assign } = Object;
+const { refuse } = C;
+// A settled command boundary becomes a portable bundle; Undo remains owned by the session.
+const RULESET = C.registry.ruleset;
 const MODULE_NAMESPACE_RE = /^[a-z][a-z0-9_]{1,31}$/;
 
 function validateModules(savedSources, savedState, launchModules) {
@@ -195,6 +181,20 @@ function validateModules(savedSources, savedState, launchModules) {
                 refuse(`type ${entry?.key} outside saved namespaces`);
         }
     }
+}
+
+function enabledModuleIdentities() {
+    return ext.loaded().map(({ id, version, content }) => ({ id, version, namespace: content?.namespace ?? null }));
+}
+function modulesExtension() {
+    const typeList = (table, like) => values(table).map(t => ({ key: C.moduleKey(t), ...like && { like: like.enc(t.like) } }));
+    const modules = enabledModuleIdentities();
+    return modules.length ? { [D.MODULES]: {
+        modules,
+        moduleState: structuredClone(game.ext.state),
+        objectTypes: typeList(types.objects, C.objectKey), monsterTypes: typeList(types.monsters, C.monsterKey),
+        artifactTypes: typeList(types.artifacts),
+    } } : {};
 }
 
 const PM_MONK = 336, WEAPON_CLASS = 2, MAX_TYPE = 37;
