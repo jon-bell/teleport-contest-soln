@@ -1,5 +1,7 @@
 # NetHack 5.0.0 — C to JavaScript port
 
+> **Contest Reflection & Writeup:** Read [**`REFLECTION.md`**](REFLECTION.md) for the full narrative essay, development timeline, steering analysis, and archived test-suite & 500-mutant benchmarks ([`report-artifacts/corpora/`](report-artifacts/corpora/)).
+
 A JavaScript port of **NetHack 5.0.0_Release**, written for the Teleport Coding
 Challenge. It aims at exact parity with the C original: the same random-number
 draws in the same order, and the same 24x80 screen at every input boundary.
