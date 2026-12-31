@@ -34,6 +34,19 @@ SHA=$(git rev-parse --short HEAD)
 - **All 17 stripped commits (Dec 5 + Dec 12):** Spearman `ρ = 0.8656`, Pearson `r = 0.8978` (`R² = 0.8060`), `fitRMSE = 6.62 pp`, `LOO RMSE = 7.30 pp`, own-port bias `+1.29 pp`.
 - **Linear judge mapping:** `judge ≈ 5.62 + 1.194 × simWeighted` (All-17 fit) or `2.98 + 1.253 × simWeighted` (Dec 12 fit).
 
+## Added Runners & Spec-Derived Question Banks (Dec 21–31)
+
+- **Runners:**
+  - `sim-haiku.mjs`: Primary token-budgeted `GREP`/`READ`/`ANSWER` simulator (supports `--model claude-haiku-4-5-20251001`, `--budget 15000` or `--budget 60000`, `--max-turns 10` or `15`, `--opaque`).
+  - `sim-zai.mjs`: Direct-HTTPS Z.ai GLM (`glm-4.7`) mirror of `sim-haiku.mjs` using the identical prompt, tool loop, token budget, and mechanical grader (reads `ZAI_API_KEY` or `~/.config/zai/key`).
+  - `sim-native-haiku.mjs`: Native tool-use Claude Haiku runner over the same stripped diff trees.
+- **Spec-Derived Question Banks:**
+  - `spec198-calib.jsonl` (198 questions): Spec-derived calibration bank.
+  - `spec200-dev.jsonl` (200 questions): Open development bank used for trace-level failure diagnosis.
+  - `spec200-sealed.jsonl` (200 questions): Held-out sealed evaluation bank (`--opaque`, never inspected during development).
+  - `spec220-fresh.jsonl` (220 questions): Fresh second-generation behavioral bank (`120` upstream / `55` livesnap / `35` extension / `10` undo).
+  - Earlier clean-room banks also retained: `dev-214.jsonl`, `sealed-165.jsonl`, `sealed-380.jsonl`.
+
 ## Hygiene
 
 - Runs exclusively on restricted Claude Haiku (`--restricted --tools '' --strict-mcp-config --disable-slash-commands --no-session-persistence`, compliant with `NO-GEMINI`).

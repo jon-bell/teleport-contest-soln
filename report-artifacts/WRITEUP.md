@@ -147,29 +147,34 @@ Once the 3.7 overlap saturated at `10,173/11,265` (`38/44`)—and after the judg
 
 ---
 
-## Appendix C: Phase II Architecture, C-Backed Verification Gates & Readability Calibration (`Waves 1–49`)
+## Appendix C: Phase II Architecture, C-Backed Verification Gates & Readability Calibration (`Waves 1–92`)
 
 ### 1. Subsystems & Independent C-Backed Verification Gates
 
 Rather than trusting self-roundtrip consistency or public worked examples alone, Phase II enforced continuous C-backed verification across all four contest dimensions:
 
-* **Correctness subsystems:**
+* **Correctness subsystems (official `#1` overall `C = 99.9327`, `28,242` matched screens on `a58290c1`):**
   * **Base:** `125/125` (`1.000000`)
-  * **Undo / Redo:** `63/64` (`0.999333`), built around lazy copy-on-write / container reuse (`~2.8 ms` p95 capture, `~5–8 ms` p95 restore, TypedArray/Map reuse in `f2c2300`)
+  * **Livesnap:** `161/161` (`1.000000`, `122` stripped-sidecar rare-state continuations, `408,662` RNG calls, `0` mismatches, native `OPTIONS=glyph`)
+  * **Undo / Redo:** `63/64` (`0.999333`), built around lazy copy-on-write / container reuse (`~2.8 ms` p95 capture, `5.37–8.41 ms` p95 serial Node 25 restore, `gcMC = 2`, TypedArray/Map reuse in `f2c2300`)
   * **Extension:** `58/62` (`0.997975`), `79 MB` flat heap across `25×` Quendor launches
-  * **Livesnap:** `157/161` (`122` stripped-sidecar rare-state continuations, `408,662` RNG calls, `0` mismatches, native `OPTIONS=glyph`)
 * **Why self-consistency was insufficient (key negative catches):**
   * **Public worked examples missed `9,415` resume failures (`N34`):** All `828` public boundaries passed while `75` clusters / `9,415` C-backed resume-continuation boundaries failed across the wider test universe (`RTX`).
   * **Self-roundtrip hid symmetric codec swaps (`N35`):** Native sparse C projection (`csnap`) caught wisdom/constitution exercise index swaps (`1,444` boundaries each) and monster-track padding (`385` boundaries) that symmetric JS encode/decode could never detect.
   * **Immediate Undo screenshots hid delayed replay breakage (`N36`):** `RegExp` internal slots and worm-occupancy state broke later replay even when immediate Undo/Redo screens matched (`utx`).
-* **Continuous regression gate:** `run-example` (`4/4` under `--permission`), `game2` (`72/72`), `t-ops` (`108`), `t-walk` (`870` screens), `undo` (`143/143`), `snapeq` (`452` bit-identical checkpoints + `730.7 MB` `cmp` on size-reduction rounds cutting `>30 KB` with `0` regressions), `score-base` (`1,500` sessions), and `40+` hourly post-merge `cx-review` audits.
+* **Continuous 23-gate verification harness:** Node 22 & 25 syntax and cold-import checks, official `score-diff` (`517,443 B`, `D = 42.183`, `96,575` deleted bytes, `AST_COMMENTS_ADDED = 0`), `947` ordered Livesnap rows, `64` direct API ops, `80`-line stripped locality, `run-example` (`4/4` under `--permission`), `game2` (`72/72`), `t-ops` (`110/110`), `t-walk` (`870` screens), `gm-undo` (`143/143`), `transfer` (`20/20`), Round-3 regressions (`05/10/11`), `snapeq` (`452/452` SHA-256 checkpoints + `730.7 MB` `cmp` across 42 size-reduction rounds cutting `>30 KB` with `0` regressions), `public 44/44` + `fast.rec` (`1,500/1,500` exact parity), `play-4242` (`1,028/1,028` + `3×` Node 25 Undo perf `< 10 ms` p95), and `40+` hourly post-merge `cx-review` audits.
 
-### 2. Readability Proxy Evolution (`Waves 21–49`)
+### 2. Readability Simulator & Proxy Evolution (`Waves 21–92`, [`tools/readprobe-p2/`](../tools/readprobe-p2/))
 
-* **Overly-limited early proxy:** The initial default readability probe saturated at **`90–93%`**, leaving agents blind to which refactorings genuinely improved comprehension under the contest's diff-weighted scoring.
-* **Tighter blind calibration (`sealed-380.jsonl`):** Replacing the saturated probe with a blind 380-question comprehension evaluator across **Claude Haiku 4.5** and **Z.ai GLM-4.7 / GLM-5.2** (and calibrating against competitor submissions) immediately separated cosmetic churn from real clarity gains:
+The full local readability simulator, stripped-diff builder, and blind question banks are published in [`tools/readprobe-p2/`](../tools/readprobe-p2/) (`sim-haiku.mjs`, `sim-zai.mjs`, `sim-native-haiku.mjs`, `build-diffs.mjs`, `dev-214.jsonl`, `sealed-165.jsonl`, `sealed-380.jsonl`, `spec198-calib.jsonl`, `spec200-dev.jsonl`, `spec200-sealed.jsonl`, and `spec220-fresh.jsonl`):
+
+* **Overly-limited early proxy:** The initial default readability probe saturated at **`90–93%`**, leaving agents blind to which refactorings genuinely improved comprehension under the contest's comment-stripped diff-weighted scoring.
+* **First blind calibration (`sealed-380.jsonl`, `Waves 21–49`):** Replacing the saturated probe with a blind 380-question comprehension evaluator across **Claude Haiku 4.5** and **Z.ai GLM-4.7 / GLM-5.2** (calibrated against 17 judge-scored competitor commits under `--opaque` black-box mode) separated cosmetic churn from real clarity gains:
   * **Pruned (flat or regressive):** Micro-renaming waves (`W22`, `W24`, `W25`) were flat on Haiku 4.5 and regressed GLM-5.2.
-  * **Landed (measured clarity wins, zero correctness regressions):** Semantic mapping/invariant naming (`W21`, `+2.03 pp` Haiku / `+3.14 pp` GLM-5.2), top-150 entry-point inversions (`W23`, `+1.97 pp` extension), domain module splits (`ext_api` `W26` **`+4.21 pp`** extension; verbatim `livesnap` `W27b` **`+2.65 pp`** livesnap), eliminating opaque `NH.<NUMERIC>` constants and exposing Tier-A bitmasks while shrinking raw `-U3` diff below `1 MB` (`Waves 40A–45B`), followed by final upstream `-U3` context restoration, Extension hook/API clarity, and inline Livesnap table polish (`Waves 47A–49`, `fc01de1`).
+  * **Landed (`fc01de1`):** Semantic mapping/invariant naming (`W21`, `+2.03 pp` Haiku / `+3.14 pp` GLM-5.2), top-150 entry-point inversions (`W23`, `+1.97 pp` extension), domain module splits (`ext_api` `W26` **`+4.21 pp`** extension; verbatim `livesnap` `W27b` **`+2.65 pp`** livesnap), eliminating opaque `NH.<NUMERIC>` constants and exposing Tier-A bitmasks while shrinking raw `-U3` diff below `1 MB` (`Waves 40A–45B`), plus upstream `-U3` context restoration, Extension hook/API clarity, and inline Livesnap table polish (`Waves 47A–49`).
+* **Spec-derived multi-budget calibration (`spec200-sealed.jsonl` + `spec220-fresh.jsonl`, `Waves 50–92`):** Adding spec-derived banks evaluated on exact `claude-haiku-4-5-20251001` (at both `15K`/10-turn and `60K`/15-turn budgets) and paired low-concurrency `60K` Z.ai GLM-4.7 (`sim-zai.mjs`) surfaced sharp negative findings and guided the final zero-bloat improvements:
+  * **Pruned (empirically rejected despite intuition):** Over-splitting Livesnap below 350 lines (`W80`, `-3.5 pp`), stripping in-hunk local constants (`W81`, `-3.75 pp`), broad alias/wrapper expansion across 20 Livesnap/Ext files (`W86`, `-3.07 pp` pooled / `-5.50 pp` exact Haiku 4.5 from token bloat, cross-file import hops, and renaming greppable option tokens), Livesnap combinator renames (`W88`), and flooding 39 upstream files with boilerplate `const` lines (`W87`/`W89`/`W90`/`W91`, which monotonically lowered `60K` upstream accuracy `64.3% → 61.5% → 58.5%`).
+  * **Landed (23/23-gated, zero correctness regressions):** Self-contained in-hunk clarity & `80`-line locality (`Wave 82`, `7648d60a`, `67.00%` `4×` exact Haiku 4.5 at `15K` and `72.50%` at `60K`), followed by surgical 9-file Undo/Extension/adapter clarity (`Wave 92`, `a58290c1`, `+900 B`, `517,443 B` total), which reached **`75.00%` (`150/200`) on `60K` exact `claude-haiku-4-5-20251001`** and **`61.75%` (`494/800`) on paired `60K` Z.ai GLM-4.7**—leading all evaluated top competitor snapshots under `--opaque` black-box testing on both model families.
 
 ---
 
@@ -180,7 +185,7 @@ Rather than trusting self-roundtrip consistency or public worked examples alone,
 | **May – Jun 2026** (`coder-mazes`) | 64-CPU Proxmox VM → Talos Linux K8s (ARC/Redis) → RAMdisk Coder workspaces; `tmux` | Cursor Composer (`10` chats, `509` workers; `1.5B` tok May 9–10), Kiro CLI (`82` workers), Hermes (`498` DeepSeek-v4-flash), early Claude, K8s DeepSeek/GLM-5.2 fleet | Brute-force cheap workers burned tokens on vacuous/failing fixes; investing early in verification rails raised commits/prompt `11×` (`2.26 → 24.79`). |
 | **Jul – Nov 2026** (`coder-mazes` → `coder-mazes-agent`) | Talos K8s + Coder workspaces + dedicated K8s fuzzing namespace + Intel/M2 Mac oracle; T3 → custom T3 fork | Successive Claude generations (peaking at `6,066` commits in Oct), Codex (`15`-day CLI mega-thread + `8,156` headless `exec` runs), GLM-5.3, `729` Nov Antigravity workers | Multi-provider routing kept throughput steady under rate limits; grouped cause packets cut no-change waste from `71%` (singles) to `6%` (grouped). |
 | **Nov 29 – Dec 16, 2026** (Phase II build) | Coder workspace + isolated git worktrees + `/remote-control` mobile steering | Single Claude supervisor (`85b2dd48`) dispatching `344+` isolated Codex/GPT worktree packages + Gemini (`~25`) & GLM runs + `109,894` Antigravity readability runs | Clean worktree isolation + automated C-backed gates allowed continuous unattended delivery (`3.2–4.0 min/day` human time). |
-| **Dec 17 – Dec 29, 2026** (Phase II polish) | Coder workspace + blind readability harness | Antigravity/Gemini supervising Codex/GPT read-only audits & refactors; blind Haiku 4.5 & Z.ai GLM-4.7/5.2 evaluators | Tightening the readability proxy unlocked Waves 21–49 without risking correctness regressions. |
+| **Dec 17 – Dec 31, 2026** (Phase II polish) | Coder workspace + blind readability harness ([`tools/readprobe-p2/`](../tools/readprobe-p2/)) | Antigravity/Gemini supervising Codex/GPT (`gpt-6.3-astra`) audits & 23-gate builds; blind exact Haiku 4.5 (`15K` & `60K`) + Z.ai GLM-4.7/5.2 evaluators | Spec-derived multi-budget calibration guided `Waves 21–92` (`161/161` Livesnap, `#1` `C = 99.9327`, `75.0%` exact Haiku 4.5 at `60K` on `a58290c1`) while rejecting regressive bloat waves. |
 
 ---
 
